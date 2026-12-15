@@ -59,8 +59,12 @@ function readyNextOf(review: NonNullable<GameAgent['review']>): string | null {
 }
 
 /** A remote member whose host does not answer: its home dispatch is what the lead can still read (ORCA-824). */
-export const silentHostNextOf = (host: string, paneKey: string): string =>
-  `${host} does not answer: orca orchestration worker-show --dispatch ${paneKey.replace(/^remote:/, '')}`
+export const silentHostNextOf = (host: string, paneKey: string, readError?: string): string =>
+  `${host} does not answer${readError ? ` (federationShow ${readError})` : ''}: orca orchestration worker-show --dispatch ${paneKey.replace(/^remote:/, '')}`
+
+/** Its host answered other reads while this member's own failed, so the read is named, not the host (ORCA-1741). */
+const memberReadFailedNextOf = (host: string, readError: string | undefined, key: string): string =>
+  `${host} answered other reads, but its federationShow of this member failed (${readError ?? 'no reason given'}): read its pane with orca game member ${key}`
 
 const START_ERROR_MAX = 200
 
@@ -91,7 +95,13 @@ export function remoteNextOf(agent: GameAgent, ticket: string | null): string | 
       : `found on ${remote.host}, which is not answering now: ${adopt} once it answers`
   }
   if (remote?.stateKnown === false) {
-    return silentHostNextOf(remote.host, agent.paneKey)
+    return remote.hostAnswered
+      ? memberReadFailedNextOf(
+          remote.host,
+          remote.readError,
+          ticket ?? agent.displayName ?? agent.paneKey
+        )
+      : silentHostNextOf(remote.host, agent.paneKey, remote.readError)
   }
   if (remote?.starting) {
     return `starting on ${remote.host}`

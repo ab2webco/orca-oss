@@ -216,7 +216,7 @@ import { remoteMemberWorktreesOf } from './orchestrator-game-remote-member-workt
 import { STOPPED_MEMBER_RELEASE_GRACE_MS } from '../../shared/orchestrator-game-stopped-members'
 import { remoteAsleepShowOf } from './orchestrator-game-remote-asleep-show'
 import { wakeRemoteMemberOnHost } from './orchestrator-game-remote-member-wake'
-import { GameHostAnswerGate } from './orchestrator-game-host-answer-gate'
+import { GameHostAnswerGate, isGameHostMiss } from './orchestrator-game-host-answer-gate'
 
 // Why short: a silent host must not hold the lead's game state; its member shows as unknown.
 const REMOTE_GAME_MEMBER_SHOW_TIMEOUT_MS = 3_000
@@ -34566,6 +34566,8 @@ export class OrcaRuntimeService {
     }
     // Why on federationShow: an optional field an older host strips, so its members stay unchecked.
     const prCap = remotePrCapOf(state)
+    const missed = new Set<string>()
+    const answered = new Set<string>()
     const remote = await remoteGameMembersOf(sources, {
       // Why federationShow: every federation-capable host already answers it, so no wire change.
       showOf: async (source) => {
@@ -34579,15 +34581,21 @@ export class OrcaRuntimeService {
                 { dispatchId: source.dispatchId, ...(prCap ? { prCap } : {}) },
                 REMOTE_GAME_MEMBER_SHOW_TIMEOUT_MS
               ),
-            REMOTE_GAME_MEMBER_SHOW_TIMEOUT_MS + GAME_HOST_QUEUE_GRACE_MS
+            REMOTE_GAME_MEMBER_SHOW_TIMEOUT_MS + GAME_HOST_QUEUE_GRACE_MS,
+            // Why: one member's slow show is no silent host; the pass below judges the host (ORCA-1741).
+            { marksSilence: false }
           )
           .catch((error: unknown) => {
             // Why: a host that no longer knows the dispatch answered; only silence rejects (ORCA-854).
             if (error instanceof OrchestrationError && error.code === 'dispatch_not_found') {
               return { terminal: null }
             }
+            if (isGameHostMiss(error)) {
+              missed.add(source.environmentId)
+            }
             throw error
           })) as { terminal: RemoteGameMemberShow | null; agent?: unknown; asleep?: unknown }
+        answered.add(source.environmentId)
         if (!shown.terminal) {
           return remoteAsleepShowOf(shown.asleep)
         }
@@ -34598,8 +34606,26 @@ export class OrcaRuntimeService {
         const own = memberRepo ? await this.resolveRepoSelector(memberRepo).catch(() => null) : null
         const id = own?.id ?? repoId
         return id ? await this.getGameReviewForBranch({ repoSelector: `id:${id}`, branch }) : null
-      }
+      },
+      // Why the found-session sweep: the same state read takes it, and it proves the host answers.
+      answeringHosts: async () =>
+        new Set(
+          (await this.gameRemoteSessions.read())
+            .filter((host) => host.answering)
+            .map((host) => host.environmentId)
+        )
     })
+    // Why only now: a host is skipped as silent once no read of it answered this pass (ORCA-1199, ORCA-1741).
+    for (const environmentId of missed) {
+      const heard =
+        answered.has(environmentId) ||
+        remote.some(
+          (agent) => agent.remote?.environmentId === environmentId && agent.remote.hostAnswered
+        )
+      if (!heard) {
+        this.gameHostAnswers.markSilent(environmentId)
+      }
+    }
     return { ...state, agents: [...state.agents, ...remote] }
   }
 

@@ -82,6 +82,8 @@ export type GameFleetRow = {
   host: string | null
   /** False while a remote member's host does not answer: `state` is then a guess. */
   stateKnown: boolean
+  /** Its host answered other reads while this member's own failed: not a silent host (ORCA-1741). */
+  hostAnswered: boolean
   /** A remote member a lead that no longer leads it launched (ORCA-793). */
   earlierLead: boolean
   /** No `game launch` started it: only verbs that name it act on it (ORCA-914). */
@@ -162,6 +164,7 @@ export function gameFleetRowOf(
     orphaned: agent.orphaned === true,
     host: agent.remote?.host ?? null,
     stateKnown: agent.remote?.stateKnown !== false,
+    hostAnswered: agent.remote?.hostAnswered === true,
     earlierLead: agent.remote?.earlierLead === true,
     found: agent.found === true,
     leftover

@@ -135,7 +135,7 @@ function memberAlertsOf(state: GameLeadAlertInput, memory: GameLeadAlertMemory, 
       add(who, 'orphaned', row.next)
     } else if (!row.stateKnown && row.phase === 'unknown') {
       // Why: these rows left idle, whose alert was the only one that named the silent host (ORCA-1395).
-      add(who, 'silent-host', row.next)
+      add(who, row.hostAnswered ? 'member-read-failed' : 'silent-host', row.next)
     } else if (
       row.phase === 'idle' &&
       row.review === null &&
