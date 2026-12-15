@@ -39,6 +39,8 @@ type Deps = {
   worktreeGone?: (worktreeId: string) => Promise<boolean>
   /** Whether nothing will run the task again by itself: gone, completed, or its newest dispatch ended. */
   taskEnded?: (taskId: string) => boolean
+  /** Whether a dispatch's worker still runs on a paired host, as this home records it (ORCA-1759). */
+  livePairedHostDispatch?: (dispatchId: string) => boolean
 }
 
 const REMOTE_PANE = 'remote:'
@@ -114,14 +116,28 @@ export class GamePausedMembers {
     const tickets = new Set(live.map((one) => one.ticket))
     const starting = new Set([...setup.starting, ...setup.queued.map((entry) => entry.taskId)])
     const liveNow = { tickets, worktreeIds: liveWorktreeIds }
-    const gone = await this.goneWorktreesOf(read.members.filter((one) => !tickets.has(one.ticket)))
+    // Why: its worktree lives on its own host, which this host's scan reads as gone, and a read
+    // that began before its launch does not list it yet, so only its home dispatch judges it (ORCA-1759).
+    const elsewhere = new Set(
+      read.members
+        .filter(
+          (one) =>
+            !tickets.has(one.ticket) &&
+            one.dispatchId !== null &&
+            this.deps.livePairedHostDispatch?.(one.dispatchId) === true
+        )
+        .map((one) => one.ticket)
+    )
+    const missed = read.members.filter(
+      (one) => !tickets.has(one.ticket) && !elsewhere.has(one.ticket)
+    )
+    const gone = await this.goneWorktreesOf(missed)
     // Why drop and not only mark: nothing is left to resume, and a lead's cleanup never runs discard.
-    const dropped = read.members.filter(
+    const dropped = missed.filter(
       (one) =>
-        !tickets.has(one.ticket) &&
-        ((one.worktreeId !== null && gone.has(one.worktreeId)) ||
-          (one.dispatchId !== null && this.deps.releasedDispatch?.(one.dispatchId) === true) ||
-          this.endedWithoutWorktree(one, starting))
+        (one.worktreeId !== null && gone.has(one.worktreeId)) ||
+        (one.dispatchId !== null && this.deps.releasedDispatch?.(one.dispatchId) === true) ||
+        this.endedWithoutWorktree(one, starting)
     )
     let members = read.members
     if (dropped.length > 0) {
@@ -146,7 +162,7 @@ export class GamePausedMembers {
     )
     return {
       ...pausedAndUnlistedMembersOf({
-        members: kept,
+        members: kept.filter((one) => !elsewhere.has(one.ticket)),
         live: liveNow,
         livePaneKeys,
         starting,

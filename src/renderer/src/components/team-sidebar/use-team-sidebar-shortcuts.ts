@@ -6,7 +6,7 @@ import { isEditableTarget } from '@/lib/editable-target'
 import { getShortcutPlatform } from '@/lib/shortcut-platform'
 import { useSidebarTeamRosterStore } from '@/components/sidebar/sidebar-team-roster'
 import { keybindingMatchesAction, type KeybindingActionId } from '../../../../shared/keybindings'
-import { nextMemberNeedingYou } from './team-sidebar-model'
+import { nextMemberNeedingYou, teamMemberSelectionOf } from './team-sidebar-model'
 import { selectTeamSidebarRow } from './team-sidebar-follow'
 import { openLeadInbox } from './team-sidebar-lead-home'
 import { useTeamSidebarStore, type TeamSidebarView } from './team-sidebar-store'
@@ -99,7 +99,7 @@ const RUN: Partial<Record<KeybindingActionId, () => void>> = {
     )
     const card = members.find((one) => one.paneKey === paneKey)
     if (card) {
-      selectTeamSidebarRow({ kind: 'member', paneKey: card.paneKey, worktreeId: card.worktreeId })
+      selectTeamSidebarRow(teamMemberSelectionOf(card))
     } else {
       toast(translate('teamSidebar.shortcut.noMember', 'No member needs you right now'))
     }
