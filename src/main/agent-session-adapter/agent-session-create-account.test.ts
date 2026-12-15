@@ -69,7 +69,8 @@ describe('agentSession.create and the Claude account', () => {
           throw new Error('The Claude account assigned to this worktree is unavailable.')
         }),
         repoConnectionId: () => null,
-        claudeCommandOverride: () => null
+        claudeCommandOverride: () => null,
+        claudeConfigDir: () => null
       },
       {}
     )

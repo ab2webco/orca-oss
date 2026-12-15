@@ -23,7 +23,8 @@ function harness(opts: { ssh?: boolean; path?: string; worktreePath?: string } =
   const services: AgentSessionAdapterServices = {
     prepareClaudeAuth: vi.fn(),
     repoConnectionId,
-    claudeCommandOverride: () => null
+    claudeCommandOverride: () => null,
+    claudeConfigDir: () => null
   }
   const codexServices: CodexChatServices = {
     prepareCodexHome: vi.fn(() => null),

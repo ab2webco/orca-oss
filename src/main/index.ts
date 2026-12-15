@@ -304,6 +304,7 @@ import { attachClaudeTerminalAccountSwitchServices } from './runtime/claude-term
 import { attachAgentSessionAdapterServices } from './agent-session-adapter/claude-structured-launch'
 import { attachCodexChatServices } from './agent-session-adapter/codex-structured-launch'
 import { attachSavedChats } from './agent-session-adapter/agent-session-saved-chats'
+import { hostClaudeChatConfigDir } from './claude-accounts/claude-host-chat-config-dir'
 import { ClaudeRuntimeAuthService } from './claude-accounts/runtime-auth-service'
 import { configureLegacyClaudeKeychainSlotWarning } from './claude-accounts/claude-legacy-keychain-slot-warning'
 import { isClaudeMachineWideSlotUnusedByOrca } from './claude-accounts/claude-legacy-keychain-slot-use'
@@ -3000,7 +3001,11 @@ void app.whenReady().then(async () => {
       ? {
           prepareClaudeAuth: (target) => claudeRuntimeAuth!.prepareForClaudeLaunch(target),
           repoConnectionId: (repoId) => store!.getRepo(repoId)?.connectionId ?? null,
-          claudeCommandOverride: () => store!.getSettings().agentCmdOverrides?.claude ?? null
+          claudeCommandOverride: () => store!.getSettings().agentCmdOverrides?.claude ?? null,
+          claudeConfigDir: (accountId) =>
+            hostClaudeChatConfigDir(store!.getSettings(), accountId, () =>
+              claudeRuntimeAuth!.getRuntimeConfigDir()
+            )
         }
       : null
   )
