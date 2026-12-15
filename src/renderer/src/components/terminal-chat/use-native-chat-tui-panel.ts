@@ -17,6 +17,9 @@ const OPEN_POLL_MS = 300
 const IDLE_EVERY = 3
 const SETTLE_POLL_MS = 50
 const SETTLE_MAX_MS = 700
+// Why held: the composer's model picker opens /model on the pane for about a second; a menu the
+// person opened stays up until they answer it.
+export const TUI_MENU_HOLD_MS = 1_500
 
 export type NativeChatTuiPanelControl = {
   panel: ChatTuiPanel
@@ -40,7 +43,7 @@ function notifyUnreachable(): void {
 }
 const wait = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms))
 
-/** Claude Code's /resume and /mcp overlays as a chat panel, driven with the keys the TUI reads (ORCA-1687, S2). */
+/** Claude Code's overlays, first-run screens and menus as a chat panel, driven with the keys the TUI reads (ORCA-1687, S2; ORCA-1708). */
 export function useNativeChatTuiPanel(args: {
   enabled: boolean
   readTerminalScreen: (() => string | null) | undefined
@@ -54,13 +57,22 @@ export function useNativeChatTuiPanel(args: {
   const panelJsonRef = useRef('null')
   const sentSearchRef = useRef<string | null>(null)
   const beforeKeyRef = useRef<string | null>(null)
+  const menuSinceRef = useRef<number | null>(null)
 
   const read = useCallback(
     (): ChatTuiPanel | null => readTuiScreen(readTerminalScreen?.() ?? null),
     [readTerminalScreen]
   )
   const refresh = useCallback((): ChatTuiPanel | null => {
-    const next = enabled ? read() : null
+    let next = enabled ? read() : null
+    if (next?.kind !== 'tuiMenu') {
+      menuSinceRef.current = null
+    } else if (panelJsonRef.current === 'null') {
+      menuSinceRef.current ??= Date.now()
+      if (Date.now() - menuSinceRef.current < TUI_MENU_HOLD_MS) {
+        next = null
+      }
+    }
     if (!next) {
       sentSearchRef.current = null
     }

@@ -24,7 +24,8 @@ function statusLabel(status: ChatTuiPanelStatus): string {
   return labels[status]
 }
 
-function PanelRow({
+/** One pickable row of a Claude Code overlay. */
+export function NativeChatTuiPanelRow({
   row,
   mono,
   disabled,
@@ -167,7 +168,7 @@ export function NativeChatTuiPanelCard({
                       {heading}
                     </p>
                   ) : null}
-                  <PanelRow
+                  <NativeChatTuiPanelRow
                     row={row}
                     mono={panel.kind === 'mcpTools'}
                     disabled={busy}

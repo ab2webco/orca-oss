@@ -19751,6 +19751,10 @@
           "trustAll": "Trust all and continue",
           "continueWithoutTrust": "Continue without trusting (hooks won't run)"
         }
+      },
+      "tuiMenu": {
+        "waiting": "Claude is waiting on this menu.",
+        "openTerminal": "Open in terminal"
       }
     },
     "tab": {

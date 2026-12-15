@@ -10,10 +10,7 @@ import { NativeChatPlanApprovalCard } from './NativeChatPlanApprovalCard'
 import { useNativeChatPlanMenu } from './use-native-chat-plan-menu'
 import type { NativeChatInteractiveSend } from './use-native-chat-interactive-send'
 import { useNativeChatTuiPanel } from './use-native-chat-tui-panel'
-import { NativeChatTuiPanelCard } from './NativeChatTuiPanelCard'
-import { NativeChatTuiDialogCard } from './NativeChatTuiDialogCard'
-import { NativeChatTuiLoginCard, NativeChatTuiSignedOutCard } from './NativeChatTuiLoginCard'
-import { isTuiDialogKind } from './native-chat-tui-dialog'
+import { NativeChatTuiScreenCard } from './NativeChatTuiScreenCard'
 
 /**
  * Render the live interactive card for the pane while the agent's
@@ -142,17 +139,7 @@ export function NativeChatInteractiveCard({
     if (!tuiPanel) {
       return null
     }
-    if (tuiPanel.panel.kind === 'signedOut') {
-      return <NativeChatTuiSignedOutCard control={tuiPanel} />
-    }
-    if (tuiPanel.panel.kind === 'login') {
-      return <NativeChatTuiLoginCard control={tuiPanel} />
-    }
-    return isTuiDialogKind(tuiPanel.panel.kind) ? (
-      <NativeChatTuiDialogCard control={tuiPanel} onSwitchToTerminal={onSwitchToTerminal} />
-    ) : (
-      <NativeChatTuiPanelCard control={tuiPanel} />
-    )
+    return <NativeChatTuiScreenCard control={tuiPanel} onSwitchToTerminal={onSwitchToTerminal} />
   }
   if (card.kind === 'question') {
     return (

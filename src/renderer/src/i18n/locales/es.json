@@ -19724,6 +19724,10 @@
           "trustAll": "Confiar en todos y continuar",
           "continueWithoutTrust": "Continuar sin confiar (los hooks no se ejecutarán)"
         }
+      },
+      "tuiMenu": {
+        "waiting": "Claude está esperando en este menú.",
+        "openTerminal": "Abrir en la terminal"
       }
     },
     "tab": {

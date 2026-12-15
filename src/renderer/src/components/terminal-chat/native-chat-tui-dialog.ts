@@ -10,6 +10,8 @@ import {
   type TuiLine
 } from './native-chat-tui-panel'
 import { readTuiLogin, readTuiSignedOut } from './native-chat-tui-login'
+import { readTuiFirstRun } from './native-chat-tui-first-run'
+import { readTuiMenu } from './native-chat-tui-menu'
 
 const DIALOG_HINT = /^enter to confirm · esc to \w+/i
 const DIALOG_RULE = /^─{8,}$/
@@ -17,21 +19,30 @@ const DIALOGS: readonly (readonly [RegExp, ChatTuiDialogKind])[] = [
   [/^Accessing workspace:/, 'trustDialog'],
   [/^New MCP servers? found/, 'mcpjsonDialog'],
   [/^Allow external CLAUDE\.md file imports\?/, 'importsDialog'],
-  [/^WARNING: Claude Code running in Bypass Permissions mode/, 'bypassDialog']
+  [/^WARNING: Claude Code running in Bypass Permissions mode/, 'bypassDialog'],
+  // Asked when ANTHROPIC_API_KEY is set and its answer is not saved yet (2.1.348).
+  [/^Detected a custom API key in your environment/, 'apiKeyDialog']
 ]
 
 export function isTuiDialogKind(kind: ChatTuiPanelKind): kind is ChatTuiDialogKind {
-  return kind === 'codexHooksDialog' || DIALOGS.some(([, dialog]) => dialog === kind)
+  return (
+    kind === 'codexHooksDialog' ||
+    kind === 'themeDialog' ||
+    DIALOGS.some(([, dialog]) => dialog === kind)
+  )
 }
 
-/** A Claude Code overlay or first-run dialog on the pane's screen, or null for anything else. */
+/** A Claude Code overlay, first-run screen or other menu on the pane's screen, or null when none waits on a key. */
 export function readTuiScreen(screen: string | null | undefined): ChatTuiPanel | null {
   return (
     readTuiPanelFromScreen(screen) ??
     readTuiLogin(screen) ??
     (screen ? readDialog(screenTextFromSerialized(screen).split('\n')) : null) ??
     (screen ? readCodexHooksDialog(screenTextFromSerialized(screen).split('\n')) : null) ??
-    readTuiSignedOut(screen)
+    readTuiFirstRun(screen) ??
+    readTuiSignedOut(screen) ??
+    // Last: every screen the readers above know keeps its own card.
+    readTuiMenu(screen)
   )
 }
 
