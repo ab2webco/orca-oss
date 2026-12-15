@@ -47,6 +47,25 @@ describe('orca game state', () => {
     expect(output.join('')).toContain('"mode": "zen"')
   })
 
+  // Why: a lead reported raw control characters in this JSON; they came from zsh's echo, not here (ORCA-1707).
+  it('escapes every control character in the JSON, so a strict parser reads it back whole', async () => {
+    const rules = 'line one\nline two\ttab \u001b[31mred\u001b[0m bell\u0007 nul\u0000 del\u007f'
+    const client = {
+      call: async () => ({ ok: true, result: { config: { mode: 'on', rules }, agents: [] } })
+    } as unknown as RuntimeClient
+
+    await ORCHESTRATOR_GAME_HANDLERS['game state']({
+      flags: new Map(),
+      client,
+      cwd: '/tmp',
+      json: true
+    })
+
+    const text = output.join('\n')
+    expect([...text].filter((char) => char < ' ' && char !== '\n')).toEqual([])
+    expect(JSON.parse(text).result.config.rules).toBe(rules)
+  })
+
   it('tells the host the pane was launched as a member, whose lead may be on another host', async () => {
     const calls: unknown[] = []
     const client = {

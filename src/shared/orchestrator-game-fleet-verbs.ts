@@ -302,14 +302,23 @@ export type GamePushEntry = {
   prompt?: string
 }
 
-/** Every member not finished: idle ones get the project's continue prompt, the rest are left alone. */
-export function gamePushPlanOf(state: GameFleetInput): GamePushEntry[] {
+/**
+ * Every member not finished, or only the named ones: idle ones get the project's continue prompt,
+ * the rest are left alone.
+ */
+export function gamePushPlanOf(
+  state: GameFleetInput,
+  only?: ReadonlySet<GameAgent>
+): GamePushEntry[] {
   const template = state.lead?.pushPrompt ?? DEFAULT_GAME_PUSH_PROMPT
   const entries = gameFleetMembersOf(state)
-    .filter((agent) => !isFinishedMember(agent))
+    .filter((agent) => (only ? only.has(agent) : !isFinishedMember(agent)))
     .map((agent): GamePushEntry => {
       const row = gameFleetRowOf(agent)
       const base = { row }
+      if (isFinishedMember(agent)) {
+        return { ...base, action: 'leave', reason: 'finished' }
+      }
       if (row.phase === 'needs-you') {
         return {
           ...base,

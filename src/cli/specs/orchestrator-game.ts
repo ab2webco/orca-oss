@@ -10,7 +10,10 @@ export const ORCHESTRATOR_GAME_COMMAND_SPECS: CommandSpec[] = [
     summary: 'Read the Agent Teams game state of the current terminal',
     usage: 'orca game state [--json]',
     allowedFlags: [...GLOBAL_FLAGS],
-    examples: ['orca game state --json']
+    notes: [
+      "--json escapes every control character. Pipe it straight to the parser or print it with printf '%s', never echo \"$out\": zsh's echo turns each \\n back into a raw newline, which a strict parser refuses."
+    ],
+    examples: ['orca game state --json', 'orca game state --json | jq .result.review']
   },
   {
     path: ['game', 'lead'],
@@ -216,14 +219,15 @@ export const ORCHESTRATOR_GAME_COMMAND_SPECS: CommandSpec[] = [
   {
     path: ['game', 'push'],
     summary: "Send idle members the project's continue prompt",
-    usage: 'orca game push [--dry-run] [--json]',
-    allowedFlags: [...GLOBAL_FLAGS, 'dry-run'],
+    usage: 'orca game push [<key>[,<key>...]] [--dry-run] [--json]',
+    allowedFlags: [...GLOBAL_FLAGS, 'tickets', 'dry-run'],
+    positionalArgs: ['tickets'],
     notes: [
-      "The prompt is orchestratorGame.orchestrator.pushPrompt in orca.yaml, or Orca's default.",
+      "The prompt is orchestratorGame.orchestrator.pushPrompt in orca.yaml, or Orca's default. With no key it pushes every member; a key names one member as in `game stop`, and a key that names none or several pushes nothing.",
       'A member waiting on a question or dialog is reported, never sent anything; working ones are left.',
       'One at its prompt with only a background shell or cron running is left too, named with how long it has waited.'
     ],
-    examples: ['orca game push --dry-run', 'orca game push --json']
+    examples: ['orca game push --dry-run', 'orca game push CIN-12', 'orca game push --json']
   },
   {
     path: ['game', 'stop'],

@@ -867,7 +867,7 @@ orchestratorGame:
   `icon` y `pin`.
 
 ## El líder del proyecto: `orchestratorGame.orchestrator`
-<!-- sourceHash: 12b64b38d5204cec -->
+<!-- sourceHash: 51ad231eef5aeaac -->
 
 Un líder es una sesión que coordina y nunca trabaja un ticket: cada ticket va a un miembro en su
 propio worktree y pestaña, que reporta de vuelta mediante la orquestación de Orca. Las claves se
@@ -1280,6 +1280,8 @@ matches …` (ORCA-866).
   pregunta o un diálogo se reporta para la persona o el líder, y los que trabajan se dejan en paz.
   Uno en su prompt con solo un shell o cron de fondo en marcha (un bucle que espera CI) también se
   deja, pero nombrado con cuánto lleva esperando, para que el líder lea su terminal y lo empuje (ORCA-1618).
+  `orca game push <clave>[,<clave>...]` empuja solo a los miembros nombrados, cada clave buscada
+  como en `game stop`; una clave que no nombra a ningún miembro o nombra a varios no empuja a nadie (ORCA-1707).
 - `orca game member <ticket|handle|character>` — un miembro en una sola lectura, acotada para caber en un turno
   del líder ([`orchestrator-game-member-report.ts`](../../../src/shared/orchestrator-game-member-report.ts)).
   **Now**: estado, fase, última herramienta, actividad vinculada, un límite de uso y sus últimas 20
