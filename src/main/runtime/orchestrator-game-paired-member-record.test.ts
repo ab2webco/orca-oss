@@ -10,6 +10,11 @@ vi.mock('electron', () => ({
   ipcMain: { on: vi.fn(), removeListener: vi.fn() },
   app: { getPath: vi.fn(() => userData.dir) }
 }))
+// Why: a lead read otherwise waits up to 2 s on a real `gh api rate_limit` before it lists members.
+vi.mock('./orchestrator-game-github-budget', async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  readGameGitHubBudget: vi.fn(async () => null)
+}))
 
 import { OrcaRuntimeService } from './orca-runtime'
 import { OrchestrationDb } from './orchestration/db'
@@ -118,11 +123,12 @@ const newRun = (db: OrchestrationDb): string =>
 describe('a member on a paired host keeps its saved record while it runs (ORCA-1759)', () => {
   it('keeps a member launched on m1 while a slower state read of the lead was under way', async () => {
     const db = new OrchestrationDb(':memory:')
+    let answerM1 = (): void => {}
+    let reading: ReturnType<OrcaRuntimeService['getOrchestratorGameState']> | null = null
     try {
       const runId = newRun(db)
       const runtime = leadRuntime(db)
       await launchOnM1(runtime, db, runId, 'ORCA-1755', 'Biscuit')
-      let answerM1 = (): void => {}
       const m1Answers = new Promise<void>((resolve) => {
         answerM1 = resolve
       })
@@ -133,8 +139,9 @@ describe('a member on a paired host keeps its saved record while it runs (ORCA-1
         return { terminal: { branch: 'fabolivark/orca-1755', title: null, liveness: 'running' } }
       })
       // The lead's poll lists ORCA-1755 and waits on m1 before it notes its members.
-      const reading = runtime.getOrchestratorGameState({ ...lead, paneKey: 'tab-1:lead' })
-      await vi.waitFor(() => expect(asked).toHaveBeenCalled())
+      reading = runtime.getOrchestratorGameState({ ...lead, paneKey: 'tab-1:lead' })
+      // Why a bound past vi.waitFor's 1 s: a process's first read loads its game sources cold.
+      await vi.waitFor(() => expect(asked).toHaveBeenCalled(), { timeout: 15_000 })
       await launchOnM1(runtime, db, runId, 'ORCA-1758', 'Pip')
       expect(await knows(runtime, 'ORCA-1758')).toBe(true)
 
@@ -150,6 +157,9 @@ describe('a member on a paired host keeps its saved record while it runs (ORCA-1
       expect(state.pausedMembers).toEqual([])
       expect(state.unlistedMembers).toBeUndefined()
     } finally {
+      // Why: a read left waiting on m1 would touch the closed database after the test.
+      answerM1()
+      await reading?.catch(() => null)
       db.close()
     }
   })
