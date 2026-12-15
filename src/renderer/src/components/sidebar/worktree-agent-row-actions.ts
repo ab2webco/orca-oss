@@ -43,7 +43,11 @@ export function activateWorktreeAgentTab(
     return
   }
   // Why: design-doc rule — every user-initiated worktree switch must route through activateAndRevealWorktree (cross-repo activation + nav history).
-  activateAndRevealWorktree(worktreeId, executionHostId ? { executionHostId } : undefined)
+  if (executionHostId) {
+    activateAndRevealWorktree(worktreeId, { executionHostId })
+  } else {
+    activateAndRevealWorktree(worktreeId)
+  }
   const tabs = useAppStore.getState().tabsByWorktree[worktreeId] ?? []
   if (tabs.some((t) => t.id === tabId)) {
     activateTabAndFocusPane(tabId, parsed.leafId, {

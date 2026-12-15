@@ -1,4 +1,4 @@
 {
-  "seconds": 45,
-  "source": "estimate before its first local electron-headless run, ORCA-1757"
+  "seconds": 20,
+  "source": "local electron-headless run (7.5 s and 16.9 s), ORCA-1757"
 }

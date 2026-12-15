@@ -351,13 +351,13 @@ export function TeamSidebarProjectsSection({
               role="radio"
               aria-checked={prefs.chip === chip}
               data-team-sidebar-project-chip={chip}
-              title={
+              title={`${translate(CHIP_LABEL[chip][0], CHIP_LABEL[chip][1])} · ${
                 chipCounts[chip] === 1
                   ? translate('teamSidebar.projects.countOne', '1 project')
                   : translate('teamSidebar.projects.countMany', '{{count}} projects', {
                       count: chipCounts[chip]
                     })
-              }
+              }`}
               onClick={() => updateTeamSidebarProjectPrefs((before) => ({ ...before, chip }))}
               className={cn(CHIP, narrow && 'px-1.5', prefs.chip === chip && CHIP_ON)}
             >

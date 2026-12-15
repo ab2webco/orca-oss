@@ -123,6 +123,20 @@ describe('TeamSidebarProjectsSection', () => {
     ).toBe('This Mac · m1')
   })
 
+  it('names each chip in its hover title, so two chips with one count never read as one action', async () => {
+    const { container } = await renderSection()
+
+    const titles = [...container.querySelectorAll('[data-team-sidebar-project-chip]')].map((one) =>
+      one.getAttribute('title')
+    )
+    expect(titles).toEqual([
+      'All · 4 projects',
+      'Active · 2 projects',
+      'With lead · 1 project',
+      'Recent · 3 projects'
+    ])
+  })
+
   it('reads N of total with a chip on, as one flat list, and saves the chip', async () => {
     const { container } = await renderSection()
 

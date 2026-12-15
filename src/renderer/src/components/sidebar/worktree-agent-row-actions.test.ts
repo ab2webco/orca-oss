@@ -41,6 +41,7 @@ describe('activateWorktreeAgentTab', () => {
 
     activateWorktreeAgentTab('w1', 'tab-1', `tab-1:${LEAF}`)
 
-    expect(activateAndRevealWorktree).toHaveBeenCalledWith('w1', undefined)
+    // Why exactly one argument: callers and tests that match the local call keep matching it.
+    expect(activateAndRevealWorktree).toHaveBeenCalledWith('w1')
   })
 })

@@ -7,6 +7,10 @@ import { test, expect } from './helpers/orca-app'
 import { emitCodexHookStatus, readHookEndpoint } from './helpers/agent-hook-endpoint'
 import { createStdinLoggingAgent } from './helpers/game-member-stdin-agent'
 import { writeSettings } from './helpers/settings-write'
+import {
+  addProjectWithoutLead,
+  clickTeamSidebarProject
+} from './helpers/team-sidebar-project-without-lead'
 import { ensureTerminalVisible, waitForActiveWorktree, waitForSessionReady } from './helpers/store'
 import { waitForActivePaneHookDescriptor, waitForActivePanePtyId } from './helpers/terminal'
 import {
@@ -304,8 +308,14 @@ test('the Team sidebar leads with the team and its right sidebar follows the sel
     await expect(tabs.first()).not.toHaveAttribute('data-right-sidebar-tab', 'agent')
     await expect(orcaPage.locator('[data-right-sidebar-tab="agent"]')).toHaveCount(0)
 
-    // A project: the right sidebar follows to the Explorer.
-    await body.locator('[data-team-sidebar-project]').first().click()
+    // A project with a lead opens its team (ORCA-1757); one without a lead shows its files.
+    const leadRepoId = await orcaPage.evaluate(
+      (id) => window.__store!.getState().getKnownWorktreeById(id)!.repoId,
+      worktreeId
+    )
+    await clickTeamSidebarProject(body, leadRepoId)
+    await expect(home).toHaveAttribute('data-agent-home-role', 'lead')
+    await clickTeamSidebarProject(body, await addProjectWithoutLead(orcaPage))
     await expect
       .poll(() => orcaPage.evaluate(() => window.__store!.getState().rightSidebarTab))
       .toBe('explorer')
@@ -319,6 +329,13 @@ test('the Team sidebar leads with the team and its right sidebar follows the sel
     await orcaPage.keyboard.press('Escape')
     // Why wait: a menu still in its exit animation reads the next + press as a click outside it.
     await expect(menu).toHaveCount(0)
+    // Back to the lead's project, whose team lists the lead; another workspace active again, so the
+    // lead's row below proves it opens the lead's worktree.
+    await clickTeamSidebarProject(body, leadRepoId)
+    await orcaPage.evaluate(
+      (id) => window.__store!.getState().setActiveWorktree(id),
+      memberWorktreeId
+    )
     await body.locator('[data-team-sidebar-agent]').first().click()
     // The lead's row opens the lead's worktree.
     await expect
@@ -342,7 +359,9 @@ test('the Team sidebar leads with the team and its right sidebar follows the sel
     await setTeamSidebarSeed(electronApp, { agents: FULL_TEAM, project: QUEUE })
     await expect.poll(() => agents.count(), { timeout: 60_000 }).toBe(14)
     await expect(body.locator('[data-team-sidebar-agent="seed:1700"]')).toContainText(LONG_NAME)
-    await expect(body.locator('[data-team-sidebar-project]')).toContainText(LONG_PROJECT)
+    await expect(body.locator(`[data-team-sidebar-project="${repoId}"]`)).toContainText(
+      LONG_PROJECT
+    )
     for (const width of PANEL_WIDTHS) {
       await orcaPage.evaluate((w) => window.__store!.getState().setSidebarWidth(w), width)
       const fit = await body.evaluate((node) => {
