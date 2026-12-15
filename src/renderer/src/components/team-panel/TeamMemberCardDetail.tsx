@@ -236,7 +236,7 @@ export function TeamMemberCardDetail({
       {card.steward ? (
         // Why folded: the Home shows what things are; the log is one click away (owner, ORCA-1652).
         <div className="-mx-3">
-          <TeamStewardFold row={card.steward} foldKey={`member:${card.paneKey}`} />
+          <TeamStewardFold row={card.steward} foldKey={`member:${card.paneKey}`} now={now} />
         </div>
       ) : null}
       {hostWorktreeMissing ? (

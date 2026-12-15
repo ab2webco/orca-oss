@@ -56,17 +56,17 @@ function Split({ left, right }: { left: React.ReactNode; right: React.ReactNode 
 function Kpi({
   label,
   value,
-  alert = false
+  alert = false,
+  onOpen
 }: {
   label: string
   value: number | null
   alert?: boolean
+  /** Opens where the figure's items live, as Home's own line did before the Display took it (ORCA-1758). */
+  onOpen?: () => void
 }) {
-  return (
-    <div
-      data-team-display-kpi=""
-      className="flex min-w-0 flex-col gap-1.5 border-l border-border pl-2.5 first:border-l-0 first:pl-0 @max-[260px]:pl-1.5"
-    >
+  const body = (
+    <>
       <DisplayLabel
         className={cn(
           'truncate uppercase @max-[260px]:text-[9px]',
@@ -76,11 +76,33 @@ function Kpi({
         {label}
       </DisplayLabel>
       <SegmentNumber value={value} alert={alert} />
+    </>
+  )
+  const box =
+    'flex min-w-0 flex-col gap-1.5 border-l border-border pl-2.5 first:border-l-0 first:pl-0 @max-[260px]:pl-1.5'
+  return onOpen ? (
+    <button
+      type="button"
+      data-team-display-kpi=""
+      onClick={onOpen}
+      className={cn(
+        box,
+        'rounded-sm text-left hover:bg-accent focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring'
+      )}
+    >
+      {body}
+    </button>
+  ) : (
+    <div data-team-display-kpi="" className={box}>
+      {body}
     </div>
   )
 }
 
-function SummaryPage({ page }: { page: PageOf<'summary'> }) {
+/** Where a Summary figure opens; absent, the figure is read-only. */
+export type TeamDisplayOpen = { alerts?: () => void; queued?: () => void }
+
+function SummaryPage({ page, open }: { page: PageOf<'summary'>; open?: TeamDisplayOpen }) {
   const meters: [string, number | null][] = [
     ['CI', page.meters.ciGreenPercent],
     ['5H', page.meters.sessionPercent],
@@ -95,8 +117,13 @@ function SummaryPage({ page }: { page: PageOf<'summary'> }) {
           label={translate('teamPanel.display.alerts', 'Alerts')}
           value={page.alerts}
           alert={(page.alerts ?? 0) > 0}
+          onOpen={open?.alerts}
         />
-        <Kpi label={translate('teamPanel.display.queued', 'Queued')} value={page.queued} />
+        <Kpi
+          label={translate('teamPanel.display.queued', 'Queued')}
+          value={page.queued}
+          onOpen={open?.queued}
+        />
         <Kpi label={translate('teamPanel.display.merges', 'Merges')} value={page.mergedToday} />
       </div>
       <div className="grid grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] gap-3.5">
@@ -300,10 +327,16 @@ function UsagePage({ page }: { page: PageOf<'usage'> }) {
   )
 }
 
-export function TeamDisplayPageView({ page }: { page: TeamDisplayPage }): React.JSX.Element {
+export function TeamDisplayPageView({
+  page,
+  open
+}: {
+  page: TeamDisplayPage
+  open?: TeamDisplayOpen
+}): React.JSX.Element {
   switch (page.id) {
     case 'summary':
-      return <SummaryPage page={page} />
+      return <SummaryPage page={page} open={open} />
     case 'delivery':
       return <DeliveryPage page={page} />
     case 'quality':

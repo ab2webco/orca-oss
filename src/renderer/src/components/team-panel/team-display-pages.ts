@@ -4,6 +4,7 @@ import type {
   TeamMetrics,
   TeamPanelGameModel
 } from '../../../../shared/team-panel-model-types'
+import type { TeamLeadFacts } from './team-lead-facts'
 
 // Why every figure nullable: null is "Orca has no data for it", which the page says in words.
 export type TeamDisplayPage =
@@ -92,11 +93,14 @@ function hasData(page: TeamDisplayPage): boolean {
 }
 
 /** V28's pages in order, each only when Orca has data for it: an empty page read as a broken one (ORCA-1652). */
-export function teamDisplayPagesOf(model: TeamPanelGameModel): TeamDisplayPage[] {
-  return allDisplayPagesOf(model).filter(hasData)
+export function teamDisplayPagesOf(
+  model: TeamPanelGameModel,
+  facts: TeamLeadFacts
+): TeamDisplayPage[] {
+  return allDisplayPagesOf(model, facts).filter(hasData)
 }
 
-function allDisplayPagesOf(model: TeamPanelGameModel): TeamDisplayPage[] {
+function allDisplayPagesOf(model: TeamPanelGameModel, facts: TeamLeadFacts): TeamDisplayPage[] {
   const metrics: TeamMetrics | null = model.metrics.kind === 'ready' ? model.metrics.value : null
   const week = metrics?.mergedPerDay.slice(-7) ?? []
   // Why the first: the host lists the active account first.
@@ -104,9 +108,9 @@ function allDisplayPagesOf(model: TeamPanelGameModel): TeamDisplayPage[] {
   return [
     {
       id: 'summary',
-      active: model.members.length,
-      alerts: model.inbox.kind === 'ready' ? model.inbox.value.forYou : null,
-      queued: model.queue?.kind === 'ready' ? model.queue.value.length : null,
+      active: facts.active,
+      alerts: facts.alerts,
+      queued: facts.queued,
       mergedToday: metrics?.mergedPerDay.at(-1)?.merged ?? null,
       mergedPerHour24h: metrics?.mergedPerHour24h ?? null,
       meters: {

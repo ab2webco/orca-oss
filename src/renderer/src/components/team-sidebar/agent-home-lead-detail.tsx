@@ -19,7 +19,7 @@ export function AgentHomeLeadDetail({
       {lead.steward ? (
         // Why folded: the Home shows what things are; the log is one click away (owner, ORCA-1652).
         <div data-agent-home-lead-detail="">
-          <TeamStewardFold row={lead.steward} foldKey={`lead:${lead.paneKey}`} />
+          <TeamStewardFold row={lead.steward} foldKey={`lead:${lead.paneKey}`} now={now} />
         </div>
       ) : null}
     </>

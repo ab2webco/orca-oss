@@ -75,7 +75,8 @@ export function MemberHome({
         lineAsks={line.attention}
         repoId={project?.repoId ?? null}
         model={teamModelText(member.model)}
-        steward={teamStewardMarkText(member.steward, now)}
+        // Why only with no Work detail: its steward fold is that move's one place (ORCA-1758).
+        steward={workEmpty ? teamStewardMarkText(member.steward, now) : null}
         meta={[
           member.flowPhase ? teamPhaseText(member.flowPhase, member.pr?.state) : null,
           member.since !== null ? teamAgeText(member.since, now) : null,

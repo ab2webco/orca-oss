@@ -4,17 +4,10 @@ import { translate } from '@/i18n/i18n'
 import { Button } from '@/components/ui/button'
 import { teamMemberCardLine } from '@/components/team-panel/team-card-line'
 import { teamMemberStatusOf } from '@/components/team-panel/team-agent-status'
+import { activeTeamMembersOf } from '@/components/team-panel/team-lead-facts'
 import type { TeamMemberCard } from '../../../../shared/team-panel-model-types'
 import { AgentHomeNote, AgentHomeSection } from './agent-home-parts'
 import { AgentHomeNowRow } from './agent-home-now-row'
-
-/** Not on the team right now: waiting to start, paused until resumed, or its session closed. */
-const INACTIVE: ReadonlySet<TeamMemberCard['condition']> = new Set(['queued', 'paused', 'gone'])
-
-/** The members working on something now, as the lead Home's Team now lists them. */
-export function activeTeamMembersOf(members: readonly TeamMemberCard[]): TeamMemberCard[] {
-  return members.filter((one) => !INACTIVE.has(one.condition))
-}
 
 /**
  * What a member is doing, in words: its state's line, else the first line of its latest report
