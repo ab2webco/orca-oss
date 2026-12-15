@@ -4283,7 +4283,11 @@ export class OrcaRuntimeService {
         folderMissing: (repo, folder) => isRuntimeWorktreePathMissing(repo, folder)
       }),
     releasedDispatch: (dispatchId) => this.isGameWorkerReleased(dispatchId),
-    taskEnded: (taskId) => isGameMemberTaskEnded(this.getOrchestrationDbIfAvailable(), taskId)
+    taskEnded: (taskId) => isGameMemberTaskEnded(this.getOrchestrationDbIfAvailable(), taskId),
+    livePairedHostDispatch: (dispatchId) => {
+      const dispatch = this.getOrchestrationDbIfAvailable()?.memberDispatchState(dispatchId)
+      return dispatch?.pairedHost === true && dispatch.live
+    }
   })
   private readonly gameMemberNames = new GameMemberNameReservations()
   private readonly workerSetupAdmission = new WorkerSetupAdmission({
