@@ -14,6 +14,12 @@ const ACK_LEAD_IN =
 // Why: an acknowledgement that names one of these still asks for something.
 const NEEDS_WORDS =
   /\b(?:block(?:ed|s|ing)?|need(?:s|ed)?|cannot|can't|unable|fail(?:s|ed|ing)?|error|help|decide|decision|approve|permission|stuck|necesito|bloquead[oa]|falla|ayuda|decid[ei]r?)\b/i
+// Why: a polite ask often has no "?" ("Thanks, please confirm which port"); it still waits on the person.
+const REQUEST_WORDS =
+  /(?:^|[^a-z\u00c0-\u024f])(?:please|pls|could you|can you|would you|will you|should i|should we|shall i|do you|let me know|tell me|confirm|which|whether|prefer|want me|por favor|podr[ií]as|puedes|quieres|prefieres|confirma|conf[ií]rmame|av[ií]same|dime|cu[aá]l|deber[ií]a|debo)(?![a-z\u00c0-\u024f])/i
+// Why: "let me know if you need anything" offers help and asks nothing; copied on, two agents trade them.
+const OFFER =
+  /(?:let me know|tell me|ping me|av[ií]same|dime)\s+(?:if|si)\s+(?:you need|anything|there(?:'s| is) anything|necesitas|algo)[^.!;]*/gi
 const ACK_MAX = 240
 
 const plainOf = (text: string): string =>
@@ -28,12 +34,14 @@ const plainOf = (text: string): string =>
 /** Words that only acknowledge, like "no, thanks, I only wait for CI": nothing to answer. */
 export function isGameTeamAcknowledgement(text: string): boolean {
   const plain = plainOf(text)
+  const asked = plain.replace(OFFER, ' ')
   return (
     plain.length > 0 &&
     plain.length <= ACK_MAX &&
     !plain.includes('?') &&
     ACK_LEAD_IN.test(plain) &&
-    !NEEDS_WORDS.test(plain)
+    !NEEDS_WORDS.test(asked) &&
+    !REQUEST_WORDS.test(asked)
   )
 }
 

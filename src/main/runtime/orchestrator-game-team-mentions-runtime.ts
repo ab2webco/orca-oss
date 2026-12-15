@@ -90,7 +90,14 @@ export class GameTeamMentions {
 
   /** A member's mail to its lead that names others: each gets a copy; never throws, never blocks the send. */
   copyMentions(message: MessageRow): void {
-    if (!message.body.includes('@') || !message.run_id) {
+    // Why the types: lifecycle mail is no note to the team, as the local send path already skips it.
+    if (
+      message.type === 'heartbeat' ||
+      message.type === 'worker_done' ||
+      typeof message.body !== 'string' ||
+      !message.body.includes('@') ||
+      !message.run_id
+    ) {
       return
     }
     void this.copy(message).catch((error: unknown) => {

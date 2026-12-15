@@ -38,6 +38,30 @@ describe('gameTeamMailAsks (ORCA-1754)', () => {
     }
   })
 
+  // Why: a member asking politely often drops the "?"; that ask must still reach Pending.
+  it('keeps a politely worded question that has no question mark', () => {
+    for (const body of [
+      'Thanks! Please confirm whether I should rebase onto main or merge it.',
+      'Ok. Let me know which port the proxy should use.',
+      'Sure, could you share the staging token so I can finish',
+      'Perfect, tell me if you want the Windows job fixed in this PR too.',
+      'Gracias. Por favor confirma si hago rebase o merge.',
+      'Listo, avísame cuál rama uso para el hotfix.'
+    ]) {
+      expect(gameTeamMailAsks({ kind: 'escalation', subject: 'Daily', body })).toBe(true)
+    }
+    expect(isGameTeamAcknowledgement('Thanks, confirmed: the fix landed.')).toBe(true)
+  })
+
+  // Why: an offer of help copied to another member draws the same offer back, forever.
+  it('treats an offer of help after a thank-you as an acknowledgement', () => {
+    expect(
+      isGameTeamAcknowledgement('Thanks @Nibbles, let me know if you need anything else.')
+    ).toBe(true)
+    expect(isGameTeamAcknowledgement('Gracias, avísame si necesitas algo más.')).toBe(true)
+    expect(isGameTeamAcknowledgement('Thanks, let me know if the port works for you')).toBe(false)
+  })
+
   it('treats a worker_done resent as an escalation report as no question', () => {
     expect(
       gameTeamMailAsks({ kind: 'escalation', subject: 'report', body: 'PR #1 is green' })

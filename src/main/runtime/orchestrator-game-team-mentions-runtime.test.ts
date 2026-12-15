@@ -117,6 +117,24 @@ describe('GameTeamMentions (ORCA-1754)', () => {
     expect(notify).toHaveBeenCalledWith('dispatch:d2', 'status')
   })
 
+  // Why: mail a paired-host member sends home lands from its dispatch to the lead's run.
+  it("copies a paired-host member's imported mail, from its dispatch to the lead's run", async () => {
+    const { team, inserted } = mentions()
+
+    team.copyMentions(row({ from_handle: 'dispatch:d1', to_handle: 'run:run_1' }))
+    await vi.waitFor(() => expect(inserted).toHaveLength(1))
+
+    expect(inserted[0]).toMatchObject({ to: 'dispatch:d2', from: 'term_lead' })
+  })
+
+  it('copies no lifecycle mail', async () => {
+    const { team, inserted } = mentions()
+    team.copyMentions(row({ type: 'worker_done' }))
+    team.copyMentions(row({ type: 'heartbeat' }))
+    await new Promise((resolve) => setTimeout(resolve, 10))
+    expect(inserted).toEqual([])
+  })
+
   it('copies nothing for mail that does not go to the lead', async () => {
     const { team, inserted } = mentions()
     team.copyMentions(row({ to_handle: 'term_2' }))

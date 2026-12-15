@@ -353,6 +353,25 @@ describe('gameTeamThreadOf: a group chat (ORCA-1754)', () => {
     expect(waiting.map((item) => item.id)).toEqual(['msg_2'])
   })
 
+  // Why: a polite ask with no "?" is still a real question; it must not hide from Pending.
+  it("keeps a member's politely worded question in Waiting with its badge", () => {
+    sequence = 0
+    const rows = [
+      mail('term_lead', 'term_1', {
+        type: 'escalation',
+        subject: 'Daily',
+        body: 'Thanks! Please confirm whether I should rebase onto main or merge it.'
+      })
+    ]
+
+    const { posts } = gameTeamThreadOf(source(rows))
+
+    expect(posts.map((post) => [post.id, post.kind, post.waiting])).toEqual([
+      ['msg_1', 'blocked', true]
+    ])
+    expect(gameInboxThreadsOf(source(rows)).waiting.map((item) => item.id)).toEqual(['msg_1'])
+  })
+
   it("shows the person's @mention once, to its member, and keeps the lead's note out", () => {
     sequence = 0
     const rows = [

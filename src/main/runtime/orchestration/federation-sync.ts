@@ -138,6 +138,10 @@ async function syncFederatedDispatchPages(
     if (stored.message.read === 0) {
       runtime.notifyMessageArrived(stored.message.to_handle, stored.message.type)
     }
+    // Why: a paired-host member's @mention reaches the named members as a local one does (ORCA-1754).
+    if (!stored.duplicate) {
+      runtime.copyGameMemberMentions(stored.message)
+    }
     if (stored.reopened) {
       runtime.ensureOrchestrationFederationRelay(dispatch.run_id)
     }
