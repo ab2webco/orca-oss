@@ -3540,6 +3540,8 @@ export class OrcaRuntimeService {
   private readonly orchestrationFederationWarnings = new Set<string>()
   private rendererGraphEpoch = 0
   private graphStatus: RuntimeGraphStatus = 'unavailable'
+  // Why: a reloaded pane can publish itself with no PTY over several syncs before it reattaches (ORCA-1751).
+  private readonly leavesAwaitingReloadRebind = new Set<string>()
   private authoritativeWindowId: number | null = null
   // Why: paired graph transactions need foreground timer cadence only until their publication settles.
   private readonly rendererPublicationThrottle = new RendererPublicationThrottle()
@@ -7236,10 +7238,14 @@ export class OrcaRuntimeService {
     for (const leaf of lifecycleLeaves) {
       const leafKey = this.getLeafKey(leaf.tabId, leaf.leafId)
       const existing = this.leaves.get(leafKey)
+      const awaitingRebind =
+        preserveLivePtysDuringReload ||
+        (this.leavesAwaitingReloadRebind.has(leafKey) && existing?.connected === true)
       const ptyId =
-        preserveLivePtysDuringReload && leaf.ptyId === null && existing?.ptyId
-          ? existing.ptyId
-          : leaf.ptyId
+        awaitingRebind && leaf.ptyId === null && existing?.ptyId ? existing.ptyId : leaf.ptyId
+      if (leaf.ptyId !== null) {
+        this.leavesAwaitingReloadRebind.delete(leafKey)
+      }
       const ptyGeneration =
         existing && existing.ptyId !== ptyId
           ? existing.ptyGeneration + 1
@@ -7356,6 +7362,11 @@ export class OrcaRuntimeService {
     }
 
     this.leaves = nextLeaves
+    for (const leafKey of this.leavesAwaitingReloadRebind) {
+      if (!nextLeaves.has(leafKey)) {
+        this.leavesAwaitingReloadRebind.delete(leafKey)
+      }
+    }
     this.rebuildLeafPtyIndex()
     this.reconcilePtyIncarnationHandles()
     // Why: the emitted client payload is a function of the stored snapshot AND
@@ -35700,6 +35711,12 @@ export class OrcaRuntimeService {
     // Why: the rebuilt graph decides whether an incarnation survived; do not stale proven process identities before that comparison.
     this.rendererGraphEpoch += 1
     this.graphStatus = 'reloading'
+    this.leavesAwaitingReloadRebind.clear()
+    for (const [leafKey, leaf] of this.leaves) {
+      if (leaf.ptyId) {
+        this.leavesAwaitingReloadRebind.add(leafKey)
+      }
+    }
     this.setTerminalSideEffectConsumerAvailable(false)
     this.rememberDetachedPreAllocatedLeaves()
     const retainedHandles = new Set([
@@ -35751,6 +35768,7 @@ export class OrcaRuntimeService {
       this.rendererGraphEpoch += 1
     }
     this.graphStatus = 'unavailable'
+    this.leavesAwaitingReloadRebind.clear()
     this.setTerminalSideEffectConsumerAvailable(false)
     this.authoritativeWindowId = null
     this.rememberDetachedPreAllocatedLeaves()
