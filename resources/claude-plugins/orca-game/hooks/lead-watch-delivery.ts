@@ -10,6 +10,7 @@ import {
   deliveryTextOf,
   leadWatchFailedPromptOf,
   leadWatchDeliveryOf,
+  LEAD_WATCH_RUN_BY_MOD,
   LINES_PER_PROMPT,
   watchLinesOf
 } from './lead-watch-lines'
@@ -46,6 +47,16 @@ let owedText: string | undefined
 
 /** Whether the mod runs the lead's watch now, so a second one the lead arms is refused. */
 export const isLeadWatchRunning = (): boolean => watch !== undefined
+
+/** `game lead`'s answer, with a note that the mod runs the watch when it does, so the lead arms none (ORCA-1749). */
+export const withLeadWatchNote = <
+  T extends { deny?: string; isError?: true; context?: readonly string[] }
+>(
+  answered: T
+): T =>
+  watch === undefined || answered.deny !== undefined || answered.isError === true
+    ? answered
+    : { ...answered, context: [...(answered.context ?? []), LEAD_WATCH_RUN_BY_MOD] }
 
 /** After a compaction the summary may have lost the preamble, so the next delivery carries it again. */
 export function noteLeadWatchCompacted(): void {

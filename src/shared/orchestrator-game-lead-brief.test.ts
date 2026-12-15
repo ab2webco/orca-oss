@@ -200,11 +200,24 @@ describe('gameLeadBriefOf', () => {
   it('arms one watch with a streaming tool, never a plain background command or a second report wait', () => {
     const brief = gameLeadBriefOf(DEFAULT_GAME_LEAD, 'cineco')
 
-    expect(brief).toContain('arm one background watch, `orca game watch --lead`,')
+    expect(brief).toContain('one watch, `orca game watch --lead`.')
     expect(brief).toContain('never a plain background command, which tells you')
     expect(brief).toContain('Never poll with sleep.')
     expect(brief).not.toContain('orchestration check --wait')
     expect(brief).not.toContain('two background watches')
+  })
+
+  // Why: the lead armed the watch first and stood down only after the mod refused it, a red error on every start (ORCA-1749).
+  it("checks for the mod's note before arming the watch, and arms none with it", () => {
+    const brief = gameLeadBriefOf(DEFAULT_GAME_LEAD, 'cineco')
+    const check = brief.indexOf('First check who runs it')
+    const arm = brief.indexOf('Without that note, on every start')
+
+    expect(check).toBeGreaterThan(-1)
+    expect(arm).toBeGreaterThan(check)
+    expect(brief).toContain("Orca's note right after these rules says so.")
+    expect(brief).toContain('With that note, arm none, now or later')
+    expect(brief).not.toContain('refuses a second one: then arm none')
   })
 
   it('hands a non-implementation task to a member with --prompt', () => {
@@ -394,7 +407,7 @@ describe('gameLeadBriefOf', () => {
 
     it('arms and re-arms its watches on every start, resume or compaction', () => {
       expect(brief).toContain(
-        'On every start, resume or compaction, without being asked, arm one background watch'
+        'on every start, resume or compaction, without being asked, arm it in the background'
       )
       expect(brief).toContain('Re-arm it when it ends.')
       expect(brief).toContain('one short `report` line per message of your members')

@@ -1525,7 +1525,7 @@ matches …` (ORCA-866).
   que un reinicio dejó en pausa, más abajo.
 
 ### Decisiones, la espera y las reglas del dueño
-<!-- sourceHash: daf7b6d165f649a6 -->
+<!-- sourceHash: 9bf8eb7eb71bbcf9 -->
 
 El líder responde lo que preguntan sus miembros, y la persona solo se entera de lo que solo ella
 puede decidir. Las reglas del líder ([`orchestrator-game-lead-brief.ts`](../../../src/shared/orchestrator-game-lead-brief.ts))
@@ -1554,10 +1554,14 @@ fijan el criterio:
   ticket; los lanzamientos nuevos solo llenan huecos liberados por trabajo con merge. El líder elimina
   de inmediato el worktree y la rama de un miembro con merge, para que no se acumulen workspaces sin
   terminar ni con merge.
-- **Vigilancia.** En cada inicio, reanudación o compactación el líder arma una sola vigilancia en
-  segundo plano sin que se lo pidan, `orca game watch --lead`, con la herramienta de streaming de su
-  agente (el Monitor de Claude Code; un comando en segundo plano simple solo avisa al terminar), y la
-  vuelve a armar cuando termina. Imprime `alert <línea>` una vez por cada situación que pide actuar:
+- **Vigilancia.** Cada reporte y aviso llega al líder por una sola vigilancia, `orca game watch --lead`.
+  En un pane de Claude Agent Teams la corre el mod orca-game: cuando `game lead` termina mientras corre
+  la vigilancia del mod, el mod agrega tras las reglas una nota que dice que la corre él, y las reglas
+  y la skill del líder le piden leer esa nota primero y no armar ninguna, así que no aparece una
+  llamada a Monitor rechazada (ORCA-1749). Sin la nota, en cada inicio, reanudación o compactación el
+  líder la arma sin que se lo pidan, con la herramienta de streaming de su agente (el Monitor de
+  Claude Code; un comando en segundo plano simple solo avisa al terminar), y la vuelve a armar cuando
+  termina. Imprime `alert <línea>` una vez por cada situación que pide actuar:
   un miembro que desapareció de su host, limitado, que te necesita, huérfano, inactivo sin PR, con CI
   rojo, con su PR mergeado, en pausa, o con un lanzamiento en cola 20+ min; un miembro que
   `game sweep` liberaría; una entrada de la merge queue que falló, salió, se mergeó, esperó 3 h, o

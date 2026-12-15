@@ -35,14 +35,17 @@ allowed-tools: Bash
    stays a plain one. Otherwise the printed rules are your standing rules for the rest of the session,
    project rules included, and they win over any habit of doing the ticket work yourself.
 
-2. **Watcher.** Start `"$ORCA_GAME_CLI" game watch --lead` with the Monitor tool (never a plain
-   background command, which tells you only when it exits), so a member's `worker_done`,
+2. **Watcher.** First read the end of step 1's result. When Orca's note there says the orca-game
+   mod already runs your lead watch, arm none and go to step 3: the mod restarts it and submits
+   its lines to you as a prompt once you are idle; act on those. If such a prompt says the mod
+   could not run it, arm it yourself then, as below.
+
+   Without that note, start `"$ORCA_GAME_CLI" game watch --lead` with the Monitor tool (never a
+   plain background command, which tells you only when it exits), so a member's `worker_done`,
    question, escalation or gate (`report` lines) and each member or merge-queue entry that needs
    you to act (`alert` lines) reach you while the person keeps talking to you. It is your one
    watch: it acks each report it printed, and runs until Orca closes. If it ends anyway, start it
-   again, silently. When Orca refuses it because the orca-game mod already runs it, arm none: the
-   mod restarts it and submits its lines to you as a prompt once you are idle; act on those. If
-   that prompt says the mod could not run it, arm it yourself then.
+   again, silently. If Orca refuses it anyway because the mod runs it, arm none.
 
 3. **Fleet.** Finish with one short status in the person's language, from
    `"$ORCA_GAME_CLI" game state --json`: each member (`isMember`) with its ticket, state,
