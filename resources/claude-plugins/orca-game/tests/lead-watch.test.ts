@@ -3,7 +3,7 @@ import { describe, expect, mock } from 'claude-code/testing'
 import { test } from './test-budget'
 import type { Engine } from 'claude-code/testing'
 import type { On } from 'claude-code'
-import { LEAD_WATCH_HIDDEN_HEAD } from '../hooks/lead-watch-lines'
+import { LEAD_WATCH_HIDDEN_HEAD, LEAD_WATCH_RUN_BY_MOD } from '../hooks/lead-watch-lines'
 
 const STATE = {
   config: { mode: 'on', scene: 'quest', hud: true, rewards: true, render: 'classic' },
@@ -33,6 +33,8 @@ type World = {
   isAppendDenied?: boolean
   /** How many of the mod's next prompts the engine drops. */
   drops?: number
+  /** What a Bash call prints, as `game lead` prints the rules. */
+  stdout?: string
 }
 
 const start = async ($: Engine, on: On, world: World) => {
@@ -89,7 +91,7 @@ const start = async ($: Engine, on: On, world: World) => {
   })
   on('tool.call', ($s, e) => {
     ran.push(String(Reflect.get(e, 'command')))
-    return { result: { stdout: '', stderr: '' }, text: '' } as never
+    return { result: { stdout: world.stdout ?? '', stderr: '' }, text: world.stdout ?? '' } as never
   })
   on('process.run', () => ({
     value: {
@@ -303,6 +305,63 @@ describe("the lead's watch, run by the mod", () => {
 
     await $.tool.call({ tool: 'Bash', command: 'orca game fleet' } as never)
     expect(lead.ran).toEqual(['orca game fleet'])
+  })
+
+  // Why: the lead armed the watch first and stood down only on the refusal, a red error on every start (ORCA-1749).
+  test("notes in game lead's result that the mod runs the watch, so the lead never tries to arm one", async ($, on) => {
+    const lead = await start($, on, {
+      state: STATE,
+      isStarted: false,
+      draft: '',
+      stdout: '# You are the lead of cineco'
+    })
+    expect(lead.leadWatches()).toEqual([])
+
+    const answer = await $.tool.call({
+      tool: 'Bash',
+      command: '"$ORCA_GAME_CLI" game lead'
+    } as never)
+    await lead.clock.settle()
+
+    expect(lead.leadWatches()).toHaveLength(1)
+    expect(Reflect.get(answer, 'context')).toEqual([LEAD_WATCH_RUN_BY_MOD])
+    expect(LEAD_WATCH_RUN_BY_MOD).toContain('Arm none')
+  })
+
+  test("adds no note to game lead's result once the mod gave up on its watch, so the lead arms its own", async ($, on) => {
+    const lead = await start($, on, {
+      state: STATE,
+      isStarted: true,
+      draft: '',
+      isWatchBroken: true,
+      stdout: '# You are the lead of cineco'
+    })
+    await lead.clock.advance(1000)
+    await lead.clock.settle()
+
+    const answer = await $.tool.call({
+      tool: 'Bash',
+      command: '"$ORCA_GAME_CLI" game lead'
+    } as never)
+
+    expect(Reflect.get(answer, 'context')).toBeUndefined()
+  })
+
+  test('adds no note when game lead names another pane as the lead', async ($, on) => {
+    const lead = await start($, on, {
+      state: STATE,
+      isStarted: true,
+      draft: '',
+      stdout: "Not the lead: cineco's lead is live in another pane (term_a)."
+    })
+    expect(lead.leadWatches()).toHaveLength(1)
+
+    const answer = await $.tool.call({
+      tool: 'Bash',
+      command: '"$ORCA_GAME_CLI" game lead'
+    } as never)
+
+    expect(Reflect.get(answer, 'context')).toBeUndefined()
   })
 
   test('tells the lead to arm its own watch when the CLI cannot run it, and lets it', async ($, on) => {

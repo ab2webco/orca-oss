@@ -20,7 +20,12 @@ import { noteSubagentCall, noteSubagentDone, runningLeadSubagents } from './lead
 import { questToolCall, questTurnComplete } from './quest-turns'
 import { bumpLive, liveAsk, liveTurnEnd, liveTurnStart } from './live-turn'
 import { gameToolDenyOf } from './tool-guards'
-import { noteLeadWatchTurnEnd, noteLeadWatchTurnStart, syncLeadWatch } from './lead-watch-delivery'
+import {
+  noteLeadWatchTurnEnd,
+  noteLeadWatchTurnStart,
+  syncLeadWatch,
+  withLeadWatchNote
+} from './lead-watch-delivery'
 
 export const register: Register = (on, options) => {
   setContextStewardConfig(contextStewardConfigOf(options))
@@ -112,7 +117,7 @@ export const register: Register = (on, options) => {
         void refresh($)
           .then(() => syncLeadWatch($))
           .catch(() => undefined)
-        return answered
+        return withLeadWatchNote(answered)
       }
     }
     return run(e)

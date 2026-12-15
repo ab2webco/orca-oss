@@ -79,6 +79,10 @@ const LEAD_WATCH = /\bgame\s+watch\b[^\n]*--lead\b/
 export const isLeadWatchCommand = (command: unknown): boolean =>
   typeof command === 'string' && LEAD_WATCH.test(command)
 
+/** What the lead reads after `game lead`'s rules while the mod runs its watch, so it never tries to arm one (ORCA-1749). */
+export const LEAD_WATCH_RUN_BY_MOD =
+  'Orca: in this pane the orca-game mod already runs your lead watch (`game watch --lead`), restarts it when it ends, and submits each `alert` and `report` line to you as a prompt once you are idle. Arm none: skip the watch step of your lead rules and the lead skill, and never start `game watch --lead` with the Monitor tool or any other way. If a prompt says the mod could not run it, arm it yourself then.'
+
 /** Why the mod refuses a second lead watch while its own runs. */
 export const LEAD_WATCH_DENY =
   "Orca's orca-game mod already runs `game watch --lead` for this lead: it submits each `alert` and `report` line to you as a prompt once you are idle at an empty prompt, and restarts the watch when it ends. Do not arm another one (two watches split your reports); act on those prompts. If one says the mod could not run it, arm it yourself then."

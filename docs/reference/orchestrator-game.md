@@ -1440,9 +1440,13 @@ state the bar:
 - **Finish before starting.** The lead drives each member to merge before it launches another ticket;
   new launches only fill slots freed by merged work. The lead removes a merged member's worktree and
   branch right away, so no unfinished or merged workspaces pile up.
-- **Watch.** On every start, resume or compaction the lead arms one background watch without being
-  asked, `orca game watch --lead`, with its agent's streaming tool (Claude Code's Monitor; a plain
-  background command notifies only when it exits), and re-arms it when it ends. The watch prints `alert <line>` once per condition to act on: a member gone from its host, limited,
+- **Watch.** Every report and alert reaches the lead through one watch, `orca game watch --lead`. In a
+  Claude Agent Teams pane the orca-game mod runs it: when `game lead` returns while the mod's watch runs,
+  the mod adds a note after the rules that it runs it, and the rules and the lead skill tell the lead to
+  read that note first and arm none, so no refused Monitor call shows (ORCA-1749). Without the note, on
+  every start, resume or compaction the lead arms it without being asked, with its agent's streaming
+  tool (Claude Code's Monitor; a plain background command notifies only when it exits), and re-arms it
+  when it ends. The watch prints `alert <line>` once per condition to act on: a member gone from its host, limited,
   needing you, orphaned, idle with no PR, on red CI, with a merged PR, paused, or with a launch
   queued 20+ min; a member `game sweep` would free; a merge-queue entry that failed, was dropped,
   merged, waited 3 h, or whose merge_group run failed a job or made no job progress for 1 h. Each line names its evidence. A found session left on a
