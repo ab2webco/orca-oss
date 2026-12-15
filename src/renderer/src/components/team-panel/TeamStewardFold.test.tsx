@@ -38,13 +38,13 @@ afterEach(async () => {
   document.body.innerHTML = ''
 })
 
-async function render(foldKey: string): Promise<HTMLElement> {
+async function render(foldKey: string, now?: number): Promise<HTMLElement> {
   const container = document.createElement('div')
   document.body.appendChild(container)
   const root = createRoot(container)
   roots.push(root)
   await act(async () => {
-    root.render(<TeamStewardFold row={ROW} foldKey={foldKey} />)
+    root.render(<TeamStewardFold row={ROW} foldKey={foldKey} now={now} />)
   })
   return container
 }
@@ -59,6 +59,14 @@ describe('TeamStewardFold', () => {
     expect(toggle(container).textContent).toContain('Opus 5.5 · high')
     expect(container.querySelectorAll('[data-team-steward-step]')).toHaveLength(0)
     expect(container.textContent).not.toContain('next turn')
+  })
+
+  it("carries the recent move's arrow the header no longer repeats, for five minutes (ORCA-1758)", async () => {
+    const recent = await render('lead-e', NOW)
+    expect(recent.querySelector('[data-team-steward-mark]')?.textContent).toBe('↑')
+    expect(toggle(recent).textContent).toMatch(/^↑Steward·Opus 5\.5 · high, /)
+    const later = await render('lead-f', NOW + 5 * 60_000)
+    expect(later.querySelector('[data-team-steward-mark]')).toBeNull()
   })
 
   it('expands the log in place on click and collapses on the next', async () => {

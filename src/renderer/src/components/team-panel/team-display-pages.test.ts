@@ -5,7 +5,12 @@ import type {
   TeamMetrics,
   TeamPanelGameModel
 } from '../../../../shared/team-panel-model-types'
-import { teamDisplayPagesOf, type TeamDisplayPage } from './team-display-pages'
+import { teamDisplayPagesOf as pagesOf, type TeamDisplayPage } from './team-display-pages'
+import { teamLeadFactsOf } from './team-lead-facts'
+
+// Why 2: the lead Home's inbox read, which the summary must show as Home would (ORCA-1758).
+const teamDisplayPagesOf = (value: TeamPanelGameModel): TeamDisplayPage[] =>
+  pagesOf(value, teamLeadFactsOf(value, 2))
 
 const GB = 1024 ** 3
 
@@ -100,6 +105,21 @@ describe('teamDisplayPagesOf', () => {
     })
   })
 
+  it("shows the lead Home's facts: Team now's members and Bandeja's count, not the inbox's own", () => {
+    const paused = { ...member('idle'), paneKey: 'paused', condition: 'paused' } as TeamMemberCard
+    const gone = { ...member('idle'), paneKey: 'gone', condition: 'gone' } as TeamMemberCard
+    const value = model({
+      members: [member('working'), paused, gone],
+      inbox: { kind: 'ready', value: { forYou: 9, waiting: 0, threads: 0, answered: 0 } }
+    })
+
+    expect(page(pagesOf(value, teamLeadFactsOf(value, 4)), 'summary')).toMatchObject({
+      active: 1,
+      alerts: 4,
+      queued: 3
+    })
+  })
+
   it('counts the last seven days with the median lead time', () => {
     const delivery = page(teamDisplayPagesOf(model()), 'delivery')
 
@@ -151,14 +171,13 @@ describe('teamDisplayPagesOf', () => {
   })
 
   it('invents nothing when the host publishes no metrics or a tab is off: only the summary is left', () => {
-    const pages = teamDisplayPagesOf(
-      model({
-        metrics: { kind: 'unavailable' },
-        inbox: { kind: 'loading' },
-        queue: null,
-        machines: null
-      })
-    )
+    const value = model({
+      metrics: { kind: 'unavailable' },
+      inbox: { kind: 'loading' },
+      queue: null,
+      machines: null
+    })
+    const pages = pagesOf(value, teamLeadFactsOf(value, null))
 
     expect(pages.map((one) => one.id)).toEqual(['summary'])
     expect(page(pages, 'summary')).toMatchObject({
