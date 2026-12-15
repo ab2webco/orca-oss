@@ -1613,6 +1613,11 @@ html.native-shell .app-layout {
   animation: agent-spinner-rotate 1s steps(12, end) infinite;
 }
 
+/* LoadingSpinner's frame (ORCA-1755): the port dropped this rule and every Loader2 sat still; same clock as the rings. */
+.loading-spinner {
+  animation: agent-spinner-rotate 1s steps(12, end) infinite;
+}
+
 /* Offscreen subtrees pause their loops; spinners drop their animation instead so reveal re-anchors phase. */
 [data-animation-offscreen],
 [data-animation-offscreen] * {
