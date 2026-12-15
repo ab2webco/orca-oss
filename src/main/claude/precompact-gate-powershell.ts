@@ -33,7 +33,8 @@ function WinOf($v, [bool]$fromEnv) {
   if ($v -is [int] -or $v -is [long] -or $v -is [decimal] -or $v -is [double]) { return Usable ([double]$v) }
   return -1
 }
-function Full($w) { if ($w -eq 0) { return ${NATIVE_MODEL_WINDOW} }; return $w }
+# Why -1 for auto, past the model or no source: the window is then not one the gate can read.
+function Full($w) { if ($w -eq 0) { return -1 }; return $w }
 function KeyMatch($key, $name) {
   $key = $key -replace '\[1m\]$', ''
   $name = $name -replace '\[1m\]$', ''
@@ -67,10 +68,11 @@ function Window($name, $cwd) {
     $w = WinOf $settings.autoCompactWindow $false
     if ($w -ge 0) { return Full $w }
   }
-  return ${NATIVE_MODEL_WINDOW}
+  return -1
 }
 try {
   $hook = [Console]::In.ReadToEnd() | ConvertFrom-Json
+  if ($env:CLAUDE_AUTOCOMPACT_PCT_OVERRIDE) { exit 0 }
   $path = [string]$hook.transcript_path
   if (-not $path -or -not (Test-Path -LiteralPath $path -PathType Leaf)) { exit 0 }
   $ttl = ${TTL_1H}
@@ -96,6 +98,7 @@ try {
     if ($entry.isSidechain -or -not $usage -or $model -eq '<synthetic>') { continue }
     if ($model -notmatch '${ONE_MILLION_MODEL}') { exit 0 }
     $w = Window $model ([string]$hook.cwd)
+    if ($w -lt 0) { exit 0 }
     $due = $w - ${OUTPUT_RESERVE + AUTOCOMPACT_BUFFER}
     $ceiling = [Math]::Min($w - ${OUTPUT_RESERVE}, ${NATIVE_CEILING})
     $ctx = [double]$usage.input_tokens + [double]$usage.cache_read_input_tokens + [double]$usage.cache_creation_input_tokens + [double]$usage.output_tokens

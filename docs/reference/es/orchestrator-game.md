@@ -400,7 +400,7 @@ camino 3D se comprueba en local en macOS. El canvas expone `data-diorama-islands
 `-cues` y `-camera`, y el escenario `data-team-scene-webgl`, para los specs.
 
 ### Office: el edificio 3D
-<!-- sourceHash: 0cf001530006402d -->
+<!-- sourceHash: 09c45810b35ddc26 -->
 
 Desde ORCA-1302 Office con `quality: high` (Illustrated, el valor por defecto) dibuja al equipo como
 un edificio 3D con el kit toon del diorama; `quality: low` (Low resources) y un renderer sin WebGL
@@ -553,9 +553,11 @@ merge`, `game queue`) o un miembro que detuvo o descartó (`game stop`, `game dr
 la mitad de su ventana o del umbral de la cuenta, el mayor, para que gaste `compactionLimit` despacio
 (cada una sigue contando); el de otro pane es `gh pr create` o `gh pr merge`. El resumen del líder
 conserva que es el líder, su watch, cada miembro en curso con sus ids y PR, cada pregunta `oq_` y la
-ruta del handoff. Nunca a mitad de una tarea por debajo del límite duro, a mitad de un turno (la
-compactación corre solo cuando termina un turno principal, así que nunca mientras la sesión espera
-en un ask), tras un turno interrumpido, en un subagente ni en un `claude` anidado. Cada fila del
+ruta del handoff. La ventana es aquella con la que compacta Claude (la del desglose de `/context`,
+400k en una cuenta gestionada), no el 1M del modelo. Nunca a mitad de una tarea por debajo del
+límite duro, a mitad de un turno (la compactación corre solo cuando termina un turno principal),
+mientras espera un `orchestration ask` que la sesión mandó al fondo (hasta que llega su notificación
+o pasa su timeout), tras un turno interrumpido, en un subagente ni en un `claude` anidado. Cada fila del
 registro dice su `role`. El resumen de un miembro conserva el ticket, la ruta del brief, los ids y
 comandos `orca orchestration`, la rama, los commits, los PR con el reporte enviado para cada uno, las
 decisiones y lo que falta. Antes vuelve a leer el contexto y se aparta si otro steward o la persona
@@ -570,8 +572,10 @@ WSL) antes de una compactación automática; un `/compact` que escribe la person
 La compuerta lee la ventana con la que compacta Claude: `CLAUDE_CODE_AUTO_COMPACT_WINDOW`, si no el
 primer archivo de settings que nombra una válida (managed, el `settings.local.json` del proyecto, su
 `settings.json` y luego el del usuario bajo `CLAUDE_CONFIG_DIR`), la entrada del modelo en
-`modelSettings` antes del `autoCompactWindow` de primer nivel del archivo, y si no la ventana nativa
-de 1M del modelo. Para una ventana W retiene por debajo de W − 33k (donde Claude pide), permite desde
+`modelSettings` antes del `autoCompactWindow` de primer nivel del archivo. Sin ninguna, o con
+`"auto"`, Claude puede tomar su ventana de la cuenta, de un experimento o del valor por defecto del
+modelo, que la compuerta no puede leer, así que permite; también permite mientras
+`CLAUDE_AUTOCOMPACT_PCT_OVERRIDE` mueve el punto de compactación del propio Claude. Para una ventana W retiene por debajo de W − 33k (donde Claude pide), permite desde
 W − 20k, y en esa franja permite solo mientras la caché del prompt está caliente; con la ventana
 gestionada de 400k eso es de 367k a 380k
 ([`precompact-gate-bands.ts`](../../../src/main/claude/precompact-gate-bands.ts)). Un modelo

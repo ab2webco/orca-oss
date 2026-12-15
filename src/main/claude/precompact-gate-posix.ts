@@ -78,19 +78,21 @@ function envwin(v) {
   if (v ~ /^[0-9]+[kK]$/) v = substr(v, 1, length(v) - 1) * 1000
   return usable(v)
 }
+# Why -1 without a numeric source: Claude Code may then take its window from the account, an
+# experiment or the model default, which the gate cannot read, so it never holds there.
 function window(name,   v, f, i, path, s, line, r) {
   v = ENVIRON["CLAUDE_CODE_AUTO_COMPACT_WINDOW"]
-  if (v != "" && (v = envwin(v)) >= 0) return v ? v : ${NATIVE_MODEL_WINDOW}
+  if (v != "" && (v = envwin(v)) >= 0) return v ? v : -1
   for (f = 1; f <= ${SETTINGS_SLOTS}; f++) {
     path = ENVIRON["ORCA_GATE_SETTINGS_" f]; if (path == "") continue
     s = ""; while ((r = (getline line < path)) > 0) s = s line "\n"
     close(path)
     if (r < 0 || s ~ /^[ \t\r\n]*$/) continue
     if (!jscan(s)) return -1
-    for (i = 1; i <= MSN; i++) if (keymatch(MSK[i], name) && (v = setwin(MSV[i])) >= 0) return v ? v : ${NATIVE_MODEL_WINDOW}
-    if (TOP != "" && (v = setwin(TOP)) >= 0) return v ? v : ${NATIVE_MODEL_WINDOW}
+    for (i = 1; i <= MSN; i++) if (keymatch(MSK[i], name) && (v = setwin(MSV[i])) >= 0) return v ? v : -1
+    if (TOP != "" && (v = setwin(TOP)) >= 0) return v ? v : -1
   }
-  return ${NATIVE_MODEL_WINDOW}
+  return -1
 }`
 
 const POSIX_AWK = String.raw`
@@ -138,6 +140,8 @@ export function posixGateScript(): string {
     `payload=$(${POSIX_HOOK_STDIN_READER})`,
     // Why: Orca manages compaction in its own panes only; elsewhere Claude Code decides alone.
     'if [ -z "$payload" ] || [ -z "$ORCA_PANE_KEY" ]; then exit 0; fi',
+    // Why: the person moved Claude Code's own compaction point, so its ask is never early.
+    'if [ -n "$CLAUDE_AUTOCOMPACT_PCT_OVERRIDE" ]; then exit 0; fi',
     `transcript=${jsonField('transcript_path')}`,
     'if [ -z "$transcript" ] || [ ! -r "$transcript" ]; then exit 0; fi',
     `cwd=${jsonField('cwd')}`,

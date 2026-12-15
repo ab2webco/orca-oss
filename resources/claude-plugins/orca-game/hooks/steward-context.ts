@@ -14,12 +14,15 @@ import {
 } from './steward-context-rules'
 import { isLeadStarted } from './lead-started'
 import { isPaneSession } from './pane-session'
+import { isAskWaiting, noteBackgroundAsk } from './steward-context-asks'
 import { isMember, runtime } from './steward-runtime'
 
 // The context steward (ORCA-1714, ORCA-1753): a member's, the lead's or another Orca pane's main
 // conversation is compacted when a turn closed a task past the threshold, or past 80% of the window,
 // instead of running on to Claude's own auto-compact near the end of the window. Only at a main
-// turn's end, so never mid-turn nor while the session waits in an ask. Measure mode only logs.
+// turn's end, so never mid-turn nor while the session waits in an ask, a backgrounded one too. The
+// window is the one Claude Code compacts against (400k managed), not the model's 1M. Measure mode
+// only logs.
 
 export const CONTEXT_STORE_KEY = 'contextSteward'
 const LOG_MAX = 50
@@ -92,12 +95,16 @@ async function contextRoleOf($: EngineInterface): Promise<ContextRole | null> {
 /** A main-loop tool call that ran: a report, a PR or a merge closes the task the session was on. */
 export function noteContextToolCall(
   e: { tool: unknown; agentId?: string },
-  answered: { isError?: true }
+  answered: { isError?: true; result?: unknown },
+  now: number
 ): void {
   if (e.agentId !== undefined || state.config.mode === 'off') {
     return
   }
   const command: unknown = Reflect.get(e, 'command')
+  if (String(e.tool) === 'Bash' && typeof command === 'string') {
+    noteBackgroundAsk(command, answered.result, now)
+  }
   const call = {
     tool: String(e.tool),
     ...(typeof command === 'string' ? { command } : {}),
@@ -116,6 +123,9 @@ async function compactNow(
   window: number
 ): Promise<void> {
   const boundary = state.boundary[role]
+  if (isAskWaiting(await $.clock.now())) {
+    return
+  }
   const usage = await $.session.usage().catch(() => null)
   const tokens = usage?.context.tokens ?? before
   // Why: another plugin's steward or the person compacted in the meantime.
@@ -157,12 +167,14 @@ async function compactNow(
 
 async function onTurnEnd($: EngineInterface): Promise<void> {
   const role = state.config.mode === 'off' ? null : await contextRoleOf($)
-  if (role === null) {
+  // Why the boundary stays: the turn that reads the ask's answer closes the task instead.
+  if (role === null || isAskWaiting(await $.clock.now())) {
     return
   }
-  const usage = await $.session.usage().catch(() => null)
+  // Why the breakdown: context.window is the model's (1M), not the window Claude compacts against.
+  const usage = await $.session.usage({ breakdown: 'summary' }).catch(() => null)
   const tokens = usage?.context.tokens ?? null
-  const window = usage?.context.window ?? 0
+  const window = usage?.context.breakdown?.rawMaxTokens ?? usage?.context.window ?? 0
   const move = contextMoveOf({
     config: state.config,
     tokens,

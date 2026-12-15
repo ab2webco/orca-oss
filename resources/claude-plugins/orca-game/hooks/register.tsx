@@ -7,6 +7,7 @@ import { watchFleet } from './fleet-watch'
 import { questSessionStart, registerQuest } from './quest'
 import { registerStewardCompact } from './steward-step'
 import { noteContextToolCall, noteContextTurnEnd, setContextStewardConfig } from './steward-context'
+import { noteAskNotification } from './steward-context-asks'
 import { contextStewardConfigOf } from './steward-context-rules'
 import { registerPaneSession } from './pane-session'
 import { markLeadStarted, startOrRearmLead, unmarkLeadStarted } from './lead-autostart'
@@ -59,6 +60,7 @@ export const register: Register = (on, options) => {
 
   on('turn.start', async ($, e, next) => {
     if (e.agentId === undefined) {
+      noteAskNotification(e.text)
       noteLeadWatchTurnStart()
       liveTurnStart(await $.clock.now())
       void bumpLive($)
@@ -88,7 +90,7 @@ export const register: Register = (on, options) => {
       const refusal = await gameToolDenyOf($, input)
       const answered = refusal === null ? await next(input) : { deny: refusal }
       noteStewardToolCall($, e, answered)
-      noteContextToolCall(e, answered)
+      noteContextToolCall(e, answered, await $.clock.now())
       return answered
     }
     questToolCall(String(e.tool), e, e.agentId)
@@ -124,6 +126,7 @@ export const register: Register = (on, options) => {
   })
 
   on('prompt.submit', async ($, e, next) => {
+    noteAskNotification(e.text)
     await noteStewardPrompt($, e.text, e.origin.kind).catch(() => undefined)
     return next(e)
   })

@@ -49,6 +49,7 @@ export const LEAD_THRESHOLD_SHARE = 0.5
 const WORKER_DONE = /\borca\b.*\borchestration\s+send\b.*--type[=\s]+['"]?worker_done\b/s
 const MERGE_READY = /\borca\b.*\borchestration\s+send\b.*--type[=\s]+['"]?merge_ready\b/s
 const PR_OPENED = /\bgh\s+pr\s+create\b/
+const GH_PR_MERGED = /\bgh\s+pr\s+merge\b/
 const PR_MERGED = /\b(?:gh\s+pr\s+merge|game\s+(?:merge|queue))\b/
 // Why no CLI name: the lead may run `orca`, `orca-dev` or a quoted absolute path.
 const MEMBER_SETTLED = /\bgame\s+(?:stop|drop)\b/
@@ -74,7 +75,7 @@ export function contextBoundaryOf(
         : null
   }
   if (role === 'pane') {
-    return PR_OPENED.test(command) ? 'pr-opened' : PR_MERGED.test(command) ? 'pr-merged' : null
+    return PR_OPENED.test(command) ? 'pr-opened' : GH_PR_MERGED.test(command) ? 'pr-merged' : null
   }
   return WORKER_DONE.test(command)
     ? 'worker-done'

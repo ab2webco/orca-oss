@@ -127,7 +127,13 @@ describe('PreCompact gate install (ORCA-1030, Claude Code 2.1.325 contract)', ()
       const line = { type: 'assistant', message, timestamp: new Date().toISOString() }
       writeFileSync(transcript, `${JSON.stringify(line)}\n`)
       const input = JSON.stringify({ transcript_path: transcript, trigger: 'auto' })
-      const env = { PATH: process.env.PATH ?? '', HOME: home, ORCA_PANE_KEY: 'pane' }
+      // Why the window: with none named the gate allows, since it cannot read Claude Code's own.
+      const env = {
+        PATH: process.env.PATH ?? '',
+        HOME: home,
+        ORCA_PANE_KEY: 'pane',
+        CLAUDE_CODE_AUTO_COMPACT_WINDOW: '400000'
+      }
       expect(spawnSync('/bin/sh', ['-c', command], { input, env, timeout: 15_000 }).status).toBe(2)
     }
   )

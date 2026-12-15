@@ -37,6 +37,10 @@ export type World = {
   /** The context the session reports, by call: the last value repeats. */
   tokens: number[]
   window?: number
+  /** The window Claude Code compacts against (a settings window), when smaller than the model's. */
+  compactWindow?: number
+  /** What every tool call answers, as a backgrounded Bash call's `backgroundTaskId`. */
+  toolResult?: Record<string, unknown>
   /** What each compaction was asked to keep; the kit leaves the engine's own fields out. */
   compacts: { instructions?: string }[]
   statuses: (string | undefined)[]
@@ -85,13 +89,20 @@ export const start = async ($: Engine, on: On, world: World) => {
   })
   on('ui.render', () => ({ type: 'Text', props: {}, children: [] }) as never)
   on('turn.complete', () => ({ text: 'ok' }))
+  on('turn.start', (_$, e) => ({ turnId: e.turnId }))
   on('session.usage', () => {
     const tokens = world.tokens[Math.min(usageCalls, world.tokens.length - 1)]
     usageCalls += 1
     return {
       value: {
         startedAt: 0,
-        context: { tokens, window: world.window ?? 1_000_000 },
+        context: {
+          tokens,
+          window: world.window ?? 1_000_000,
+          ...(world.compactWindow === undefined
+            ? {}
+            : { breakdown: { rawMaxTokens: world.compactWindow } })
+        },
         rateLimits: []
       }
     } as never
@@ -107,7 +118,7 @@ export const start = async ($: Engine, on: On, world: World) => {
       tokensAfter: 14_000
     } as never
   })
-  on('tool.call', () => ({ result: {}, text: '' }) as never)
+  on('tool.call', () => ({ result: world.toolResult ?? {}, text: '' }) as never)
   on('process.run', () => ({
     value: {
       exitCode: 0,

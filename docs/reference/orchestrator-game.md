@@ -509,9 +509,11 @@ merge`, `game merge`, `game queue`) or a member it stopped or dropped (`game sto
 past half its window or the account's threshold, whichever is higher, so it spends
 `compactionLimit` slowly (each one still counts); another pane's is `gh pr create` or `gh pr merge`.
 The lead's summary keeps that it is the lead, its watch, every member in flight with its ids and
-PR, every `oq_` question and the handoff path. Never mid-task below the hard limit, mid-turn (the
-compaction runs only after a main turn ends, so never while the session waits in an ask), after an
-interrupted turn, in a subagent or in a nested `claude`. Each row in the log names its `role`. A
+PR, every `oq_` question and the handoff path. The window is the one Claude compacts against (the
+`/context` breakdown's, 400k on a managed account), not the model's 1M. Never mid-task below the
+hard limit, mid-turn (the compaction runs only after a main turn ends), while an `orchestration
+ask` the session sent to the background still waits (until its notification arrives or its timeout
+has passed), after an interrupted turn, in a subagent or in a nested `claude`. Each row in the log names its `role`. A
 member's summary keeps the ticket, the brief's path, ids and
 `orca orchestration` commands, the branch, commits, PRs with the report sent for each, decisions and
 what is left. It re-reads the context first and steps back when another steward or the person
@@ -525,7 +527,9 @@ automatic compaction; a `/compact` the person types is never asked. The gate rea
 Claude compacts against: `CLAUDE_CODE_AUTO_COMPACT_WINDOW`, else the first settings file that names
 a usable one (managed, the project's `settings.local.json`, its `settings.json`, then the user's
 under `CLAUDE_CONFIG_DIR`), the model's `modelSettings` entry before the file's top-level
-`autoCompactWindow`, else the model's native 1M. For a window W it holds below W − 33k (where Claude
+`autoCompactWindow`. With none of these, or `"auto"`, Claude may take its window from the account,
+an experiment or the model's default, which the gate cannot read, so it allows; it also allows
+while `CLAUDE_AUTOCOMPACT_PCT_OVERRIDE` moves Claude's own compaction point. For a window W it holds below W − 33k (where Claude
 asks), allows from W − 20k on, and in that band allows only while the prompt cache is warm; at the
 managed 400k window that is 367k to 380k
 ([`precompact-gate-bands.ts`](../../src/main/claude/precompact-gate-bands.ts)). An unknown model or a
