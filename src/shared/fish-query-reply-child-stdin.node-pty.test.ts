@@ -28,6 +28,10 @@ const FISH = resolveFishBinary(4, 3)
 const itWithFish = FISH.available ? it : it.skip
 
 const PROMPT_MARK = 'ORCA13892> '
+const CHILD_READY_MARK = 'ORCA13892-CHILD-LISTENING'
+// Why a floor and not the whole wait: every run that ever passed gave a late reply this long
+// to reach the child's stdin before `hello`, so ending earlier would hide a deferred one.
+const MIN_HANDOFF_WINDOW_MS = 1_500
 
 /* oxlint-disable no-control-regex -- terminal query grammars are control sequences */
 /** Anchored at an ESC, first match wins; reply values match xterm.js's. */
@@ -103,7 +107,8 @@ describe('a held query reply never reaches the next child process (#13892)', () 
           "  if (!buffered.includes('\\n')) return\n" +
           "  process.stdout.write('CHILD-READ:' + JSON.stringify(buffered) + '\\n')\n" +
           '  process.exit(0)\n' +
-          '})\n'
+          '})\n' +
+          `process.stdout.write('${CHILD_READY_MARK}\\n')\n`
       )
 
       const nodePty = await import('node-pty')
@@ -193,8 +198,16 @@ describe('a held query reply never reaches the next child process (#13892)', () 
         term.write('sleep 0.4\r')
         await sleep(150)
         term.write('"$ORCA_NODE_BIN" "$ORCA_CHILD_SCRIPT"\r')
-        await sleep(1_500)
-        expect(oscQueryCount).toBeGreaterThan(oscQueriesBeforeHandoff)
+        const childTypedAt = Date.now()
+        // Why waits and not one fixed sleep: on a starved CI runner fish took over 3 s to
+        // reach its first prompt, so it had not come back from `sleep 0.4` 1.5 s later
+        // (ORCA-1761). The query and the child's listener are what the check needs.
+        expect(
+          await waitUntil(() => oscQueryCount > oscQueriesBeforeHandoff, 10_000),
+          `fish never re-queried OSC 11 on handoff (still ${oscQueryCount})`
+        ).toBe(true)
+        expect(await waitUntil(() => rendered.includes(CHILD_READY_MARK), 10_000)).toBe(true)
+        await sleep(childTypedAt + MIN_HANDOFF_WINDOW_MS - Date.now())
 
         const renderedBeforeChildInput = rendered.length
         term.write('hello\r')
@@ -221,6 +234,6 @@ describe('a held query reply never reaches the next child process (#13892)', () 
         }
       }
     },
-    45_000
+    60_000
   )
 })
