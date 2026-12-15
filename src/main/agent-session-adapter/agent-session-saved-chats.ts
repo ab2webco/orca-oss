@@ -4,6 +4,7 @@ import { getSharedClaudeTranscriptsRoot } from '../claude-accounts/shared-transc
 import { writeFileAtomically } from '../codex-accounts/fs-utils'
 import { agentSessionTabs, type AgentSessionTabInventory } from './agent-session-tab-inventory'
 import { agentSessionStatus } from './agent-session-status-method'
+import { makeCodexStructuredSession } from './codex-chat-create'
 import { claudeModelCatalogProbe } from './claude-model-catalog-probe'
 import { readClaudeTranscript, type ClaudeTranscriptRecord } from './claude-transcript-history'
 import {
@@ -40,6 +41,26 @@ export function restoreSavedChats(
   readTranscript: ReadClaudeTranscript = readSharedClaudeTranscript
 ): void {
   for (const record of tabs.saved()) {
+    if (record.agent === 'codex') {
+      // Why no read now: its saved turns come from Codex when a window first shows the chat.
+      registry.createWith(
+        record.sessionId,
+        { path: record.worktreePath, repoId: record.repoId },
+        () =>
+          makeCodexStructuredSession(
+            record.sessionId,
+            {
+              id: record.worktreeId,
+              path: record.worktreePath,
+              repoId: record.repoId,
+              codexAccountId: record.codexAccountId ?? null
+            },
+            tabs,
+            record.providerSessionId ?? null
+          )
+      )
+      continue
+    }
     const { session } = registry.create(
       record.sessionId,
       {

@@ -66,6 +66,16 @@ export class AgentSessionJournalStore {
     return { cursor: this.cursor, items: written, removedItemIds: [], submissions: [] }
   }
 
+  /** Drops rows a provider retracted; a later read no longer lists them. */
+  remove(itemIds: readonly string[]): AgentSessionJournalBatch | null {
+    const removed = itemIds.filter((itemId) => this.items.delete(itemId))
+    if (removed.length === 0) {
+      return null
+    }
+    this.head += 1
+    return { cursor: this.cursor, items: [], removedItemIds: removed, submissions: [] }
+  }
+
   recordSubmission(submission: AgentJournalSubmission): AgentSessionJournalBatch {
     this.head += 1
     const stored = { ...submission, submittedSequence: submission.submittedSequence ?? this.head }

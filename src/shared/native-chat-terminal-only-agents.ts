@@ -3,8 +3,8 @@ import {
   type NativeChatProviderChoices
 } from './native-chat/settings/native-chat-providers'
 
-// Why: our structured adapter runs Claude only; Codex keeps its terminal until the ACP step (ORCA-1718).
-export const TERMINAL_ONLY_STRUCTURED_AGENTS = ['codex'] as const
+// Why: the agents our structured adapter cannot chat with; Claude and Codex both chat (ORCA-1728).
+export const TERMINAL_ONLY_STRUCTURED_AGENTS: readonly string[] = []
 
 /** The saved per-agent chat choices, with every agent our host cannot chat with held on its terminal. */
 export function withTerminalOnlyAgents(saved: unknown): NativeChatProviderChoices {

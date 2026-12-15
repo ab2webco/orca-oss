@@ -7,6 +7,7 @@ import {
   ClaudeStructuredSession,
   type ClaudeStructuredSessionDeps
 } from './claude-structured-session'
+import type { StructuredChatSession } from './structured-chat-session'
 
 /** What a chat carries beyond its worktree: the conversation it resumes, its saved picks, and who
  *  hears its id and picks. */
@@ -28,9 +29,9 @@ const makeSession: MakeClaudeStructuredSession = (sessionId, worktree, continuit
     ...continuity
   })
 
-/** The live structured Claude chats in this process, by Orca session id. */
+/** The live structured chats in this process (Claude's and Codex's), by Orca session id. */
 export class ClaudeStructuredSessionRegistry {
-  private readonly sessions = new Map<string, ClaudeStructuredSession>()
+  private readonly sessions = new Map<string, StructuredChatSession>()
   private readonly worktrees = new Map<string, ClaudeStructuredWorktree>()
   private readonly heldListeners = new Set<(held: boolean) => void>()
 
@@ -42,11 +43,20 @@ export class ClaudeStructuredSessionRegistry {
     worktree: ClaudeStructuredWorktree,
     continuity?: ClaudeStructuredSessionContinuity
   ): { session: ClaudeStructuredSession; created: boolean } {
+    return this.createWith(sessionId, worktree, () => this.make(sessionId, worktree, continuity))
+  }
+
+  /** As create, with the agent's own session; an id already held keeps its session. */
+  createWith<T extends StructuredChatSession>(
+    sessionId: string,
+    worktree: ClaudeStructuredWorktree,
+    make: () => T
+  ): { session: T; created: boolean } {
     const existing = this.sessions.get(sessionId)
     if (existing) {
-      return { session: existing, created: false }
+      return { session: existing as T, created: false }
     }
-    const session = this.make(sessionId, worktree, continuity)
+    const session = make()
     this.sessions.set(sessionId, session)
     this.worktrees.set(sessionId, worktree)
     if (this.sessions.size === 1) {
@@ -77,7 +87,11 @@ export class ClaudeStructuredSessionRegistry {
     return this.worktrees.get(sessionId)
   }
 
-  get(sessionId: string): ClaudeStructuredSession | undefined {
+  list(): StructuredChatSession[] {
+    return [...this.sessions.values()]
+  }
+
+  get(sessionId: string): StructuredChatSession | undefined {
     return this.sessions.get(sessionId)
   }
 

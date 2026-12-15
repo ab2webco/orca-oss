@@ -1,0 +1,16 @@
+# ORCA-1728 Codex cut: upstream paths our own files fill, with only what the verbatim Codex files import.
+src/main/codex/app-server/codex-app-server-connection-types.ts
+src/main/codex/app-server/codex-app-server-session.ts
+src/main/codex/structured/session-lifecycle/codex-structured-session-state.ts
+src/main/native-chat/agent-session-journal/journal-sql-store.ts
+src/main/native-chat/agent-session-journal/projection/journal-reducer.ts
+src/main/native-chat/agent-session-journal/writing/journal-timeline-view.ts
+src/main/native-chat/agent-session-wire/journal-ingress/structured-agent-session-event-sink.ts
+src/main/native-chat/agent-session-wire/providers/structured-agent-session-adapter.ts
+src/main/provider-relay/relayed-provider-continuation.ts
+src/main/native-chat/agent-session-journal/writing/journal-row-builders.ts
+src/main/native-chat/agent-session-journal/projection/journal-item-echo.ts
+src/main/native-chat/agent-session-journal/context-epochs/journal-stop-turn-end.ts
+src/main/acp/acp-dialects/acp-dialect.ts
+src/main/acp/transport/acp-errors.ts
+src/main/codex/structured/mcp-apps/codex-mcp-apps.ts

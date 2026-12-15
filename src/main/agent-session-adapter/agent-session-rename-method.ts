@@ -1,8 +1,9 @@
+import { CodexStructuredSession } from './codex-structured-session'
 import { normalizeAgentSessionConversationName } from '../../shared/agent-session/conversation-naming/agent-session-conversation-name'
 import { RenameParams } from '../../shared/rpc-contract/structured-agent-session/structured-agent-session-rename-params'
 import { defineMethod, type RpcAnyMethod } from '../runtime/rpc/core'
 import {
-  DEFAULT_AGENT_SESSION_TAB_TITLE,
+  hasDefaultAgentSessionTabTitle,
   type AgentSessionTabInventory,
   type AgentSessionTabRecord
 } from './agent-session-tab-inventory'
@@ -17,7 +18,7 @@ type RenameRequest = {
 }
 
 function savedName(record: AgentSessionTabRecord): string | null {
-  return record.titleSource === 'user' || record.title !== DEFAULT_AGENT_SESSION_TAB_TITLE
+  return record.titleSource === 'user' || !hasDefaultAgentSessionTabTitle(record)
     ? record.title
     : null
 }
@@ -63,6 +64,11 @@ export function agentSessionRenameMethod(
       const { title, ...result } = chatRename(record, params)
       if (title !== undefined) {
         tabs.update(params.sessionId, { title, titleSource: 'user' })
+        const session = registry.get(params.sessionId)
+        if (session instanceof CodexStructuredSession && title) {
+          // Why caught: Codex keeps its own name; the tab already shows the person's.
+          void session.renameThread(title).catch(() => {})
+        }
       }
       return result
     }

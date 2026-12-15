@@ -1,3 +1,4 @@
+import { claudeSessionIdOf } from './structured-chat-session'
 import { readdir, stat } from 'node:fs/promises'
 import { join } from 'node:path'
 import type {
@@ -55,7 +56,7 @@ export async function prepareClaudeChatTerminalResume(
   if (!session || !worktree || (worktree.id && worktree.id !== args.sourceChat.workspaceId)) {
     throw new Error(NOT_ON_HOST)
   }
-  const claudeSessionId = session.claudeSessionId
+  const claudeSessionId = claudeSessionIdOf(session) ?? null
   const filePath = claudeSessionId
     ? await findSharedTranscript(
         (deps.transcriptsRoot ?? getSharedClaudeTranscriptsRoot)(),
