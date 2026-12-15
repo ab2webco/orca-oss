@@ -236,6 +236,39 @@
       "status": {
         "commandFailed": "Command not found on {{host}}",
         "unreachable": "Can’t reach {{host}}"
+      },
+      "custom": {
+        "noneChecked": "Check a server to add.",
+        "addMany": "Add {{count}} servers",
+        "found": "Found {{count}} servers",
+        "foundTaken": "Already added",
+        "foundUrl": "URL · {{line}}",
+        "foundCommand": "Command · {{line}}",
+        "title": "Custom server",
+        "sourceLabel": "Server URL, start command or config",
+        "sourceHint": "Paste a server URL, start command or config, or enter the details yourself.",
+        "nameTaken": "A server named {{name}} already exists. Choose another name.",
+        "line": "A URL, a start command or a config"
+      },
+      "edit": {
+        "title": "Edit {{name}}"
+      },
+      "catalog": {
+        "noMatch": "No server matches “{{query}}”.",
+        "search": "Search servers",
+        "caption": "Servers"
+      },
+      "add": {
+        "title": "Add an MCP server"
+      },
+      "toast": {
+        "added": "{{name}} added",
+        "addedMany": "{{count}} servers added",
+        "newSessions": "Applies to new sessions"
+      },
+      "catalogLine": {
+        "github": "Issues, pull requests and code search",
+        "linear": "Read and update issues and projects"
       }
     },
     "sourceControl": {
@@ -257,6 +290,62 @@
       "openedPullRequests": {
         "title": "Chat opened pull requests",
         "description": "Show a card when a chat opens a pull request."
+      }
+    },
+    "bots": {
+      "tools": {
+        "details": {
+          "serverType": "Server type",
+          "urlMode": "Connect to a URL",
+          "commandMode": "Run a command",
+          "serverName": "Server name",
+          "url": "Server URL",
+          "urlPlaceholder": "https://example.com/mcp",
+          "transport": "Streamable HTTP · localhost means this bot’s computer.",
+          "headers": "Headers",
+          "authHint": "If the server needs browser sign-in, Sign in appears after its native check.",
+          "executable": "Executable",
+          "commandPlaceholder": "npx",
+          "args": "Arguments",
+          "argumentLabel": "Argument {{index}}",
+          "removeArgumentLabel": "Remove argument {{index}}",
+          "remove": "Remove",
+          "addArg": "+ Add argument",
+          "argsHint": "One exact argument per row. Spaces and empty arguments are preserved.",
+          "env": "Environment variables",
+          "executionContextOnHost": "{{agent}} · {{host}}",
+          "executionContext": "{{agent}} · This computer",
+          "workingFolder": "Working folder:",
+          "sourceLabel": "Server URL or start command",
+          "sourceHint": "Paste a server URL or start command, or enter the details yourself.",
+          "pasteDecision": "You’ve edited the details. Applying this paste will replace those edits.",
+          "usePaste": "Use this paste",
+          "keepDetails": "Keep my details",
+          "disclosure": "Edit details",
+          "nameTaken": "A tool named {{name}} already exists. Choose another name.",
+          "useName": "Use {{name}}",
+          "commandWarningOnHost": "The command runs in this bot’s home folder on {{host}}. Adding or saving can start it during the native check. Only add software you trust.",
+          "commandWarning": "The command runs in this bot’s home folder on this computer. Adding or saving can start it during the native check. Only add software you trust.",
+          "cancel": "Cancel",
+          "saving": "Saving…",
+          "save": "Save changes",
+          "headerName": "header name {{index}}",
+          "variableName": "variable name {{index}}",
+          "keyPlaceholder": "Name",
+          "headerValue": "header value {{index}}",
+          "variableValue": "variable value {{index}}",
+          "savedPlaceholder": "Saved value · enter to replace",
+          "valuePlaceholder": "Value",
+          "hideValue": "Hide value",
+          "showValue": "Show value",
+          "removeHeader": "Remove header {{index}}",
+          "removeVariable": "Remove variable {{index}}",
+          "addHeader": "+ Add header",
+          "addVariable": "+ Add variable",
+          "secretsHint": "Saved values stay private. Leave a saved value blank to keep it, enter a value to replace it, or remove its row to delete it."
+        },
+        "sourcePlaceholder": "https://… or npx …",
+        "addButton": "Add"
       }
     }
   },
@@ -21107,6 +21196,12 @@
         "noTool": "This bot no longer has that tool.",
         "unavailable": "Can’t reach this app. Check the address, then try again.",
         "unsupported": "This app isn’t supported yet."
+      },
+      "pasteInvalid": "The paste is invalid.",
+      "paste": {
+        "badCommand": "Use a single start command with balanced quotes, or enter the details manually. Shell expressions are not supported.",
+        "badUrl": "Use an HTTP or HTTPS URL without embedded credentials.",
+        "notConfig": "Paste a server URL or start command, or enter the configuration in Edit details."
       }
     },
     "accessRequest": {
@@ -21193,7 +21288,17 @@
       "slack": "Chat with the bot from Slack channels and direct messages.",
       "webhooks": "Let any tool or script start the bot with a web request. Set up in chat.",
       "telegram": "Chat with the bot from Telegram groups, forum topics, and direct messages.",
-      "lark": "Chat with the bot from Feishu or Lark groups and direct messages."
+      "lark": "Chat with the bot from Feishu or Lark groups and direct messages.",
+      "finishInBrowser": "Finish in your browser",
+      "manageNamed": "Manage {{name}}",
+      "manage": "Manage",
+      "addOrg": "Add org",
+      "addAnotherOrg": "Add another org",
+      "addWorkspace": "Add workspace",
+      "addNamed": "Add {{name}}",
+      "clearSearch": "Clear search",
+      "addBackNamed": "Add {{name}} back",
+      "addBack": "Add back"
     },
     "deepLink": {
       "itemMissing": "That item isn't on this computer.",
@@ -21324,6 +21429,102 @@
     },
     "imessage": {
       "description": "Chat through iMessage on a Mac."
+    },
+    "apps": {
+      "close": "Close",
+      "back": "Back",
+      "closeKeepsSigningIn": "Sign-in continues in your browser",
+      "openPageAgain": "Open page again",
+      "mcp": {
+        "addTitle": "Add {{app}}",
+        "advanced": "Advanced",
+        "hostInvalid": "Enter a host name, like {{example}}.",
+        "datadog": {
+          "siteLabel": "Datadog site"
+        },
+        "intercom": {
+          "siteLabel": "Intercom region"
+        },
+        "gitlab": {
+          "hostLabel": "GitLab address (optional)",
+          "hostHint": "For self-managed or Dedicated. Leave empty for GitLab.com."
+        },
+        "place": {
+          "unitedStates": "United States",
+          "usEast": "US East",
+          "usWest": "US West",
+          "usCentral": "US Central",
+          "europe": "Europe",
+          "japan": "Japan",
+          "australia": "Australia",
+          "unitedKingdom": "United Kingdom"
+        },
+        "adding": "Adding {{app}}…"
+      },
+      "add": "Add",
+      "webhooks": {
+        "line": "Events from any tool or script"
+      },
+      "addedCount": "{{count}} added",
+      "addedCaption": "Added",
+      "viaComposio": "via Composio",
+      "chip": {
+        "all": "All",
+        "composio": "Composio",
+        "more": "More"
+      },
+      "custom": {
+        "name": "Custom",
+        "rowLine": "Any MCP server",
+        "title": "Add an app by URL"
+      },
+      "filters": "App filters",
+      "categories": "Categories",
+      "startupFailedTag": "Failed",
+      "addByUrl": "Add by URL",
+      "setUpNamed": "Set up {{name}}",
+      "setUp": "Set up",
+      "noMatch": "No app matches “{{query}}”.",
+      "noMatchMine": "Nothing on {{bot}} matches “{{query}}”.",
+      "noMatchCategory": "Nothing in {{category}} matches “{{query}}”.",
+      "searchAll": "Search all apps",
+      "category": {
+        "coding": "Coding",
+        "chat": "Chat",
+        "monitoring": "Monitoring",
+        "docs": "Docs and projects",
+        "mail": "Mail and meetings",
+        "sales": "Sales and support",
+        "design": "Design"
+      },
+      "line": {
+        "github": "Mentions and events on issues and PRs",
+        "slack": "Messages and mentions",
+        "discord": "Channels, threads, and direct messages",
+        "telegram": "Groups, topics, and direct messages",
+        "lark": "Groups, threads, and direct messages",
+        "linear": "Assigned issues and mentions",
+        "google": "Gmail, Calendar and Drive, as you",
+        "vercel": "Check deployments and read their logs",
+        "sentry": "Look into errors and the events behind them",
+        "datadog": "Search logs, metrics and monitors",
+        "posthog": "Query product analytics and feature flags",
+        "cloudflare": "Manage Workers, DNS and the rest of an account",
+        "supabase": "Query databases and manage projects",
+        "neon": "Run SQL and manage Postgres branches",
+        "netlify": "Deploy sites and check their builds",
+        "gitlab": "Read and update issues and merge requests",
+        "context7": "Current docs and examples for code libraries",
+        "atlassian": "Jira issues and Confluence pages",
+        "notion": "Search, read and edit pages",
+        "stripe": "Look up payments, customers and subscriptions",
+        "clickup": "Manage tasks, lists and docs",
+        "airtable": "Query and edit bases, tables and records",
+        "todoist": "Add, sort and complete tasks",
+        "zapier": "Run actions in the apps you set up in Zapier",
+        "granola": "Search meeting notes and transcripts",
+        "intercom": "Search conversations, contacts and articles"
+      }
     }
   },
   "chats": {
@@ -22127,6 +22328,15 @@
       "leadIdle": "Not started",
       "team": "Team",
       "members": "Members show here as the lead launches them, one per task."
+    }
+  },
+  "mcpServers": {
+    "paste": {
+      "badAddCommand": "Check the mcp add command: a name and a URL or command.",
+      "badCommand": "Put the values themselves in the mcp add command: Orca can’t fill in $VARIABLES or other shell expressions.",
+      "badJson": "Check the pasted JSON: it doesn’t parse.",
+      "none": "Orca found no server it can add. SSE servers, servers with their own OAuth client or tool filters, and values read from the environment (${VAR}) aren’t supported.",
+      "unsupported": "Orca can’t add this server as written: it uses SSE, its own OAuth client, or a value read from the environment."
     }
   }
 }

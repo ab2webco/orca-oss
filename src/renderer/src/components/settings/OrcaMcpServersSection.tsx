@@ -8,21 +8,19 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger
 } from '@/components/ui/dropdown-menu'
+import { Dialog, DialogContent } from '@/components/ui/dialog'
 import { useConfirmationDialog } from '@/components/confirmation-dialog-context'
 import type { OrcaMcpServer } from '../../../../shared/orca-mcp-servers'
-import { OrcaMcpServerDialog } from './OrcaMcpServerDialog'
-import {
-  EMPTY_ORCA_MCP_SERVER_DRAFT,
-  orcaMcpServerDraftOf,
-  type OrcaMcpServerDraft
-} from './orca-mcp-server-form'
+import { McpServersAddDialog } from './mcp-servers/McpServersAddDialog'
+import { McpCustomServerStep } from './mcp-servers/McpCustomServerStep'
 
 /** "Yours": the servers Orca keeps itself. Why masked values only: a saved token never reaches this page. */
 export function OrcaMcpServersSection(): React.JSX.Element {
   const confirm = useConfirmationDialog()
   const [servers, setServers] = useState<OrcaMcpServer[] | null>(null)
   const [failure, setFailure] = useState<string | null>(null)
-  const [editing, setEditing] = useState<OrcaMcpServerDraft | null>(null)
+  const [adding, setAdding] = useState(false)
+  const [editing, setEditing] = useState<OrcaMcpServer | null>(null)
 
   const refresh = useCallback(async (): Promise<void> => {
     setFailure(null)
@@ -93,7 +91,7 @@ export function OrcaMcpServersSection(): React.JSX.Element {
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end">
-                <DropdownMenuItem onSelect={() => setEditing(orcaMcpServerDraftOf(server))}>
+                <DropdownMenuItem onSelect={() => setEditing(server)}>
                   {translate('auto.components.settings.mcpServers.edit', 'Edit')}
                 </DropdownMenuItem>
                 <DropdownMenuItem variant="destructive" onSelect={() => void remove(server)}>
@@ -106,26 +104,37 @@ export function OrcaMcpServersSection(): React.JSX.Element {
       </ul>
       <button
         type="button"
-        onClick={() => setEditing(EMPTY_ORCA_MCP_SERVER_DRAFT)}
+        onClick={() => setAdding(true)}
         className="flex w-full items-center justify-center gap-2 rounded-md border border-dashed border-border px-3 py-3 text-sm text-muted-foreground hover:bg-muted/40 hover:text-foreground"
       >
         <Plus className="size-4" />
         {translate('auto.components.settings.mcpServers.add', 'Add a server')}
       </button>
-      {editing ? (
-        <OrcaMcpServerDialog
-          initial={editing}
-          onClose={() => setEditing(null)}
-          onSave={async (input) => {
-            const result = await window.api.orcaMcpServers.save(input)
-            if (result.ok) {
-              await refresh()
-              return null
-            }
-            return result.error
-          }}
-        />
-      ) : null}
+      <McpServersAddDialog
+        servers={servers ?? []}
+        open={adding}
+        onOpenChange={setAdding}
+        onAdded={() => void refresh()}
+        onManage={setEditing}
+      />
+      <Dialog
+        open={editing !== null}
+        onOpenChange={(open) => (open ? undefined : setEditing(null))}
+      >
+        <DialogContent size="flush" aria-describedby={undefined} className="sm:max-w-120">
+          {editing ? (
+            <McpCustomServerStep
+              servers={servers ?? []}
+              saved={editing}
+              onAdded={() => {
+                setEditing(null)
+                void refresh()
+              }}
+              onCancel={() => setEditing(null)}
+            />
+          ) : null}
+        </DialogContent>
+      </Dialog>
     </section>
   )
 }

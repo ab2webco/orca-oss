@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 
 import '@testing-library/jest-dom/vitest'
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { OrcaMcpServer } from '../../../../shared/orca-mcp-servers'
@@ -10,16 +10,14 @@ const mocks = vi.hoisted(() => ({
   list: vi.fn(),
   save: vi.fn(),
   remove: vi.fn(),
-  confirm: vi.fn()
+  confirm: vi.fn(),
+  toast: Object.assign(vi.fn(), { success: vi.fn(), error: vi.fn() })
 }))
 
-vi.mock('@/i18n/i18n', () => ({
-  translate: (_key: string, fallback: string, options?: Record<string, string>) =>
-    fallback.replace(/\{\{(\w+)\}\}/g, (token, name: string) => options?.[name] ?? token)
-}))
 vi.mock('@/components/confirmation-dialog-context', () => ({
   useConfirmationDialog: () => mocks.confirm
 }))
+vi.mock('sonner', () => ({ toast: mocks.toast }))
 
 import { OrcaMcpServersSection } from './OrcaMcpServersSection'
 
@@ -34,12 +32,30 @@ const SAVED: OrcaMcpServer = {
   headers: {}
 }
 
+const savedAs = (input: Record<string, unknown>): { ok: true; server: OrcaMcpServer } => ({
+  ok: true,
+  server: { ...SAVED, id: 'new', ...input } as OrcaMcpServer
+})
+
+/** The catalog row named `name`: its Add or Manage button lives in it. */
+const catalogRow = (name: string): HTMLElement =>
+  screen.getByText(name, { selector: '[role="dialog"] *' }).closest('li') as HTMLElement
+
+async function openAdd(): Promise<void> {
+  render(<OrcaMcpServersSection />)
+  await screen.findByText('plane')
+  await userEvent.click(screen.getByRole('button', { name: 'Add a server' }))
+  await screen.findByRole('dialog')
+}
+
 describe('OrcaMcpServersSection', () => {
   beforeEach(() => {
     mocks.list.mockReset().mockResolvedValue([SAVED])
-    mocks.save.mockReset().mockResolvedValue({ ok: true, server: SAVED })
+    mocks.save.mockReset().mockImplementation(async (input) => savedAs(input))
     mocks.remove.mockReset().mockResolvedValue(true)
     mocks.confirm.mockReset().mockResolvedValue(true)
+    mocks.toast.success.mockReset()
+    mocks.toast.error.mockReset()
     ;(window as unknown as { api: unknown }).api = {
       orcaMcpServers: { list: mocks.list, save: mocks.save, remove: mocks.remove }
     }
@@ -54,34 +70,120 @@ describe('OrcaMcpServersSection', () => {
     expect(document.body.textContent).not.toContain('abcd')
   })
 
-  it('adds a server from the dashed row and shows the store’s refusal in the form', async () => {
-    mocks.save.mockResolvedValueOnce({ ok: false, error: 'a server with this name already exists' })
-    render(<OrcaMcpServersSection />)
-    await screen.findByText('plane')
+  it('opens the catalog of servers in categories, searchable, with Custom server', async () => {
+    await openAdd()
+    const dialog = screen.getByRole('dialog')
 
-    await userEvent.click(screen.getByRole('button', { name: 'Add a server' }))
-    await userEvent.type(screen.getByLabelText('Name'), 'plane')
-    await userEvent.type(screen.getByLabelText('Command'), 'npx')
-    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+    expect(within(dialog).getByText('Add an MCP server')).toBeInTheDocument()
+    for (const name of ['GitHub', 'Vercel', 'Sentry', 'Linear', 'Notion', 'Datadog']) {
+      expect(within(dialog).getByText(name)).toBeInTheDocument()
+    }
+    expect(within(dialog).getByRole('radio', { name: 'Coding' })).toBeInTheDocument()
+
+    await userEvent.type(within(dialog).getByLabelText('Search servers'), 'sentr')
+    await waitFor(() => expect(within(dialog).queryByText('Vercel')).not.toBeInTheDocument())
+    expect(within(dialog).getByText('Sentry')).toBeInTheDocument()
+  })
+
+  it('adds a catalog server by its URL in one click and reads the list again', async () => {
+    await openAdd()
+
+    await userEvent.click(within(catalogRow('Vercel')).getByRole('button', { name: 'Add' }))
+
+    await waitFor(() =>
+      expect(mocks.save).toHaveBeenCalledWith({
+        name: 'vercel',
+        transport: 'http',
+        command: '',
+        args: [],
+        url: 'https://mcp.vercel.com',
+        env: {},
+        headers: {}
+      })
+    )
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    expect(mocks.list).toHaveBeenCalledTimes(2)
+    expect(mocks.toast.success).toHaveBeenCalledWith('Vercel added', expect.anything())
+  })
+
+  it('opens GitHub as Custom server with its token header, and saves a bare token as Bearer', async () => {
+    await openAdd()
+
+    await userEvent.click(within(catalogRow('GitHub')).getByRole('button', { name: 'Add' }))
+    expect(await screen.findByText('Custom server')).toBeInTheDocument()
+    expect(screen.getByLabelText('Server URL')).toHaveValue('https://api.githubcopilot.com/mcp/')
+    expect(screen.getByLabelText('header name 1')).toHaveValue('Authorization')
+    const token = screen.getByLabelText('header value 1')
+    expect(token).toHaveAttribute('type', 'password')
+    await userEvent.click(screen.getByRole('button', { name: 'Show value' }))
+    expect(token).toHaveAttribute('type', 'text')
+
+    await userEvent.type(token, 'ghp_secret')
+    await userEvent.click(screen.getByRole('button', { name: 'Add' }))
+
+    await waitFor(() =>
+      expect(mocks.save).toHaveBeenCalledWith(
+        expect.objectContaining({
+          name: 'github',
+          transport: 'http',
+          url: 'https://api.githubcopilot.com/mcp/',
+          headers: { Authorization: 'Bearer ghp_secret' }
+        })
+      )
+    )
+  })
+
+  it('adds a custom server from one pasted start command, and shows the store’s refusal', async () => {
+    mocks.save.mockResolvedValueOnce({ ok: false, error: 'a server with this name already exists' })
+    await openAdd()
+
+    await userEvent.click(screen.getAllByRole('button', { name: 'Custom server' })[0])
+    fireEvent.change(screen.getByLabelText('Server URL, start command or config'), {
+      target: { value: 'npx -y @upstash/context7-mcp' }
+    })
+    await userEvent.click(screen.getByRole('button', { name: 'Add' }))
 
     expect(await screen.findByText('a server with this name already exists')).toBeInTheDocument()
-    expect(mocks.save).toHaveBeenCalledWith(
-      expect.objectContaining({ name: 'plane', transport: 'stdio', command: 'npx' })
-    )
+    expect(mocks.save.mock.calls[0][0]).toMatchObject({
+      transport: 'stdio',
+      command: 'npx',
+      args: ['-y', '@upstash/context7-mcp']
+    })
     expect(mocks.save.mock.calls[0][0]).not.toHaveProperty('id')
   })
 
-  it('edits with the masked value sent back unchanged and the id kept', async () => {
+  it('lists every server a pasted config names and adds the checked ones', async () => {
+    await openAdd()
+
+    await userEvent.click(screen.getAllByRole('button', { name: 'Custom server' })[0])
+    fireEvent.change(screen.getByLabelText('Server URL, start command or config'), {
+      target: {
+        value: JSON.stringify({
+          mcpServers: {
+            sentry: { url: 'https://mcp.sentry.dev/mcp' },
+            files: { command: 'npx', args: ['-y', 'files-mcp'] }
+          }
+        })
+      }
+    })
+    await userEvent.click(await screen.findByRole('button', { name: 'Add 2 servers' }))
+
+    await waitFor(() => expect(mocks.save).toHaveBeenCalledTimes(2))
+    expect(mocks.save.mock.calls.map(([input]) => input.name)).toEqual(['sentry', 'files'])
+    expect(mocks.toast.success).toHaveBeenCalledWith('2 servers added', expect.anything())
+  })
+
+  it('edits in the same editor, the saved token kept masked and the id kept', async () => {
     render(<OrcaMcpServersSection />)
     await screen.findByText('plane')
 
     await userEvent.click(screen.getByRole('button', { name: 'Actions for plane' }))
     await userEvent.click(await screen.findByRole('menuitem', { name: 'Edit' }))
-    expect(screen.getByLabelText('Environment (KEY=value, one per line)')).toHaveValue(
-      'PLANE_API_KEY=••••••abcd'
-    )
-    fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'plane2' } })
-    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+    expect(await screen.findByText('Edit plane')).toBeInTheDocument()
+    expect(screen.getByLabelText('variable value 1')).toHaveValue('')
+    expect(document.body.textContent).not.toContain('abcd')
+    fireEvent.change(screen.getByLabelText('Server name'), { target: { value: 'plane2' } })
+    await userEvent.click(screen.getByRole('button', { name: 'Save changes' }))
 
     await waitFor(() => expect(mocks.save).toHaveBeenCalled())
     expect(mocks.save.mock.calls[0][0]).toMatchObject({

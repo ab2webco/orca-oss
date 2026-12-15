@@ -209,6 +209,39 @@
       "status": {
         "commandFailed": "No se encontró el comando en {{host}}",
         "unreachable": "No se puede conectar con {{host}}"
+      },
+      "custom": {
+        "noneChecked": "Marca un servidor para agregarlo.",
+        "addMany": "Agregar selección ({{count}})",
+        "found": "Servidores encontrados: {{count}}",
+        "foundTaken": "Ya agregado",
+        "foundUrl": "URL · {{line}}",
+        "foundCommand": "Comando · {{line}}",
+        "title": "Servidor personalizado",
+        "sourceLabel": "URL del servidor, comando de inicio o configuración",
+        "sourceHint": "Pega una URL de servidor, un comando de inicio o una configuración, o introduce los detalles tú mismo.",
+        "nameTaken": "Ya existe un servidor llamado {{name}}. Elige otro nombre.",
+        "line": "Una URL, un comando de inicio o una configuración"
+      },
+      "edit": {
+        "title": "Editar {{name}}"
+      },
+      "catalog": {
+        "noMatch": "Ningún servidor coincide con «{{query}}».",
+        "search": "Buscar servidores",
+        "caption": "Servidores"
+      },
+      "add": {
+        "title": "Agregar un servidor MCP"
+      },
+      "toast": {
+        "added": "{{name}} agregado",
+        "addedMany": "Servidores agregados: {{count}}",
+        "newSessions": "Se aplica a las sesiones nuevas"
+      },
+      "catalogLine": {
+        "github": "Issues, pull requests y búsqueda de código",
+        "linear": "Leer y actualizar issues y proyectos"
       }
     },
     "sourceControl": {
@@ -230,6 +263,62 @@
       "openedPullRequests": {
         "title": "Pull requests abiertos por el chat",
         "description": "Muestra una tarjeta cuando un chat abre un pull request."
+      }
+    },
+    "bots": {
+      "tools": {
+        "details": {
+          "serverType": "Tipo de servidor",
+          "urlMode": "Conectar a una URL",
+          "commandMode": "Ejecutar un comando",
+          "serverName": "Nombre del servidor",
+          "url": "URL del servidor",
+          "urlPlaceholder": "https://example.com/mcp",
+          "transport": "Streamable HTTP · localhost se refiere al equipo de este bot.",
+          "headers": "Encabezados",
+          "authHint": "Si el servidor requiere iniciar sesión en el navegador, aparecerá «Iniciar sesión» después de su comprobación nativa.",
+          "executable": "Ejecutable",
+          "commandPlaceholder": "npx",
+          "args": "Argumentos",
+          "argumentLabel": "Argumento {{index}}",
+          "removeArgumentLabel": "Quitar argumento {{index}}",
+          "remove": "Quitar",
+          "addArg": "+ Agregar argumento",
+          "argsHint": "Un argumento exacto por fila. Se conservan los espacios y los argumentos vacíos.",
+          "env": "Variables de entorno",
+          "executionContextOnHost": "{{agent}} · {{host}}",
+          "executionContext": "{{agent}} · Este equipo",
+          "workingFolder": "Carpeta de trabajo:",
+          "sourceLabel": "URL del servidor o comando de inicio",
+          "sourceHint": "Pega una URL de servidor o un comando de inicio, o introduce los detalles tú mismo.",
+          "pasteDecision": "Has editado los detalles. Si usas el texto pegado, se sustituirán esos cambios.",
+          "usePaste": "Usar lo pegado",
+          "keepDetails": "Conservar mis detalles",
+          "disclosure": "Editar detalles",
+          "nameTaken": "Ya existe una herramienta llamada {{name}}. Elige otro nombre.",
+          "useName": "Usar {{name}}",
+          "commandWarningOnHost": "El comando se ejecuta en la carpeta de inicio de este bot en {{host}}. Al agregarlo o guardarlo, puede iniciarse durante la comprobación nativa. Agrega solo software de confianza.",
+          "commandWarning": "El comando se ejecuta en la carpeta de inicio de este bot en este equipo. Al agregarlo o guardarlo, puede iniciarse durante la comprobación nativa. Agrega solo software de confianza.",
+          "cancel": "Cancelar",
+          "saving": "Guardando…",
+          "save": "Guardar cambios",
+          "headerName": "nombre del encabezado {{index}}",
+          "variableName": "nombre de la variable {{index}}",
+          "keyPlaceholder": "Nombre",
+          "headerValue": "valor del encabezado {{index}}",
+          "variableValue": "valor de la variable {{index}}",
+          "savedPlaceholder": "Valor guardado · escribe para reemplazarlo",
+          "valuePlaceholder": "Valor",
+          "hideValue": "Ocultar valor",
+          "showValue": "Mostrar valor",
+          "removeHeader": "Quitar encabezado {{index}}",
+          "removeVariable": "Quitar variable {{index}}",
+          "addHeader": "+ Agregar encabezado",
+          "addVariable": "+ Agregar variable",
+          "secretsHint": "Los valores guardados siguen siendo privados. Deja un valor guardado en blanco para conservarlo, introduce un valor para reemplazarlo o quita su fila para eliminarlo."
+        },
+        "sourcePlaceholder": "https://… o npx …",
+        "addButton": "Agregar"
       }
     }
   },
@@ -21104,6 +21193,12 @@
         "noTool": "Este bot ya no tiene esa herramienta.",
         "unavailable": "No se puede contactar con esta app. Revisa la dirección e inténtalo de nuevo.",
         "unsupported": "Esta app aún no es compatible."
+      },
+      "pasteInvalid": "Lo pegado no es válido.",
+      "paste": {
+        "badCommand": "Usa un solo comando de inicio con las comillas equilibradas, o escribe los detalles a mano. No se admiten expresiones de shell.",
+        "badUrl": "Usa una URL HTTP o HTTPS sin credenciales incrustadas.",
+        "notConfig": "Pega una URL de servidor o un comando de inicio, o escribe la configuración en Editar detalles."
       }
     },
     "accessRequest": {
@@ -21190,7 +21285,17 @@
       "slack": "Chatea con el bot desde canales y mensajes directos de Slack.",
       "webhooks": "Deja que cualquier herramienta o script inicie el bot con una solicitud web. Se configura en el chat.",
       "telegram": "Chatea con el bot desde grupos de Telegram, temas de foros y mensajes directos.",
-      "lark": "Chatea con el bot desde grupos y mensajes directos de Feishu o Lark."
+      "lark": "Chatea con el bot desde grupos y mensajes directos de Feishu o Lark.",
+      "finishInBrowser": "Termina en tu navegador",
+      "manageNamed": "Gestionar {{name}}",
+      "manage": "Gestionar",
+      "addOrg": "Agregar organización",
+      "addAnotherOrg": "Agregar otra organización",
+      "addWorkspace": "Agregar espacio de trabajo",
+      "addNamed": "Agregar {{name}}",
+      "clearSearch": "Borrar búsqueda",
+      "addBackNamed": "Volver a agregar {{name}}",
+      "addBack": "Volver a agregar"
     },
     "deepLink": {
       "itemMissing": "Ese elemento no está en este equipo.",
@@ -21321,6 +21426,102 @@
     },
     "imessage": {
       "description": "Chatea mediante iMessage en un Mac."
+    },
+    "apps": {
+      "close": "Cerrar",
+      "back": "Atrás",
+      "closeKeepsSigningIn": "El inicio de sesión continúa en tu navegador",
+      "openPageAgain": "Abrir la página de nuevo",
+      "mcp": {
+        "addTitle": "Añadir {{app}}",
+        "advanced": "Avanzado",
+        "hostInvalid": "Introduce un nombre de host, como {{example}}.",
+        "datadog": {
+          "siteLabel": "Sitio de Datadog"
+        },
+        "intercom": {
+          "siteLabel": "Región de Intercom"
+        },
+        "gitlab": {
+          "hostLabel": "Dirección de GitLab (opcional)",
+          "hostHint": "Para instalaciones autogestionadas o Dedicated. Déjalo vacío para GitLab.com."
+        },
+        "place": {
+          "unitedStates": "Estados Unidos",
+          "usEast": "Este de Estados Unidos",
+          "usWest": "Oeste de Estados Unidos",
+          "usCentral": "Centro de Estados Unidos",
+          "europe": "Europa",
+          "japan": "Japón",
+          "australia": "Australia",
+          "unitedKingdom": "Reino Unido"
+        },
+        "adding": "Agregando {{app}}…"
+      },
+      "add": "Agregar",
+      "webhooks": {
+        "line": "Eventos de cualquier herramienta o script"
+      },
+      "addedCount": "Agregadas: {{count}}",
+      "addedCaption": "Agregadas",
+      "viaComposio": "mediante Composio",
+      "chip": {
+        "all": "Todas",
+        "composio": "Composio",
+        "more": "Más"
+      },
+      "custom": {
+        "name": "Personalizado",
+        "rowLine": "Cualquier servidor MCP",
+        "title": "Agregar una app por URL"
+      },
+      "filters": "Filtros de apps",
+      "categories": "Categorías",
+      "startupFailedTag": "Error",
+      "addByUrl": "Agregar por URL",
+      "setUpNamed": "Configurar {{name}}",
+      "setUp": "Configurar",
+      "noMatch": "Ninguna app coincide con «{{query}}».",
+      "noMatchMine": "Nada en {{bot}} coincide con «{{query}}».",
+      "noMatchCategory": "Nada en {{category}} coincide con «{{query}}».",
+      "searchAll": "Buscar en todas las apps",
+      "category": {
+        "coding": "Programación",
+        "chat": "Chat",
+        "monitoring": "Monitorización",
+        "docs": "Documentos y proyectos",
+        "mail": "Correo y reuniones",
+        "sales": "Ventas y soporte",
+        "design": "Diseño"
+      },
+      "line": {
+        "github": "Menciones y eventos en issues y PR",
+        "slack": "Mensajes y menciones",
+        "discord": "Canales, hilos y mensajes directos",
+        "telegram": "Grupos, temas y mensajes directos",
+        "lark": "Grupos, hilos y mensajes directos",
+        "linear": "Issues asignados y menciones",
+        "google": "Gmail, Calendar y Drive, como tú",
+        "vercel": "Revisa despliegues y lee sus registros",
+        "sentry": "Investiga errores y los eventos que los causan",
+        "datadog": "Busca registros, métricas y monitores",
+        "posthog": "Consulta analíticas de producto y feature flags",
+        "cloudflare": "Gestiona Workers, DNS y el resto de una cuenta",
+        "supabase": "Consulta bases de datos y gestiona proyectos",
+        "neon": "Ejecuta SQL y gestiona ramas de Postgres",
+        "netlify": "Despliega sitios y revisa sus compilaciones",
+        "gitlab": "Lee y actualiza issues y merge requests",
+        "context7": "Documentación y ejemplos actuales de bibliotecas de código",
+        "atlassian": "Issues de Jira y páginas de Confluence",
+        "notion": "Busca, lee y edita páginas",
+        "stripe": "Consulta pagos, clientes y suscripciones",
+        "clickup": "Gestiona tareas, listas y documentos",
+        "airtable": "Consulta y edita bases, tablas y registros",
+        "todoist": "Añade, ordena y completa tareas",
+        "zapier": "Ejecuta acciones en las apps que configuraste en Zapier",
+        "granola": "Busca notas y transcripciones de reuniones",
+        "intercom": "Busca conversaciones, contactos y artículos"
+      }
     }
   },
   "chats": {
@@ -22138,6 +22339,15 @@
       "leadIdle": "Sin iniciar",
       "team": "Equipo",
       "members": "Los miembros aparecen aquí a medida que el lead los lanza, uno por tarea."
+    }
+  },
+  "mcpServers": {
+    "paste": {
+      "badAddCommand": "Revisa el comando mcp add: un nombre y una URL o un comando.",
+      "badCommand": "Pon los valores directamente en el comando mcp add: Orca no puede rellenar $VARIABLES ni otras expresiones de shell.",
+      "badJson": "Revisa el JSON pegado: no se puede analizar.",
+      "none": "Orca no encontró ningún servidor que pueda agregar. No se admiten servidores SSE, servidores con su propio cliente OAuth o filtros de herramientas, ni valores leídos del entorno (${VAR}).",
+      "unsupported": "Orca no puede agregar este servidor tal como está escrito: usa SSE, su propio cliente OAuth o un valor leído del entorno."
     }
   }
 }

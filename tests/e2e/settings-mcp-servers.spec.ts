@@ -71,7 +71,7 @@ test('lists the servers found in Claude and Codex, with the project a server is 
   }
 })
 
-test('Yours: adds, edits and removes a server, keeps the token out of the page and the file private', async ({
+test('Yours: adds from the catalog and as a custom server, edits and removes, and keeps the token out of the page', async ({
   electronApp,
   orcaPage
 }, testInfo) => {
@@ -90,48 +90,105 @@ test('Yours: adds, edits and removes a server, keeps the token out of the page a
     .locator('section')
     .filter({ has: orcaPage.getByRole('heading', { name: 'Yours' }) })
   await expect(yours.getByRole('button', { name: 'Refresh' })).toBeVisible()
-
-  await add.click()
   const dialog = orcaPage.getByRole('dialog')
-  await dialog.getByLabel('Name').fill('plane-yours')
-  await dialog.getByLabel('Command', { exact: true }).fill('npx')
-  await dialog.getByLabel('Arguments (one per line)').fill('-y\nplane-mcp')
-  await dialog
-    .getByLabel('Environment (KEY=value, one per line)')
-    .fill('PLANE_API_KEY=sk-secret-token-0123456789')
-  await dialog.getByRole('button', { name: 'Save' }).click()
-  await expect(orcaPage.getByText('plane-yours', { exact: true })).toBeVisible()
-  await expect(orcaPage.getByText('npx -y plane-mcp')).toBeVisible()
+  // Why: the capture must show the settled dialog, not its zoom-in.
+  const settled = (): Promise<unknown> =>
+    dialog.evaluate((node) =>
+      Promise.allSettled(node.getAnimations({ subtree: true }).map((one) => one.finished))
+    )
+  const catalogRow = (name: string) =>
+    dialog.locator('li').filter({ has: orcaPage.getByText(name, { exact: true }) })
+
+  // ORCA-1731: the catalog in categories, as the owner reviews it in light and dark.
+  await add.click()
+  await expect(dialog.getByText('Add an MCP server')).toBeVisible()
+  for (const name of ['GitHub', 'Vercel', 'Linear', 'Notion', 'Datadog', 'Context7']) {
+    await expect(dialog.getByText(name, { exact: true })).toBeVisible()
+  }
+  await expect(dialog.getByRole('radio', { name: 'Coding' })).toBeVisible()
+  for (const theme of ['light', 'dark'] as const) {
+    await writeSettings(orcaPage, { theme })
+    for (const width of WIDTHS) {
+      await electronApp.evaluate(({ BrowserWindow }, w) => {
+        BrowserWindow.getAllWindows()[0]?.setSize(w, 800)
+      }, width)
+      await expect(catalogRow('Vercel')).toBeVisible()
+      await settled()
+      await orcaPage.screenshot({
+        path: testInfo.outputPath(`mcp-add-catalog-${theme}-${width}.png`)
+      })
+    }
+  }
+  await writeSettings(orcaPage, { theme: 'light' })
+  await dialog.getByLabel('Search servers').fill('verc')
+  await expect(catalogRow('Notion')).toHaveCount(0)
+  await catalogRow('Vercel').getByRole('button', { name: 'Add' }).click()
+  await expect(dialog).toHaveCount(0)
+  await expect(yours.getByText('vercel', { exact: true })).toBeVisible()
+  expect(JSON.parse(readFileSync(store, 'utf8')).servers).toEqual([
+    expect.objectContaining({ name: 'vercel', transport: 'http', url: 'https://mcp.vercel.com' })
+  ])
+
+  // GitHub takes a token: Custom server opens with its header, hidden until shown.
+  await add.click()
+  await catalogRow('GitHub').getByRole('button', { name: 'Add' }).click()
+  await expect(dialog.getByText('Custom server')).toBeVisible()
+  await expect(dialog.getByLabel('Server URL')).toHaveValue('https://api.githubcopilot.com/mcp/')
+  const token = dialog.getByLabel('header value 1')
+  await token.fill('ghp_secret-token-0123456789')
+  await expect(token).toHaveAttribute('type', 'password')
+  for (const theme of ['light', 'dark'] as const) {
+    await writeSettings(orcaPage, { theme })
+    await settled()
+    await orcaPage.screenshot({ path: testInfo.outputPath(`mcp-add-github-${theme}.png`) })
+  }
+  await writeSettings(orcaPage, { theme: 'light' })
+  await dialog.getByRole('button', { name: 'Add' }).click()
+  await expect(yours.getByText('github', { exact: true })).toBeVisible()
+  expect(readFileSync(store, 'utf8')).toContain('Bearer ghp_secret-token-0123456789')
+
+  // Custom server: one pasted start command, then its token under Edit details.
+  await add.click()
+  await dialog.getByRole('button', { name: 'Custom server' }).first().click()
+  await dialog.getByLabel('Server URL, start command or config').fill('npx -y plane-mcp')
+  await dialog.getByRole('button', { name: 'Edit details' }).click()
+  await dialog.getByLabel('Server name').fill('plane-yours')
+  await dialog.getByRole('button', { name: '+ Add variable' }).click()
+  await dialog.getByLabel('variable name 1').fill('PLANE_API_KEY')
+  await dialog.getByLabel('variable value 1').fill('sk-secret-token-0123456789')
+  await settled()
+  await orcaPage.screenshot({ path: testInfo.outputPath('mcp-add-custom-details.png') })
+  await dialog.getByRole('button', { name: 'Add' }).click()
+  await expect(yours.getByText('plane-yours', { exact: true })).toBeVisible()
+  await expect(yours.getByText('npx -y plane-mcp')).toBeVisible()
   expect(readFileSync(store, 'utf8')).toContain('sk-secret-token-0123456789')
   if (process.platform !== 'win32') {
     expect(statSync(store).mode & 0o777).toBe(0o600)
   }
+  await expect(orcaPage.getByText(/secret-token/)).toHaveCount(0)
   await orcaPage.screenshot({ path: testInfo.outputPath('mcp-yours-list.png') })
 
   await orcaPage.getByRole('button', { name: 'Actions for plane-yours' }).click()
   await orcaPage.getByRole('menuitem', { name: 'Edit' }).click()
-  await expect(dialog.getByLabel('Environment (KEY=value, one per line)')).toHaveValue(
-    'PLANE_API_KEY=••••••6789'
-  )
-  await expect(orcaPage.getByText('sk-secret-token-0123456789')).toHaveCount(0)
-  await dialog.getByLabel('Name').fill('plane-renamed')
-  // Why allSettled: a cancelled animation rejects `finished` with AbortError, which is also settled.
-  // Why: the capture must show the settled dialog, not its fade over the closing menu.
+  await expect(dialog.getByText('Edit plane-yours')).toBeVisible()
+  await expect(dialog.getByLabel('variable value 1')).toHaveValue('')
+  await expect(orcaPage.getByText(/secret-token/)).toHaveCount(0)
+  await dialog.getByLabel('Server name').fill('plane-renamed')
   await expect(orcaPage.getByRole('menu')).toHaveCount(0)
-  await dialog.evaluate((node) =>
-    Promise.allSettled(node.getAnimations({ subtree: true }).map((one) => one.finished))
-  )
+  await settled()
   await orcaPage.screenshot({ path: testInfo.outputPath('mcp-yours-edit.png') })
-  await dialog.getByRole('button', { name: 'Save' }).click()
-  await expect(orcaPage.getByText('plane-renamed', { exact: true })).toBeVisible()
-  // Why: the form showed the mask, so an unchanged edit must keep the real token on disk.
+  await dialog.getByRole('button', { name: 'Save changes' }).click()
+  await expect(yours.getByText('plane-renamed', { exact: true })).toBeVisible()
+  // Why: the saved value stayed hidden, so an unchanged edit must keep the real token on disk.
   expect(readFileSync(store, 'utf8')).toContain('sk-secret-token-0123456789')
 
   await orcaPage.getByRole('button', { name: 'Actions for plane-renamed' }).click()
   await orcaPage.getByRole('menuitem', { name: 'Remove' }).click()
   await orcaPage.getByRole('button', { name: 'Remove' }).last().click()
-  await expect(orcaPage.getByText('plane-renamed', { exact: true })).toHaveCount(0)
-  expect(JSON.parse(readFileSync(store, 'utf8')).servers).toEqual([])
+  await expect(yours.getByText('plane-renamed', { exact: true })).toHaveCount(0)
+  expect(
+    JSON.parse(readFileSync(store, 'utf8')).servers.map((one: { name: string }) => one.name)
+  ).toEqual(['vercel', 'github'])
 })
 
 test('Move all to Orca moves the global servers into Yours after a backup next to each config', async ({
