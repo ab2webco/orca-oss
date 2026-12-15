@@ -11,6 +11,7 @@ import {
   type ExecutionHostId
 } from '../../../../shared/execution-host'
 import {
+  teamSidebarLeadSources,
   teamSidebarLeads,
   type TeamSidebarLeadListing,
   type TeamSidebarLeadRow
@@ -24,10 +25,10 @@ type LeadsByHost = Readonly<Record<string, readonly TeamSidebarLeadListing[]>>
 // Why a store: Team and Workspaces swap on the rail, and the block must not blink empty on each swap.
 const useLeadsByHostStore = create<{ byHost: LeadsByHost }>(() => ({ byHost: {} }))
 
-// Why shallow: the poll restarts only when the set of hosts changes, not on every repo edit.
-function useRepoHostIds(): ExecutionHostId[] {
+// Why shallow: the poll restarts only when the set of registries changes, not on every repo edit.
+function useLeadSourceIds(): ExecutionHostId[] {
   return useAppStore(
-    useShallow((s) => [...new Set(s.repos.map((repo) => getRepoExecutionHostId(repo)))].sort())
+    useShallow((s) => teamSidebarLeadSources(s.repos.map((repo) => getRepoExecutionHostId(repo))))
   )
 }
 
@@ -59,7 +60,7 @@ function usePollLeads(hostIds: readonly ExecutionHostId[]): void {
 
 /** The live leads of every host that holds a project, one row each, the open project's first. */
 export function useTeamSidebarLeads(): TeamSidebarLeadRow[] {
-  const hostIds = useRepoHostIds()
+  const hostIds = useLeadSourceIds()
   usePollLeads(hostIds)
   const byHost = useLeadsByHostStore((s) => s.byHost)
   const hostLabelOf = useTeamSidebarHostLabel()
