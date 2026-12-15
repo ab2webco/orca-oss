@@ -79,14 +79,23 @@ describe('readGameInboxThreads', () => {
     stubRuntime({ threads: [], waiting: [], answered: [], team: { posts: [post] } })
     const scope = { target: { kind: 'local' as const }, worktreeId: 'repo::wt' }
 
-    expect((await readGameInboxThreads(scope)).team).toEqual({ posts: [post], fromThreads: false })
+    // ORCA-1754: this build's own host always takes @name posts.
+    expect((await readGameInboxThreads(scope)).team).toEqual({
+      posts: [post],
+      fromThreads: false,
+      mentions: true
+    })
 
     stubRuntime({
       threads: [{ ticket: 'ORCA-1', messages: [MESSAGE], last: MESSAGE.at, waiting: 1 }],
       waiting: [WAITING],
       answered: []
     })
-    expect((await readGameInboxThreads(scope)).team).toEqual({ posts: [post], fromThreads: true })
+    expect((await readGameInboxThreads(scope)).team).toEqual({
+      posts: [post],
+      fromThreads: true,
+      mentions: true
+    })
   })
 })
 

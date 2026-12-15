@@ -15,13 +15,19 @@ import { GameInboxKindTag } from './GameInboxKindTag'
 import { GameTeamPrCard } from './GameTeamPrCard'
 import { GameTeamMemoryChip } from './GameTeamMemoryChip'
 import type { TeamPrRow } from '../../../../shared/team-panel-model-types'
-import { GameMemberReplyForm } from './GameMemberReplyForm'
 import type { GameMemberReply } from './game-inbox-threads-client'
-import {
-  gameTeamOwnerQuoteOf,
-  gameTeamPostSubjectOf
-} from '../../../../shared/orchestrator-game-team-post-subject'
+import { gameTeamPostSubjectOf } from '../../../../shared/orchestrator-game-team-post-subject'
 import { gameTeamAuthorOf } from '../../../../shared/orchestrator-game-team-author'
+import {
+  gameTeamThreadRowsOf,
+  type GameTeamThreadRow
+} from '../../../../shared/orchestrator-game-team-thread-rows'
+import {
+  gameTeamReadableText,
+  isGameTeamInternalSubject
+} from '../../../../shared/orchestrator-game-team-readable'
+import { GameTeamMentionNamesContext, GameTeamPostText } from './GameTeamPostText'
+import { GameTeamAskAnswer } from './GameTeamAskAnswer'
 
 /** Who the lead and each ticket's member are, so a post shows its author's face and name. */
 export type GameTeamThreadPeople = {
@@ -141,7 +147,7 @@ function QuietPost({
           '{{who}} started {{ticket}}',
           { who: authorName(post.author, people), ticket: post.ticket ?? '' }
         )
-      : post.subject
+      : gameTeamReadableText(post.subject)
   return (
     <div
       data-testid={`game-team-post-${post.id}`}
@@ -164,17 +170,41 @@ function QuietPost({
   )
 }
 
+/** The person's words a post answers: one line until opened, shown once in the thread (ORCA-1754). */
+function OwnerQuote({ words }: { words: string }): React.JSX.Element {
+  const [open, setOpen] = React.useState(false)
+  return (
+    <button
+      type="button"
+      data-team-post-quote=""
+      aria-expanded={open}
+      className={cn(
+        'block w-full border-l-2 border-border pl-2 text-left text-xs text-muted-foreground hover:text-foreground',
+        open ? 'break-words whitespace-pre-wrap' : 'truncate'
+      )}
+      onClick={() => setOpen(!open)}
+    >
+      {translate(
+        'auto.components.game-inbox.GameTeamThreadView.ownerQuote',
+        'You wrote: “{{words}}”',
+        {
+          words: open ? words : words.replace(/\s+/g, ' ')
+        }
+      )}
+    </button>
+  )
+}
+
 function Post({
-  post,
+  row,
   people,
-  answered,
   onReply
 }: {
-  post: GameTeamPost
+  row: GameTeamThreadRow
   people: GameTeamThreadPeople
-  answered: GameTeamPost | undefined
   onReply: (reply: GameMemberReply) => Promise<void>
 }): React.JSX.Element {
+  const { post, answered, quote } = row
   if (post.kind === 'started' || post.kind === 'system' || post.relayTo) {
     return <QuietPost post={post} people={people} />
   }
@@ -196,51 +226,41 @@ function Post({
       : undefined
   const refs = post.prs.filter((ref) => ref !== card?.url && ref !== card?.label)
   const name = authorName(post.author, people)
-  const quote = gameTeamOwnerQuoteOf(post, answered)
-  // Why the reply flag: a reply's "Re: …" subject repeats the line that quotes what it answers.
-  const subject = gameTeamPostSubjectOf(post, answered !== undefined)
+  // Why the reply flag: a reply's "Re: …" subject repeats the post it sits under.
+  const titled = gameTeamPostSubjectOf(post, answered !== undefined)
+  const subject = titled && !isGameTeamInternalSubject(titled) ? titled : null
+  const to = (post.to ?? []).map((ticket) => people.byTicket.get(ticket)?.name || ticket)
   return (
     <article
       data-testid={`game-team-post-${post.id}`}
       data-team-post-kind={post.kind}
-      className="flex gap-2.5 px-4 py-2.5"
+      data-team-post-reply={row.reply ? '' : undefined}
+      className={cn(
+        'flex gap-2.5 py-2.5 pr-4',
+        // Why indented under a rule: a reply reads as part of the post it answers (ORCA-1754).
+        row.reply ? 'ml-[30px] border-l-2 border-border pl-3' : 'pl-4'
+      )}
     >
       <Face author={post.author} people={people} />
       <div className="min-w-0 flex-1 space-y-1">
         <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted-foreground">
           <span className="shrink-0 text-[13px] font-medium text-foreground">{name}</span>
+          {to.length > 0 ? (
+            <span data-team-post-to={post.to?.join(' ')} className="min-w-0 truncate">
+              {translate('auto.components.game-inbox.GameTeamThreadView.to', 'to {{names}}', {
+                names: to.map((one) => `@${one}`).join(', ')
+              })}
+            </span>
+          ) : null}
           {post.ticket && gameTeamAuthorOf(post.author).kind !== 'other' && post.ticket !== name ? (
             <span className="shrink-0 font-mono">{post.ticket}</span>
           ) : null}
           {tag ? <GameInboxKindTag kind={tag} failed={failure !== null} /> : null}
           <span className="ml-auto shrink-0">{formatUiRelativeTimeFromDate(post.at)}</span>
         </div>
-        {quote !== null ? (
-          <p
-            data-team-post-quote=""
-            className="truncate border-l-2 border-border pl-2 text-xs text-muted-foreground"
-          >
-            {translate(
-              'auto.components.game-inbox.GameTeamThreadView.ownerQuote',
-              'You wrote: “{{words}}”',
-              { words: quote }
-            )}
-          </p>
-        ) : answered ? (
-          <p className="truncate text-xs text-muted-foreground">
-            {translate(
-              'auto.components.game-inbox.GameTeamThreadView.inReplyTo',
-              'Re: {{subject}}',
-              {
-                subject: answered.body || answered.subject
-              }
-            )}
-          </p>
-        ) : null}
+        {quote !== null ? <OwnerQuote words={quote} /> : null}
         {subject ? <p className="text-[13px] font-medium break-words">{subject}</p> : null}
-        {post.body ? (
-          <p className="line-clamp-8 text-[13px] break-words whitespace-pre-wrap">{post.body}</p>
-        ) : null}
+        {post.body ? <GameTeamPostText text={post.body} /> : null}
         {card ? <GameTeamPrCard row={card} /> : null}
         {refs.length > 0 ? (
           <ul className="flex flex-wrap gap-1.5">
@@ -260,9 +280,10 @@ function Post({
           </p>
         ) : null}
         {post.waiting && post.author.kind === 'member' ? (
-          <GameMemberReplyForm
+          <GameTeamAskAnswer
             id={post.id}
             ticket={post.author.ticket}
+            options={post.options}
             placeholder={translate('teamPanel.inbox.yourAnswer', 'Your answer')}
             onReply={(text) => onReply({ id: post.id, text, ticket: post.ticket ?? undefined })}
           />
@@ -286,14 +307,20 @@ export function GameTeamThreadView({
   onReply: (reply: GameMemberReply) => Promise<void>
 }): React.JSX.Element {
   const scrollRef = React.useRef<HTMLDivElement>(null)
-  const byId = React.useMemo(() => new Map(posts.map((post) => [post.id, post])), [posts])
+  const rows = React.useMemo(() => gameTeamThreadRowsOf(posts), [posts])
+  const names = React.useMemo(
+    () =>
+      // Why tickets too: a member may be named by its ticket as well as its character.
+      [...people.byTicket].flatMap(([ticket, one]) => (one.name ? [one.name, ticket] : [ticket])),
+    [people.byTicket]
+  )
   const virtualizer = useVirtualizer({
-    count: posts.length,
+    count: rows.length,
     getScrollElement: () => scrollRef.current,
     estimateSize: () => 72,
     overscan: 8
   })
-  const count = posts.length
+  const count = rows.length
   // Why: open on the newest post, and follow the thread as the team writes.
   React.useEffect(() => {
     if (count > 0) {
@@ -354,45 +381,42 @@ export function GameTeamThreadView({
     )
   }
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
-      {fromThreads ? (
-        <p
-          role="status"
-          className="border-b border-border px-4 py-1.5 text-xs text-muted-foreground"
+    <GameTeamMentionNamesContext.Provider value={names}>
+      <div className="flex min-h-0 flex-1 flex-col">
+        {fromThreads ? (
+          <p
+            role="status"
+            className="border-b border-border px-4 py-1.5 text-xs text-muted-foreground"
+          >
+            {translate(
+              'auto.components.game-inbox.GameTeamThreadView.olderHost',
+              "This host's Orca shows only the members' mail here; update it to see the whole team."
+            )}
+          </p>
+        ) : null}
+        <div
+          ref={scrollRef}
+          className="scrollbar-sleek min-h-0 flex-1 overflow-y-auto"
+          data-testid="game-team-thread"
         >
-          {translate(
-            'auto.components.game-inbox.GameTeamThreadView.olderHost',
-            "This host's Orca shows only the members' mail here; update it to see the whole team."
-          )}
-        </p>
-      ) : null}
-      <div
-        ref={scrollRef}
-        className="scrollbar-sleek min-h-0 flex-1 overflow-y-auto"
-        data-testid="game-team-thread"
-      >
-        <div className="relative w-full" style={{ height: virtualizer.getTotalSize() }}>
-          {virtualizer.getVirtualItems().map((row) => {
-            const post = posts[row.index]
-            return post ? (
-              <div
-                key={post.id}
-                data-index={row.index}
-                ref={virtualizer.measureElement}
-                className="absolute top-0 left-0 w-full"
-                style={{ transform: `translateY(${row.start}px)` }}
-              >
-                <Post
-                  post={post}
-                  people={people}
-                  answered={post.replyTo ? byId.get(post.replyTo) : undefined}
-                  onReply={onReply}
-                />
-              </div>
-            ) : null
-          })}
+          <div className="relative w-full" style={{ height: virtualizer.getTotalSize() }}>
+            {virtualizer.getVirtualItems().map((item) => {
+              const row = rows[item.index]
+              return row ? (
+                <div
+                  key={row.post.id}
+                  data-index={item.index}
+                  ref={virtualizer.measureElement}
+                  className="absolute top-0 left-0 w-full"
+                  style={{ transform: `translateY(${item.start}px)` }}
+                >
+                  <Post row={row} people={people} onReply={onReply} />
+                </div>
+              ) : null
+            })}
+          </div>
         </div>
       </div>
-    </div>
+    </GameTeamMentionNamesContext.Provider>
   )
 }

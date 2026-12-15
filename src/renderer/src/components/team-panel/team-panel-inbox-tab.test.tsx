@@ -307,7 +307,8 @@ describe('Inbox tab', () => {
     const row = view.getByTestId('team-inbox-waiting-w1')
 
     expect(row.textContent).toContain('ORCA-1033')
-    expect(row.textContent).toContain('Sabio: Rebase #917 now or wait for #913?')
+    expect(row.textContent).toContain('Sabio')
+    expect(row.textContent).toContain('Rebase #917 now or wait for #913?')
     expect(row.textContent).not.toContain('must answer')
     expect(row.className).not.toContain('border')
     // Why behind a button: answering a member is the exception; the lead answers by default.
@@ -332,7 +333,8 @@ describe('Inbox tab', () => {
     const named = view.getByTestId('team-inbox-waiting-w-main')
     const raw = view.getByTestId('team-inbox-waiting-w-raw')
 
-    expect(named.textContent).toContain('main: Reply member ready?')
+    expect(named.textContent).toContain('main')
+    expect(named.textContent).toContain('Reply member ready?')
     expect(named.querySelector('code')).toBeNull()
     expect(raw.textContent).not.toContain('ctx_')
     expect(raw.textContent).toContain('Which port?')

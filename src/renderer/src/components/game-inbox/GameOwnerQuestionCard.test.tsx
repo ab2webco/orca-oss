@@ -55,7 +55,8 @@ describe('GameOwnerQuestionCard', () => {
 
     expect(view.queryByRole('textbox')).toBeNull()
     expect(view.queryByRole('button', { name: 'Send' })).toBeNull()
-    expect(view.getByRole('button', { name: 'Answer' })).toBeTruthy()
+    // ORCA-1754: beside options, the typed answer is Other.
+    expect(view.getByRole('button', { name: 'Other' })).toBeTruthy()
   })
 
   it('keeps a visible way to answer a question with no options', () => {
@@ -74,10 +75,10 @@ describe('GameOwnerQuestionCard', () => {
     expect(onAnswer).toHaveBeenCalledWith({ text: 'Tomorrow' })
   })
 
-  it('sends a free-text answer after Answer opens the box, and only a non-empty one', () => {
+  it('sends a free-text answer after Other opens the box, and only a non-empty one', () => {
     const { onAnswer } = pending()
     const view = render(<GameOwnerQuestionCard question={QUESTION} onAnswer={onAnswer} />)
-    fireEvent.click(view.getByRole('button', { name: 'Answer' }))
+    fireEvent.click(view.getByRole('button', { name: 'Other' }))
     const send = view.getByRole('button', { name: 'Send' })
     expect(send.hasAttribute('disabled')).toBe(true)
 

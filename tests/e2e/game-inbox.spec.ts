@@ -94,13 +94,13 @@ test('the Inbox lists every open question for the person and sends the answer th
   await expect(inbox).toBeVisible()
   await expect(inbox.locator('[data-game-owner-question]')).toHaveCount(6)
   // V28's card starts closed (ORCA-1095); opened here so the boxes are measured, not skipped.
+  // ORCA-1754: beside options the typed answer is Other; with none it stays Answer.
   await expect(inbox.getByRole('textbox')).toHaveCount(0)
-  for (
-    let left = await inbox.getByRole('button', { name: 'Answer' }).count();
-    left > 0;
-    left -= 1
-  ) {
-    await inbox.getByRole('button', { name: 'Answer' }).first().click()
+  const typeAnswer = inbox.getByRole('button', { name: /^(Answer|Other)$/ })
+  await expect(inbox.getByRole('button', { name: 'Other', exact: true })).toHaveCount(5)
+  await expect(inbox.getByRole('button', { name: 'Answer', exact: true })).toHaveCount(1)
+  for (let left = await typeAnswer.count(); left > 0; left -= 1) {
+    await typeAnswer.first().click()
   }
   await expect(inbox.getByRole('textbox')).toHaveCount(6)
   // A screenshot of a list that does not scroll proves nothing about the rows below the fold.

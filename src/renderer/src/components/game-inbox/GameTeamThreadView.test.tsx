@@ -98,11 +98,14 @@ describe('GameTeamThreadView (ORCA-1742)', () => {
 
   it("quotes the person's words on a reply to their post instead of the internal subject, in English and Spanish", async () => {
     const view = renderThread([OWNER_POST, RAW_REPLY, LEAD_REPLY])
-    for (const id of ['r1', 'r2']) {
-      const reply = view.getByTestId(`game-team-post-${id}`)
-      expect(reply.textContent).not.toContain('Owner in the Team thread')
-      expect(within(reply).getByText('You wrote: “Pause the arcade”')).toBeTruthy()
-    }
+    const raw = view.getByTestId('game-team-post-r1')
+    expect(raw.textContent).not.toContain('Owner in the Team thread')
+    expect(within(raw).getByText('You wrote: “Pause the arcade”')).toBeTruthy()
+    // ORCA-1754: a reply sits under the person's post, so it quotes nothing.
+    const lead = view.getByTestId('game-team-post-r2')
+    expect(lead.hasAttribute('data-team-post-reply')).toBe(true)
+    expect(lead.querySelector('[data-team-post-quote]')).toBeNull()
+    expect(lead.textContent).not.toContain('Owner in the Team thread')
     cleanup()
 
     await i18n.changeLanguage('es')
@@ -110,5 +113,45 @@ describe('GameTeamThreadView (ORCA-1742)', () => {
     const reply = es.getByTestId('game-team-post-r1')
     expect(within(reply).getByText('Escribiste: «Pause the arcade»')).toBeTruthy()
     expect(reply.textContent).not.toContain('Owner in the Team thread')
+  })
+})
+
+describe('GameTeamThreadView as a group chat (ORCA-1754)', () => {
+  const people: GameTeamThreadPeople = {
+    ...PEOPLE,
+    byTicket: new Map([
+      ['ORCA-2', { role: 'member', key: 'p2', characterKey: 'owl', name: 'Nibbles' }]
+    ])
+  }
+
+  it('says which member an @name post reached', () => {
+    const view = renderThread(
+      [post({ id: 'o1', author: { kind: 'owner' }, body: 'Rebase first', to: ['ORCA-2'] })],
+      people
+    )
+    expect(view.getByTestId('game-team-post-o1').textContent).toContain('to @Nibbles')
+  })
+
+  it('answers a waiting question with its options, the recommended one marked, and Other', () => {
+    const view = renderThread(
+      [
+        post({
+          id: 'q1',
+          author: { kind: 'member', ticket: 'ORCA-2' },
+          ticket: 'ORCA-2',
+          kind: 'blocked',
+          body: 'Which port?',
+          waiting: true,
+          options: ['3000 (Recommended)', '8080']
+        })
+      ],
+      people
+    )
+    const question = view.getByTestId('game-team-post-q1')
+    expect(
+      within(question).getByRole('button', { name: /3000/ }).hasAttribute('data-recommended')
+    ).toBe(true)
+    expect(within(question).getByRole('button', { name: '8080' })).toBeTruthy()
+    expect(within(question).getByRole('button', { name: 'Other' })).toBeTruthy()
   })
 })

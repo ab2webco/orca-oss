@@ -17169,18 +17169,15 @@
           "rejected": "Rejected",
           "failed": "Failed",
           "started": "{{who}} started {{ticket}}",
-          "inReplyTo": "Re: {{subject}}",
           "ownerQuote": "You wrote: “{{words}}”",
           "empty": "Nobody on the team has written yet.",
           "olderHost": "This host's Orca shows only the members' mail here; update it to see the whole team.",
-          "relayed": "Passed your message to {{tickets}}"
+          "relayed": "Passed your message to {{tickets}}",
+          "to": "to {{names}}"
         },
         "GameTeamThreadTab": {
           "filter": "Show posts about",
-          "all": "Whole team",
-          "postLabel": "Your message to the lead, who passes it on",
-          "post": "Write to the lead",
-          "postAbout": "To the lead: {{ticket}}"
+          "all": "Whole team"
         },
         "gameInboxThreadsClient": {
           "postUnavailable": "This host's Orca cannot take messages to the team yet; update it."
@@ -17191,6 +17188,21 @@
         "GameTeamMemoryChip": {
           "saved": "Saved to memory",
           "seen": "seen {{count}} times"
+        },
+        "GameTeamPostText": {
+          "showMore": "Show more",
+          "showLess": "Show less"
+        },
+        "GameTeamAskAnswer": {
+          "recommended": "Recommended",
+          "other": "Other"
+        },
+        "GameTeamComposer": {
+          "members": "Members",
+          "toMember": "To @{{name}}; the lead sees it too",
+          "toTeam": "To the team: the lead reads it and passes it on",
+          "label": "Your message to the team",
+          "placeholder": "Message the team, or @name a member"
         }
       },
       "team-scene": {

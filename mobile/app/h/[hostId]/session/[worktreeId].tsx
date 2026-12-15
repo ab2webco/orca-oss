@@ -284,6 +284,7 @@ import { useLeadMembers } from '../../../../src/session/use-lead-members'
 import { useTeamDrawer } from '../../../../src/team-drawer/use-team-drawer'
 import {
   MOBILE_TEAM_LEVEL_CAPABILITY,
+  MOBILE_TEAM_MENTIONS_CAPABILITY,
   MOBILE_TEAM_THREAD_CAPABILITY
 } from '../../../../src/team-drawer/team-drawer-rpc'
 import { MOBILE_TEAM_SCENE_CAPABILITY } from '../../../../src/team-drawer/team-scene-art-rpc'
@@ -1041,6 +1042,7 @@ export default function SessionScreen() {
   const [teamLevelSupported, setTeamLevelSupported] = useState(false)
   const [teamSceneArtSupported, setTeamSceneArtSupported] = useState(false)
   const [teamThreadWriteSupported, setTeamThreadWriteSupported] = useState(false)
+  const [teamMentionsSupported, setTeamMentionsSupported] = useState(false)
   // Why: stable callbacks (handleFileTap) read the live value via this ref, since
   // the capability probe resolves after the callbacks are created.
   const browserScreencastSupportedRef = useRef(browserScreencastSupported)
@@ -2384,6 +2386,7 @@ export default function SessionScreen() {
       setTeamLevelSupported(false)
       setTeamSceneArtSupported(false)
       setTeamThreadWriteSupported(false)
+      setTeamMentionsSupported(false)
       return
     }
     // Why: a client swap can keep the route connected while moving to an older
@@ -2398,6 +2401,7 @@ export default function SessionScreen() {
     setTeamLevelSupported(false)
     setTeamSceneArtSupported(false)
     setTeamThreadWriteSupported(false)
+    setTeamMentionsSupported(false)
     // Why: the probe retries — a relay→direct cutover or request timeout rejects
     // status.get without changing connState, which used to latch these hidden.
     return startRuntimeCapabilityProbe(client, (capabilities) => {
@@ -2409,6 +2413,7 @@ export default function SessionScreen() {
       setTeamLevelSupported(capabilities.includes(MOBILE_TEAM_LEVEL_CAPABILITY))
       setTeamSceneArtSupported(capabilities.includes(MOBILE_TEAM_SCENE_CAPABILITY))
       setTeamThreadWriteSupported(capabilities.includes(MOBILE_TEAM_THREAD_CAPABILITY))
+      setTeamMentionsSupported(capabilities.includes(MOBILE_TEAM_MENTIONS_CAPABILITY))
       // Why: hosts without this capability strip inputKind from terminal.send,
       // so a forwarded xterm reply would become floor-stealing shell input.
       hostQueryReplyInputSupportedRef.current = capabilities.includes(
@@ -2975,7 +2980,8 @@ export default function SessionScreen() {
     paneKey: activeLeadPaneKey,
     levelSupported: teamLevelSupported,
     sceneArtSupported: teamSceneArtSupported,
-    threadWriteSupported: teamThreadWriteSupported
+    threadWriteSupported: teamThreadWriteSupported,
+    mentionsSupported: teamMentionsSupported
   })
   const [teamOpen, setTeamOpen] = useState(false)
   const teamReady = team.view !== null

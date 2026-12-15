@@ -10,7 +10,19 @@ export type TeamThreadWords = {
   kind: Partial<Record<GameTeamPostKind, string>>
   rejected: string
   failed: string
-  inReplyTo: (subject: string) => string
+  /** The person's words a reply answers, shown once (ORCA-1754). */
+  quote: (words: string) => string
+  /** Who an `@name` post reached besides the lead. */
+  to: (names: string) => string
+  showMore: string
+  showLess: string
+  recommended: string
+  answerOption: (option: string) => string
+  /** The text box beside a question's options. */
+  other: string
+  toTeam: string
+  toMember: (name: string) => string
+  members: string
   empty: string
   reading: string
   unavailable: string
@@ -36,7 +48,16 @@ const WORDS: Record<SupportedUiLocale, TeamThreadWords> = {
     kind: { report: 'Report', ready: 'Merge ready', question: 'Question', blocked: 'Escalation' },
     rejected: 'Rejected',
     failed: 'Failed',
-    inReplyTo: (subject) => `Re: ${subject}`,
+    quote: (words) => `You wrote: “${words}”`,
+    to: (names) => `to ${names}`,
+    showMore: 'Show more',
+    showLess: 'Show less',
+    recommended: 'Recommended',
+    answerOption: (option) => `Answer ${option}`,
+    other: 'Other answer',
+    toTeam: 'To the team: the lead reads it and passes it on',
+    toMember: (name) => `To @${name}; the lead sees it too`,
+    members: 'Members',
     empty: 'Nobody on the team has written yet.',
     reading: 'Reading the Team thread…',
     unavailable: 'Update Orca on this computer to read the Team thread here.',
@@ -49,7 +70,7 @@ const WORDS: Record<SupportedUiLocale, TeamThreadWords> = {
     yourAnswer: (ticket) => `Your answer to ${ticket}`,
     sendAnswer: 'Send answer',
     send: 'Send',
-    post: 'Write to the team',
+    post: 'Message the team, or @name a member',
     postLabel: 'Your message to the team',
     sendPost: 'Send to the team',
     answerOnDesktop: 'Update Orca on this computer to answer here.'
@@ -66,7 +87,16 @@ const WORDS: Record<SupportedUiLocale, TeamThreadWords> = {
     },
     rejected: 'Rechazado',
     failed: 'Falló',
-    inReplyTo: (subject) => `Re: ${subject}`,
+    quote: (words) => `Escribiste: «${words}»`,
+    to: (names) => `para ${names}`,
+    showMore: 'Ver más',
+    showLess: 'Ver menos',
+    recommended: 'Recomendada',
+    answerOption: (option) => `Responder ${option}`,
+    other: 'Otra respuesta',
+    toTeam: 'Para el equipo: el lead lo lee y lo reenvía',
+    toMember: (name) => `Para @${name}; el lead también lo ve`,
+    members: 'Miembros',
     empty: 'Nadie del equipo ha escrito todavía.',
     reading: 'Leyendo el hilo del equipo…',
     unavailable: 'Actualiza Orca en esta computadora para leer aquí el hilo del equipo.',
@@ -79,7 +109,7 @@ const WORDS: Record<SupportedUiLocale, TeamThreadWords> = {
     yourAnswer: (ticket) => `Tu respuesta a ${ticket}`,
     sendAnswer: 'Enviar respuesta',
     send: 'Enviar',
-    post: 'Escribe al equipo',
+    post: 'Escribe al equipo, o @nombre a un miembro',
     postLabel: 'Tu mensaje al equipo',
     sendPost: 'Enviar al equipo',
     answerOnDesktop: 'Actualiza Orca en esta computadora para responder aquí.'

@@ -239,7 +239,9 @@ test('the Inbox names an adopted member, gives it a thread, and credits the pers
     // Bandeja's Pending holds what the member asks the lead (ORCA-1652).
     await expect(inbox.locator('[data-agent-home-waiting]')).toBeVisible()
     const row = inbox.getByTestId(`team-inbox-waiting-${questionId}`)
-    await expect(row).toContainText(`${name}: Which scene should I polish first?`)
+    // ORCA-1754: the asker is the post's own label, its words below it as the post.
+    await expect(row.getByText(name!, { exact: true })).toBeVisible()
+    await expect(row).toContainText('Which scene should I polish first?')
     await expect(row).not.toContainText('ctx_')
     await captureEveryWidth('adopted-waiting')
 

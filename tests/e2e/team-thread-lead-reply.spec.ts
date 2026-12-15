@@ -27,7 +27,7 @@ async function setTheme(page: Page, theme: 'light' | 'dark'): Promise<void> {
     .toBe(theme)
 }
 
-// A lead's replies in Bandeja > Hilo read as the lead, quoting the person's words (ORCA-1742).
+// A lead's replies in Bandeja > Hilo read as the lead, under the person's words or quoting them (ORCA-1742, ORCA-1754).
 test("a lead's reply from a pane that is no longer the lead shows the lead and a quote, never a term_ handle", async ({
   electronApp,
   orcaPage
@@ -134,8 +134,11 @@ test("a lead's reply from a pane that is no longer the lead shows the lead and a
       await setTheme(orcaPage, theme)
       await expect(thread).not.toContainText('term_')
       await expect(thread).not.toContainText('Owner in the Team thread')
+      // ORCA-1754: a reply under the person's post quotes nothing; A's quotes words the thread no longer shows.
       const quotes = thread.locator('[data-team-post-quote]')
-      await expect(quotes).toHaveText([QUOTE[language](FIRST), QUOTE[language](SECOND)])
+      await expect(quotes).toHaveText([QUOTE[language](FIRST)])
+      await expect(thread.locator('article[data-team-post-reply]')).toHaveCount(1)
+      await expect(thread.getByText(SECOND)).toBeVisible()
       // Why the canvas: the lead's sprite face, where the bug drew the generic people icon.
       await expect(fromA.locator('canvas[data-team-face]')).toHaveCount(1)
       await orcaPage.screenshot({

@@ -12,6 +12,7 @@ import { ticketInText } from '../../../../shared/orchestrator-game-ticket-id'
 import { teamAgeText, teamHostText } from './team-card-text'
 import type { TeamInboxAgentAnswer } from './team-panel-inbox-agent-answers'
 import type { TeamInboxAgentQuestion } from './team-panel-inbox-agents'
+import { GameTeamPostText } from '@/components/game-inbox/GameTeamPostText'
 
 /** A session blocked on the user; V28's option buttons answer it, its terminal stays one click away. */
 export function TeamInboxAgentCard({
@@ -54,7 +55,7 @@ export function TeamInboxAgentCard({
       ) : (
         <p className="truncate text-xs text-muted-foreground">{place.join(' · ')}</p>
       )}
-      <p className="text-sm break-words whitespace-pre-wrap">{question.text}</p>
+      <GameTeamPostText text={question.text} />
       {question.options.length > 0 && !onAnswer ? (
         <p className="text-xs break-words text-muted-foreground">{question.options.join(' · ')}</p>
       ) : null}
@@ -143,9 +144,8 @@ export function TeamInboxWaitingRows({
         return (
           <li key={item.id} data-testid={`team-inbox-waiting-${item.id}`} className={ROW}>
             <RowHead member={ticket} at={item.at} now={now} />
-            <p className="text-[13px] break-words text-muted-foreground">
-              {asker ? `${asker}: ${item.body}` : item.body}
-            </p>
+            {asker ? <span className="text-xs font-medium text-foreground">{asker}</span> : null}
+            <GameTeamPostText text={item.body} />
             {renderActions(item)}
           </li>
         )
@@ -195,38 +195,43 @@ export function TeamInboxAnsweredRows({
     <ul>
       {agents.map((one) => (
         <li key={agentAnswerKey(one)} data-testid="team-inbox-answered-agent" className={ROW}>
-          <p className="text-[13px] break-words">{one.question}</p>
-          <p className="text-[13px] break-words text-muted-foreground">
-            {translate('teamPanel.inbox.youAnsweredText', 'You answered: {{text}}', {
+          <GameTeamPostText text={one.question} />
+          <GameTeamPostText
+            muted
+            text={translate('teamPanel.inbox.youAnsweredText', 'You answered: {{text}}', {
               text: one.answer
             })}
-          </p>
+          />
         </li>
       ))}
       {rows.map((row) =>
         row.kind === 'yours' ? (
           <li key={row.one.id} data-testid={`team-inbox-answered-${row.one.id}`} className={ROW}>
             <RowHead member={row.one.ticket} at={row.at} now={now} />
-            <p className="text-[13px] break-words">{row.one.question}</p>
-            <p className="text-[13px] break-words text-muted-foreground">
-              {translate('teamPanel.inbox.youAnsweredText', 'You answered: {{text}}', {
+            <GameTeamPostText text={row.one.question} />
+            <GameTeamPostText
+              muted
+              text={translate('teamPanel.inbox.youAnsweredText', 'You answered: {{text}}', {
                 text: row.one.answer?.text ?? ''
               })}
-            </p>
+            />
           </li>
         ) : (
           <li key={row.one.id} data-testid={`team-inbox-answered-${row.one.id}`} className={ROW}>
             <RowHead member={row.one.ticket} at={row.at} now={now} />
-            <p className="text-[13px] break-words">{row.one.question}</p>
-            <p className="text-[13px] break-words text-muted-foreground">
-              {row.one.overriddenBy
-                ? translate('teamPanel.inbox.youAnsweredText', 'You answered: {{text}}', {
-                    text: row.one.overriddenBy.text
-                  })
-                : translate('teamPanel.inbox.leadAnsweredText', 'The lead answered: {{text}}', {
-                    text: row.one.answer
-                  })}
-            </p>
+            <GameTeamPostText text={row.one.question} />
+            <GameTeamPostText
+              muted
+              text={
+                row.one.overriddenBy
+                  ? translate('teamPanel.inbox.youAnsweredText', 'You answered: {{text}}', {
+                      text: row.one.overriddenBy.text
+                    })
+                  : translate('teamPanel.inbox.leadAnsweredText', 'The lead answered: {{text}}', {
+                      text: row.one.answer
+                    })
+              }
+            />
             {renderOverride(row.one)}
           </li>
         )

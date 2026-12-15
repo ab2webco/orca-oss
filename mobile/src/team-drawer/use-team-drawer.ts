@@ -19,6 +19,7 @@ import {
   readLeadInboxThreads,
   readLeadXp,
   replyInTeamThread,
+  type TeamThreadPostInput,
   type TeamThreadReply
 } from './team-drawer-rpc'
 import { useTeamSceneArt } from './use-team-scene-art'
@@ -41,6 +42,8 @@ export function useTeamDrawer(args: {
   sceneArtSupported: boolean
   /** The host advertises MOBILE_TEAM_THREAD_CAPABILITY. */
   threadWriteSupported: boolean
+  /** The host advertises MOBILE_TEAM_MENTIONS_CAPABILITY: an `@name` post reaches that member. */
+  mentionsSupported?: boolean
 }): TeamDrawerData {
   const { client, connected, worktreeId, terminalHandle, paneKey, levelSupported } = args
   const { sceneArtSupported, threadWriteSupported } = args
@@ -218,7 +221,7 @@ export function useTeamDrawer(args: {
         await replyInTeamThread(client, caller, reply)
         refreshNowRef.current?.()
       },
-      post: async (post: { text: string; ticket?: string }): Promise<void> => {
+      post: async (post: TeamThreadPostInput): Promise<void> => {
         await postInTeamThread(client, caller, post)
         refreshNowRef.current?.()
       }
@@ -235,6 +238,7 @@ export function useTeamDrawer(args: {
     sceneArt,
     sendAction,
     tones,
-    ...thread
+    ...thread,
+    mentions: args.mentionsSupported === true
   }
 }

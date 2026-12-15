@@ -5,7 +5,8 @@ import {
   type GameInboxThreadsWithTeam,
   replyToGameMember,
   settleGameInboxRow,
-  type GameMemberReply
+  type GameMemberReply,
+  type GameTeamPostInput
 } from './game-inbox-threads-client'
 import type { GameInboxScope } from './game-owner-questions-client'
 import { onGameInboxChanged } from './game-inbox-signal'
@@ -25,7 +26,7 @@ export function useGameInboxThreads(
   reload: () => Promise<void>
   reply: (message: GameMemberReply) => Promise<void>
   dismiss: (settle: { id: string; note: string }) => Promise<void>
-  post: (post: { text: string; ticket?: string }) => Promise<void>
+  post: (post: GameTeamPostInput) => Promise<void>
 } {
   const [loaded, setLoaded] = useState<{
     scope: GameInboxScope
@@ -99,7 +100,7 @@ export function useGameInboxThreads(
   )
 
   const post = useCallback(
-    async (message: { text: string; ticket?: string }) => {
+    async (message: GameTeamPostInput) => {
       if (!scope) {
         return
       }

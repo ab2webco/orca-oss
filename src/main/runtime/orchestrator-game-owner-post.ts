@@ -5,8 +5,14 @@ import type {
   GameLeadNote
 } from './orchestrator-game-board'
 import { clipped } from '../../shared/orchestrator-game-owner-question-notification'
+import { ownerMentionLeadNote } from './orchestrator-game-team-mention-mail'
 
-export type GameOwnerPost = { text: string; ticket?: string }
+export type GameOwnerPost = {
+  text: string
+  ticket?: string
+  /** A member's ticket the person wrote to by `@name`: it gets the words, the lead a note (ORCA-1754). */
+  to?: string
+}
 
 /** What the lead hears when the person writes in the Team thread; its reply to this mail shows there too. */
 export function gameOwnerPostNote(post: GameOwnerPost): GameLeadNote {
@@ -28,10 +34,16 @@ export class GameOwnerPoster {
     private readonly deps: {
       projectOf: (caller: GameBoardCaller) => Promise<GameBoardProject>
       tellLead: (lead: GameBoardLead, note: GameLeadNote) => boolean
+      /** Sends the person's words to a member through the lead's run; throws why it could not. */
+      mentionMember?: (
+        project: GameBoardProject & { lead: GameBoardLead },
+        ticket: string,
+        text: string
+      ) => Promise<{ id: string; ticket: string }>
     }
   ) {}
 
-  async post(args: GameBoardCaller & GameOwnerPost): Promise<{ delivered: boolean }> {
+  async post(args: GameBoardCaller & GameOwnerPost): Promise<{ delivered: boolean; to?: string }> {
     const project = await this.deps.projectOf(args)
     if (project.isMember) {
       throw new Error(
@@ -40,6 +52,16 @@ export class GameOwnerPoster {
     }
     if (!project.lead) {
       throw new Error('This project has no live lead to read the Team thread.')
+    }
+    const to = args.to?.trim()
+    if (to && this.deps.mentionMember) {
+      const sent = await this.deps.mentionMember({ ...project, lead: project.lead }, to, args.text)
+      // Why a note, not a relay: the member has the words; the lead only needs to know they went.
+      this.deps.tellLead(
+        project.lead,
+        ownerMentionLeadNote({ ticket: sent.ticket, text: args.text, messageId: sent.id })
+      )
+      return { delivered: true, to: sent.ticket }
     }
     const delivered = this.deps.tellLead(
       project.lead,

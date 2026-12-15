@@ -14,6 +14,15 @@ import {
   type GameMessageFailure
 } from './orchestrator-game-inbox-threads'
 import { gameTeamLeadSenderOf } from './orchestrator-game-team-author'
+import { gameTeamMailAsks } from './orchestrator-game-team-ask'
+import {
+  isRuntimeNotice,
+  memberKindOf,
+  optionsOf,
+  prsOf,
+  summaryOf,
+  textOf
+} from './orchestrator-game-team-post-kind'
 
 export const GAME_TEAM_POST_KINDS = [
   'report',
@@ -54,6 +63,10 @@ export type GameTeamPost = {
   relayTo?: string[]
   /** A `memory` post's lesson: what Orca kept from this member's outcome. */
   lesson?: GameTeamLesson
+  /** A waiting question's answer choices, as the member or lead offered them. */
+  options?: string[]
+  /** The tickets whose members the post reached by `@name`, besides the lead (ORCA-1754). */
+  to?: string[]
 }
 
 export type GameTeamLesson = { kind: 'failure' | 'achievement'; count: number }
@@ -65,58 +78,6 @@ export type GameInboxThreadsRead = GameInboxThreads & { team?: GameTeamThread }
 
 // Why 300: a busy day of a team's posts; older mail stays in the per-ticket threads.
 export const GAME_TEAM_POSTS_MAX = 300
-
-const textOf = (value: unknown): string | null =>
-  typeof value === 'string' && value.trim() ? value : null
-
-function prsOf(payload: Record<string, unknown>): string[] {
-  const envelope = payload.envelope
-  const artifacts =
-    typeof envelope === 'object' && envelope !== null
-      ? (envelope as Record<string, unknown>).artifacts
-      : undefined
-  return Array.isArray(artifacts)
-    ? artifacts.flatMap((one: unknown) => {
-        const artifact = (one ?? {}) as Record<string, unknown>
-        const ref = textOf(artifact.ref)
-        return artifact.kind === 'pr' && ref ? [ref] : []
-      })
-    : []
-}
-
-function summaryOf(payload: Record<string, unknown>): string | null {
-  const envelope = payload.envelope
-  return typeof envelope === 'object' && envelope !== null
-    ? textOf((envelope as Record<string, unknown>).summary)
-    : null
-}
-
-// Why: these come from Orca itself (setup, silence, deadlines), not from what the member said.
-const isRuntimeNotice = (row: GameInboxMail, payload: Record<string, unknown>): boolean =>
-  row.from_handle.startsWith('task:') ||
-  (row.type === 'status' && (payload.reason !== undefined || payload.setupState !== undefined))
-
-function memberKindOf(type: string, subject: string, notice: boolean): GameTeamPostKind {
-  if (notice || type === 'heartbeat') {
-    return 'system'
-  }
-  switch (type) {
-    case 'worker_done':
-      return 'report'
-    case 'merge_ready':
-      return 'ready'
-    case 'question':
-    case 'decision_gate':
-      return 'question'
-    case 'dispatch':
-      return 'started'
-    case 'escalation':
-      // Why: the brief tells a member whose worker_done Orca refused to resend it as an escalation `report`.
-      return subject.trim().toLowerCase() === 'report' ? 'report' : 'blocked'
-    default:
-      return 'note'
-  }
-}
 
 // Why both: the lead words its relay freely; it either quotes the person or says where it came from.
 const RELAY_MARK = /\b(message|words|note) from the (person|owner)\b/i
@@ -132,7 +93,18 @@ function isOwnerRelay(body: string, ownerWords: readonly string[]): boolean {
 /** Every post of the team, oldest first like a chat; mail that is only liveness or bookkeeping stays out. */
 export function gameTeamThreadOf(source: GameInboxSource): GameTeamThread {
   const { lead, ticketOf, label, memberOf } = gameInboxAddressesOf(source)
-  const waiting = new Set(leadWaitingRowsOf(source).map((row) => row.id))
+  const waiting = new Set(
+    leadWaitingRowsOf(source)
+      .filter((row) =>
+        gameTeamMailAsks({
+          kind: row.type,
+          subject: row.subject,
+          body: row.body,
+          options: optionsOf(payloadOf(row.payload))
+        })
+      )
+      .map((row) => row.id)
+  )
   const byId = new Map<string, GameInboxMail>()
   for (const row of [
     ...source.mail,
@@ -152,6 +124,15 @@ export function gameTeamThreadOf(source: GameInboxSource): GameTeamThread {
   const posts: GameTeamPost[] = []
   const relays = new Map<string, GameTeamPost & { relayTo: string[] }>()
   const ownerWords: string[] = []
+  // Why: a member's @mention reached others as copies the lead sent; the post names them instead.
+  const copiedTo = new Map<string, string[]>()
+  for (const row of rows) {
+    const mentionOf = payloadOf(row.payload).mentionOf
+    const ticket = ticketOf.get(row.to_handle)
+    if (typeof mentionOf === 'string' && ticket) {
+      copiedTo.set(mentionOf, [...(copiedTo.get(mentionOf) ?? []), ticket])
+    }
+  }
   for (const row of rows) {
     const payload = payloadOf(row.payload)
     const failure = failureOf(row)
@@ -159,8 +140,14 @@ export function gameTeamThreadOf(source: GameInboxSource): GameTeamThread {
     if (row.type === 'heartbeat' && failure === null) {
       continue
     }
-    // Why: the owner's reply to a member is already in the thread as the reply itself.
-    if (row.from_handle === GAME_OWNER_HANDLE && payload.ownerMemberReply !== undefined) {
+    // Why: the owner's reply or @mention to a member is already in the thread as the words themselves.
+    if (
+      row.from_handle === GAME_OWNER_HANDLE &&
+      (payload.ownerMemberReply !== undefined || payload.ownerMention !== undefined)
+    ) {
+      continue
+    }
+    if (typeof payload.mentionOf === 'string') {
       continue
     }
     // Why the recipient: the same words to two members are two posts; a retry to one is one.
@@ -173,7 +160,7 @@ export function gameTeamThreadOf(source: GameInboxSource): GameTeamThread {
     const toTicket = ticketOf.get(row.to_handle) ?? null
     // Why the member too: a lead's send to a member's terminal names its ticket by the dispatch.
     const recipient = toTicket ?? member ?? textOf(payload.ticket)
-    if (byLead(row) && row.type !== 'dispatch' && recipient !== null) {
+    if (byLead(row) && row.type !== 'dispatch' && recipient !== null && payload.from !== 'owner') {
       if (isOwnerRelay(row.body, ownerWords)) {
         // Why one line: the lead's note is its instruction to the member, not words for the person.
         const key = `${row.from_handle}\u0000${row.subject}\u0000${row.body}`
@@ -212,7 +199,11 @@ export function gameTeamThreadOf(source: GameInboxSource): GameTeamThread {
       replyTo: row.reply_to ?? (row.thread_id && row.thread_id !== row.id ? row.thread_id : null),
       failure,
       waiting: waiting.has(row.id),
-      prs: [] as string[]
+      prs: [] as string[],
+      ...(waiting.has(row.id) && optionsOf(payload).length > 0
+        ? { options: optionsOf(payload) }
+        : {}),
+      ...(copiedTo.has(row.id) ? { to: copiedTo.get(row.id) } : {})
     }
     const ownerWords_ =
       row.from_handle === GAME_OWNER_HANDLE
@@ -224,9 +215,18 @@ export function gameTeamThreadOf(source: GameInboxSource): GameTeamThread {
       if (row.from_handle === GAME_OWNER_HANDLE && payload.ownerPost === true) {
         ownerWords.push(ownerWords_)
       }
-      // Why no subject from the owner handle: it was written for the lead ("Owner answered …").
-      const subject = row.from_handle === GAME_OWNER_HANDLE ? '' : row.subject
-      posts.push({ ...base, subject, author: { kind: 'owner' }, kind: 'note', body: ownerWords_ })
+      // Why no subject from the owner handle or a mention: it was written for the lead or member.
+      const subject =
+        row.from_handle === GAME_OWNER_HANDLE || payload.ownerMention === true ? '' : row.subject
+      const mentioned = payload.ownerMention === true && toTicket ? { to: [toTicket] } : {}
+      posts.push({
+        ...base,
+        ...mentioned,
+        subject,
+        author: { kind: 'owner' },
+        kind: 'note',
+        body: ownerWords_
+      })
       continue
     }
     if (byLead(row)) {
@@ -241,7 +241,13 @@ export function gameTeamThreadOf(source: GameInboxSource): GameTeamThread {
       continue
     }
     if (member && ticketOf.has(row.from_handle)) {
-      const kind = memberKindOf(row.type, row.subject, isRuntimeNotice(row, payload))
+      const kind = memberKindOf(
+        row.type,
+        row.subject,
+        isRuntimeNotice(row, payload),
+        row.body,
+        optionsOf(payload)
+      )
       posts.push({
         ...base,
         author: { kind: 'member', ticket: member },
@@ -269,7 +275,7 @@ export function gameTeamThreadFromThreads(inbox: GameInboxThreads): GameTeamThre
       thread.messages.map((message): GameTeamPost => {
         const byMember = message.from === thread.ticket
         const kind = byMember
-          ? memberKindOf(message.kind, message.subject, false)
+          ? memberKindOf(message.kind, message.subject, false, message.body)
           : message.kind === 'dispatch'
             ? 'started'
             : 'note'

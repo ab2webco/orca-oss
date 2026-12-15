@@ -325,3 +325,85 @@ describe('gameTeamThreadFromThreads', () => {
     )
   })
 })
+
+describe('gameTeamThreadOf: a group chat (ORCA-1754)', () => {
+  it("never flags a member's acknowledgement: no badge, no reply, not in Waiting", () => {
+    sequence = 0
+    const rows = [
+      mail('term_lead', 'term_1', {
+        type: 'escalation',
+        subject: 'Re: Daily',
+        body: 'no, thanks, I only wait for CI'
+      }),
+      mail('term_lead', 'term_2', {
+        type: 'escalation',
+        subject: 'Port',
+        body: 'Which port?',
+        payload: JSON.stringify({ options: ['3000 (Recommended)', '8080'] })
+      })
+    ]
+
+    const { posts } = gameTeamThreadOf(source(rows))
+    const waiting = gameInboxThreadsOf(source(rows)).waiting
+
+    expect(posts.map((post) => [post.id, post.kind, post.waiting, post.options])).toEqual([
+      ['msg_1', 'note', false, undefined],
+      ['msg_2', 'blocked', true, ['3000 (Recommended)', '8080']]
+    ])
+    expect(waiting.map((item) => item.id)).toEqual(['msg_2'])
+  })
+
+  // Why: a polite ask with no "?" is still a real question; it must not hide from Pending.
+  it("keeps a member's politely worded question in Waiting with its badge", () => {
+    sequence = 0
+    const rows = [
+      mail('term_lead', 'term_1', {
+        type: 'escalation',
+        subject: 'Daily',
+        body: 'Thanks! Please confirm whether I should rebase onto main or merge it.'
+      })
+    ]
+
+    const { posts } = gameTeamThreadOf(source(rows))
+
+    expect(posts.map((post) => [post.id, post.kind, post.waiting])).toEqual([
+      ['msg_1', 'blocked', true]
+    ])
+    expect(gameInboxThreadsOf(source(rows)).waiting.map((item) => item.id)).toEqual(['msg_1'])
+  })
+
+  it("shows the person's @mention once, to its member, and keeps the lead's note out", () => {
+    sequence = 0
+    const rows = [
+      mail('dispatch:d2', 'term_lead', {
+        subject: 'The person wrote to you: Rebase first',
+        body: 'Rebase first\n\nThe person wrote this to you by name…',
+        payload: JSON.stringify({ from: 'owner', text: 'Rebase first', ownerMention: true })
+      }),
+      mail('term_lead', 'owner', {
+        payload: JSON.stringify({ ownerMention: 'msg_1', ticket: 'ORCA-2', text: 'Rebase first' })
+      })
+    ]
+
+    const { posts } = gameTeamThreadOf(source(rows))
+
+    expect(
+      posts.map((post) => [post.author.kind, post.subject, post.body, post.to, post.relayTo])
+    ).toEqual([['owner', '', 'Rebase first', ['ORCA-2'], undefined]])
+  })
+
+  it("draws a member's @mention as one post naming who it reached, without the copies", () => {
+    sequence = 0
+    const rows = [
+      mail('term_lead', 'term_1', { body: '@Nibbles can you share the port?' }),
+      mail('dispatch:d2', 'term_lead', {
+        body: 'copy',
+        payload: JSON.stringify({ mentionOf: 'msg_1', from: 'Bramble' })
+      })
+    ]
+
+    const { posts } = gameTeamThreadOf(source(rows))
+
+    expect(posts.map((post) => [post.id, post.to])).toEqual([['msg_1', ['ORCA-2']]])
+  })
+})

@@ -24,7 +24,7 @@ import { PeekBar, TEAM_PEEK_HEIGHT } from './TeamPeekBar'
 import { TeamSheetTabBar, type TeamTab } from './TeamSheetTabBar'
 import { TeamHostsTab } from './TeamHostsTab'
 import { TeamPrsTab } from './TeamPrsTab'
-import { TeamThreadComposer, TeamThreadTab } from './TeamThreadTab'
+import { TeamThreadComposer, TeamThreadTab, teamThreadMentionablesOf } from './TeamThreadTab'
 import { teamThreadWordsOf } from './team-thread-words'
 import { teamWorkWordsOf } from './team-work-words'
 import { TeamLevelRow } from './TeamLevelRow'
@@ -308,8 +308,10 @@ export function TeamSheet({
             <TeamThreadComposer
               words={teamThreadWordsOf(view.locale)}
               bottomInset={insets.bottom}
-              onPost={async (text) => {
-                await team.post?.({ text })
+              members={teamThreadMentionablesOf(view)}
+              mentions={team.mentions === true}
+              onPost={async (post) => {
+                await team.post?.(post)
                 followEnd.current = true
               }}
             />
