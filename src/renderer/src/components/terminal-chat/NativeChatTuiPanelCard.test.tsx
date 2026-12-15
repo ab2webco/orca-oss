@@ -3,6 +3,7 @@
 import '@testing-library/jest-dom/vitest'
 
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { useState } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import overlays from './__fixtures__/claude-2.1.345-overlays.json'
 import { ARROW_DOWN, ARROW_UP, ENTER, ESC, screenTextFromSerialized } from './native-chat-tui-panel'
@@ -121,6 +122,48 @@ describe('NativeChatTuiPanelCard in the chat (ORCA-1687, S2)', () => {
     })
     expect(tui.keys).toEqual([ESC, ESC])
     expect(onShowing).toHaveBeenLastCalledWith(false)
+  })
+
+  // ORCA-1748: the report ran a task after the panel left, so a frame could show neither panel nor composer.
+  it('gives the composer back in the same commit the panel leaves', async () => {
+    const tui = fakeMcpTui()
+    function ChatWithComposer(): React.JSX.Element {
+      const [replaced, setReplaced] = useState(false)
+      return (
+        <>
+          <NativeChatInteractiveCard
+            paneKey="tab-1:leaf-1"
+            canSend
+            transcriptSettled
+            onShowingQuestionChange={setReplaced}
+            readTerminalScreen={tui.read}
+            send={{
+              sendAnswer: vi.fn(),
+              sendRaw: tui.send,
+              cancelPending: vi.fn(),
+              cancel: vi.fn()
+            }}
+          />
+          {replaced ? null : <textarea data-testid="composer" />}
+        </>
+      )
+    }
+    render(<ChatWithComposer />)
+    await screen.findByTestId('native-chat-tui-panel')
+    let blankStates = 0
+    const observer = new MutationObserver(() => {
+      if (!screen.queryByTestId('native-chat-tui-panel') && !screen.queryByTestId('composer')) {
+        blankStates += 1
+      }
+    })
+    observer.observe(document.body, { childList: true, subtree: true })
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }))
+    await waitFor(() => expect(screen.getByTestId('composer')).toBeInTheDocument(), {
+      timeout: 3000
+    })
+    observer.disconnect()
+    expect(screen.queryByTestId('native-chat-tui-panel')).toBeNull()
+    expect(blankStates).toBe(0)
   })
 
   it('types the /resume search into the TUI', async () => {
