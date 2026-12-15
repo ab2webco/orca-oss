@@ -8,6 +8,7 @@ import {
   openMarkdownFixture,
   waitForRichMarkdownEditor
 } from './helpers/markdown-ordered-list-exit'
+import { holdAnimationFrames, releaseHeldFrames } from './helpers/held-animation-frames'
 
 const HARD_WRAPPED_MARKDOWN =
   'The store owns launch-lifetime presentation state keyed by tab id, while native\n' +
@@ -53,7 +54,8 @@ type PageRichMarkdownEditorElement = Element & {
 
 async function openHardWrappedFixture(
   page: Parameters<typeof waitForRichMarkdownEditor>[0],
-  testInfo: { workerIndex: number }
+  testInfo: { workerIndex: number },
+  options: { holdFrames?: boolean } = {}
 ): Promise<HardWrappedFixture> {
   const context = await getActiveWorktreeContext(page)
   const sentinel = `prose-reflow-${randomUUID()}`
@@ -66,6 +68,9 @@ async function openHardWrappedFixture(
       `delivery becomes universal. ${sentinel}`
     )
   )
+  if (options.holdFrames) {
+    await holdAnimationFrames(page)
+  }
   await openMarkdownFixture(page, context, filePath)
   const editor = await waitForRichMarkdownEditor(page)
   await expect(editor).toContainText(sentinel)
@@ -189,6 +194,21 @@ async function placeCaretAtHeadingStart(
   }, sentinel)
 }
 
+async function isCaretAtGoalParagraphEnd(
+  page: Parameters<typeof waitForRichMarkdownEditor>[0],
+  sentinel: string
+): Promise<boolean> {
+  return page.evaluate((sentinel) => {
+    const editorElement = Array.from(document.querySelectorAll('.rich-markdown-editor')).find(
+      (candidate) => candidate.textContent?.includes(sentinel)
+    ) as (Element & { editor?: { state?: { selection?: { from?: number } } } }) | undefined
+    const paragraph = Array.from(editorElement?.querySelectorAll('p') ?? []).find((candidate) =>
+      candidate.textContent?.includes(sentinel)
+    ) as (HTMLParagraphElement & { pmViewDesc?: { posAtEnd?: number } }) | undefined
+    return editorElement?.editor?.state?.selection?.from === paragraph?.pmViewDesc?.posAtEnd
+  }, sentinel)
+}
+
 test.describe('Markdown prose reflow', () => {
   test.beforeEach(async ({ orcaPage }) => {
     // Why +40: the fixture is sized for the editor width before the 40px rail (TEAM_SIDEBAR_RAIL_WIDTH_PX).
@@ -261,6 +281,35 @@ test.describe('Markdown prose reflow', () => {
       expect(metrics.sourceLineCount).toBe(4)
       expect(metrics.whiteSpace).toBe('normal')
       expect(metrics.lineCount).toBeLessThan(metrics.sourceLineCount)
+    } finally {
+      await cleanupMarkdownFixture(filePath)
+    }
+  })
+
+  // ORCA-1528: in the never-shown CI window the editor's mount frame can land after the caret is
+  // placed; it must not move that caret to the document start, where Enter splits the prose.
+  test('a mount frame that lands after the caret is placed keeps the slash delete reflowing', async ({
+    orcaPage
+  }, testInfo) => {
+    let filePath: string | null = null
+
+    try {
+      const fixture = await openHardWrappedFixture(orcaPage, testInfo, { holdFrames: true })
+      filePath = fixture.filePath
+      await placeCaretAtGoalParagraphEnd(orcaPage, fixture.sentinel)
+      expect(await releaseHeldFrames(orcaPage), 'the mount queued a frame').toBeGreaterThan(0)
+      expect(await isCaretAtGoalParagraphEnd(orcaPage, fixture.sentinel)).toBe(true)
+      await orcaPage.keyboard.press('Enter')
+      await orcaPage.keyboard.type('/')
+      await orcaPage.keyboard.press('Backspace')
+      await orcaPage.keyboard.press('Backspace')
+
+      const metrics = await getGoalParagraphMetrics(orcaPage, fixture.sentinel)
+
+      expect(metrics.hardBreakCount).toBe(0)
+      expect(metrics.modelHardBreakCount).toBe(0)
+      expect(metrics.paragraphCount).toBe(1)
+      expect(metrics.sourceLineCount).toBe(4)
     } finally {
       await cleanupMarkdownFixture(filePath)
     }

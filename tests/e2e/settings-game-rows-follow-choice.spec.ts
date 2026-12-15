@@ -9,6 +9,7 @@ import type { ElectronApplication, Locator, Page, TestInfo } from '@stablyai/pla
 import { test, expect } from './helpers/orca-app'
 import { waitForSessionReady } from './helpers/store'
 import { writeSettings } from './helpers/settings-write'
+import { holdAnimationFrames, releaseHeldFrames } from './helpers/held-animation-frames'
 
 // Why: the width and theme captures outrun the CI budget; ORCA_CAPTURE_EVIDENCE=1 saves them locally.
 const CAPTURE_EVIDENCE = process.env.ORCA_CAPTURE_EVIDENCE === '1'
@@ -215,6 +216,33 @@ test('a project row shows the applied value, and Reset by keyboard only while ov
     )
     .toBeUndefined()
   await expect(section.locator('[data-slot="game-row-source"] button')).toHaveCount(0)
+})
+
+// ORCA-1528: the deep link's second scroll runs a frame later, which the never-shown CI window can
+// land after the row was scrolled to; it moved the band Off control by 2057 px under the pointer.
+test('a deep-link frame that lands after a scroll leaves the row where it was', async ({
+  electronApp,
+  orcaPage
+}) => {
+  await waitForSessionReady(orcaPage)
+  await orcaPage.evaluate(() => window.api.ui.set({ starNagCompleted: true }))
+  await setWindowWidth(electronApp, orcaPage, 1440)
+  const repoId = await orcaPage.evaluate(() => window.__store!.getState().repos[0]?.id ?? '')
+  expect(repoId, 'the fixture seeds a repo').not.toBe('')
+  await writeSettings(orcaPage, {
+    orchestratorGame: { ...EVERYTHING, panel: { ...EVERYTHING.panel, look: 'plain' } },
+    orchestratorGameProjects: {}
+  } as Settings)
+  await holdAnimationFrames(orcaPage)
+  const section = await openTarget(orcaPage, repoId)
+
+  const off = section.locator('[data-game-row="band"]').getByRole('radio', { name: 'Off' })
+  await expect(off).toBeVisible()
+  await off.evaluate((node) => node.scrollIntoView({ block: 'center' }))
+  const before = (await off.boundingBox())!.y
+  expect(await releaseHeldFrames(orcaPage), 'the deep link queued a frame').toBeGreaterThan(0)
+  const moved = (await off.boundingBox())!.y - before
+  expect(Math.abs(moved), 'the band Off control moved after the late frame').toBeLessThanOrEqual(1)
 })
 
 /**
