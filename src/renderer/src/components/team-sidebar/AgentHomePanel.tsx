@@ -1,4 +1,3 @@
-import { teamStewardMarkText } from '@/components/team-panel/team-steward-text'
 import React, { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { translate } from '@/i18n/i18n'
@@ -31,6 +30,8 @@ import { backToLeadHome } from './agent-home-nav'
 import { AgentHomeLeadActions } from './agent-home-lead-actions'
 import { AgentHomeNeedsYouLine, AgentHomeQueueLine } from './agent-home-lead-lines'
 import { leadHomeStatusOf } from './agent-home-lead-status'
+import { useTeamLeadFacts } from './use-team-lead-facts'
+import { openLeadInbox, openLeadTab } from './team-sidebar-lead-home'
 import { useTeamSidebarAgentCard } from './use-team-sidebar-agent-card'
 import { AgentFacePainter } from './agent-face-painter'
 import { AgentHomeSkeleton } from './team-sidebar-skeleton'
@@ -39,14 +40,25 @@ function LeadHome({
   team,
   lead,
   project,
+  display,
   onOpen
 }: {
   team: TeamPanelGameModel
   lead: TeamLeadCard
   project: { repoId: string; name: string } | null
+  /** The Display look draws above the header and shows the queue and alerts in Home's place. */
+  display: boolean
   onOpen: () => void
 }): React.JSX.Element {
   const now = useNow(30_000)
+  const facts = useTeamLeadFacts(team)
+  const displayOpen = useMemo(
+    () => ({
+      alerts: () => openLeadInbox(team.lead, 'pending'),
+      queued: () => openLeadTab(team.lead, 'agent-prs')
+    }),
+    [team.lead]
+  )
   const [menuSlot, setMenuSlot] = useState<HTMLElement | null>(null)
   const status = leadHomeStatusOf(lead, team.stopped, lead.name)
   const onResume = useTeamStopResume(team)
@@ -74,6 +86,7 @@ function LeadHome({
   }, [team.stopped, onResume, lead.isNameDefault, sendToLead, resumeLabel, nameLabel])
   return (
     <>
+      {display ? <TeamDisplayCarousel model={team} facts={facts} open={displayOpen} /> : null}
       <AgentHomeHeader
         role="lead"
         facts={lead}
@@ -85,7 +98,7 @@ function LeadHome({
         repoId={project?.repoId ?? null}
         project={project?.name ?? null}
         model={teamModelText(lead.model)}
-        steward={teamStewardMarkText(lead.steward, now)}
+        // Why no steward mark: the steward fold under the header is that move's one place (ORCA-1758).
         meta={[lead.account?.email ?? null]}
         onOpen={onOpen}
         actions={
@@ -105,9 +118,10 @@ function LeadHome({
         <TeamReadNoticeConnected />
         <TeamStaleNotice sources={team.staleSources} />
       </div>
-      <AgentHomeNeedsYouLine team={team} />
+      {/* Why not with the Display: it shows the alerts and the queue, and each fact shows once (ORCA-1758). */}
+      {display ? null : <AgentHomeNeedsYouLine team={team} facts={facts} />}
       <AgentHomeNow members={team.members} now={now} />
-      <AgentHomeQueueLine team={team} />
+      {display ? null : <AgentHomeQueueLine team={team} facts={facts} />}
     </>
   )
 }
@@ -155,6 +169,7 @@ export default function AgentHomePanel(): React.JSX.Element {
           team={read.team}
           lead={read.card.lead}
           project={read.project}
+          display={look === 'display'}
           onOpen={() => setLeadPage(read.card.role === 'lead' ? read.card.lead.paneKey : null)}
         />
       )
@@ -196,10 +211,7 @@ export default function AgentHomePanel(): React.JSX.Element {
               {body}
             </TeamPanelScene>
           ) : (
-            <>
-              <TeamDisplayCarousel model={read.team} />
-              {body}
-            </>
+            body
           )}
         </>
       ) : look === 'game' ? (

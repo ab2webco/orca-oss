@@ -5,8 +5,13 @@ import { translate } from '@/i18n/i18n'
 import { cn } from '@/lib/utils'
 import type { TeamPanelGameModel } from '../../../../shared/team-panel-model-types'
 import { teamDisplayPagesOf } from './team-display-pages'
-import { TeamDisplayPageView, teamDisplayPageTitle } from './team-display-page-view'
+import {
+  TeamDisplayPageView,
+  teamDisplayPageTitle,
+  type TeamDisplayOpen
+} from './team-display-page-view'
 import { teamDisplayTickerOf } from './team-display-ticker'
+import type { TeamLeadFacts } from './team-lead-facts'
 
 /** V28's pace: 58 ticks of 120 ms a page, 30 a ticker line. */
 export const TEAM_DISPLAY_PAGE_MS = 7_000
@@ -25,10 +30,19 @@ const navButton =
   'inline-flex h-[22px] w-[18px] items-center justify-center text-muted-foreground hover:text-foreground'
 
 /** The Display look: metric pages that turn on their own, hold under the pointer or focus, and step by hand. */
-export function TeamDisplayCarousel({ model }: { model: TeamPanelGameModel }): React.JSX.Element {
-  const pages = useMemo(() => teamDisplayPagesOf(model), [model])
+export function TeamDisplayCarousel({
+  model,
+  facts,
+  open
+}: {
+  model: TeamPanelGameModel
+  /** The lead Home's own facts, so the Display and Home never disagree (ORCA-1758). */
+  facts: TeamLeadFacts
+  open?: TeamDisplayOpen
+}): React.JSX.Element {
+  const pages = useMemo(() => teamDisplayPagesOf(model, facts), [model, facts])
   // Why not memoized on the model: its words must follow a language switch with the same model.
-  const ticker = teamDisplayTickerOf(model)
+  const ticker = teamDisplayTickerOf(model, facts)
   const [index, setIndex] = useState(0)
   const [paused, setPaused] = useState(false)
   const [hovered, setHovered] = useState(false)
@@ -186,7 +200,7 @@ export function TeamDisplayCarousel({ model }: { model: TeamPanelGameModel }): R
           setDragX(0)
         }}
       >
-        <TeamDisplayPageView page={page} />
+        <TeamDisplayPageView page={page} open={open} />
       </div>
       <div
         className={cn(

@@ -2,9 +2,8 @@ import React from 'react'
 import { ChevronRight, CircleHelp, GitMerge } from 'lucide-react'
 import { translate } from '@/i18n/i18n'
 import { cn } from '@/lib/utils'
-import { teamQueueEntriesOf } from '@/components/team-panel/team-panel-queue-section'
+import type { TeamLeadFacts } from '@/components/team-panel/team-lead-facts'
 import type { TeamPanelGameModel } from '../../../../shared/team-panel-model-types'
-import { useTeamInboxRead } from './team-inbox-parts'
 import { openLeadInbox, openLeadTab } from './team-sidebar-lead-home'
 
 const LINE =
@@ -12,11 +11,13 @@ const LINE =
 
 /** One line while something waits for the person; Bandeja holds the questions themselves (ORCA-1652). */
 export function AgentHomeNeedsYouLine({
-  team
+  team,
+  facts
 }: {
   team: TeamPanelGameModel
+  facts: TeamLeadFacts
 }): React.JSX.Element | null {
-  const { needsCount } = useTeamInboxRead(team)
+  const needsCount = facts.alerts ?? 0
   if (needsCount === 0) {
     return null
   }
@@ -42,12 +43,13 @@ export function AgentHomeNeedsYouLine({
 
 /** One line while PRs wait to merge; their order lives in the PRs tab. */
 export function AgentHomeQueueLine({
-  team
+  team,
+  facts
 }: {
   team: TeamPanelGameModel
+  facts: TeamLeadFacts
 }): React.JSX.Element | null {
-  const queue = teamQueueEntriesOf(team)
-  const next = queue.find((entry) => entry.position === 1) ?? queue[0] ?? null
+  const { next, queued } = facts
   if (!next) {
     return null
   }
@@ -61,7 +63,7 @@ export function AgentHomeQueueLine({
       <GitMerge aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
       <span className="min-w-0 flex-1 truncate text-foreground">
         {translate('teamSidebar.agent.queueLine', 'Queued: {{count}} · next {{pr}}', {
-          count: queue.length,
+          count: queued ?? 0,
           pr: next.label
         })}
       </span>

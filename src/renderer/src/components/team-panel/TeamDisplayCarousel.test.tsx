@@ -9,7 +9,11 @@ import type {
   TeamPanelGameModel
 } from '../../../../shared/team-panel-model-types'
 import { TeamDisplayCarousel, TEAM_DISPLAY_PAGE_MS } from './TeamDisplayCarousel'
-import { teamDisplayTickerOf } from './team-display-ticker'
+import { teamDisplayTickerOf as tickerOf } from './team-display-ticker'
+import { teamLeadFactsOf } from './team-lead-facts'
+
+const teamDisplayTickerOf = (value: TeamPanelGameModel) =>
+  tickerOf(value, teamLeadFactsOf(value, 0))
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
@@ -100,7 +104,9 @@ async function render(value: TeamPanelGameModel): Promise<HTMLElement> {
   document.body.appendChild(container)
   const root = createRoot(container)
   roots.push(root)
-  await act(async () => root.render(<TeamDisplayCarousel model={value} />))
+  await act(async () =>
+    root.render(<TeamDisplayCarousel model={value} facts={teamLeadFactsOf(value, 0)} />)
+  )
   return container
 }
 
@@ -219,9 +225,13 @@ describe('TeamDisplayCarousel language', () => {
     document.body.appendChild(container)
     const root = createRoot(container)
     roots.push(root)
-    await act(async () => root.render(<TeamDisplayCarousel model={value} />))
+    await act(async () =>
+      root.render(<TeamDisplayCarousel model={value} facts={teamLeadFactsOf(value, 0)} />)
+    )
     language.prefix = 'es:'
-    await act(async () => root.render(<TeamDisplayCarousel model={value} />))
+    await act(async () =>
+      root.render(<TeamDisplayCarousel model={value} facts={teamLeadFactsOf(value, 0)} />)
+    )
 
     expect(container.querySelector('[data-team-display-ticker]')?.textContent).toBe('es:1 working')
   })

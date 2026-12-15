@@ -4,7 +4,7 @@ import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { TeamDisplayPage } from './team-display-pages'
-import { TeamDisplayPageView } from './team-display-page-view'
+import { TeamDisplayPageView, type TeamDisplayOpen } from './team-display-page-view'
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
@@ -23,11 +23,11 @@ afterEach(async () => {
   })
 })
 
-async function render(page: TeamDisplayPage): Promise<HTMLElement> {
+async function render(page: TeamDisplayPage, open?: TeamDisplayOpen): Promise<HTMLElement> {
   const container = document.createElement('div')
   const root = createRoot(container)
   roots.push(root)
-  await act(async () => root.render(<TeamDisplayPageView page={page} />))
+  await act(async () => root.render(<TeamDisplayPageView page={page} open={open} />))
   return container
 }
 
@@ -50,6 +50,29 @@ describe('TeamDisplayPageView', () => {
     expect(container.querySelectorAll('.text-status-attention').length).toBeGreaterThan(0)
     expect(container.textContent).toContain('No hourly data')
     expect(container.textContent).toContain('31%')
+  })
+
+  it("opens Bandeja and the PRs from Alerts and Queued, which Home's own lines did (ORCA-1758)", async () => {
+    const open = { alerts: vi.fn(), queued: vi.fn() }
+    const container = await render(
+      {
+        id: 'summary',
+        active: 3,
+        alerts: 1,
+        queued: 7,
+        mergedToday: 12,
+        mergedPerHour24h: null,
+        meters: { ciGreenPercent: null, sessionPercent: null, weeklyPercent: null }
+      },
+      open
+    )
+    const kpis = [...container.querySelectorAll<HTMLElement>('[data-team-display-kpi]')]
+
+    expect(kpis.map((one) => one.tagName)).toEqual(['DIV', 'BUTTON', 'BUTTON', 'DIV'])
+    await act(async () => kpis[1].click())
+    await act(async () => kpis[2].click())
+    expect(open.alerts).toHaveBeenCalledTimes(1)
+    expect(open.queued).toHaveBeenCalledTimes(1)
   })
 
   it('names each weekday under its merges and the median lead time', async () => {

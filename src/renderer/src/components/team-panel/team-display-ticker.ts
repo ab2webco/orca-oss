@@ -1,13 +1,17 @@
 import { translate } from '@/i18n/i18n'
 import type { TeamMemberCard, TeamPanelGameModel } from '../../../../shared/team-panel-model-types'
 import { teamPrNumberText } from './team-card-text'
+import type { TeamLeadFacts } from './team-lead-facts'
 
 export type TeamDisplayTickerLine = { text: string; alert: boolean }
 
 const nameOf = (card: TeamMemberCard): string => card.ticket?.identifier ?? card.name
 
 /** The line under Display's pages: who waits on you, then failing checks and the queue. */
-export function teamDisplayTickerOf(model: TeamPanelGameModel): TeamDisplayTickerLine[] {
+export function teamDisplayTickerOf(
+  model: TeamPanelGameModel,
+  facts: Pick<TeamLeadFacts, 'queued' | 'next'>
+): TeamDisplayTickerLine[] {
   const waiting = model.members.filter((card) => card.needsYou)
   if (waiting.length > 0) {
     return waiting.map((card) => ({
@@ -34,13 +38,11 @@ export function teamDisplayTickerOf(model: TeamPanelGameModel): TeamDisplayTicke
         ]
       : []
   )
-  const queue = model.queue?.kind === 'ready' ? model.queue.value : []
-  const next = queue.find((entry) => entry.position === 1) ?? queue[0]
-  if (next) {
+  if (facts.next) {
     lines.push({
       text: translate('teamPanel.display.ticker.queue', 'Queue {{count}}, next {{pr}}', {
-        count: queue.length,
-        pr: next.label
+        count: facts.queued ?? 0,
+        pr: facts.next.label
       }),
       alert: false
     })
