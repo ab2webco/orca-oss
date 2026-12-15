@@ -51,6 +51,26 @@ describe('GameTeamComposer (ORCA-1754)', () => {
     expect(view.queryByRole('listbox')).toBeNull()
   })
 
+  // Why: CI typed a key before the pick's frame ran, and the stale caret put it last ("old the merge…h").
+  it('keeps keys typed right after a pick in order', () => {
+    const frames: FrameRequestCallback[] = []
+    vi.spyOn(window, 'requestAnimationFrame').mockImplementation((callback) => {
+      frames.push(callback)
+      return frames.length
+    })
+    const { type, box } = renderComposer()
+    type('@br')
+    act(() => fireEvent.keyDown(box, { key: 'Enter' }))
+    expect(box.value).toBe('@Bramble ')
+
+    type('@Bramble h')
+    box.setSelectionRange(10, 10)
+    act(() => frames.forEach((frame) => frame(0)))
+
+    expect(box.selectionStart).toBe(10)
+    vi.restoreAllMocks()
+  })
+
   // Why: an older host strips `to`; the post then goes to the lead, which passes it on.
   it('sends to the team when the host cannot take @mentions, or two members are named', () => {
     expect(gameTeamComposerTarget('@Nibbles hi', MEMBERS, false)).toBeNull()

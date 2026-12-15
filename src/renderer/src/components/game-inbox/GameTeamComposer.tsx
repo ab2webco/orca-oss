@@ -72,8 +72,13 @@ export function GameTeamComposer({
     setCaret(at)
     setActive(0)
     requestAnimationFrame(() => {
-      field.current?.focus()
-      field.current?.setSelectionRange(at, at)
+      const node = field.current
+      // Why the value check: keys typed before this frame already moved the caret; a stale one reorders them.
+      if (!node || node.value !== next) {
+        return
+      }
+      node.focus()
+      node.setSelectionRange(at, at)
     })
   }
 
