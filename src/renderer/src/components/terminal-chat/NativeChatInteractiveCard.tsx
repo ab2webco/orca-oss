@@ -132,7 +132,8 @@ export function NativeChatInteractiveCard({
   // A signed-out notice leaves the composer: /login can still be typed there.
   const replacesComposer =
     showingQuestion || (tuiPanel !== null && tuiPanel.panel.kind !== 'signedOut')
-  useEffect(() => {
+  // Layout effect: the composer returns in the same commit the card leaves, never a blank frame later.
+  useLayoutEffect(() => {
     onShowingQuestionChange?.(replacesComposer)
     return () => onShowingQuestionChange?.(false)
   }, [replacesComposer, onShowingQuestionChange])
