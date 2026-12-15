@@ -1,6 +1,10 @@
 import { z } from 'zod'
 import { defineMethod, type RpcMethod } from '../core'
 import type { OrcaRuntimeService } from '../../orca-runtime'
+import {
+  gameLeadTeamCountsOf,
+  type GameLeadTeamsResult
+} from '../../../../shared/orchestrator-game-lead-teams'
 
 const GameLeadRegisterParams = z.object({
   worktreeId: z.string().optional(),
@@ -88,5 +92,19 @@ export const ORCHESTRATOR_GAME_LEADS_METHODS: RpcMethod[] = [
     name: 'game.leads',
     params: null,
     handler: (_params, { runtime }) => runtime.getGameLeads().list()
+  }),
+  // Why a new method, not fields on game.leads: its many pollers stay cheap, and an older host
+  // answers method_not_found, so the client counts from the agent rows it mirrors (ORCA-1757).
+  defineMethod({
+    name: 'game.leadTeams',
+    params: null,
+    handler: async (_params, { runtime }): Promise<GameLeadTeamsResult> => {
+      const { leads } = await runtime.getGameLeads().list()
+      if (leads.length === 0) {
+        return { teams: [] }
+      }
+      const { worktrees } = await runtime.getWorktreePs()
+      return { teams: gameLeadTeamCountsOf(leads, worktrees) }
+    }
   })
 ]

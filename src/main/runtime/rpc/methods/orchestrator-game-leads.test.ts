@@ -264,3 +264,50 @@ describe('game leads RPC', () => {
     })
   })
 })
+
+// Why (ORCA-1757): the Team sidebar counts other leads' members without each lead's game.state.
+describe('game.leadTeams', () => {
+  function sendWith(leads: unknown[], worktrees: unknown[], reads: string[] = []) {
+    const runtime = {
+      getRuntimeId: () => 'runtime',
+      getGameLeads: () => ({ list: async () => ({ leads }) }),
+      getWorktreePs: async () => {
+        reads.push('ps')
+        return { worktrees, totalCount: worktrees.length }
+      }
+    } as unknown as OrcaRuntimeService
+    const dispatcher = new RpcDispatcher({ runtime, methods: ORCHESTRATOR_GAME_LEADS_METHODS })
+    return () => dispatcher.dispatch({ id: 't', authToken: 'test', method: 'game.leadTeams' })
+  }
+
+  it("counts each live lead's members by state", async () => {
+    const send = sendWith(
+      [{ project: 'p', label: 'L', handle: 'term_l', since: 'x', paneKey: 'lead:1' }],
+      [
+        {
+          worktreeId: 'w-l',
+          agents: [{ paneKey: 'lead:1', parentPaneKey: null, state: 'working' }]
+        },
+        {
+          worktreeId: 'w-m',
+          agents: [{ paneKey: 'm:1', parentPaneKey: 'lead:1', state: 'blocked' }]
+        }
+      ]
+    )
+
+    await expect(send()).resolves.toMatchObject({
+      ok: true,
+      result: {
+        teams: [{ handle: 'term_l', paneKey: 'lead:1', members: 1, working: 0, waiting: 1 }]
+      }
+    })
+  })
+
+  it('reads no workspaces when no lead runs', async () => {
+    const reads: string[] = []
+    const send = sendWith([], [], reads)
+
+    await expect(send()).resolves.toMatchObject({ ok: true, result: { teams: [] } })
+    expect(reads).toEqual([])
+  })
+})

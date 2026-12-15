@@ -80,7 +80,12 @@ describe('teamSidebarProjects', () => {
         name: 'orca-oss',
         workspaceCount: 2,
         latestWorktreeId: 'w2',
-        hosts: []
+        hosts: [{ hostId: 'local', label: 'This computer', count: 2 }],
+        worktrees: [
+          { id: 'w1', hostId: 'local' },
+          { id: 'w2', hostId: 'local' }
+        ],
+        lastActivityAt: 30
       },
       {
         key: 'site',
@@ -89,7 +94,9 @@ describe('teamSidebarProjects', () => {
         name: 'site',
         workspaceCount: 0,
         latestWorktreeId: null,
-        hosts: []
+        hosts: [{ hostId: 'local', label: 'This computer', count: 0 }],
+        worktrees: [],
+        lastActivityAt: 0
       }
     ])
   })
@@ -113,10 +120,11 @@ describe('teamSidebarProjects', () => {
     expect(project.workspaceCount).toBe(3)
     expect(project.repoIds).toEqual(['r-m1', 'r-local', 'r-imac'])
     expect(project.hosts).toEqual([
-      { label: 'This computer', count: 2 },
-      { label: 'm1', count: 1 },
-      { label: 'imac', count: 0 }
+      { hostId: 'local', label: 'This computer', count: 2 },
+      { hostId: 'runtime:m1', label: 'm1', count: 1 },
+      { hostId: 'runtime:imac', label: 'imac', count: 0 }
     ])
+    expect(project.lastActivityAt).toBe(90)
     // Why this computer's: a click opens work here before work on a remote host, even an older one.
     expect([project.repoId, project.latestWorktreeId]).toEqual(['r-local', 'l-b'])
   })

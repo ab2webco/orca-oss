@@ -62,8 +62,12 @@ export type TeamSidebarProject = {
   workspaceCount: number
   /** The workspace a click opens; null when the project has none loaded. */
   latestWorktreeId: string | null
-  /** One label per host with its workspace count; empty when the project lives on one host. */
-  hosts: { label: string; count: number }[]
+  /** One label per host with its workspace count, this computer first (ORCA-1757: always, for the row's host line). */
+  hosts: { hostId: string; label: string; count: number }[]
+  /** Every workspace of the project with its host, for its live agents and the host a tab opens on. */
+  worktrees: { id: string; hostId: string }[]
+  /** Its newest workspace's last activity; 0 when it has none. */
+  lastActivityAt: number
 }
 
 type Workspace = { id: string; lastActivityAt: number }
@@ -98,17 +102,29 @@ function projectOf(
     repo,
     count: (worktreesByRepo[repo.id] ?? []).length
   }))
-  const hosts =
-    new Set(repos.map((repo) => repo.hostId)).size > 1
-      ? [...counted]
-          .sort(
-            (a, b) =>
-              Number(b.repo.local) - Number(a.repo.local) ||
-              b.count - a.count ||
-              a.repo.hostLabel.localeCompare(b.repo.hostLabel)
-          )
-          .map(({ repo, count }) => ({ label: repo.hostLabel, count }))
-      : []
+  const byHost = new Map<string, { hostId: string; label: string; count: number; local: boolean }>()
+  for (const { repo, count } of counted) {
+    const host = byHost.get(repo.hostId)
+    if (host) {
+      host.count += count
+    } else {
+      byHost.set(repo.hostId, {
+        hostId: repo.hostId,
+        label: repo.hostLabel,
+        count,
+        local: repo.local
+      })
+    }
+  }
+  const hosts = [...byHost.values()]
+    .sort(
+      (a, b) =>
+        Number(b.local) - Number(a.local) || b.count - a.count || a.label.localeCompare(b.label)
+    )
+    .map(({ hostId, label, count }) => ({ hostId, label, count }))
+  const worktrees = repos.flatMap((repo) =>
+    (worktreesByRepo[repo.id] ?? []).map((one) => ({ ...one, hostId: repo.hostId }))
+  )
   return {
     key: name,
     repoId: opened?.repoId ?? (repos.find((repo) => repo.local) ?? repos[0]).id,
@@ -116,7 +132,9 @@ function projectOf(
     name,
     workspaceCount: counted.reduce((sum, one) => sum + one.count, 0),
     latestWorktreeId: opened?.worktree.id ?? null,
-    hosts
+    hosts,
+    worktrees: worktrees.map((one) => ({ id: one.id, hostId: one.hostId })),
+    lastActivityAt: newestOf(worktrees)?.lastActivityAt ?? 0
   }
 }
 

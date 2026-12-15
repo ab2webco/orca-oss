@@ -14,6 +14,7 @@ const row = (key: string, over: Partial<TeamSidebarLeadRow> = {}): TeamSidebarLe
   since: null,
   unproven: false,
   current: false,
+  team: null,
   ...over
 })
 

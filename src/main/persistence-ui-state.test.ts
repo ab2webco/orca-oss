@@ -95,6 +95,29 @@ describe('Store', () => {
     ])
   })
 
+  // Why (ORCA-1757): the Team sidebar's Projects chip, host, pins and Others fold survive a restart.
+  it('round-trips the Team sidebar Projects choices and keeps them across other UI writes', async () => {
+    const store = await createStore()
+    store.updateUI({
+      teamSidebarProjects: {
+        chip: 'lead',
+        hostId: 'runtime:m1',
+        pinned: ['orca-oss', 'orca-oss', 'site'],
+        othersOpen: true
+      }
+    })
+    store.updateUI({ sidebarWidth: 300 })
+    store.flush()
+
+    const reloaded = await createStore()
+    expect(reloaded.getUI().teamSidebarProjects).toEqual({
+      chip: 'lead',
+      hostId: 'runtime:m1',
+      pinned: ['orca-oss', 'site'],
+      othersOpen: true
+    })
+  })
+
   it('updateUI persists sanitized per-worktree dotfile visibility', async () => {
     const store = await createStore()
     store.updateUI({

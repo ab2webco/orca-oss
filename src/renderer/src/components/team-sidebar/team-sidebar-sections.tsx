@@ -1,7 +1,6 @@
 import { TEAM_ROW_LIT_CLASS, useTeamSceneHoverRow } from '@/components/team-scene/team-scene-hit'
 import React from 'react'
 import { useAgentHomePaneKey } from './team-sidebar-lead-home'
-import { Folder } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { translate } from '@/i18n/i18n'
 import { useShortcutKeyComboDetails, type ShortcutKeyComboDetails } from '@/hooks/useShortcutLabel'
@@ -15,7 +14,7 @@ import {
 } from '@/components/sidebar/sidebar-team-roster'
 import type { GamePanelLook } from '../../../../shared/orchestrator-game-panel'
 import type { TeamLeadCard, TeamMachine } from '../../../../shared/team-panel-model-types'
-import type { TeamSidebarHostGroup, TeamSidebarProject } from './team-sidebar-model'
+import type { TeamSidebarHostGroup } from './team-sidebar-model'
 import { TeamSidebarMemberActions } from './TeamSidebarMemberActions'
 import { TeamSidebarHostHeader, teamMachineOfGroup } from './team-sidebar-host-header'
 
@@ -43,7 +42,8 @@ export function TeamSidebarSectionLabel({
   shortcuts = NO_SHORTCUTS
 }: {
   title: string
-  count?: number
+  /** A number, or `12 of 55` while a filter is on. */
+  count?: number | string
   /** The section's shortcuts: the first one's keys at the right, every one named in its tooltip. */
   shortcuts?: readonly SectionShortcut[]
 }): React.JSX.Element {
@@ -219,64 +219,6 @@ export function TeamSidebarAgents({
             ))}
           </div>
         ))}
-      </div>
-    </section>
-  )
-}
-
-export function TeamSidebarProjects({
-  projects,
-  selectedRepoId,
-  onSelect
-}: {
-  projects: readonly TeamSidebarProject[]
-  selectedRepoId: string | null
-  onSelect: (project: TeamSidebarProject) => void
-}): React.JSX.Element | null {
-  // Why: with no project the empty state above already says so and offers Add project.
-  if (projects.length === 0) {
-    return null
-  }
-  return (
-    <section data-team-sidebar-section="projects">
-      <TeamSidebarSectionLabel
-        title={translate('teamSidebar.projects.title', 'Projects')}
-        count={projects.length}
-      />
-      <div className="flex flex-col px-1">
-        {projects.map((project) => {
-          const current = selectedRepoId !== null && project.repoIds.includes(selectedRepoId)
-          return (
-            <button
-              key={project.key}
-              type="button"
-              data-team-sidebar-project={project.repoId}
-              data-current={current ? 'true' : undefined}
-              onClick={() => onSelect(project)}
-              className={cn(
-                ROW_BUTTON,
-                'flex min-h-7 items-center gap-2 py-1 text-[12.5px]',
-                current && ROW_CURRENT
-              )}
-            >
-              <Folder className="mt-0.5 size-3.5 shrink-0 self-start text-muted-foreground" />
-              <span className="flex min-w-0 flex-1 flex-col">
-                <span className="truncate font-medium text-foreground">{project.name}</span>
-                {project.hosts.length > 0 ? (
-                  <span
-                    data-team-sidebar-project-hosts=""
-                    className="truncate text-[11px] text-muted-foreground"
-                  >
-                    {project.hosts.map((host) => `${host.label} ${host.count}`).join(' · ')}
-                  </span>
-                ) : null}
-              </span>
-              <span className="shrink-0 self-start text-[11px] tabular-nums text-muted-foreground">
-                {project.workspaceCount}
-              </span>
-            </button>
-          )
-        })}
       </div>
     </section>
   )

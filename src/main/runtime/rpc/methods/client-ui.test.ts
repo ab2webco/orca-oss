@@ -613,7 +613,18 @@ describe('client UI RPC methods', () => {
     ['mobileEmulatorAgentSetupDismissed', { mobileEmulatorAgentSetupDismissed: true }],
     ['alwaysShowDefaultBranchWorkspace', { alwaysShowDefaultBranchWorkspace: false }],
     ['projectOrderBy needs-you', { projectOrderBy: 'needs-you' }],
-    ['projectOrderBy name', { projectOrderBy: 'name' }]
+    ['projectOrderBy name', { projectOrderBy: 'name' }],
+    [
+      'teamSidebarProjects',
+      {
+        teamSidebarProjects: {
+          chip: 'active',
+          hostId: 'runtime:m1',
+          pinned: ['orca-oss'],
+          othersOpen: true
+        }
+      }
+    ]
   ])('accepts %s, which the renderer persists through ui.set', async (_label, payload) => {
     const runtime = {
       getRuntimeId: () => 'test-runtime',
