@@ -165,7 +165,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-latest, ubuntu-24.04, windows-latest]
+        # Why macos-26: from 2026-12-15 GitHub's macos-15 arm64 pool behind macos-latest stopped
+        # handing out runners, so every macOS gate job was cancelled unassigned (ORCA-1756).
+        os: [macos-26, ubuntu-24.04, windows-latest]
     steps:
       - name: Checkout the commit under release
         uses: actions/checkout@v6
@@ -401,7 +403,9 @@ jobs:
   mac:
     needs: version
     if: ${{ !cancelled() && needs.version.result == 'success' }}
-    runs-on: macos-latest
+    # Why macos-26 and not macos-latest: macos-latest's macos-15 arm64 pool stopped handing out
+    # runners on 2026-12-15 (ORCA-1756).
+    runs-on: macos-26
     timeout-minutes: 90
     # Why: real releases sign + notarize with the ANTAKARANA Developer ID (repo
     # secrets); dry runs resolve these to empty so they stay unsigned and fast.
