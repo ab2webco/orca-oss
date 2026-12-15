@@ -11,7 +11,11 @@ import { useTeamPanelModel } from '@/components/team-panel/use-team-panel-model'
 import { useTeamPanelLook } from '@/components/team-panel/use-team-panel-look'
 import { teamQueueEntriesOf } from '@/components/team-panel/team-panel-queue-section'
 import type { TeamMachine, TeamPanelGameModel } from '../../../../shared/team-panel-model-types'
-import { teamSidebarHostGroups, teamSidebarProjects } from './team-sidebar-model'
+import {
+  teamMemberSelectionOf,
+  teamSidebarHostGroups,
+  teamSidebarProjects
+} from './team-sidebar-model'
 import { useTeamSidebarQuestions } from './use-team-sidebar-questions'
 import { useTeamSidebarStore } from './team-sidebar-store'
 import { selectTeamSidebarRow } from './team-sidebar-follow'
@@ -117,9 +121,7 @@ function TeamView({
             worktreeId: leadWorktreeId
           })
         }
-        onSelectMember={(paneKey, worktreeId) =>
-          selectTeamSidebarRow({ kind: 'member', paneKey, worktreeId })
-        }
+        onSelectMember={(card) => selectTeamSidebarRow(teamMemberSelectionOf(card))}
       />
       {/* Why PRs: the queue's order is part of the project's PRs, whose one home is that tab. */}
       <TeamSidebarQueueLink count={queue.length} onOpen={() => openLeadTab(leadRef, 'agent-prs')} />

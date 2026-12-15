@@ -28,6 +28,7 @@ import { useTeamSidebarAgentCard } from './use-team-sidebar-agent-card'
 import { AgentHomeNote } from './agent-home-parts'
 import { AgentHomeSkeleton } from './team-sidebar-skeleton'
 import { selectTeamSidebarRow } from './team-sidebar-follow'
+import { teamMemberSelectionOf } from './team-sidebar-model'
 
 /** Why a PR is in its status, as the PRs tab and the Team thread's PR card say it. */
 export function teamPrReasonText(reason: TeamPrRow['reason']): string {
@@ -87,15 +88,7 @@ function PrActions({
           {translate('teamSidebar.prs.open', 'Open the PR')}
         </DropdownMenuItem>
         {member ? (
-          <DropdownMenuItem
-            onSelect={() =>
-              selectTeamSidebarRow({
-                kind: 'member',
-                paneKey: member.paneKey,
-                worktreeId: member.worktreeId
-              })
-            }
-          >
+          <DropdownMenuItem onSelect={() => selectTeamSidebarRow(teamMemberSelectionOf(member))}>
             <UserRound className="size-3.5" />
             {translate('teamSidebar.prs.openMember', 'Open {{name}}', { name: member.name })}
           </DropdownMenuItem>
