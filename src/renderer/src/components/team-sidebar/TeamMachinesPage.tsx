@@ -25,6 +25,7 @@ import type {
 import { teamMachineKeyOf, teamMachinePageCardsOf } from '../../../../shared/team-machines-page'
 import { AgentAvatar } from './AgentAvatar'
 import { selectTeamSidebarRow } from './team-sidebar-follow'
+import { teamMemberSelectionOf } from './team-sidebar-model'
 import { TeamSkeletonRows } from './team-sidebar-skeleton'
 
 const NO_TAB = (): void => undefined
@@ -104,13 +105,7 @@ function MachineMembers({
             type="button"
             data-team-machine-member={member.paneKey}
             className="flex h-7 w-full min-w-0 items-center gap-2 rounded-md px-1 text-left text-[12.5px] text-foreground transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
-            onClick={() =>
-              selectTeamSidebarRow({
-                kind: 'member',
-                paneKey: member.paneKey,
-                worktreeId: member.worktreeId
-              })
-            }
+            onClick={() => selectTeamSidebarRow(teamMemberSelectionOf(member))}
           >
             <AgentAvatar
               who={{

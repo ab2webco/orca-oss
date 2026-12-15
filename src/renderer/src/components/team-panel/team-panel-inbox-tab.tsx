@@ -21,7 +21,8 @@ import { GameInboxUndelivered } from '@/components/game-inbox/GameInboxUndeliver
 import { GameMemberOverride } from '@/components/game-inbox/GameMemberReplyForm'
 import type {
   GameInboxThreadsWithTeam,
-  GameMemberReply
+  GameMemberReply,
+  GameTeamPostInput
 } from '@/components/game-inbox/game-inbox-threads-client'
 import {
   gameInboxTargetOf,
@@ -49,7 +50,7 @@ import {
   TeamInboxWaitingRows
 } from './team-panel-inbox-items'
 import { TeamInboxGroupLabel, TeamInboxOtherProjects } from './team-panel-inbox-other-projects'
-import { TeamInboxDismiss } from './team-panel-inbox-dismiss'
+import { TeamInboxWaitingReply } from '@/components/team-sidebar/team-inbox-waiting-reply'
 import { teamThreadPeopleOf } from './team-thread-people'
 import {
   recordTeamInboxAgentAnswer,
@@ -90,7 +91,7 @@ export type TeamInboxViewProps = {
   memberNames: ReadonlyMap<string, string>
   /** Faces and names for the Team thread's posts. */
   people: GameTeamThreadPeople
-  onPost: (post: { text: string; ticket?: string }) => Promise<void>
+  onPost: (post: GameTeamPostInput) => Promise<void>
 }
 
 /** The full questions live only here: For you across projects and hosts, then the lead's mail. */
@@ -232,24 +233,14 @@ export function TeamInboxView(props: TeamInboxViewProps): React.JSX.Element {
           items={threads.waiting}
           memberNames={props.memberNames}
           now={Date.now()}
-          renderActions={(item) =>
-            // Why no Answer on a stuck row: the reply would be refused or reach nobody (ORCA-1482).
-            item.stuck ? (
-              <TeamInboxDismiss
-                id={item.id}
-                reason={item.stuck}
-                onDismiss={(note) => props.onDismiss({ id: item.id, note })}
-              />
-            ) : (
-              <GameMemberOverride
-                id={item.id}
-                ticket={item.ticket}
-                placeholder={yourAnswer}
-                label={translate('teamPanel.inbox.answer', 'Answer')}
-                onReply={reply(item)}
-              />
-            )
-          }
+          renderActions={(item) => (
+            <TeamInboxWaitingReply
+              item={item}
+              placeholder={yourAnswer}
+              onReply={reply(item)}
+              onDismiss={(note) => props.onDismiss({ id: item.id, note })}
+            />
+          )}
         />
       </TabsContent>
       <TabsContent value="threads" className="mt-0 flex min-h-0 flex-1 flex-col">

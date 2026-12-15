@@ -13,7 +13,11 @@ import {
   type SidebarTeamRow
 } from '@/components/sidebar/sidebar-team-roster'
 import type { GamePanelLook } from '../../../../shared/orchestrator-game-panel'
-import type { TeamLeadCard, TeamMachine } from '../../../../shared/team-panel-model-types'
+import type {
+  TeamLeadCard,
+  TeamMachine,
+  TeamMemberCard
+} from '../../../../shared/team-panel-model-types'
 import type { TeamSidebarHostGroup } from './team-sidebar-model'
 import { TeamSidebarMemberActions } from './TeamSidebarMemberActions'
 import { TeamSidebarHostHeader, teamMachineOfGroup } from './team-sidebar-host-header'
@@ -166,7 +170,7 @@ export function TeamSidebarAgents({
   /** The hosts' readings, for each host heading's load. */
   machines: readonly TeamMachine[]
   onSelectLead: () => void
-  onSelectMember: (paneKey: string, worktreeId: string | null) => void
+  onSelectMember: (card: TeamMemberCard) => void
 }): React.JSX.Element {
   const memberCount = groups.reduce((sum, group) => sum + group.members.length, 0)
   const goToLead = useGoToLeadShortcut()
@@ -208,7 +212,7 @@ export function TeamSidebarAgents({
                 now={now}
                 current={selectedPaneKey === card.paneKey}
                 child
-                onSelect={() => onSelectMember(card.paneKey, card.worktreeId)}
+                onSelect={() => onSelectMember(card)}
                 // Why: with its Home open, the header holds these; one action, one place (ORCA-1652).
                 actions={
                   homePaneKey === card.paneKey ? null : (

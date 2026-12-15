@@ -35,7 +35,41 @@ describe('TeamInboxWaitingReply', () => {
 
     await waitFor(() => expect(onReply).toHaveBeenCalledWith('8080'))
     expect(view.getByRole('button', { name: '3000' })).toBeTruthy()
+    // ORCA-1754: with options, the typed answer is Other.
+    expect(view.getByRole('button', { name: 'Other' })).toBeTruthy()
+  })
+
+  // Why: the owner wants the asker's pick to stand out among the options (ORCA-1754).
+  it('marks the recommended option and answers with its label alone', async () => {
+    const onReply = vi.fn(() => Promise.resolve())
+    const view = render(
+      <TeamInboxWaitingReply
+        item={{ ...item, options: ['3000 (Recommended)', '8080'] }}
+        placeholder="Your answer"
+        onReply={onReply}
+        onDismiss={() => Promise.resolve()}
+      />
+    )
+
+    const pick = view.container.querySelector('[data-team-inbox-option="3000"]')
+    expect(pick?.hasAttribute('data-recommended')).toBe(true)
+    expect(pick?.textContent).toContain('Recommended')
+    fireEvent.click(pick!)
+    await waitFor(() => expect(onReply).toHaveBeenCalledWith('3000'))
+  })
+
+  it('offers Answer when the question came with no options', () => {
+    const view = render(
+      <TeamInboxWaitingReply
+        item={{ ...item, options: undefined }}
+        placeholder="Your answer"
+        onReply={() => Promise.resolve()}
+        onDismiss={() => Promise.resolve()}
+      />
+    )
+
     expect(view.getByRole('button', { name: 'Answer' })).toBeTruthy()
+    expect(view.queryByRole('button', { name: 'Other' })).toBeNull()
   })
 
   it('offers only Dismiss on a stuck question, options or not', () => {
@@ -49,6 +83,6 @@ describe('TeamInboxWaitingReply', () => {
     )
 
     expect(view.queryByRole('button', { name: '3000' })).toBeNull()
-    expect(view.queryByRole('button', { name: 'Answer' })).toBeNull()
+    expect(view.queryByRole('button', { name: 'Other' })).toBeNull()
   })
 })

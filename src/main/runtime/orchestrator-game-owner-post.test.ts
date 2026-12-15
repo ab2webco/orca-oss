@@ -62,3 +62,41 @@ describe('gameOwnerPostNote', () => {
     expect(note.payload).toMatchObject({ ticket: null })
   })
 })
+
+describe('GameOwnerPoster: an @name post (ORCA-1754)', () => {
+  it('sends the words to that member and tells the lead once, with nothing to answer', async () => {
+    const told: GameLeadNote[] = []
+    const sent: { ticket: string; text: string }[] = []
+    const posts = new GameOwnerPoster({
+      projectOf: async () => project(),
+      tellLead: (_lead, note) => {
+        told.push(note)
+        return true
+      },
+      mentionMember: async (_project, ticket, text) => {
+        sent.push({ ticket, text })
+        return { id: 'msg_9', ticket: 'ORCA-2' }
+      }
+    })
+
+    await expect(posts.post({ text: '@Nibbles rebase first', to: 'Nibbles' })).resolves.toEqual({
+      delivered: true,
+      to: 'ORCA-2'
+    })
+
+    expect(sent).toEqual([{ ticket: 'Nibbles', text: '@Nibbles rebase first' }])
+    expect(told).toHaveLength(1)
+    expect(told[0]?.payload).toEqual({
+      ownerMention: 'msg_9',
+      ticket: 'ORCA-2',
+      text: '@Nibbles rebase first'
+    })
+    expect(told[0]?.body).toContain('no reply is needed')
+  })
+
+  it('posts to the lead as before when no member is named', async () => {
+    const { posts, told } = poster(project())
+    await posts.post({ text: 'Hi team' })
+    expect(told[0]?.note.payload.ownerPost).toBe(true)
+  })
+})

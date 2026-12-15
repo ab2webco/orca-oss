@@ -9,7 +9,9 @@ export const GAME_MEMBER_REPORT_RULES = [
   'When CI is red and the cause is outside your change, still name the failing job, its run id and the cause, propose who fixes it, and tell your lead. Never go idle on a red PR.',
   // Why: members spent 3.6 turns each re-running a sleep or status read in Nov-Dec 2026 (ORCA-1661).
   'Wait by blocking on one command or by ending your turn, never by polling turn after turn. For CI, start one shell loop that reads `orca game state --json` about once a minute and exits when `.review.ci` is no longer pending (in the background when your tool wakes you on its exit, then end your turn); for an answer from your lead, `orca orchestration ask` already blocks. A turn spent on a lone `sleep`, or on the same status read or `orca orchestration check` as the turn before, is a poll turn.',
-  "When your lead relays the person's answer, check its `oq_` id with `orca game owner-question <id>` before a hard-to-undo step (merge, deploy, release). Ask the person again only when that record is missing, not answered, or does not cover the step."
+  "When your lead relays the person's answer, check its `oq_` id with `orca game owner-question <id>` before a hard-to-undo step (merge, deploy, release). Ask the person again only when that record is missing, not answered, or does not cover the step.",
+  // Why: the Team thread is a group chat; a copy to the named member keeps the lead the coordinator (ORCA-1754).
+  'To ask another member something, write to your lead as usual and name them with `@name` or `@ticket`: Orca passes a copy to them and the person sees it in the Team thread. Never answer a thank-you or an acknowledgement; Orca passes none of them on.'
 ].join('\n')
 
 export const withGameMemberNotes = (

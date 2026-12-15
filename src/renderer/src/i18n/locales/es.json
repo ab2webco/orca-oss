@@ -17101,18 +17101,15 @@
           "rejected": "Rechazado",
           "failed": "Falló",
           "started": "{{who}} empezó {{ticket}}",
-          "inReplyTo": "Re: {{subject}}",
           "ownerQuote": "Escribiste: «{{words}}»",
           "empty": "Nadie del equipo ha escrito todavía.",
           "olderHost": "El Orca de este host solo muestra aquí el correo de los miembros; actualízalo para ver a todo el equipo.",
-          "relayed": "Reenvió tu mensaje a {{tickets}}"
+          "relayed": "Reenvió tu mensaje a {{tickets}}",
+          "to": "para {{names}}"
         },
         "GameTeamThreadTab": {
           "filter": "Mostrar mensajes sobre",
-          "all": "Todo el equipo",
-          "postLabel": "Tu mensaje al lead, que lo reenvía",
-          "post": "Escribe al lead",
-          "postAbout": "Al lead: {{ticket}}"
+          "all": "Todo el equipo"
         },
         "gameInboxThreadsClient": {
           "postUnavailable": "El Orca de este host todavía no recibe mensajes al equipo; actualízalo."
@@ -17123,6 +17120,21 @@
         "GameTeamMemoryChip": {
           "saved": "Guardado en memoria",
           "seen": "visto {{count}} veces"
+        },
+        "GameTeamPostText": {
+          "showMore": "Ver más",
+          "showLess": "Ver menos"
+        },
+        "GameTeamAskAnswer": {
+          "recommended": "Recomendada",
+          "other": "Otra"
+        },
+        "GameTeamComposer": {
+          "members": "Miembros",
+          "toMember": "Para @{{name}}; el lead también lo ve",
+          "toTeam": "Para el equipo: el lead lo lee y lo reenvía",
+          "label": "Tu mensaje al equipo",
+          "placeholder": "Escribe al equipo, o @nombre a un miembro"
         }
       },
       "terminal-pane": {

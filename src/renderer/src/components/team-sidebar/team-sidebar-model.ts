@@ -1,7 +1,8 @@
 import { teamHostText } from '@/components/team-panel/team-card-text'
 import type { GameOwnerQuestion } from '../../../../shared/orchestrator-game-owner-questions'
 import type { ActiveRightSidebarTab } from '../../../../shared/ui-chrome-types'
-import type { TeamMemberCard } from '../../../../shared/team-panel-model-types'
+import type { TeamMemberCard, TeamSessionRef } from '../../../../shared/team-panel-model-types'
+import { toRuntimeExecutionHostId, type ExecutionHostId } from '../../../../shared/execution-host'
 
 export type TeamSidebarHostGroup = {
   key: string
@@ -157,7 +158,13 @@ export function teamSidebarProjects(
 
 export type TeamSidebarSelection =
   | { kind: 'lead'; paneKey: string; worktreeId: string | null }
-  | { kind: 'member'; paneKey: string; worktreeId: string | null }
+  | {
+      kind: 'member'
+      paneKey: string
+      worktreeId: string | null
+      /** The paired host the member runs on, where its worktree opens (ORCA-1759). */
+      executionHostId?: ExecutionHostId
+    }
   | { kind: 'project'; repoId: string; worktreeId: string | null }
 
 export type TeamSidebarFollow = {
@@ -165,6 +172,19 @@ export type TeamSidebarFollow = {
   rightTab: ActiveRightSidebarTab
   /** The member card the Team panel opens expanded. */
   focusPaneKey: string | null
+}
+
+/** A member row's selection: a paired host's member keeps its host, so its Home stays on its team. */
+export function teamMemberSelectionOf(
+  card: Pick<TeamSessionRef, 'paneKey' | 'worktreeId' | 'host'>
+): TeamSidebarSelection {
+  const environmentId = card.host.kind === 'remote' ? card.host.environmentId : null
+  return {
+    kind: 'member',
+    paneKey: card.paneKey,
+    worktreeId: card.worktreeId,
+    ...(environmentId ? { executionHostId: toRuntimeExecutionHostId(environmentId) } : {})
+  }
 }
 
 /** What the right sidebar shows for a selection: the agent's own Home, or the Explorer for a project. */

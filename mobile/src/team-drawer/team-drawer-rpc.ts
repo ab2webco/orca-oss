@@ -57,7 +57,13 @@ export async function readLeadInboxThreads(
 // Mirrors MOBILE_TEAM_THREAD_RUNTIME_CAPABILITY in src/shared/protocol-version.ts.
 export const MOBILE_TEAM_THREAD_CAPABILITY = 'mobile.team-thread.v1'
 
+// Mirrors GAME_TEAM_MENTIONS_RUNTIME_CAPABILITY: an older host strips `to` and posts to the lead (ORCA-1754).
+export const MOBILE_TEAM_MENTIONS_CAPABILITY = 'game.team-mentions.v1'
+
 export type TeamThreadReply = { id: string; text: string; ticket?: string }
+
+/** The person's words to the team, or with `to` to one member named by `@`. */
+export type TeamThreadPostInput = { text: string; ticket?: string; to?: string }
 
 const sentOrThrow = (response: Awaited<ReturnType<RpcClient['sendRequest']>>): void => {
   if (!response.ok) {
@@ -74,11 +80,11 @@ export async function replyInTeamThread(
   sentOrThrow(await client.sendRequest('game.ownerReplyToMember', { ...caller, ...reply }))
 }
 
-/** The person's words to the whole team, or to one ticket's member, as mail to the lead. */
+/** The person's words to the whole team as mail to the lead, or to one `@name`d member. */
 export async function postInTeamThread(
   client: RpcClient,
   caller: { worktreeId: string; terminalHandle: string },
-  post: { text: string; ticket?: string }
+  post: TeamThreadPostInput
 ): Promise<void> {
   sentOrThrow(await client.sendRequest('game.ownerPost', { ...caller, ...post }))
 }

@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { Pressable, StyleSheet, View } from 'react-native'
 import { BookmarkCheck } from 'lucide-react-native'
 import type {
@@ -5,6 +6,10 @@ import type {
   GameTeamPost
 } from '../../../src/shared/orchestrator-game-team-thread'
 import { gameTeamPostSubjectOf } from '../../../src/shared/orchestrator-game-team-post-subject'
+import {
+  gameTeamReadableText,
+  isGameTeamInternalSubject
+} from '../../../src/shared/orchestrator-game-team-readable'
 import type { TeamPrRow } from '../../../src/shared/team-panel-model-types'
 import { Text } from '../theme/dynamic-type-text'
 import { colors, radii, spacing, typography } from '../theme/mobile-theme'
@@ -14,6 +19,8 @@ import type { TeamThreadReply } from './team-drawer-rpc'
 import type { TeamThreadWords } from './team-thread-words'
 import type { TeamWorkWords } from './team-work-words'
 import { TeamThreadTextBox } from './TeamThreadTextBox'
+import { TeamPostText } from './TeamPostText'
+import { TeamAskOptions } from './TeamAskOptions'
 
 /** Who the lead and each ticket's member are, and each ticket's PR, as the Team tab and PRs tab read them. */
 export type TeamThreadPeople = {
@@ -26,6 +33,10 @@ export type TeamThreadPostProps = {
   post: GameTeamPost
   /** The post this one answers, when it is in the thread. */
   answered: GameTeamPost | undefined
+  /** Drawn indented under the post it answers (ORCA-1754). */
+  reply?: boolean
+  /** The person's words this post answers, when they are not right above it. */
+  quote?: string | null
   people: TeamThreadPeople
   now: number
   words: TeamThreadWords
@@ -99,13 +110,35 @@ function PrCard({
   )
 }
 
+/** The person's words a reply answers: one line until tapped. */
+function OwnerQuote({ words, quote }: { words: string; quote: TeamThreadWords['quote'] }) {
+  const [open, setOpen] = useState(false)
+  return (
+    <Pressable
+      onPress={() => setOpen(!open)}
+      accessibilityRole="button"
+      accessibilityState={{ expanded: open }}
+      testID="team-thread-quote"
+      style={styles.quote}
+    >
+      <Text style={metaStyles.age} numberOfLines={open ? undefined : 1}>
+        {quote(words)}
+      </Text>
+    </Pressable>
+  )
+}
+
 /** One post of the Team thread on the phone, as the desktop's Thread draws it. */
 export function TeamThreadPost(props: TeamThreadPostProps) {
   const { post, answered, people, now, words, workWords, onOpenLink, onReply } = props
   const name = nameOf(post.author, people, words)
+  const to = (post.to ?? []).map((ticket) => `@${people.byTicket.get(ticket) || ticket}`)
   const age = timeAgoOf(post.at, now) ?? ''
   if (post.kind === 'started' || post.kind === 'system') {
-    const line = post.kind === 'started' ? words.started(name, post.ticket ?? '') : post.subject
+    const line =
+      post.kind === 'started'
+        ? words.started(name, post.ticket ?? '')
+        : gameTeamReadableText(post.subject)
     return (
       <View testID={`team-thread-post-${post.id}`} style={styles.quiet}>
         <Text style={[styles.quietText, post.failure && styles.error]} numberOfLines={1}>
@@ -118,6 +151,11 @@ export function TeamThreadPost(props: TeamThreadPostProps) {
   const head = (
     <View style={metaStyles.meta}>
       <Text style={styles.name}>{name}</Text>
+      {to.length > 0 ? (
+        <Text style={metaStyles.age} numberOfLines={1}>
+          {words.to(to.join(', '))}
+        </Text>
+      ) : null}
       {post.kind === 'memory' ? (
         <View style={styles.chip}>
           <BookmarkCheck size={12} color={colors.textSecondary} />
@@ -150,25 +188,20 @@ export function TeamThreadPost(props: TeamThreadPostProps) {
       ? people.prByTicket.get(post.ticket)
       : undefined
   const refs = post.prs.filter((ref) => ref !== card?.url && ref !== card?.label)
-  const subject = gameTeamPostSubjectOf(post, answered !== undefined)
+  const titled = gameTeamPostSubjectOf(post, answered !== undefined)
+  const subject = titled && !isGameTeamInternalSubject(titled) ? titled : null
   const failure = post.failure
     ? `${post.failure.kind === 'rejected' ? words.rejected : words.failed}${post.failure.reason ? `: ${post.failure.reason}` : ''}`
     : null
   return (
-    <View testID={`team-thread-post-${post.id}`} style={styles.post}>
+    <View testID={`team-thread-post-${post.id}`} style={[styles.post, props.reply && styles.reply]}>
       <Avatar name={name} owner={post.author.kind === 'owner'} />
       <View style={styles.column}>
         {head}
-        {answered ? (
-          <Text style={metaStyles.age} numberOfLines={1}>
-            {words.inReplyTo(answered.body || answered.subject)}
-          </Text>
-        ) : null}
+        {props.quote ? <OwnerQuote words={props.quote} quote={words.quote} /> : null}
         {subject ? <Text style={styles.subject}>{subject}</Text> : null}
         {post.body ? (
-          <Text style={metaStyles.body} numberOfLines={8}>
-            {post.body}
-          </Text>
+          <TeamPostText text={post.body} showMore={words.showMore} showLess={words.showLess} />
         ) : null}
         {card ? (
           <PrCard row={card} words={words} workWords={workWords} onOpenLink={onOpenLink} />
@@ -185,13 +218,27 @@ export function TeamThreadPost(props: TeamThreadPostProps) {
         {failure ? <Text style={styles.error}>{failure}</Text> : null}
         {post.waiting && post.author.kind === 'member' ? (
           onReply ? (
-            <TeamThreadTextBox
-              placeholder={words.yourAnswer(post.author.ticket)}
-              label={words.yourAnswer(post.author.ticket)}
-              sendLabel={words.sendAnswer}
-              send={words.send}
-              onSend={(text) => onReply({ id: post.id, text, ticket: post.ticket ?? undefined })}
-            />
+            <View style={styles.answer}>
+              <TeamAskOptions
+                options={post.options}
+                recommended={words.recommended}
+                answerOption={words.answerOption}
+                onAnswer={(text) =>
+                  onReply({ id: post.id, text, ticket: post.ticket ?? undefined })
+                }
+              />
+              <TeamThreadTextBox
+                placeholder={
+                  (post.options?.length ?? 0) > 0
+                    ? words.other
+                    : words.yourAnswer(post.author.ticket)
+                }
+                label={words.yourAnswer(post.author.ticket)}
+                sendLabel={words.sendAnswer}
+                send={words.send}
+                onSend={(text) => onReply({ id: post.id, text, ticket: post.ticket ?? undefined })}
+              />
+            </View>
           ) : (
             <Text style={metaStyles.age}>{words.answerOnDesktop}</Text>
           )
@@ -206,6 +253,20 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     gap: spacing.sm,
     paddingVertical: spacing.sm
+  },
+  reply: {
+    marginLeft: 14,
+    paddingLeft: spacing.sm,
+    borderLeftWidth: 2,
+    borderLeftColor: colors.borderSubtle
+  },
+  quote: {
+    borderLeftWidth: 2,
+    borderLeftColor: colors.borderSubtle,
+    paddingLeft: spacing.sm
+  },
+  answer: {
+    gap: spacing.sm
   },
   column: {
     flex: 1,

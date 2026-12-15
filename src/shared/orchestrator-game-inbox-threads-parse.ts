@@ -7,6 +7,7 @@ import type {
   GameThreadMessage,
   GameWaitingItem
 } from './orchestrator-game-inbox-threads'
+import { gameTeamMailAsks } from './orchestrator-game-team-ask'
 
 const Kind = z.enum(['question', 'decision_gate'])
 
@@ -78,7 +79,8 @@ export function parseGameInboxThreads(raw: unknown): GameInboxThreads {
   const result = typeof raw === 'object' && raw !== null ? (raw as Record<string, unknown>) : {}
   return {
     threads: threadsOf(result.threads),
-    waiting: itemsOf(result.waiting, Waiting),
+    // Why here too: an older host lists acknowledgements as waiting; the person still sees real asks only.
+    waiting: itemsOf(result.waiting, Waiting).filter(gameTeamMailAsks),
     answered: itemsOf(result.answered, Answered)
   }
 }

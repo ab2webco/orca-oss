@@ -11,6 +11,8 @@ import type { TeamDrawerData, TeamMemberRow } from './team-drawer-model'
 import { inboxMetaStyles as metaStyles, timeAgoOf } from './team-inbox-meta'
 import { TeamInboxThreadRow } from './TeamInboxThreadRow'
 import type { TeamInboxWords } from './team-inbox-words'
+import { TeamPostText } from './TeamPostText'
+import { isGameTeamInternalSubject } from '../../../src/shared/orchestrator-game-team-readable'
 
 type Props = {
   team: TeamDrawerData
@@ -73,11 +75,12 @@ function WaitingCard({
         <Text style={styles.kind}>{words.kind[item.kind]}</Text>
         <Text style={metaStyles.age}>{timeAgoOf(item.at, now, words.justNow) ?? ''}</Text>
       </View>
-      <Text style={styles.title}>{item.subject}</Text>
-      {item.body && item.body !== item.subject ? (
-        <Text style={metaStyles.body} numberOfLines={6}>
-          {item.body}
-        </Text>
+      {/* Why: a "Re: …" line, a SHA or a path is the agents' bookkeeping, not words for the person (ORCA-1754). */}
+      {item.subject && !isGameTeamInternalSubject(item.subject) && item.body !== item.subject ? (
+        <Text style={styles.title}>{item.subject}</Text>
+      ) : null}
+      {item.body ? (
+        <TeamPostText text={item.body} showMore={words.showMore} showLess={words.showLess} />
       ) : null}
       {item.answerer !== 'lead' ? (
         <Text style={metaStyles.age}>{words.answeredBy(item.answerer)}</Text>
@@ -102,12 +105,14 @@ function AnsweredCard({
         <Text style={styles.kind}>{words.kind[item.kind]}</Text>
         <Text style={metaStyles.age}>{timeAgoOf(item.answeredAt, now, words.justNow) ?? ''}</Text>
       </View>
-      <Text style={styles.title} numberOfLines={4}>
-        {item.question}
-      </Text>
-      <Text style={styles.answer} numberOfLines={6}>
-        {item.overriddenBy?.text ?? item.answer}
-      </Text>
+      <TeamPostText text={item.question} showMore={words.showMore} showLess={words.showLess} />
+      <View style={styles.answer}>
+        <TeamPostText
+          text={item.overriddenBy?.text ?? item.answer}
+          showMore={words.showMore}
+          showLess={words.showLess}
+        />
+      </View>
       {item.overriddenBy ? <Text style={metaStyles.age}>{words.youReplaced}</Text> : null}
     </View>
   )
@@ -250,8 +255,8 @@ const styles = StyleSheet.create({
     fontWeight: '600'
   },
   answer: {
-    color: colors.textPrimary,
-    fontSize: typography.bodySize,
-    lineHeight: 20
+    borderLeftWidth: 2,
+    borderLeftColor: colors.borderSubtle,
+    paddingLeft: spacing.sm
   }
 })

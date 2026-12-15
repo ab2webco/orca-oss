@@ -9,6 +9,7 @@ import {
   type GameInboxSource,
   type GameStuckReason
 } from './orchestrator-game-inbox'
+import { gameTeamMailAsks } from './orchestrator-game-team-ask'
 
 const optionsOf = (payload: string | null): string[] => {
   const options = payloadOf(payload).options
@@ -179,8 +180,16 @@ export function gameInboxThreadsOf(source: GameInboxSource): GameInboxThreads {
 
   // Why the inbox's own set (ORCA-1482): the Waiting list shows what the watch alerts on, less the
   // person's own answers, which wait for the lead to record and are no question for the person.
+  // ORCA-1754: and less what only acknowledges, so the person's Pending holds real asks alone.
   const waitingRows = leadWaitingRowsOf(source).filter(
-    (row) => row.from_handle !== GAME_OWNER_HANDLE
+    (row) =>
+      row.from_handle !== GAME_OWNER_HANDLE &&
+      gameTeamMailAsks({
+        kind: row.type,
+        subject: row.subject,
+        body: row.body,
+        options: optionsOf(row.payload)
+      })
   )
   const waitingIds = new Set(waitingRows.map((row) => row.id))
   const stuck = stuckReasonOf(source)

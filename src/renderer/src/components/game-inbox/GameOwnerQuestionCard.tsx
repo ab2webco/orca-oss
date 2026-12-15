@@ -11,6 +11,9 @@ import { formatUiRelativeTimeFromDate } from '@/i18n/relative-time-format'
 import { translate } from '@/i18n/i18n'
 import { cn } from '@/lib/utils'
 import { TeamStatusMark } from '@/components/team-panel/TeamStatusMark'
+import { Badge } from '@/components/ui/badge'
+import { gameTeamAskOptionsOf } from '../../../../shared/orchestrator-game-team-ask'
+import { GameTeamPostText } from './GameTeamPostText'
 
 const isLink = (value: string): boolean => /^https?:\/\/\S+$/i.test(value)
 
@@ -51,6 +54,11 @@ export function GameOwnerQuestionCard({
       .finally(() => setSending(false))
   }
   const typed = text.trim()
+  // Why one by one: the host takes the option's number, so a dropped label must not shift the rest.
+  const choices = question.options.map(
+    (option) => gameTeamAskOptionsOf([option])[0] ?? { label: option, recommended: false }
+  )
+  const marked = choices.some((choice) => choice.recommended)
 
   return (
     <article
@@ -82,7 +90,7 @@ export function GameOwnerQuestionCard({
           <span className="truncate">{formatUiRelativeTimeFromDate(question.askedAt)}</span>
         )}
       </div>
-      <p className="text-sm break-words whitespace-pre-wrap">{question.question}</p>
+      <GameTeamPostText text={question.question} />
       {question.context ? (
         isLink(question.context) ? (
           <Button
@@ -100,23 +108,40 @@ export function GameOwnerQuestionCard({
         )
       ) : null}
       <div className="flex flex-wrap items-center gap-2">
-        {question.options.map((option, index) => (
+        {choices.map((choice, index) => (
           <Button
-            key={option}
+            key={choice.label}
             type="button"
-            variant={needsYou ? (index === 0 ? 'default' : 'secondary') : 'outline'}
+            variant={
+              needsYou
+                ? (marked ? choice.recommended : index === 0)
+                  ? 'default'
+                  : 'secondary'
+                : 'outline'
+            }
             size="sm"
-            className="h-auto min-h-8 max-w-full py-1.5 text-left whitespace-normal"
+            className="h-auto min-h-8 max-w-full gap-1.5 py-1.5 text-left whitespace-normal"
             disabled={sending}
+            data-recommended={choice.recommended ? '' : undefined}
             onClick={() => send({ option: index + 1 })}
           >
-            {option}
+            {choice.label}
+            {choice.recommended ? (
+              <Badge variant="secondary" className="shrink-0 px-1.5 py-0 text-[10px]">
+                {translate(
+                  'auto.components.game-inbox.GameTeamAskAnswer.recommended',
+                  'Recommended'
+                )}
+              </Badge>
+            ) : null}
           </Button>
         ))}
         {/* Why behind a button (ORCA-1095): V28's card is the question and its options; typing is the exception. */}
         {open ? null : (
           <Button type="button" variant="ghost" size="xs" onClick={() => setOpen(true)}>
-            {translate('teamPanel.inbox.answer', 'Answer')}
+            {choices.length > 0
+              ? translate('auto.components.game-inbox.GameTeamAskAnswer.other', 'Other')
+              : translate('teamPanel.inbox.answer', 'Answer')}
           </Button>
         )}
       </div>

@@ -118,6 +118,7 @@ describe('runRemoteOrcaCli', () => {
       }) => ({ handle: claimedHandle ?? 'unknown', paneKey }),
       deliverPendingMessagesForHandle: vi.fn(),
       notifyMessageArrived: vi.fn(),
+      copyGameMemberMentions: vi.fn(),
       linearIssueContext: vi.fn(async (request: unknown) => ({
         request,
         issue: {

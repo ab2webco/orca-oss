@@ -16,13 +16,17 @@ vi.mock('lucide-react-native', async () => {
   )
 })
 
+// Why: the Mermaid web view does not load under Vite's runner; diagrams are not under test.
+vi.mock('../components/pr-sidebar/MermaidDiagram', () => ({ MermaidDiagram: 'MermaidDiagram' }))
+
 import type { GameTeamPost } from '../../../src/shared/orchestrator-game-team-thread'
 import type { TeamPrRow } from '../../../src/shared/team-panel-model-types'
 import type { TeamDrawerData, TeamLeadView } from './team-drawer-model'
 import { button, NOW, safeArea, teamWith, texts } from './team-sheet-render-fixtures'
 import { teamThreadWordsOf } from './team-thread-words'
 import { teamWorkWordsOf } from './team-work-words'
-import { TeamThreadComposer, TeamThreadTab } from './TeamThreadTab'
+import { TeamThreadTab } from './TeamThreadTab'
+import { TeamThreadComposer } from './TeamThreadComposer'
 
 const AT = new Date(NOW - 5 * 60_000).toISOString()
 const PR_URL = 'https://github.com/o/r/pull/41'
@@ -210,12 +214,18 @@ describe('TeamThreadComposer (ORCA-1702)', () => {
 
   it("writes to the team, and keeps the words with the host's reason when it refuses", async () => {
     const onPost = vi
-      .fn<(text: string) => Promise<void>>()
+      .fn<(post: { text: string; to?: string }) => Promise<void>>()
       .mockRejectedValueOnce(new Error('No lead is running for this project'))
       .mockResolvedValueOnce(undefined)
     act(() =>
       root.render(
-        <TeamThreadComposer words={teamThreadWordsOf('en')} bottomInset={0} onPost={onPost} />
+        <TeamThreadComposer
+          words={teamThreadWordsOf('en')}
+          bottomInset={0}
+          members={[]}
+          mentions
+          onPost={onPost}
+        />
       )
     )
 
@@ -233,7 +243,114 @@ describe('TeamThreadComposer (ORCA-1702)', () => {
       button('Send to the team').click()
       await Promise.resolve()
     })
-    expect(onPost).toHaveBeenLastCalledWith('Pause the arcade')
+    expect(onPost).toHaveBeenLastCalledWith({ text: 'Pause the arcade' })
     expect((button('Your message to the team') as HTMLTextAreaElement).value).toBe('')
+  })
+
+  // ORCA-1754: like a group chat, @name a member and the words reach that member.
+  it('lists the members on @ and sends to the one named', async () => {
+    const onPost = vi.fn<(post: { text: string; to?: string }) => Promise<void>>(async () => {})
+    act(() =>
+      root.render(
+        <TeamThreadComposer
+          words={teamThreadWordsOf('en')}
+          bottomInset={0}
+          members={[
+            { ticket: 'ORCA-7', name: 'Nibbles' },
+            { ticket: 'ORCA-9', name: 'Juno' }
+          ]}
+          mentions
+          onPost={onPost}
+        />
+      )
+    )
+    expect(texts()).toContain('To the team: the lead reads it and passes it on')
+
+    typeInto('Your message to the team', '@Nib')
+    act(() =>
+      (document.body.querySelector('[data-testid="team-mention-ORCA-7"]') as HTMLElement).click()
+    )
+    expect((button('Your message to the team') as HTMLTextAreaElement).value).toBe('@Nibbles ')
+    typeInto('Your message to the team', '@Nibbles rebase first')
+    expect(texts()).toContain('To @Nibbles; the lead sees it too')
+
+    await act(async () => {
+      button('Send to the team').click()
+      await Promise.resolve()
+    })
+    expect(onPost).toHaveBeenLastCalledWith({ text: '@Nibbles rebase first', to: 'ORCA-7' })
+  })
+})
+
+describe('TeamThreadTab as a group chat (ORCA-1754)', () => {
+  let container: HTMLDivElement
+  let root: Root
+
+  beforeEach(() => {
+    container = document.createElement('div')
+    document.body.appendChild(container)
+    root = createRoot(container)
+  })
+
+  afterEach(() => {
+    act(() => root.unmount())
+    container.remove()
+  })
+
+  it("answers with the asker's options, marks the recommended one, and draws replies under their post", async () => {
+    const reply = vi.fn(async () => {})
+    const { team, view } = threadTeam(
+      [
+        post('mine', { author: { kind: 'owner' }, ticket: null, body: 'Daily, please' }),
+        post('ask', {
+          author: { kind: 'member', ticket: 'ORCA-7' },
+          ticket: 'ORCA-7',
+          kind: 'blocked',
+          body: 'Which port?',
+          waiting: true,
+          options: ['3000 (Recommended)', '8080']
+        }),
+        post('answer', {
+          author: { kind: 'lead' },
+          ticket: null,
+          subject: 'Re: Owner in the Team thread: Daily, please',
+          body: 'Here it is.',
+          replyTo: 'mine'
+        })
+      ],
+      { reply }
+    )
+    act(() =>
+      root.render(
+        <SafeAreaProvider initialMetrics={safeArea}>
+          <TeamThreadTab
+            team={team}
+            view={view}
+            now={NOW}
+            words={teamThreadWordsOf('en')}
+            workWords={teamWorkWordsOf('en')}
+            onOpenLink={vi.fn()}
+          />
+        </SafeAreaProvider>
+      )
+    )
+
+    const ids = [...document.body.querySelectorAll('[data-testid^="team-thread-post-"]')].map(
+      (one) => one.getAttribute('data-testid')
+    )
+    expect(ids).toEqual([
+      'team-thread-post-ask',
+      'team-thread-post-mine',
+      'team-thread-post-answer'
+    ])
+    expect(texts()).not.toContain('You wrote: “Daily, please”')
+    expect(button('Answer 3000, Recommended')).toBeTruthy()
+    expect(document.body.querySelector('[aria-label="Your answer to ORCA-7"]')).not.toBeNull()
+
+    await act(async () => {
+      button('Answer 3000, Recommended').click()
+      await Promise.resolve()
+    })
+    expect(reply).toHaveBeenCalledWith({ id: 'ask', text: '3000', ticket: 'ORCA-7' })
   })
 })

@@ -182,6 +182,65 @@ describe('federation relay acknowledgments', () => {
     expect(db.getTask(task.id)?.status).not.toBe('completed')
   })
 
+  // Why: a paired-host member's @mention must reach the named members as a local one does (ORCA-1754).
+  it("passes an imported paired-host member's mail to the team's @mention copy once", async () => {
+    const db = new OrchestrationDb(':memory:')
+    const run = db.createRun({
+      objective: 'Team mentions',
+      coordinatorHandle: 'term_coordinator',
+      coordinatorPaneKey: 'tab_coordinator:11111111-1111-4111-8111-111111111111'
+    })
+    const task = db.createTask({ spec: 'Remote work', runId: run.id })
+    const { dispatch } = db.createStartingWorkerDispatch({
+      taskId: task.id,
+      startOptions: {},
+      federation: {
+        environmentId: 'environment_windows',
+        environmentName: 'windows',
+        peerFingerprint: 'windows_peer_fingerprint',
+        protocolVersion: 3
+      }
+    })
+    db.recordWorkerStage({ dispatchId: dispatch.id, stage: 'ready', state: 'ready' })
+    const item = {
+      dispatch_id: dispatch.id,
+      direction: 'to_home' as const,
+      sequence: 1,
+      message_id: 'msg_federated_mention',
+      kind: 'status',
+      payload: JSON.stringify({ subject: 'Port', body: '@Nibbles which port?', type: 'status' })
+    }
+    const runtime = new OrcaRuntimeService()
+    runtime.setOrchestrationDb(db)
+    const copy = vi.spyOn(runtime, 'copyGameMemberMentions').mockImplementation(() => {})
+    vi.spyOn(runtime, 'resolveOrchestrationWorkerServer').mockReturnValue({
+      peerFingerprint: 'windows_peer_fingerprint'
+    } as never)
+    vi.spyOn(runtime, 'callOrchestrationWorkerServer').mockImplementation(
+      async (_environmentId, method) => {
+        if (method === 'orchestration.federationPull') {
+          return { runtimeEpoch: 'remote_epoch_1', items: [item] }
+        }
+        if (method === 'orchestration.federationAck') {
+          return { acknowledgedThrough: 0 }
+        }
+        throw new Error(`Unexpected method ${method}`)
+      }
+    )
+
+    await syncFederatedDispatch(runtime, dispatch.id)
+    await syncFederatedDispatch(runtime, dispatch.id)
+
+    expect(copy).toHaveBeenCalledTimes(1)
+    expect(copy.mock.calls[0]![0]).toMatchObject({
+      id: 'msg_federated_mention',
+      from_handle: `dispatch:${dispatch.id}`,
+      to_handle: `run:${run.id}`,
+      body: '@Nibbles which port?'
+    })
+    db.close()
+  })
+
   it('does not wake a waiter for an acknowledged duplicate replay', async () => {
     const db = new OrchestrationDb(':memory:')
     const run = db.createRun({

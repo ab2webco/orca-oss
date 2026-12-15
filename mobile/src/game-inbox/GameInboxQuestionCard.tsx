@@ -6,6 +6,7 @@ import { colors, MIN_TOUCH_TARGET, radii, spacing, typography } from '../theme/m
 import { formatTimeAgo } from '../worktree/agent-row-display'
 import { ownerQuestionContextLink, type OwnerQuestionReply } from './game-owner-questions-rpc'
 import { QUESTION_CARD_ENGLISH, type QuestionCardWords } from '../team-drawer/team-inbox-words'
+import { gameTeamAskOptionsOf } from '../../../src/shared/orchestrator-game-team-ask'
 
 type Props = {
   question: GameOwnerQuestion
@@ -73,23 +74,35 @@ export function GameInboxQuestionCard({
       ) : null}
       {question.options.length > 0 ? (
         <View style={styles.options}>
-          {question.options.map((option, index) => (
-            <Pressable
-              key={option}
-              style={({ pressed }) => [
-                styles.option,
-                pressed && styles.optionPressed,
-                (!answerable || busy) && styles.disabled
-              ]}
-              onPress={() => void send({ option: index + 1 }, false)}
-              disabled={!answerable || busy}
-              accessibilityRole="button"
-              accessibilityLabel={words.answerOption(option)}
-              accessibilityState={{ disabled: !answerable || busy }}
-            >
-              <Text style={styles.optionLabel}>{option}</Text>
-            </Pressable>
-          ))}
+          {question.options.map((option, index) => {
+            // Why one by one: the host takes the option's number, so labels never shift (ORCA-1754).
+            const choice = gameTeamAskOptionsOf([option])[0] ?? {
+              label: option,
+              recommended: false
+            }
+            return (
+              <Pressable
+                key={option}
+                style={({ pressed }) => [
+                  styles.option,
+                  choice.recommended && styles.optionRecommended,
+                  pressed && styles.optionPressed,
+                  (!answerable || busy) && styles.disabled
+                ]}
+                onPress={() => void send({ option: index + 1 }, false)}
+                disabled={!answerable || busy}
+                accessibilityRole="button"
+                accessibilityLabel={`${words.answerOption(choice.label)}${choice.recommended ? `, ${words.recommended}` : ''}`}
+                accessibilityState={{ disabled: !answerable || busy }}
+              >
+                <Text
+                  style={[styles.optionLabel, choice.recommended && styles.optionLabelRecommended]}
+                >
+                  {choice.recommended ? `${choice.label} · ${words.recommended}` : choice.label}
+                </Text>
+              </Pressable>
+            )
+          })}
         </View>
       ) : null}
       {answerable ? (
@@ -181,6 +194,13 @@ const styles = StyleSheet.create({
     borderColor: colors.textMuted,
     backgroundColor: colors.bgRaised,
     justifyContent: 'center'
+  },
+  optionRecommended: {
+    backgroundColor: colors.accentBlue,
+    borderColor: colors.accentBlue
+  },
+  optionLabelRecommended: {
+    color: colors.onAccent
   },
   optionPressed: {
     backgroundColor: colors.borderSubtle

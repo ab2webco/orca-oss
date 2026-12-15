@@ -157,13 +157,14 @@ test('another project’s question is announced, counted, answered and opens the
     await expect(inbox.getByRole('heading', { name: firstName ?? '' })).toBeVisible()
     await expect(inbox.locator('[data-game-owner-question]')).toHaveCount(2)
     // V28's card starts closed (ORCA-1095); opened here so the boxes are measured, not skipped.
+    // ORCA-1754: both questions have options, so their typed answer sits behind Other.
     await expect(inbox.getByRole('textbox')).toHaveCount(0)
-    for (
-      let left = await inbox.getByRole('button', { name: 'Answer' }).count();
-      left > 0;
-      left -= 1
-    ) {
-      await inbox.getByRole('button', { name: 'Answer' }).first().click()
+    const typeOther = inbox
+      .locator('[data-game-owner-question]')
+      .getByRole('button', { name: 'Other', exact: true })
+    await expect(typeOther).toHaveCount(2)
+    for (let left = await typeOther.count(); left > 0; left -= 1) {
+      await typeOther.first().click()
     }
     await expect(inbox.getByRole('textbox')).toHaveCount(2)
 

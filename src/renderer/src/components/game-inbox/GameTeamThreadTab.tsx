@@ -9,8 +9,8 @@ import {
 } from '@/components/ui/select'
 import { translate } from '@/i18n/i18n'
 import { GameTeamThreadView, type GameTeamThreadPeople } from './GameTeamThreadView'
-import type { GameMemberReply } from './game-inbox-threads-client'
-import { GameMemberReplyForm } from './GameMemberReplyForm'
+import type { GameMemberReply, GameTeamPostInput } from './game-inbox-threads-client'
+import { GameTeamComposer } from './GameTeamComposer'
 
 const ALL = '__all__'
 
@@ -33,16 +33,20 @@ export function GameTeamThreadTab({
   onPost,
   initialTicket = null
 }: {
-  team: { posts: readonly GameTeamPost[]; fromThreads: boolean }
+  team: { posts: readonly GameTeamPost[]; fromThreads: boolean; mentions?: boolean }
   people: GameTeamThreadPeople
   onReply: (reply: GameMemberReply) => Promise<void>
-  /** The person's words to the lead, about the ticket the filter shows when one is picked. */
-  onPost: (post: { text: string; ticket?: string }) => Promise<void>
+  /** The person's words to the team or one `@name`d member, about the ticket the filter shows. */
+  onPost: (post: GameTeamPostInput) => Promise<void>
   /** A ticket to open filtered on, as when a member's Home opens its mail (ORCA-1652). */
   initialTicket?: string | null
 }): React.JSX.Element {
   const [ticket, setTicket] = React.useState(initialTicket ?? ALL)
   const tickets = React.useMemo(() => gameTeamThreadTicketsOf(team.posts), [team.posts])
+  const members = React.useMemo(
+    () => [...people.byTicket].map(([one, who]) => ({ ticket: one, name: who.name || null })),
+    [people.byTicket]
+  )
   const shown = React.useMemo(
     () => (ticket === ALL ? team.posts : team.posts.filter((post) => post.ticket === ticket)),
     [team.posts, ticket]
@@ -83,23 +87,11 @@ export function GameTeamThreadTab({
         onReply={onReply}
       />
       <div className="shrink-0 border-t border-border px-3 py-2">
-        <GameMemberReplyForm
-          id="team-post"
-          ticket={ticket === ALL ? '' : ticket}
-          label={translate(
-            'auto.components.game-inbox.GameTeamThreadTab.postLabel',
-            'Your message to the lead, who passes it on'
-          )}
-          placeholder={
-            ticket === ALL
-              ? translate('auto.components.game-inbox.GameTeamThreadTab.post', 'Write to the lead')
-              : translate(
-                  'auto.components.game-inbox.GameTeamThreadTab.postAbout',
-                  'To the lead: {{ticket}}',
-                  { ticket }
-                )
-          }
-          onReply={(text) => onPost({ text, ...(ticket === ALL ? {} : { ticket }) })}
+        <GameTeamComposer
+          members={members}
+          mentions={team.mentions === true}
+          ticket={ticket === ALL ? null : ticket}
+          onPost={onPost}
         />
       </div>
     </div>
