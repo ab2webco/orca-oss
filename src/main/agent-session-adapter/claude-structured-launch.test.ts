@@ -37,6 +37,7 @@ function adapter(
     })),
     repoConnectionId: () => null,
     claudeCommandOverride: () => null,
+    claudeConfigDir: () => null,
     ...overrides
   }
 }
@@ -99,7 +100,8 @@ describe('whenAgentSessionAdapterServicesAttach', () => {
     const services = {
       prepareClaudeAuth: vi.fn(),
       repoConnectionId: () => null,
-      claudeCommandOverride: () => null
+      claudeCommandOverride: () => null,
+      claudeConfigDir: () => null
     } as unknown as AgentSessionAdapterServices
     const early = vi.fn()
     whenAgentSessionAdapterServicesAttach(early)

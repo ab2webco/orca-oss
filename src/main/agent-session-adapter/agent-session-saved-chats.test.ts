@@ -1,12 +1,27 @@
 import type { SDKMessage } from '@anthropic-ai/claude-agent-sdk'
-import { describe, expect, it, vi } from 'vitest'
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { ClaudeSdkConnectionLaunch } from '../claude/claude-sdk-connection'
 import type { RpcAnyMethod, RpcContext } from '../runtime/rpc/core'
 import { agentSessionRpcMethods } from './agent-session-rpc-methods'
 import { restoreSavedChats } from './agent-session-saved-chats'
 import { AgentSessionTabInventory, type AgentSessionTabRecord } from './agent-session-tab-inventory'
 import { ClaudeStructuredSessionRegistry } from './claude-structured-session-registry'
+import {
+  attachAgentSessionAdapterServices,
+  type AgentSessionAdapterServices
+} from './claude-structured-launch'
 import type * as ClaudeStructuredLaunchModule from './claude-structured-launch'
+import type * as SharedTranscriptStoreModule from '../claude-accounts/shared-transcript-store'
+
+const store = vi.hoisted(() => ({ root: '' }))
+
+vi.mock('../claude-accounts/shared-transcript-store', async (importOriginal) => ({
+  ...(await importOriginal<typeof SharedTranscriptStoreModule>()),
+  getSharedClaudeTranscriptsRoot: () => store.root
+}))
 
 const sdk = vi.hoisted(() => ({
   launches: [] as ClaudeSdkConnectionLaunch[],
@@ -206,7 +221,7 @@ describe('host-owned chat tabs', () => {
       ).toHaveLength(3)
     )
 
-    expect(read).toHaveBeenCalledWith('claude-88')
+    expect(read).toHaveBeenCalledWith('claude-88', 'pane-account')
     const bodies = registry.get('chat-0007')!.history({ direction: 'tail', limit: 10 }).items
     expect(bodies.map((item) => item.body)).toEqual([
       expect.objectContaining({ kind: 'turn', state: 'completed' }),
@@ -216,6 +231,91 @@ describe('host-owned chat tabs', () => {
         blocks: [{ type: 'text', text: 'saved answer' }]
       })
     ])
+  })
+
+  describe('reading a restored chat from disk', () => {
+    let dir = ''
+    afterEach(() => {
+      attachAgentSessionAdapterServices(null)
+      rmSync(dir, { recursive: true, force: true })
+    })
+
+    const savedTurn = [
+      { type: 'user', uuid: 'u1', message: { role: 'user', content: 'before restart' } },
+      {
+        type: 'assistant',
+        uuid: 'a1',
+        parentUuid: 'u1',
+        message: { role: 'assistant', content: [{ type: 'text', text: 'saved answer' }] }
+      }
+    ]
+    const writeTranscript = (projectsRoot: string, claudeSessionId: string) => {
+      mkdirSync(join(projectsRoot, '-repo-wt'), { recursive: true })
+      writeFileSync(
+        join(projectsRoot, '-repo-wt', `${claudeSessionId}.jsonl`),
+        savedTurn.map((record) => JSON.stringify(record)).join('\n')
+      )
+    }
+    const restore = (sessionId: string, claudeConfigDir: (id: string | null) => string | null) => {
+      attachAgentSessionAdapterServices({
+        prepareClaudeAuth: vi.fn(),
+        repoConnectionId: () => null,
+        claudeCommandOverride: () => null,
+        claudeConfigDir
+      } as AgentSessionAdapterServices)
+      const tabs = new AgentSessionTabInventory()
+      tabs.attachPersistence({
+        read: () => JSON.stringify([{ ...savedChat, sessionId }]),
+        write: () => {}
+      })
+      const registry = new ClaudeStructuredSessionRegistry()
+      restoreSavedChats(tabs, registry)
+      return registry
+    }
+    const shownTexts = (registry: ClaudeStructuredSessionRegistry, sessionId: string) =>
+      registry
+        .get(sessionId)!
+        .history({ direction: 'tail', limit: 10 })
+        .items.flatMap((item) =>
+          'blocks' in item.body
+            ? item.body.blocks.flatMap((block) => (block.type === 'text' ? [block.text] : []))
+            : []
+        )
+
+    it("shows a chat whose account's projects folder links somewhere other than the shared store", async () => {
+      dir = mkdtempSync(join(tmpdir(), 'orca-saved-chat-'))
+      store.root = join(dir, 'store', 'projects')
+      mkdirSync(store.root, { recursive: true })
+      const elsewhere = join(dir, 'elsewhere')
+      writeTranscript(elsewhere, 'claude-88')
+      const accountDir = join(dir, 'vault', 'auth')
+      mkdirSync(accountDir, { recursive: true })
+      symlinkSync(
+        elsewhere,
+        join(accountDir, 'projects'),
+        process.platform === 'win32' ? 'junction' : 'dir'
+      )
+
+      const registry = restore('chat-0011', (id) => (id === 'pane-account' ? accountDir : null))
+
+      await vi.waitFor(() =>
+        expect(shownTexts(registry, 'chat-0011')).toEqual(['before restart', 'saved answer'])
+      )
+    })
+
+    it('reads a chat the shared store holds from there, without asking for its account folder', async () => {
+      dir = mkdtempSync(join(tmpdir(), 'orca-saved-chat-'))
+      store.root = join(dir, 'store', 'projects')
+      writeTranscript(store.root, 'claude-88')
+      const claudeConfigDir = vi.fn(() => null)
+
+      const registry = restore('chat-0012', claudeConfigDir)
+
+      await vi.waitFor(() =>
+        expect(shownTexts(registry, 'chat-0012')).toEqual(['before restart', 'saved answer'])
+      )
+      expect(claudeConfigDir).not.toHaveBeenCalled()
+    })
   })
 
   it("keeps a chat's model, effort and Fast picks across a restart", async () => {

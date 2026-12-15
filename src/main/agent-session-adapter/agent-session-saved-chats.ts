@@ -3,6 +3,7 @@ import { join } from 'node:path'
 import { getSharedClaudeTranscriptsRoot } from '../claude-accounts/shared-transcript-store'
 import { writeFileAtomically } from '../codex-accounts/fs-utils'
 import { agentSessionTabs, type AgentSessionTabInventory } from './agent-session-tab-inventory'
+import { agentSessionAdapterServices } from './claude-structured-launch'
 import { agentSessionStatus } from './agent-session-status-method'
 import { makeCodexStructuredSession } from './codex-chat-create'
 import { claudeModelCatalogProbe } from './claude-model-catalog-probe'
@@ -26,10 +27,26 @@ export function savesPicksIn(
   return (picks) => tabs.savePicks(sessionId, picks)
 }
 
-type ReadClaudeTranscript = (claudeSessionId: string) => Promise<ClaudeTranscriptRecord[]>
+type ReadClaudeTranscript = (
+  claudeSessionId: string,
+  claudeAccountId: string | null
+) => Promise<ClaudeTranscriptRecord[]>
 
-const readSharedClaudeTranscript: ReadClaudeTranscript = (claudeSessionId) =>
-  readClaudeTranscript(getSharedClaudeTranscriptsRoot(), claudeSessionId)
+/**
+ * The shared store, else the chat's own account folder: an account whose `projects` was already a
+ * link elsewhere is never linked to the store, so Claude saves that chat where its link points.
+ */
+const readSavedClaudeTranscript: ReadClaudeTranscript = async (
+  claudeSessionId,
+  claudeAccountId
+) => {
+  const shared = await readClaudeTranscript(getSharedClaudeTranscriptsRoot(), claudeSessionId)
+  if (shared.length > 0) {
+    return shared
+  }
+  const configDir = agentSessionAdapterServices().claudeConfigDir(claudeAccountId)
+  return configDir ? readClaudeTranscript(join(configDir, 'projects'), claudeSessionId) : []
+}
 
 /**
  * Puts the chats an earlier run saved back in the registry, so upstream's window mirrors and
@@ -38,7 +55,7 @@ const readSharedClaudeTranscript: ReadClaudeTranscript = (claudeSessionId) =>
 export function restoreSavedChats(
   tabs: AgentSessionTabInventory = agentSessionTabs,
   registry: ClaudeStructuredSessionRegistry = claudeStructuredSessions,
-  readTranscript: ReadClaudeTranscript = readSharedClaudeTranscript
+  readTranscript: ReadClaudeTranscript = readSavedClaudeTranscript
 ): void {
   for (const record of tabs.saved()) {
     if (record.agent === 'codex') {
@@ -78,7 +95,11 @@ export function restoreSavedChats(
       }
     )
     // Why caught: an unreadable transcript leaves the chat empty, and it still resumes on send.
-    void session.restoreHistory(readTranscript).catch(() => {})
+    void session
+      .restoreHistory((claudeSessionId) =>
+        readTranscript(claudeSessionId, record.claudeAccountId ?? null)
+      )
+      .catch(() => {})
   }
 }
 

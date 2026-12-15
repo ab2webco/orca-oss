@@ -11,6 +11,8 @@ export type AgentSessionAdapterServices = {
   repoConnectionId: (repoId: string) => string | null
   /** The person's saved claude command, when they set one. */
   claudeCommandOverride: () => string | null
+  /** The config dir a chat on this account (null: no pin) launches with, or null when it cannot. */
+  claudeConfigDir: (accountId: string | null) => string | null
 }
 
 let services: AgentSessionAdapterServices | null = null
