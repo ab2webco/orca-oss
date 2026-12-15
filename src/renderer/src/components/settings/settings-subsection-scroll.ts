@@ -28,3 +28,41 @@ export function scrollSubsectionIntoView(targetId: string, container?: HTMLEleme
   const maxScrollTop = Math.max(0, container.scrollHeight - container.clientHeight)
   container.scrollTo({ top: Math.min(Math.max(0, targetTop - 16), maxScrollTop) })
 }
+
+export function cancelSubsectionScrollFrame(frameRef: { current: number | null }): void {
+  if (frameRef.current !== null) {
+    cancelAnimationFrame(frameRef.current)
+    frameRef.current = null
+  }
+}
+
+/**
+ * Scrolls to the subsection now and once more next frame, for panes that grow while they hydrate.
+ * The second pass yields when anything scrolled the pane in between (ORCA-1528): a late frame must
+ * not pull a row from under the pointer of someone who already scrolled to it.
+ */
+export function scrollSubsectionIntoViewTwice(
+  targetId: string,
+  getContainer: () => HTMLElement | null,
+  frameRef: { current: number | null }
+): void {
+  scrollSubsectionIntoView(targetId, getContainer())
+  const landedTop = getContainer()?.scrollTop
+  cancelSubsectionScrollFrame(frameRef)
+  let completed = false
+  let frameId: number | undefined
+  frameId = requestAnimationFrame(() => {
+    completed = true
+    if (frameRef.current === frameId) {
+      frameRef.current = null
+    }
+    const container = getContainer()
+    if (container && container.scrollTop !== landedTop) {
+      return
+    }
+    scrollSubsectionIntoView(targetId, container)
+  })
+  if (!completed) {
+    frameRef.current = frameId
+  }
+}

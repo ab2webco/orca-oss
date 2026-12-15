@@ -21,6 +21,7 @@ export function autoFocusRichEditor(
   if (force && !nextEditor.isDestroyed && shouldFocus()) {
     nextEditor.view?.dom?.focus?.({ preventScroll: true })
   }
+  const mountSelection = nextEditor.state.selection
   let frameId: number | null = requestAnimationFrame(() => {
     frameId = null
     if (nextEditor.isDestroyed || !shouldFocus()) {
@@ -44,7 +45,11 @@ export function autoFocusRichEditor(
     // scrolling the cursor into view, which would otherwise race with
     // useEditorScrollRestore's RAF retry loop and clobber the cached
     // scroll position on every tab switch.
-    nextEditor.commands.focus('start', { scrollIntoView: false })
+    //
+    // Why null once the selection moved: a caret placed or typed at before this frame stays put; a
+    // hidden or busy window can run this frame late, and 'start' then moved the caret off the spot (ORCA-1528).
+    const selectionMoved = !nextEditor.state.selection.eq(mountSelection)
+    nextEditor.commands.focus(selectionMoved ? null : 'start', { scrollIntoView: false })
   })
   return () => {
     if (frameId !== null) {
