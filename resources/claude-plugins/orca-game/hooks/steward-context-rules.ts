@@ -34,22 +34,48 @@ export function contextStewardConfigOf(
   return { mode, thresholdTokens }
 }
 
-export type ContextBoundary = 'worker-done' | 'merge-ready' | 'pr-opened'
+/** Whose conversation the steward judges: a member, the lead, or any other Orca-launched pane. */
+export type ContextRole = 'member' | 'lead' | 'pane'
+
+export type ContextBoundary =
+  | 'worker-done'
+  | 'merge-ready'
+  | 'pr-opened'
+  | 'pr-merged'
+  | 'member-settled'
+/** The lead's task boundary counts past this share of its window, so it spends compactionLimit slowly. */
+export const LEAD_THRESHOLD_SHARE = 0.5
 
 const WORKER_DONE = /\borca\b.*\borchestration\s+send\b.*--type[=\s]+['"]?worker_done\b/s
 const MERGE_READY = /\borca\b.*\borchestration\s+send\b.*--type[=\s]+['"]?merge_ready\b/s
 const PR_OPENED = /\bgh\s+pr\s+create\b/
+const PR_MERGED = /\b(?:gh\s+pr\s+merge|game\s+(?:merge|queue))\b/
+// Why no CLI name: the lead may run `orca`, `orca-dev` or a quoted absolute path.
+const MEMBER_SETTLED = /\bgame\s+(?:stop|drop)\b/
 
-/** A main-loop Bash call that closes a task: the member reported done, a PR ready, or opened its PR. */
-export function contextBoundaryOf(call: {
-  tool: string
-  command?: string
-  isError: boolean
-}): ContextBoundary | null {
+/**
+ * A main-loop Bash call that closes a task. A member: it reported done, a PR ready, or opened its
+ * PR. The lead: it merged or queued a PR, or stopped or dropped a member. Another pane: it opened
+ * or merged a PR.
+ */
+export function contextBoundaryOf(
+  call: { tool: string; command?: string; isError: boolean },
+  role: ContextRole = 'member'
+): ContextBoundary | null {
   if (call.tool !== 'Bash' || call.isError || call.command === undefined) {
     return null
   }
   const command = call.command
+  if (role === 'lead') {
+    return PR_MERGED.test(command)
+      ? 'pr-merged'
+      : MEMBER_SETTLED.test(command)
+        ? 'member-settled'
+        : null
+  }
+  if (role === 'pane') {
+    return PR_OPENED.test(command) ? 'pr-opened' : PR_MERGED.test(command) ? 'pr-merged' : null
+  }
   return WORKER_DONE.test(command)
     ? 'worker-done'
     : MERGE_READY.test(command)
@@ -67,16 +93,27 @@ export type ContextMove =
       boundary: ContextBoundary | null
     }
 
+/** Past this a closed task compacts: the account's threshold, or half the window for the lead. */
+export const thresholdOf = (
+  config: ContextStewardConfig,
+  role: ContextRole,
+  window: number
+): number =>
+  role === 'lead' && window > 0
+    ? Math.max(config.thresholdTokens, Math.round(window * LEAD_THRESHOLD_SHARE))
+    : config.thresholdTokens
+
 /**
- * At a member's turn end: compact when a task closed and the context is past the threshold, or at
+ * At a main turn's end: compact when a task closed and the context is past the threshold, or at
  * any turn end past the hard limit; in measure mode say so without compacting. Never mid-task below
- * the hard limit, so a member is never compacted while it still needs what it read.
+ * the hard limit, so a session is never compacted while it still needs what it read.
  */
 export function contextMoveOf(input: {
   config: ContextStewardConfig
   tokens: number | null
   window: number
   boundary: ContextBoundary | null
+  role?: ContextRole
 }): ContextMove {
   const { config, tokens, window, boundary } = input
   if (config.mode === 'off' || tokens === null) {
@@ -86,7 +123,7 @@ export function contextMoveOf(input: {
   if (window > 0 && tokens >= window * CONTEXT_HARD_LIMIT) {
     return { act, why: 'hard-limit', boundary }
   }
-  if (boundary !== null && tokens >= config.thresholdTokens) {
+  if (boundary !== null && tokens >= thresholdOf(config, input.role ?? 'member', window)) {
     return { act, why: 'task-closed', boundary }
   }
   return { act: 'none' }
@@ -102,6 +139,33 @@ export const CONTEXT_COMPACT_INSTRUCTIONS = [
   'made and why; the acceptance criteria and which are verified at which level; what is left to do',
   'next. Drop file contents and tool output the member can read again.'
 ].join(' ')
+
+/** What the lead's summary must keep so it goes on leading the Run it led before. */
+export const LEAD_COMPACT_INSTRUCTIONS = [
+  'This is the Orca lead session, compacted at a task boundary; it stays the lead and keeps',
+  'coordinating. Keep, verbatim where they are ids, paths or commands: that this session ran',
+  '`orca game lead` and follows the rules it printed; the lead watch it runs (its command and',
+  'task id) so it is not started twice; every member in flight with its ticket, task id, dispatch',
+  'id, terminal handle, branch, PR (number, head sha, CI state) and its last report; every owner',
+  'question id (oq_) with its answer or that it is pending; the handoff file path if one was',
+  'written; the decisions made and why; what the person asked for and what is left. Drop file',
+  'contents, diffs and tool output the lead can read again.'
+].join(' ')
+
+/** What a plain pane's summary must keep so the person's work carries on. */
+export const PANE_COMPACT_INSTRUCTIONS = [
+  'This session was compacted at a task boundary (a PR opened or merged). Keep, verbatim where',
+  'they are ids, paths or commands: what the person asked for, the branch and worktree, every',
+  'commit (sha and subject) and PR (number, URL, CI state), the decisions made and why, and what',
+  'is left. Drop file contents and tool output that can be read again.'
+].join(' ')
+
+export const compactInstructionsOf = (role: ContextRole): string =>
+  role === 'lead'
+    ? LEAD_COMPACT_INSTRUCTIONS
+    : role === 'pane'
+      ? PANE_COMPACT_INSTRUCTIONS
+      : CONTEXT_COMPACT_INSTRUCTIONS
 
 const WHY_WORDS: Readonly<Record<GameLocale, Record<'task-closed' | 'hard-limit', string>>> = {
   en: { 'task-closed': 'task closed', 'hard-limit': 'context past 80%' },

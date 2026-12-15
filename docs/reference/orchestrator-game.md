@@ -503,13 +503,33 @@ week: 10 compactions in 124 member sessions, all automatic, at a mean 334k). In 
 mod compacts the main conversation with the engine's `$.session.compact`, 1.5 s after a turn ends,
 when the turn closed a task (a successful `orca orchestration send --type worker_done` or
 `merge_ready`, or `gh pr create`) past the account's threshold (120k by default), or at any turn end
-past 80 % of the window. Never mid-task below that, an interrupted turn, a subagent, the lead (see
-`compactionLimit`) or a nested `claude`. The summary keeps the ticket, the brief's path, ids and
+past 80 % of the window. The lead and any other pane Orca launched (it sets `ORCA_PANE_KEY`) get
+the same rule since ORCA-1753, with their own boundaries: the lead's is a merge or queue (`gh pr
+merge`, `game merge`, `game queue`) or a member it stopped or dropped (`game stop`, `game drop`),
+past half its window or the account's threshold, whichever is higher, so it spends
+`compactionLimit` slowly (each one still counts); another pane's is `gh pr create` or `gh pr merge`.
+The lead's summary keeps that it is the lead, its watch, every member in flight with its ids and
+PR, every `oq_` question and the handoff path. Never mid-task below the hard limit, mid-turn (the
+compaction runs only after a main turn ends, so never while the session waits in an ask), after an
+interrupted turn, in a subagent or in a nested `claude`. Each row in the log names its `role`. A
+member's summary keeps the ticket, the brief's path, ids and
 `orca orchestration` commands, the branch, commits, PRs with the report sent for each, decisions and
 what is left. It re-reads the context first and steps back when another steward or the person
 compacted already. The status line says `context 140k → 12k (task closed)`; the last 50 moves are
 in the mod's store key `contextSteward` (the transcript writes them as `trigger` `manual`). A
 headless member (`claude -p`, SDK) cannot compact from a mod yet: it logs `failed` with the reason.
+
+**The PreCompact gate (ORCA-1030, ORCA-1753).** Every Claude session in an Orca pane asks Orca's gate
+(`claude-precompact-gate.sh`, `.cmd` on Windows, installed locally and over SSH or WSL) before an
+automatic compaction; a `/compact` the person types is never asked. The gate reads the window
+Claude compacts against: `CLAUDE_CODE_AUTO_COMPACT_WINDOW`, else the first settings file that names
+a usable one (managed, the project's `settings.local.json`, its `settings.json`, then the user's
+under `CLAUDE_CONFIG_DIR`), the model's `modelSettings` entry before the file's top-level
+`autoCompactWindow`, else the model's native 1M. For a window W it holds below W − 33k (where Claude
+asks), allows from W − 20k on, and in that band allows only while the prompt cache is warm; at the
+managed 400k window that is 367k to 380k
+([`precompact-gate-bands.ts`](../../src/main/claude/precompact-gate-bands.ts)). An unknown model or a
+settings file it cannot read allows.
 
 The mod's options, kept per account in its Claude settings (`/config` or `pluginConfigs`), choose
 `contextSteward` (`active` by default, `measure` to only log and say what it would do, or `off`) and

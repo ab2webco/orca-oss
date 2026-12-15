@@ -6,7 +6,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createAgentHookMemorySftp } from '../agent-hooks/agent-hook-memory-sftp.test-fixture'
 import { createManagedCommandMatcher } from '../agent-hooks/installer-utils'
 import { ClaudeHookService } from './hook-service'
-import { PRECOMPACT_GATE_DUE } from './precompact-gate-script'
 
 vi.mock('electron', () => ({ app: { getPath: () => '/tmp/userData' } }))
 
@@ -123,7 +122,7 @@ describe('PreCompact gate install (ORCA-1030, Claude Code 2.1.325 contract)', ()
       service('2.1.325').install()
       const command = gateEntries(readSettings())[0].hooks[0].command
       const transcript = join(home, 't.jsonl')
-      const usage = { input_tokens: PRECOMPACT_GATE_DUE - 1000, output_tokens: 1 }
+      const usage = { input_tokens: 100_000, output_tokens: 1 }
       const message = { model: 'claude-opus-5-5', usage }
       const line = { type: 'assistant', message, timestamp: new Date().toISOString() }
       writeFileSync(transcript, `${JSON.stringify(line)}\n`)
