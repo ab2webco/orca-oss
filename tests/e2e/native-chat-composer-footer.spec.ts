@@ -148,36 +148,6 @@ test.describe('Chat composer footer (ORCA-1687)', () => {
       await expect(footer).toContainText('61%', { timeout: 15_000 })
 
       const composer = orcaPage.locator('[data-native-chat-root="true"]:visible').last()
-      // ORCA-1731: the footer's account badge before (no size token: inherited) and after upstream's text-2xs/3xs.
-      const footerRow = await row.boundingBox()
-      if (footerRow) {
-        const clip = {
-          x: footerRow.x,
-          y: footerRow.y - 8,
-          width: footerRow.width,
-          height: footerRow.height + 16
-        }
-        const sizeTokens = (value: string | null): Promise<void> =>
-          orcaPage.evaluate((v) => {
-            for (const name of ['--text-2xs', '--text-3xs']) {
-              if (v === null) {
-                document.documentElement.style.removeProperty(name)
-              } else {
-                document.documentElement.style.setProperty(name, v)
-              }
-            }
-          }, value)
-        await sizeTokens('initial')
-        await orcaPage.screenshot({
-          path: path.join(screenshotDir, 'badge-before-tokens.png'),
-          clip
-        })
-        await sizeTokens(null)
-        await orcaPage.screenshot({
-          path: path.join(screenshotDir, 'badge-after-tokens.png'),
-          clip
-        })
-      }
       for (const theme of ['dark', 'light'] as const) {
         await setTheme(orcaPage, theme)
         for (const [name, width] of [

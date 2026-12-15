@@ -65,7 +65,7 @@ export function NativeChatComposerFooterMeters({
   return (
     <span
       data-native-chat-footer-meters=""
-      className="ml-auto flex shrink-0 items-center gap-2 whitespace-nowrap text-xs font-medium text-chat-foreground-faint tabular-nums [text-box:trim-both_cap_alphabetic]"
+      className="ml-auto flex shrink-0 items-center gap-2 whitespace-nowrap text-2xs font-medium text-chat-foreground-faint tabular-nums [text-box:trim-both_cap_alphabetic]"
     >
       {model.contextPercent !== null ? (
         <FooterTip
