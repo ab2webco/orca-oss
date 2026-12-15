@@ -368,9 +368,9 @@ describe('gameTeamThreadOf: a group chat (ORCA-1754)', () => {
 
     const { posts } = gameTeamThreadOf(source(rows))
 
-    expect(posts.map((post) => [post.author.kind, post.body, post.to, post.relayTo])).toEqual([
-      ['owner', 'Rebase first', ['ORCA-2'], undefined]
-    ])
+    expect(
+      posts.map((post) => [post.author.kind, post.subject, post.body, post.to, post.relayTo])
+    ).toEqual([['owner', '', 'Rebase first', ['ORCA-2'], undefined]])
   })
 
   it("draws a member's @mention as one post naming who it reached, without the copies", () => {

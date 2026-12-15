@@ -215,8 +215,9 @@ export function gameTeamThreadOf(source: GameInboxSource): GameTeamThread {
       if (row.from_handle === GAME_OWNER_HANDLE && payload.ownerPost === true) {
         ownerWords.push(ownerWords_)
       }
-      // Why no subject from the owner handle: it was written for the lead ("Owner answered …").
-      const subject = row.from_handle === GAME_OWNER_HANDLE ? '' : row.subject
+      // Why no subject from the owner handle or a mention: it was written for the lead or member.
+      const subject =
+        row.from_handle === GAME_OWNER_HANDLE || payload.ownerMention === true ? '' : row.subject
       const mentioned = payload.ownerMention === true && toTicket ? { to: [toTicket] } : {}
       posts.push({
         ...base,

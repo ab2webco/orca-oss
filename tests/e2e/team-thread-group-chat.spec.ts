@@ -201,6 +201,7 @@ test('the Team thread reads like a group chat: Markdown posts, real asks only, @
       })
       .toEqual(['ORCA-14'])
     await expect(thread.locator('[data-team-post-to="ORCA-14"]')).toHaveCount(2)
+    await expect(thread).not.toContainText('The person wrote to you')
     await capture(orcaPage, 'thread-mention', (name) => testInfo.outputPath(name))
 
     // In Spanish too, as the person reads it.
@@ -210,7 +211,18 @@ test('the Team thread reads like a group chat: Markdown posts, real asks only, @
     ).toBeVisible()
     await capture(orcaPage, 'thread-es', (name) => testInfo.outputPath(name))
     await writeSettings(orcaPage, { uiLanguage: 'en' })
-    await openTeamInbox(orcaPage, 'answered')
+    // The recommended option answers the ask: it leaves Pending and the thread shows the answer.
+    const pendingAgain = await openTeamInbox(orcaPage, 'pending')
+    await pendingAgain.getByRole('button', { name: /Ship in lab\.111/ }).click()
+    await expect(pendingAgain.getByRole('button', { name: /Wait for lab\.112/ })).toHaveCount(0, {
+      timeout: 15_000
+    })
+    const answeredThread = (await openTeamInbox(orcaPage, 'messages')).getByTestId(
+      'game-team-thread'
+    )
+    await expect(answeredThread.locator('[data-team-post-reply]').last()).toContainText(
+      'Ship in lab.111'
+    )
     await capture(orcaPage, 'answered', (name) => testInfo.outputPath(name))
   } finally {
     agent.dispose()
