@@ -5266,8 +5266,4 @@ src/renderer/src/components/bots/apps/BotAppsChips.test.tsx
 src/renderer/src/components/bots/BotToolSecretRows.test.tsx
 src/shared/bot-tool-paste.test.ts
 src/shared/mcp/agent-mcp-config-entry.test.ts
-src/renderer/src/components/bots/apps/BotAppsChips.test.tsx
-src/renderer/src/components/bots/BotToolSecretRows.test.tsx
-src/shared/bot-tool-paste.test.ts
-src/shared/mcp/agent-mcp-config-entry.test.ts
 src/renderer/src/components/bots/github/RemovedGitHubOrgs.tsx
