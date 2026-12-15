@@ -21,6 +21,7 @@ import type { TeamMemberCard } from '../../../../shared/team-panel-model-types'
 import { AgentAvatar } from './AgentAvatar'
 import { TeamSidebarMemberActions } from './TeamSidebarMemberActions'
 import { selectTeamSidebarRow } from './team-sidebar-follow'
+import { teamMemberSelectionOf } from './team-sidebar-model'
 
 function PrChip({ card }: { card: TeamMemberCard }): React.JSX.Element | null {
   if (!card.pr) {
@@ -183,13 +184,7 @@ export function AgentHomeNowRow({
                   data-agent-home-open-home=""
                   aria-label={openHome}
                   className="text-muted-foreground hover:text-foreground"
-                  onClick={() =>
-                    selectTeamSidebarRow({
-                      kind: 'member',
-                      paneKey: card.paneKey,
-                      worktreeId: card.worktreeId
-                    })
-                  }
+                  onClick={() => selectTeamSidebarRow(teamMemberSelectionOf(card))}
                 >
                   <House className="size-3.5" />
                 </Button>

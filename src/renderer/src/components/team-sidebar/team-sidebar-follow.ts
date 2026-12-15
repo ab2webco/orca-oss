@@ -11,7 +11,16 @@ export function selectTeamSidebarRow(selection: TeamSidebarSelection): void {
   const state = useAppStore.getState()
   // Why the active host: a paired host's team lives on its workspace, and activating without the host drops it back to local.
   const host = state.activeWorkspaceExecutionHostId
-  if (follow.worktreeId && host && state.getKnownWorktreeById(follow.worktreeId, host)) {
+  // Why its own host only: opened as local, a paired host's member worktree moves the Team panel off its lead's team (ORCA-1759).
+  const memberHost = selection.kind === 'member' ? selection.executionHostId : undefined
+  if (memberHost) {
+    if (follow.worktreeId && state.getKnownWorktreeById(follow.worktreeId, memberHost)) {
+      activateAndRevealWorktree(follow.worktreeId, {
+        revealInSidebar: false,
+        executionHostId: memberHost
+      })
+    }
+  } else if (follow.worktreeId && host && state.getKnownWorktreeById(follow.worktreeId, host)) {
     activateAndRevealWorktree(follow.worktreeId, { revealInSidebar: false, executionHostId: host })
   } else if (follow.worktreeId && state.getKnownWorktreeById(follow.worktreeId)) {
     activateAndRevealWorktree(follow.worktreeId, { revealInSidebar: false })
