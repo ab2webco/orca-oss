@@ -264,26 +264,27 @@ test('the Inbox tab holds every question for you, the lead mail and its answers'
     const rebaseRow = waitingRows.locator('li', { hasText: 'Rebase #917' })
     await expect(rebaseRow.getByRole('button', { name: 'Rebase now' })).toBeVisible()
     await expect(rebaseRow.getByRole('button', { name: 'Wait for #913' })).toBeVisible()
-    await expect(rebaseRow.getByRole('button', { name: 'Answer' })).toBeVisible()
-    // ORCA-1095 criterion 1: V28's closed card is the question and its options; typing waits behind Answer.
+    // ORCA-1754: beside the options, the person's own words sit behind Other.
+    await expect(rebaseRow.getByRole('button', { name: 'Other', exact: true })).toBeVisible()
+    // ORCA-1095 criterion 1: V28's closed card is the question and its options; typing waits behind Other.
     const forYouList = inbox.locator('[data-game-owner-question]')
     await expect(forYouList.getByRole('textbox')).toHaveCount(0)
     await expect(forYouList.getByRole('button', { name: 'Send' })).toHaveCount(0)
-    await expect(forYouList.getByRole('button', { name: 'Answer' })).toHaveCount(1)
+    await expect(forYouList.getByRole('button', { name: 'Other', exact: true })).toHaveCount(1)
     await capture('for-you', forYou)
     // Opened, the other project is titled with its own name and stays answerable from here.
     await others.click()
     await expect(others).toHaveAttribute('aria-expanded', 'true')
     await expect(inbox.getByText('Ship the price change today or tomorrow?')).toBeVisible()
     await expect(inbox.getByRole('heading', { name: otherName })).toBeVisible()
-    await expect(forYouList.getByRole('button', { name: 'Answer' })).toHaveCount(2)
+    await expect(forYouList.getByRole('button', { name: 'Other', exact: true })).toHaveCount(2)
     await capture('for-you-others', inbox)
 
     // The Inbox's Waiting, Threads and Answered are sections now: the first two on Homes, the last folded.
     await expect(waitingRows).toBeVisible()
     await expect(waitingRows.getByText(/Rebase #917 now or wait for #913\?/)).toBeVisible()
-    // Opened so the reply box behind Answer is measured too.
-    await waitingRows.getByRole('button', { name: 'Answer' }).click()
+    // Opened so the reply box behind Other is measured too.
+    await waitingRows.getByRole('button', { name: 'Other', exact: true }).click()
     await capture('waiting', forYou)
 
     // The lead's mail with its members is Bandeja's Messages: the Team thread (ORCA-1702).

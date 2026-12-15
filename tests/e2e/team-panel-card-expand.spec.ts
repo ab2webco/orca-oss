@@ -192,7 +192,9 @@ test('a Team row click opens its Home, and its terminal icon opens the session',
       .locator('[data-game-owner-question]')
       .filter({ hasText: 'ORCA-1142' })
     await expect(question).toHaveCount(1)
-    await expect(question.getByRole('button', { name: 'Answer' })).toBeVisible()
+    // ORCA-1754: its options answer it, and the person's own words sit behind Other.
+    await expect(question.getByRole('button', { name: 'Yes' })).toBeVisible()
+    await expect(question.getByRole('button', { name: 'Other', exact: true })).toBeVisible()
     await openLeadHome(orcaPage)
 
     await knight.click()
