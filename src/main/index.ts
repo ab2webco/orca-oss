@@ -48,7 +48,8 @@ import {
   isCodexPaneHomeRouteProvenAwayFromSharedHome,
   reconcileCodexPaneAccountsWithLivePtys
 } from './codex/codex-pane-account-registry'
-import { codexRuntimeHookOptionsFor } from './codex/codex-member-launch-hooks'
+import { codexRuntimeHookOptionsFor, isOrcaMemberLaunch } from './codex/codex-member-launch-hooks'
+import { prepareCodexWslMemberLaunchHome } from './codex/codex-wsl-member-home'
 import { closeAllWatchers } from './ipc/filesystem-watcher'
 import { disposeWorktreeBaseDirectoryWatchers } from './ipc/worktree-base-directory-watcher'
 import { stopFolderRepoGitUpgradeWatch } from './ipc/folder-repo-git-upgrade'
@@ -262,7 +263,11 @@ import {
   getSelectedClaudeAccountIdForTarget,
   normalizeClaudeRuntimeSelection
 } from './claude-accounts/runtime-selection'
-import { codexHookService, setSystemCodexHomeHookSweepSuppressed } from './codex/hook-service'
+import {
+  codexHookService,
+  createCodexWslRuntimeHookInstallPlan,
+  setSystemCodexHomeHookSweepSuppressed
+} from './codex/hook-service'
 import {
   resolveSharedHookFilePolicy,
   setSharedHookFilePolicy
@@ -1319,7 +1324,16 @@ function prepareCodexRuntimeHomeForLaunch(
       error
     )
   }
-  return runtimeHomePath
+  // Why: the shared WSL home's hooks.json is the person's own, so a member gets its own home (ORCA-1735).
+  const wslSharedPlan =
+    hookTarget?.runtime === 'wsl' && isOrcaMemberLaunch(launchEnv)
+      ? createCodexWslRuntimeHookInstallPlan(runtimeHomePath, hookTarget)
+      : null
+  return (
+    (wslSharedPlan &&
+      prepareCodexWslMemberLaunchHome({ sharedPlan: wslSharedPlan, launchEnv, hooksEnabled })) ??
+    runtimeHomePath
+  )
 }
 
 async function prepareCodexSessionResumeForLaunch(args: {
