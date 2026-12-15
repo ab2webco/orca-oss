@@ -56,12 +56,15 @@ function startLoop(script, env) {
   child.stdout.on('data', (d) => (out.text += d))
   child.stderr.on('data', (d) => (out.text += d))
   const exited = new Promise((r) => child.on('exit', r))
+  // Why close: it fires once every process holding the loop's output has ended, orphans included.
+  const closed = new Promise((r) => child.on('close', r))
   running.push(child)
   return {
     out,
     lines: (prefix) => out.text.split('\n').filter((l) => l.startsWith(prefix)),
     child,
-    exited
+    exited,
+    closed
   }
 }
 
@@ -79,11 +82,12 @@ function sweepHost(prs) {
   const bin = tempDir('orca-monitor-bin-')
   const payload = join(bin, 'prs.json')
   const ticks = join(bin, 'ticks.log')
+  const slow = join(bin, 'slow')
   writeFileSync(payload, JSON.stringify(prs))
   writeStub(
     bin,
     'gh',
-    `#!/bin/sh\ncase "$*" in\n  *mergeStateStatus*) echo tick >> '${ticks}'; cat '${payload}' ;;\n  *) true ;;\nesac\n`
+    `#!/bin/sh\ncase "$*" in\n  *mergeStateStatus*) echo tick >> '${ticks}'; if [ -f '${slow}' ]; then echo slow-read >> '${ticks}'; sleep 1; fi; cat '${payload}' ;;\n  *) true ;;\nesac\n`
   )
   writeStub(bin, 'orca', `#!/bin/sh\necho '{"ok":true,"result":[]}'\n`)
   const scratch = tempDir('orca-monitor-tmp-')
@@ -98,6 +102,8 @@ function sweepHost(prs) {
     env,
     ticks: () => countLines(ticks, 'tick'),
     setPrs: (next) => writeFileSync(payload, JSON.stringify(next)),
+    slowReads: () => writeFileSync(slow, ''),
+    slowReadsStarted: () => countLines(ticks, 'slow-read'),
     scratch
   }
 }
@@ -154,6 +160,20 @@ describe('coordinator-sweep monitor prints only on change (ORCA-1660)', () => {
       loop.child.kill('SIGTERM')
       await loop.exited
     }
+    expect(readdirSync(host.scratch).filter((f) => f.startsWith('orca-sweep.'))).toEqual([])
+  })
+
+  // Why: bash exits on SIGTERM without waiting for a running tick, which then wrote the state
+  // file back after the loop removed it, so every stopped monitor left one in /tmp (ORCA-1744).
+  it('leaves no state behind when it is stopped in the middle of a tick', async () => {
+    const host = sweepHost([pr(906)])
+    const loop = startLoop(sweepScript, host.env)
+    await waitFor(() => loop.lines('SWEEP').length === 1, 'the first line')
+    host.slowReads()
+    await waitFor(() => host.slowReadsStarted() >= 1, 'a tick in its PR read')
+
+    loop.child.kill('SIGTERM')
+    await loop.closed
     expect(readdirSync(host.scratch).filter((f) => f.startsWith('orca-sweep.'))).toEqual([])
   })
 

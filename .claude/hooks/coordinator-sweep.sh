@@ -178,8 +178,14 @@ fi
 # at start, so a long-lived loop keeps running the version it was launched with. Editing
 # this file then silently changed nothing until someone restarted the monitor — twice.
 state=$(mktemp "${TMPDIR:-/tmp}/orca-sweep.XXXXXX") || exit 1
-trap 'rm -f "$state"' EXIT
+# Why wait for the tick: on SIGTERM bash runs this trap and exits without waiting for a
+# foreground child, so a tick still running wrote the state file back after the rm (ORCA-1744).
+tick=
+trap '[ -z "$tick" ] || wait "$tick"; rm -f "$state"' EXIT
 while true; do
-  bash "${BASH_SOURCE[0]}" --tick-if-changed "$state"
+  bash "${BASH_SOURCE[0]}" --tick-if-changed "$state" &
+  tick=$!
+  wait "$tick"
+  tick=
   sleep "$INTERVAL"
 done
