@@ -356,7 +356,7 @@ describe('gameLeadBriefOf', () => {
     expect(brief).toContain(
       '`orca orchestration send --to <member terminal handle> --subject "Answer" --body <answer>`'
     )
-    expect(brief).toContain('If the member is idle, `orca game push` it')
+    expect(brief).toContain('If the member is idle, `orca game push <ticket>` it')
     expect(brief).toContain('Record each answer you give a member as a comment on its ticket')
   })
 

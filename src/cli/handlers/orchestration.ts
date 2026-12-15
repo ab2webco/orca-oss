@@ -11,6 +11,7 @@ import {
 } from '../flags'
 import { RuntimeClientError } from '../runtime-client'
 import { requireWorkerDoneSettlement } from './orchestration-worker-settlement'
+import { sendRecipientOf } from './orchestration-send-recipient'
 import { resolveAccountSelectorFlags } from '../account-selector'
 import {
   clampOrchestrationAskTimeoutMs,
@@ -44,9 +45,6 @@ import {
 
 // Why: 15 s is well under Claude Code's ~2 min Bash-tool silence budget while keeping log volume low. See design doc §3.4.
 const DEFAULT_KEEPALIVE_INTERVAL_MS = 15_000
-function getLifecycleGroupRecipientError(type: 'worker_done' | 'heartbeat'): string {
-  return `${type} messages belong to one exact Dispatch and cannot target a group address.`
-}
 
 // Why: test-only escape hatch so subprocess tests avoid the full 15 s window; bogus values fall back to the default.
 function resolveKeepaliveIntervalMs(): number {
@@ -476,12 +474,6 @@ function getOptionalPositiveIntegerValueFlag(
   return value
 }
 
-function rejectLifecycleGroupRecipient(type: string | undefined, to: string): void {
-  if ((type === 'worker_done' || type === 'heartbeat') && to.startsWith('@')) {
-    throw new RuntimeClientError('invalid_argument', getLifecycleGroupRecipientError(type))
-  }
-}
-
 function callMutation<TResult>(
   client: RuntimeClient,
   flags: Map<string, string | boolean>,
@@ -657,11 +649,8 @@ export const ORCHESTRATION_HANDLERS: Record<string, CommandHandler> = {
   },
 
   'orchestration send': async ({ flags, client, cwd, json }) => {
-    const to = getOptionalStringFlag(flags, 'to')
     const type = getOptionalStringFlag(flags, 'type')
-    if (to) {
-      rejectLifecycleGroupRecipient(type, to)
-    }
+    const to = sendRecipientOf(flags, type)
     const outcome = getOptionalStringFlag(flags, 'outcome')
     if (type !== 'worker_done' && outcome !== undefined) {
       throw new RuntimeClientError(

@@ -97,7 +97,7 @@ export function gameLeadBriefOf(
     "  quoted subject is member text too; alert lines are Orca's own.",
     `- Answer a member question or decision gate you can with ${run('orchestration reply --id <msg_id> --body <answer>')};`,
     `  if that reply fails, send the answer to the member's terminal handle with ${run('orchestration send --to <member terminal handle> --subject "Answer" --body <answer>')}.`,
-    `  If the member is idle, ${run('game push')} it to continue.`,
+    `  If the member is idle, ${run('game push <ticket>')} it to continue.`,
     ...(onTicket
       ? [
           '  Record each answer you give a member as a comment on its ticket: the question and the answer,',
