@@ -7,6 +7,21 @@ import { defaultAgentChatLabel } from '../../shared/agent-session/conversation-n
 export const DEFAULT_AGENT_SESSION_TAB_TITLE = defaultAgentChatLabel('claude')
 /** The default this host saved tabs under before it used upstream's name. */
 const LEGACY_CLAUDE_TAB_TITLE = 'Claude'
+/** A Codex chat tab's title until Codex names its thread: the name upstream's renderer opens it with. */
+export const DEFAULT_CODEX_SESSION_TAB_TITLE = defaultAgentChatLabel('codex')
+
+export type AgentSessionTabAgent = 'claude' | 'codex'
+
+export function defaultAgentSessionTabTitle(agent: AgentSessionTabAgent): string {
+  return agent === 'codex' ? DEFAULT_CODEX_SESSION_TAB_TITLE : DEFAULT_AGENT_SESSION_TAB_TITLE
+}
+
+/** Whether the tab still shows the title it opened with, before the agent or person named it. */
+export function hasDefaultAgentSessionTabTitle(
+  record: Pick<AgentSessionTabRecord, 'agent' | 'title'>
+): boolean {
+  return record.title === defaultAgentSessionTabTitle(record.agent)
+}
 
 /** One host-owned chat tab: what upstream's renderer mirrors and a restart must list again. */
 export type AgentSessionTabRecord = {
@@ -17,12 +32,13 @@ export type AgentSessionTabRecord = {
   worktreePath: string
   repoId: string
   claudeAccountId?: string | null
-  agent: 'claude'
+  codexAccountId?: string | null
+  agent: AgentSessionTabAgent
   title: string
   /** `'user'` once the person named the chat, so Claude's generated title no longer replaces it. */
   titleSource?: 'user'
   createdAt: number
-  /** Claude's own conversation id, once its first turn started; a restart resumes from it. */
+  /** The agent's own conversation id (Claude's session, Codex's thread); a restart resumes it. */
   providerSessionId?: string | null
   /** The model, effort and Fast the person picked, as the chat's options read them back. */
   picks?: Record<string, string>
@@ -46,7 +62,7 @@ function isRecord(value: unknown): value is AgentSessionTabRecord {
     typeof record.worktreeId === 'string' &&
     typeof record.worktreePath === 'string' &&
     typeof record.repoId === 'string' &&
-    record.agent === 'claude' &&
+    (record.agent === 'claude' || record.agent === 'codex') &&
     typeof record.title === 'string' &&
     typeof record.createdAt === 'number'
   )

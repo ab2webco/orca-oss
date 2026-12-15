@@ -59,13 +59,13 @@ describe('structured chat on our host', () => {
     ).toEqual({ supported: false, blocker: 'runtime-capability' })
   })
 
-  it('keeps Codex on its terminal even when chat is the default surface', () => {
+  it('opens Codex as a chat like Claude when chat is the default surface', () => {
     const defaults = getDefaultSettings('/home/me')
     const chatByDefault = { ...defaults, agentDefaultSurface: 'chat' as const }
-    expect(nativeChatPreferenceFor(chatByDefault, 'codex')).toBe(false)
+    expect(nativeChatPreferenceFor(chatByDefault, 'codex')).toBe(true)
     expect(nativeChatPreferenceFor(chatByDefault, 'claude')).toBe(true)
     expect(withTerminalOnlyAgents({ codex: true, claude: true, gemini: 'yes' })).toEqual({
-      codex: false,
+      codex: true,
       claude: true
     })
   })

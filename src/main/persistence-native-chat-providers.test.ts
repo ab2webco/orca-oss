@@ -56,12 +56,12 @@ describe('Store: per-agent chat choices', () => {
     rmSync(testState.dir, { recursive: true, force: true })
   })
 
-  it('holds Codex on its terminal in a new profile', async () => {
+  it('holds no agent on its terminal in a new profile', async () => {
     const store = await createStore()
-    expect(store.getSettings().nativeChatProviders).toEqual({ codex: false })
+    expect(store.getSettings().nativeChatProviders).toEqual({})
   })
 
-  it("holds Codex on its terminal over a saved chat choice, keeping Claude's", async () => {
+  it("keeps a saved Codex chat choice and Claude's", async () => {
     const persisted = getDefaultPersistedState(testState.dir)
     writeDataFile({
       ...persisted,
@@ -74,10 +74,10 @@ describe('Store: per-agent chat choices', () => {
 
     const store = await createStore()
 
-    expect(store.getSettings().nativeChatProviders).toEqual({ codex: false, claude: false })
+    expect(store.getSettings().nativeChatProviders).toEqual({ codex: true, claude: false })
     store.flush()
     expect((readDataFile() as PersistedState).settings.nativeChatProviders).toEqual({
-      codex: false,
+      codex: true,
       claude: false
     })
   })

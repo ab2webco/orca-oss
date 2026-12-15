@@ -302,6 +302,7 @@ import { ClaudeAccountService } from './claude-accounts/service'
 import { notifyWorktreesChanged } from './ipc/worktree-remote'
 import { attachClaudeTerminalAccountSwitchServices } from './runtime/claude-terminal-account-switch-service'
 import { attachAgentSessionAdapterServices } from './agent-session-adapter/claude-structured-launch'
+import { attachCodexChatServices } from './agent-session-adapter/codex-structured-launch'
 import { attachSavedChats } from './agent-session-adapter/agent-session-saved-chats'
 import { ClaudeRuntimeAuthService } from './claude-accounts/runtime-auth-service'
 import { configureLegacyClaudeKeychainSlotWarning } from './claude-accounts/claude-legacy-keychain-slot-warning'
@@ -3000,6 +3001,20 @@ void app.whenReady().then(async () => {
           prepareClaudeAuth: (target) => claudeRuntimeAuth!.prepareForClaudeLaunch(target),
           repoConnectionId: (repoId) => store!.getRepo(repoId)?.connectionId ?? null,
           claudeCommandOverride: () => store!.getSettings().agentCmdOverrides?.claude ?? null
+        }
+      : null
+  )
+  attachCodexChatServices(
+    store
+      ? {
+          prepareCodexHome: (accountId, workspacePath) =>
+            prepareCodexRuntimeHomeForLaunch(
+              { runtime: 'host', ...(accountId ? { overrideAccountId: accountId } : {}) },
+              process.env,
+              { launchAgent: 'codex', workspacePath }
+            ),
+          repoConnectionId: (repoId) => store!.getRepo(repoId)?.connectionId ?? null,
+          codexCommandOverride: () => store!.getSettings().agentCmdOverrides?.codex ?? null
         }
       : null
   )
