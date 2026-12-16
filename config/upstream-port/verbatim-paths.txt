@@ -1805,8 +1805,6 @@ src/renderer/src/lib/agent-session/launch/prompt/launch-agent-startup-prompt-pla
 src/renderer/src/lib/agent-session/launch/prompt/launch-agent-tab-prompt-paste.ts
 src/renderer/src/lib/agent-session/launch/prompt/native-chat-launch-prompt-delivery.ts
 src/renderer/src/lib/agent-session/launch/routing/agent-launch-route-input.ts
-src/renderer/src/lib/agent-session/launch/routing/agent-launch-routing.ts
-src/renderer/src/lib/agent-session/launch/routing/agent-menu-selection.ts
 src/renderer/src/lib/agent-session/launch/routing/agent-session-launch-plan.ts
 src/renderer/src/lib/agent-session/launch/routing/new-tab-agent-menu-rows.ts
 src/renderer/src/lib/agent-session/launch/routing/paired-agent-launch-inputs.ts
