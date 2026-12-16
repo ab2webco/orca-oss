@@ -12,8 +12,17 @@ describe('Git binary compatibility PR gate', () => {
     expect(step?.run).toContain('git-2.25.5.tar.gz')
     expect(step?.run).toContain('41662c52fc16fec4963bfc41075e71f8ead6b5e386797eb6f9a1111ff95a8ddf')
     expect(step?.run).toContain('ORCA_GIT_COMPAT_BINARY="$source/git"')
-    expect(step?.run).toContain('alpine/git:edge-2.38.1|2.38.1')
-    expect(step?.run).toContain('alpine/git:v2.49.1|2.49.1')
+    expect(step?.run).toContain(
+      '"sha256:37088a64dbc2b87bd6df18dd10949b3391f63dd04c215bfef4f61c5e2015fc50|2.38.1"'
+    )
+    expect(step?.run).toContain(
+      '"sha256:c0280cf9572316299b08544065d3bf35db65043d5e3963982ec50647d2746e26|2.49.1"'
+    )
+    // Why: a bare `docker pull alpine/git:…` depends on Docker Hub alone (ORCA-1784).
+    expect(step?.run).not.toMatch(/docker pull/)
+    expect(step?.run).toContain(
+      'image="$(bash config/scripts/pull-git-compat-image.sh alpine/git "$digest")" || exit 1'
+    )
     expect(step?.run).toContain('ORCA_GIT_COMPAT_IMAGE="$image"')
     expect(step?.run).toContain('src/shared/git-binary-compatibility.test.ts')
     expect(step?.run).toContain('-j"$(nproc)"')
