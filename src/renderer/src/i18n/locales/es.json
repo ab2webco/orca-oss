@@ -20181,7 +20181,7 @@
       "agents": {
         "deleteHistoryWithWorkspace": {
           "orcaTitle": "Eliminar los chats de Orca al eliminar un espacio de trabajo",
-          "orcaDescription": "Los chats propios de Orca de un espacio de trabajo eliminado se borran para liberar espacio en disco. Los espacios de trabajo en SSH o en otro equipo conservan los suyos.",
+          "orcaDescription": "Los chats propios de Orca de un espacio de trabajo eliminado se borran. Se aplica cuando la carpeta del espacio de trabajo se elimina del disco. Los espacios de trabajo en SSH o en otro equipo conservan los suyos.",
           "cliTitle": "Eliminar el historial de Claude Code y Codex al eliminar un espacio de trabajo",
           "cliDescription": "Se borran los chats de Claude Code y Codex que se ejecutaron exactamente en la carpeta de ese espacio de trabajo. Los espacios de trabajo en SSH o en otro equipo conservan los suyos.",
           "cancel": "Cancelar",

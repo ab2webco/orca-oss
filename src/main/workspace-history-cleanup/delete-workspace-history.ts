@@ -28,8 +28,10 @@ export async function pathExists(path: string): Promise<boolean> {
   try {
     await access(path)
     return true
-  } catch {
-    return false
+  } catch (error) {
+    // Why: fail closed. Only a missing path means gone; EACCES or an unmounted drive may hide a live folder.
+    const code = (error as NodeJS.ErrnoException).code
+    return code !== 'ENOENT' && code !== 'ENOTDIR'
   }
 }
 

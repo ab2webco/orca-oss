@@ -20208,7 +20208,7 @@
       "agents": {
         "deleteHistoryWithWorkspace": {
           "orcaTitle": "Delete Orca chats when a workspace is deleted",
-          "orcaDescription": "Orca's own chats of a deleted workspace are removed to free disk space. Workspaces on SSH or another computer keep theirs.",
+          "orcaDescription": "Orca's own chats of a deleted workspace are removed. This applies when the workspace's folder is deleted from disk. Workspaces on SSH or another computer keep theirs.",
           "cliTitle": "Delete Claude Code and Codex history when a workspace is deleted",
           "cliDescription": "Claude Code and Codex chats that ran in exactly that workspace folder are removed. Workspaces on SSH or another computer keep theirs.",
           "cancel": "Cancel",

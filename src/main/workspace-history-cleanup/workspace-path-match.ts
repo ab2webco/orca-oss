@@ -1,10 +1,7 @@
-function trimmed(value: string): string {
-  return value.length > 1 ? value.replace(/[\\/]+$/, '') : value
-}
+import { normalizeRuntimePathForComparison } from '../../shared/cross-platform-path'
 
 /** Whether two paths name the same folder: equal, never a prefix of each other. */
 export function isSameWorkspacePath(left: string, right: string): boolean {
-  const a = trimmed(left)
-  const b = trimmed(right)
-  return process.platform === 'win32' ? a.toLowerCase() === b.toLowerCase() : a === b
+  // Why: a worktree id carries C:/x while Claude and Codex record C:\x; the key folds both.
+  return normalizeRuntimePathForComparison(left) === normalizeRuntimePathForComparison(right)
 }
