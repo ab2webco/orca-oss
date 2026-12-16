@@ -4,22 +4,22 @@ import { GestureDetector, GestureHandlerRootView } from 'react-native-gesture-ha
 import Animated from 'react-native-reanimated'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { Text } from '../theme/dynamic-type-text'
-import { colors, MIN_TOUCH_TARGET, radii, spacing, typography } from '../theme/mobile-theme'
+import { colors, radii, spacing, typography } from '../theme/mobile-theme'
 import {
-  formatLeadTime,
   teamPeekOf,
   teamWaitingUnaskedOf,
   type TeamDrawerData,
-  type TeamMemberRow,
-  type TeamMetrics
+  type TeamMemberRow
 } from './team-drawer-model'
 import { TeamMemberCard } from './TeamMemberCard'
 import { TeamAdvisorCardView, TeamLeadCardView } from './TeamLeadCards'
 import { teamSceneLeadLineOf } from './team-sheet-lead'
-import { teamCardWordsOf, type TeamCardWords } from './team-card-words'
+import { teamCardWordsOf } from './team-card-words'
+import { TeamMetricsSummary } from './TeamMetricsSummary'
 import { TeamInboxTab } from './TeamInboxTab'
 import { teamInboxWordsOf } from './team-inbox-words'
 import { useTeamSheetDrag } from './use-team-sheet-drag'
+import { useTeamSheetKeyboardLift, useTeamThreadBottomAnchor } from './use-team-sheet-keyboard'
 import { PeekBar, TEAM_PEEK_HEIGHT } from './TeamPeekBar'
 import { TeamSheetTabBar, type TeamTab } from './TeamSheetTabBar'
 import { TeamHostsTab } from './TeamHostsTab'
@@ -45,30 +45,6 @@ type Props = {
   hostName: string | null
   onOpenLink: (url: string) => void
   onOpenTerminal: (terminal: NonNullable<TeamMemberRow['terminal']>) => void
-}
-
-function MetricsSummary({ metrics, words }: { metrics: TeamMetrics; words: TeamCardWords }) {
-  const tiles = [
-    metrics.latestDay
-      ? { label: words.mergedOn(metrics.latestDay.day), value: metrics.latestDay.merged }
-      : null,
-    { label: words.mergedIn(metrics.windowDays), value: metrics.mergedInWindow },
-    metrics.leadTimeMedianMs === null
-      ? null
-      : { label: words.medianLeadTime, value: formatLeadTime(metrics.leadTimeMedianMs) }
-  ].filter((one) => one !== null)
-  return (
-    <View style={styles.metrics}>
-      {tiles.map((tile) => (
-        <View key={tile.label} style={styles.metricRow}>
-          <Text style={styles.metricLabel} numberOfLines={1}>
-            {tile.label}
-          </Text>
-          <Text style={styles.metricValue}>{String(tile.value)}</Text>
-        </View>
-      ))}
-    </View>
-  )
 }
 
 /** The lead's Team as a bottom sheet over its terminal: a 60 pt peek that drags or taps open to 84%. */
@@ -106,6 +82,9 @@ export function TeamSheet({
   const sceneBand = useTeamSceneBandShown(scrollY)
   const scrollRef = useRef<Animated.ScrollView>(null)
   const parked = drag.resting
+  // Why only open: at the peek the keyboard belongs to the terminal's input, which lifts itself.
+  const lift = useTeamSheetKeyboardLift(insets.bottom, open)
+  const anchorBottom = useTeamThreadBottomAnchor(scrollRef, scrollY, tab === 'thread')
   // Why: the Thread reads like a chat, so it opens on its newest post until the person scrolls.
   const followEnd = useRef(false)
   // Why scroll, not a key: a keyed ScrollView remounted the stage's WebView on every switch (ORCA-1307).
@@ -157,7 +136,10 @@ export function TeamSheet({
         {/* Why: the rounded corners showed the terminal row behind them as a stray glyph in the drag area. */}
         <View testID="team-sheet-corners" style={styles.corners} />
         {/* Why inside the sheet: a root over the column would swallow the terminal's touches on Android. */}
-        <GestureHandlerRootView style={[styles.dock, styles.body, styles.clip]}>
+        {/* Why flex-end: a sheet too short for the keyboard clips its handle, never the composer. */}
+        <GestureHandlerRootView
+          style={[styles.dock, styles.body, styles.clip, lift > 0 && raisedBy(lift)]}
+        >
           <GestureDetector gesture={drag.handlePan}>
             <View collapsable={false}>
               <PeekBar peek={peek} open={open} words={words} onPress={() => setOpen(!open)} />
@@ -174,6 +156,8 @@ export function TeamSheet({
               <GestureDetector gesture={drag.scrollGesture}>
                 <Animated.ScrollView
                   ref={scrollRef}
+                  testID="team-sheet-scroll"
+                  onLayout={anchorBottom}
                   bounces={false}
                   onScroll={drag.scrollHandler}
                   scrollEventThrottle={16}
@@ -295,7 +279,7 @@ export function TeamSheet({
                       {view.metrics ? (
                         <View style={styles.section}>
                           <Text style={styles.sectionTitle}>{words.metrics}</Text>
-                          <MetricsSummary metrics={view.metrics} words={words} />
+                          <TeamMetricsSummary metrics={view.metrics} words={words} />
                         </View>
                       ) : null}
                     </>
@@ -330,6 +314,8 @@ export function TeamSheet({
     </TeamTonesProvider>
   )
 }
+
+const raisedBy = (lift: number) => ({ paddingBottom: lift, justifyContent: 'flex-end' as const })
 
 const styles = StyleSheet.create({
   dock: {
@@ -385,31 +371,5 @@ const styles = StyleSheet.create({
   empty: {
     color: colors.textMuted,
     fontSize: typography.bodySize
-  },
-  // Why rows: side-by-side tiles at 320 pt split the date label and orphaned the third tile.
-  metrics: {
-    flexDirection: 'column',
-    borderRadius: radii.card,
-    backgroundColor: colors.bgPanel,
-    paddingHorizontal: spacing.md
-  },
-  metricRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: spacing.md,
-    minHeight: MIN_TOUCH_TARGET,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: colors.borderSubtle
-  },
-  metricLabel: {
-    flex: 1,
-    color: colors.textSecondary,
-    fontSize: typography.bodySize
-  },
-  metricValue: {
-    color: colors.textPrimary,
-    fontSize: typography.bodySize,
-    fontWeight: '700'
   }
 })
