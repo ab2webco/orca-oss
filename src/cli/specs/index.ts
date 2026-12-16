@@ -33,6 +33,7 @@ import { ORCHESTRATOR_GAME_ADOPT_COMMAND_SPECS } from './orchestrator-game-adopt
 import { ORCHESTRATOR_GAME_RETIRE_LEAD_COMMAND_SPECS } from './orchestrator-game-retire-lead'
 import { ORCHESTRATOR_GAME_ADOPT_HISTORY_COMMAND_SPECS } from './orchestrator-game-adopt-history'
 import { ORCHESTRATOR_GAME_PLAN_COMMAND_SPECS } from './orchestrator-game-plan'
+import { ORCHESTRATOR_GAME_STEER_COMMAND_SPECS } from './orchestrator-game-steer'
 import { ORCHESTRATOR_GAME_HANDOFF_COMMAND_SPECS } from './orchestrator-game-handoff'
 import { WORKTREE_PROCESSES_COMMAND_SPECS } from './worktree-processes'
 
@@ -53,6 +54,7 @@ export const COMMAND_SPECS: CommandSpec[] = [
   ...ORCHESTRATOR_GAME_RETIRE_LEAD_COMMAND_SPECS,
   ...ORCHESTRATOR_GAME_ADOPT_HISTORY_COMMAND_SPECS,
   ...ORCHESTRATOR_GAME_PLAN_COMMAND_SPECS,
+  ...ORCHESTRATOR_GAME_STEER_COMMAND_SPECS,
   ...ORCHESTRATOR_GAME_HANDOFF_COMMAND_SPECS,
   ...ACCOUNT_COMMAND_SPECS,
   ...PROJECT_COMMAND_SPECS,

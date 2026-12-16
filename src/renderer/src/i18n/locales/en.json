@@ -21021,6 +21021,37 @@
       "readingFile": "Reading {{file}}",
       "searching": "Searching the code",
       "web": "Reading the web"
+    },
+    "steer": {
+      "message": "Message {{name}}",
+      "send": "Send",
+      "interrupt": "Interrupt",
+      "model": "Switch model",
+      "sent": "Sent.",
+      "interrupted": "Interrupted; its session stays open.",
+      "switched": "Switched to {{model}} for this session.",
+      "reason": {
+        "noTerminal": "Orca cannot reach its terminal.",
+        "gone": "Its agent is not running.",
+        "limited": "Its account hit its usage limit; move it first.",
+        "waiting": "It waits on a question or dialog; answer that first.",
+        "working": "It is mid-turn; interrupt it first or wait.",
+        "notWorking": "It is not working; nothing to interrupt.",
+        "notClaude": "Only a Claude member switches model here; use its terminal.",
+        "badModel": "That is not a Claude model.",
+        "badEffort": "That is not an effort level.",
+        "empty": "Write a message first.",
+        "refused": "Its terminal refused the input.",
+        "noPicker": "Claude's /model menu did not open; open its terminal to check.",
+        "noSessionKey": "Its Claude Code would save the pick as the account default; update Claude Code.",
+        "unreachable": "That model is not in its Claude's /model menu.",
+        "version": "Its /model menu serves another version.",
+        "unconfirmed": "Orca cannot tell whether it is mid-turn; interrupt it first.",
+        "draft": "Its prompt holds a draft; clear it in its terminal first.",
+        "noScreen": "Its host's Orca cannot read the screen; update it.",
+        "noPrompt": "Its screen shows no prompt line; open its terminal to check."
+      },
+      "modelWhenIdle": "Switches once its turn ends"
     }
   },
   "claudeDeadHooks": {

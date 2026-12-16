@@ -40,6 +40,12 @@ export const ORCHESTRATOR_GAME_HANDLER_GROUPS: readonly HandlerGroup[] = [
       (await import('./handlers/orchestrator-game-fleet.js')).ORCHESTRATOR_GAME_FLEET_HANDLERS
   },
   {
+    name: 'orchestrator-game-steer',
+    keys: ['game say', 'game interrupt', 'game model'],
+    load: async () =>
+      (await import('./handlers/orchestrator-game-steer.js')).ORCHESTRATOR_GAME_STEER_HANDLERS
+  },
+  {
     name: 'orchestrator-game-pr-cap-check',
     keys: ['game pr-cap-check'],
     load: async () =>

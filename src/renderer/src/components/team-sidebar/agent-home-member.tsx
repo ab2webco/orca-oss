@@ -16,6 +16,7 @@ import { teamMemberStatusOf } from '@/components/team-panel/team-agent-status'
 import { teamHostWorktreeMissing } from '@/components/team-panel/team-session-host-worktree'
 import { TeamMemberMoveAction } from '@/components/team-panel/TeamMemberMoveAction'
 import { TeamMemberCancelLaunchAction } from '@/components/team-panel/TeamMemberCancelLaunchAction'
+import { TeamMemberSteer } from '@/components/team-panel/TeamMemberSteer'
 import { TeamSubagentRows, useTeamHelpers } from '@/components/team-panel/TeamSubagentRows'
 import { gameMoveTicketOf } from '../../../../shared/orchestrator-game-move-prompt'
 import type { TeamLeadCard, TeamMemberCard } from '../../../../shared/team-panel-model-types'
@@ -126,6 +127,7 @@ export function MemberHome({
             />
           </div>
         )}
+        <TeamMemberSteer card={member} />
         {member.summary ? (
           <div data-agent-home-report="" className="flex flex-col gap-0.5 pb-1">
             <span className="text-[11px] text-muted-foreground">

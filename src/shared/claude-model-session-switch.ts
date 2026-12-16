@@ -67,8 +67,13 @@ export async function switchClaudeModelForSession(
     : !opened.hasSessionOnlyKey
       ? 'no-session-key'
       : await steerPicker(driver, opened, target)
-  // Why Esc on every miss: a picker left open waits for an Enter, which would save the default.
-  await driver.press(outcome === 'switched' ? CLAUDE_PICKER_SESSION_ONLY_KEY : ESC)
+  if (outcome === 'switched') {
+    await driver.press(CLAUDE_PICKER_SESSION_ONLY_KEY)
+  } else if (outcome !== 'no-picker' || (await read(driver))) {
+    // Why only over a drawn picker: one left open waits for an Enter that would save the default,
+    // while with none drawn `/model` went in as a prompt, and Esc would end the turn it started.
+    await driver.press(ESC)
+  }
   return outcome
 }
 
