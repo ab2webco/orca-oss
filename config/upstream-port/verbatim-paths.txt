@@ -5285,7 +5285,6 @@ src/main/agent-cli-update/agent-cli-cached-lookup.ts
 src/main/agent-cli-update/agent-cli-channel-lag.ts
 src/main/agent-cli-update/agent-cli-installed-version.ts
 src/main/agent-cli-update/agent-cli-latest-release.test.ts
-src/main/agent-cli-update/agent-cli-latest-release.ts
 src/main/agent-cli-update/agent-cli-model-requirements.json
 src/main/agent-cli-update/agent-cli-model-requirements.test.ts
 src/main/agent-cli-update/agent-cli-model-requirements.ts

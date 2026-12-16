@@ -1,3 +1,4 @@
+// Ours: replaceAll, so a scoped package with more than one slash is fully escaped (CodeQL js/incomplete-sanitization).
 // The newest release of each agent CLI users install themselves, looked up at most hourly.
 
 import { z } from 'zod'
@@ -98,7 +99,7 @@ async function fetchText(url: string): Promise<string> {
 }
 
 async function npmDistTagVersion(pkg: string, tag = 'latest'): Promise<string> {
-  const url = `https://registry.npmjs.org/${pkg.replace('/', '%2f')}/${tag}`
+  const url = `https://registry.npmjs.org/${pkg.replaceAll('/', '%2f')}/${tag}`
   return versionFieldSchema.parse(await fetchJson(url)).version
 }
 
