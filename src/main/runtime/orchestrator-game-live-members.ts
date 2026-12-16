@@ -1,7 +1,11 @@
 import type { OrchestrationDb } from './orchestration/db'
 import { sqliteOf } from './orchestrator-game-remote-members'
 
-export type LiveMemberTerminal = { terminalHandle: string; name: string }
+export type LiveMemberTerminal = {
+  terminalHandle: string
+  name: string
+  worktreeId?: string | null
+}
 
 /**
  * The terminals of members a lead launched that still work, by the handle their dispatch or their
@@ -29,7 +33,7 @@ export function liveMemberTerminalsOf(db: OrchestrationDb): LiveMemberTerminal[]
   // Why: a member a lead on another machine launched exists on this host only as an attachment.
   const attached = sqliteOf(db)
     .prepare(
-      `SELECT a.terminal_handle AS terminalHandle,
+      `SELECT a.terminal_handle AS terminalHandle, a.worktree_id AS worktreeId,
               COALESCE(NULLIF(t.display_name, ''), NULLIF(t.task_title, ''), a.task_id) AS name
          FROM remote_dispatch_attachments a
          LEFT JOIN tasks t ON t.id = a.task_id
@@ -43,6 +47,20 @@ export function liveMemberTerminalsOf(db: OrchestrationDb): LiveMemberTerminal[]
   return [...rows, ...attached].filter(
     (row) => !seen.has(row.terminalHandle) && seen.add(row.terminalHandle)
   )
+}
+
+/**
+ * A host-side attachment stores no title, so its member is named by its worktree's display name when
+ * the host knows one, else by the task id it has.
+ */
+export function namedByWorktree(
+  members: readonly LiveMemberTerminal[],
+  displayNameOf: (worktreeId: string) => string | undefined
+): LiveMemberTerminal[] {
+  return members.map((member) => ({
+    ...member,
+    name: (member.worktreeId && displayNameOf(member.worktreeId)) || member.name
+  }))
 }
 
 /** The daemon session of each member terminal this runtime holds (a ptyId is the daemon sessionId). */

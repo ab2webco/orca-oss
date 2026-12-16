@@ -179,7 +179,7 @@ export function registerDaemonManagementHandlers(
     'pty:management:liveMembers',
     async (): Promise<{ members: LiveMemberSession[] }> => {
       const live = new Set((await collectSessions(getDaemonAdapters())).map((s) => s.sessionId))
-      return { members: onlyLiveSessions(runtime?.liveMemberSessions() ?? [], live) }
+      return { members: onlyLiveSessions((await runtime?.liveMemberSessions()) ?? [], live) }
     }
   )
 

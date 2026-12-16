@@ -3,6 +3,7 @@ import { OrchestrationDb } from './orchestration/db'
 import {
   liveMemberTerminalsOf,
   memberSessionsOf,
+  namedByWorktree,
   onlyLiveSessions
 } from './orchestrator-game-live-members'
 import { sqliteOf } from './orchestrator-game-remote-members'
@@ -60,6 +61,16 @@ describe('liveMemberTerminalsOf (ORCA-1766)', () => {
 })
 
 describe('a member launched from another machine (ORCA-1766)', () => {
+  const lead = () => {
+    const db = new OrchestrationDb(':memory:')
+    databases.push(db)
+    const run = db.createRun({
+      objective: 'l',
+      coordinatorHandle: 'term_l',
+      coordinatorPaneKey: 'p'
+    })
+    return { db, run }
+  }
   const attach = (db: OrchestrationDb, id: string, state: string, handle: string | null) =>
     sqliteOf(db)
       .prepare(
@@ -75,7 +86,47 @@ describe('a member launched from another machine (ORCA-1766)', () => {
     attach(db, 'b', 'stopped', 'term_stopped')
     attach(db, 'c', 'ready', null)
 
-    expect(liveMemberTerminalsOf(db)).toEqual([{ terminalHandle: 'term_remote', name: 'task_a' }])
+    expect(liveMemberTerminalsOf(db).map((m) => m.terminalHandle)).toEqual(['term_remote'])
+  })
+
+  it('names it by its worktree when the host knows one, else by its task id', () => {
+    const named = namedByWorktree(
+      [
+        { terminalHandle: 'a', name: 'task_a', worktreeId: 'wt_1' },
+        { terminalHandle: 'b', name: 'task_b', worktreeId: 'wt_missing' },
+        { terminalHandle: 'c', name: 'ORCA-1', worktreeId: null }
+      ],
+      (id) => (id === 'wt_1' ? 'ORCA-1766 fix' : undefined)
+    )
+    expect(named.map((m) => m.name)).toEqual(['ORCA-1766 fix', 'task_b', 'ORCA-1'])
+  })
+
+  it('lists a terminal once when a dispatch and an attachment name it', () => {
+    const { db, run } = lead()
+    memberOf(db, run.id, 'ORCA-1', 'term_same')
+    attach(db, 'a', 'ready', 'term_same')
+    expect(liveMemberTerminalsOf(db)).toHaveLength(1)
+  })
+
+  it.each([
+    ['stopped', 'accepted'],
+    ['abandoned', 'accepted'],
+    ['failed', 'accepted'],
+    ['ready', 'released']
+  ])('leaves out a member whose worker is %s at stage %s', (state, stage) => {
+    const { db, run } = lead()
+    const id = memberOf(db, run.id, 'ORCA-1', 'term_a')
+    sqliteOf(db)
+      .prepare(`INSERT INTO worker_dispatches (dispatch_id, state, stage) VALUES (?, ?, ?)`)
+      .run(id, state, stage)
+    expect(liveMemberTerminalsOf(db)).toEqual([])
+  })
+
+  it('leaves out a legacy Run', () => {
+    const { db, run } = lead()
+    memberOf(db, run.id, 'ORCA-1', 'term_a')
+    sqliteOf(db).prepare(`UPDATE runs SET legacy = 1`).run()
+    expect(liveMemberTerminalsOf(db)).toEqual([])
   })
 })
 
