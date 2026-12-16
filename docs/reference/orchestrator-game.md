@@ -1195,6 +1195,8 @@ matches …` (ORCA-866).
   dialog is reported for the person or the lead, and working ones are left alone. One at its prompt
   with only a background shell or cron running (a CI wait loop) is left too, but named with how long
   it has waited, so the lead can read its terminal and nudge it (ORCA-1618).
+  `orca game push <key>[,<key>...]` pushes only the members named, each key matched as in
+  `game stop`; a key that names no member or several pushes nothing (ORCA-1707).
 - `orca game member <ticket|handle|character>` — one member in one read, bounded to fit a lead's turn
   ([`orchestrator-game-member-report.ts`](../../src/shared/orchestrator-game-member-report.ts)).
   **Now**: state, phase, last tool, linked activity, a usage limit, and its last 20 terminal lines

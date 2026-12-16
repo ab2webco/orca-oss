@@ -68,7 +68,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-latest, ubuntu-24.04, windows-latest]
+        # Why macos-26: same pool as the Lab Release gate, which macos-latest stopped serving (ORCA-1756).
+        os: [macos-26, ubuntu-24.04, windows-latest]
     steps:
       - uses: actions/checkout@v6
         with:

@@ -18,6 +18,7 @@ import { gameLaunchChoiceOf, parseGameLaunchFlags } from './orchestrator-game-la
 import { DEFAULT_GAME_LEAD } from '../../shared/orchestrator-game-lead'
 import { memberRosterOf } from '../../shared/orchestrator-game-member-names'
 import { formatStop, stopGameMembers } from './orchestrator-game-stop'
+import { gamePushMembersOf } from './orchestrator-game-push-targets'
 import { agentOfRow, recordFreedMember } from './orchestrator-game-history-record'
 import {
   gameFleetReportOf,
@@ -201,8 +202,9 @@ export const ORCHESTRATOR_GAME_FLEET_HANDLERS: Record<string, CommandHandler> = 
     const dryRun = flags.get('dry-run') === true
     const response = await readCallerGameState(client)
     refuseWhileStopped(response.result, 'the push')
+    const only = await gamePushMembersOf(client, response.result, flags)
     const push: GamePushResult = { dryRun, members: [] }
-    for (const entry of gamePushPlanOf(response.result)) {
+    for (const entry of gamePushPlanOf(response.result, only)) {
       const handle = entry.row.terminalHandle
       if (dryRun || entry.action !== 'push' || !handle) {
         push.members.push({ ...entry, sent: false })
