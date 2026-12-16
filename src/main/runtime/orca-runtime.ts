@@ -209,6 +209,8 @@ import {
   listRemoteGameMemberSources,
   liveRemoteMemberTitlesOf,
   remoteGameMembersOf,
+  type EarlierLeadRunLead,
+  type EarlierLeadRunPanes,
   type RemoteGameMemberShow
 } from './orchestrator-game-remote-members'
 import { withRemotePeerFingerprints } from './orchestrator-game-remote-peer'
@@ -1038,7 +1040,8 @@ import { GameFleetChangeSignal, type GameFleetWait } from './orchestrator-game-f
 import { replyToMemberAsLead } from './orchestrator-game-owner-member-reply'
 import { relayFederatedControlMail } from './rpc/methods/orchestration-federated-control-mail'
 import { GameLeads, type GameLeadSession } from './orchestrator-game-leads'
-import { takeOverGameLeadRun } from './orchestrator-game-lead-run-takeover'
+import { bindGameLeadRun, takeOverGameLeadRun } from './orchestrator-game-lead-run-takeover'
+import { orphanedLeadRunOf } from './orchestrator-game-orphan-lead-run'
 import { GameLeadRoster } from './orchestrator-game-lead-roster'
 import {
   GameLeadSessions,
@@ -4383,7 +4386,8 @@ export class OrcaRuntimeService {
         (key) => this.cancelMessageWaiters(key),
         fromPaneKey,
         to
-      )
+      ),
+    takeOverOrphanRun: (projectKey, to) => this.takeOverOrphanGameLeadRun(projectKey, to)
   })
   private readonly gameArcade = new GameArcadeLedger({
     store: this.gameHistory,
@@ -34552,6 +34556,49 @@ export class OrcaRuntimeService {
     return dispatchId
   }
 
+  private async takeOverOrphanGameLeadRun(
+    projectKey: string,
+    to: { handle: string; paneKey: string }
+  ): Promise<string | null> {
+    const db = this._orchestrationDb
+    // Why: binding moves every other Run off the pane, so a lead that already coordinates one keeps it.
+    if (!db || db.getCurrentRunForPane(to.paneKey)) {
+      return null
+    }
+    const worktreesById = await this.getResolvedWorktreeMap()
+    const runId = orphanedLeadRunOf(db, projectKey, (run) =>
+      this.earlierLeadRunLeadOf(run, worktreesById)
+    )
+    return runId ? bindGameLeadRun(db, (key) => this.cancelMessageWaiters(key), runId, to) : null
+  }
+
+  /** Whether a Run's lead still runs here, and the project its panes or launch worktree place it in. */
+  private earlierLeadRunLeadOf(
+    run: EarlierLeadRunPanes,
+    worktreesById: ReadonlyMap<string, ResolvedWorktree>
+  ): EarlierLeadRunLead {
+    const isConnected = (paneKey: string | null): boolean =>
+      paneKey !== null && this.getPtyRecordForPaneKey(paneKey)?.connected === true
+    const projectOf = (paneKey: string | null): string | null =>
+      paneKey
+        ? this.gameProjectKeyOfWorktree(
+            this.getTerminalWorktreeIdForPaneKey(paneKey),
+            worktreesById
+          )
+        : null
+    return {
+      // Why connected, not resolvable: a handle's record outlives its PTY, so a restart's asleep
+      // lead tab still names a pane (ORCA-1766); the pane too, as a restart fences the handle (ORCA-835).
+      live:
+        (run.coordinatorHandle !== null &&
+          isConnected(this.getTerminalPaneKey(run.coordinatorHandle))) ||
+        isConnected(run.coordinatorPaneKey),
+      projectKey:
+        projectOf(run.coordinatorPaneKey ?? run.creatorPaneKey) ??
+        this.gameProjectKeyOfWorktree(run.leadWorktreeId, worktreesById)
+    }
+  }
+
   private async withRemoteGameMembers(
     state: OrchestratorGameState,
     leadPaneKey: string | undefined,
@@ -34584,17 +34631,7 @@ export class OrcaRuntimeService {
             ? this.gameProjectKeyOfWorktree(worktree.id, worktreesById)
             : projectOfPane(leadPaneKey)
         },
-        (other) => ({
-          // Why the pane too: a restart fences the Run's handle while its lead pane runs on (ORCA-835).
-          live:
-            (other.coordinatorHandle !== null &&
-              this.getTerminalPaneKey(other.coordinatorHandle) !== null) ||
-            (other.coordinatorPaneKey !== null &&
-              this.getPtyRecordForPaneKey(other.coordinatorPaneKey)?.connected === true),
-          projectKey:
-            projectOfPane(other.coordinatorPaneKey ?? other.creatorPaneKey) ??
-            this.gameProjectKeyOfWorktree(other.leadWorktreeId, worktreesById)
-        })
+        (other) => this.earlierLeadRunLeadOf(other, worktreesById)
       )
     ]
     if (sources.length === 0) {
