@@ -1,4 +1,4 @@
 {
-  "seconds": 40,
-  "source": "local electron-headless run, ORCA-1775 (3 tests, 35.3s)"
+  "seconds": 24,
+  "source": "local electron-headless run, ORCA-1775 (3 tests, 20.6s)"
 }

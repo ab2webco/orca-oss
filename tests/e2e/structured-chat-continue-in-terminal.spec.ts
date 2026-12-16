@@ -40,7 +40,7 @@ test('a structured Claude chat continues in a terminal from its tab menu and its
   test.setTimeout(180_000)
   await waitForSessionReady(orcaPage)
   const worktreeId = await waitForActiveWorktree(orcaPage)
-  await writeSettings(orcaPage, { agentDefaultSurface: 'chat' })
+  await writeSettings(orcaPage, { agentDefaultSurface: 'chat', experimentalNativeChat: true })
 
   await orcaPage.getByRole('button', { name: 'New tab' }).first().click({ force: true })
   const claude = orcaPage.getByRole('menuitem', { name: /^Claude(?:\s|$)/i }).first()
@@ -114,7 +114,7 @@ test('/exit ends a structured Claude chat: its tab closes and the host drops the
   test.setTimeout(120_000)
   await waitForSessionReady(orcaPage)
   const worktreeId = await waitForActiveWorktree(orcaPage)
-  await writeSettings(orcaPage, { agentDefaultSurface: 'chat' })
+  await writeSettings(orcaPage, { agentDefaultSurface: 'chat', experimentalNativeChat: true })
   await orcaPage.getByRole('button', { name: 'New tab' }).first().click({ force: true })
   await orcaPage
     .getByRole('menuitem', { name: /^Claude(?:\s|$)/i })
@@ -152,7 +152,7 @@ test("closing a structured chat's tab ends its session on the host and leaves an
   test.setTimeout(120_000)
   await waitForSessionReady(orcaPage)
   const worktreeId = await waitForActiveWorktree(orcaPage)
-  await writeSettings(orcaPage, { agentDefaultSurface: 'chat' })
+  await writeSettings(orcaPage, { agentDefaultSurface: 'chat', experimentalNativeChat: true })
   const userData = await electronApp.evaluate(({ app }) => app.getPath('userData'))
   const inventory = path.join(userData, 'agent-session-tabs.json')
   const listedChats = (): number =>

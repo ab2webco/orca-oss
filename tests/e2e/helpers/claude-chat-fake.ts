@@ -34,6 +34,8 @@ export function installFakeClaude(): FakeClaude {
       'for arg in "$@"; do',
       `  [ "$arg" = "stream-json" ] && FAKE_CLAUDE_ASSISTANT=1 exec "${process.execPath}" "${STREAM_JSON_CLI}" "$@"`,
       'done',
+      // Why: Orca probes `claude --version` detached; a sleeping probe outlives an app quit inside its timeout and holds the worker's pipe.
+      '[ "$1" = "--version" ] && echo "2.1.200 (Claude Code)" && exit 0',
       `printf '%s\\n' "$*" >> "${terminalArgvPath}"`,
       'echo "fake claude terminal: $*"',
       'exec sleep 600',

@@ -41,7 +41,7 @@ test('a structured Claude chat restored by a restart continues in a terminal bef
     await attachRepoAndOpenTerminal(first.page, repoPath)
     await waitForSessionReady(first.page)
     await waitForActiveWorktree(first.page)
-    await writeSettings(first.page, { agentDefaultSurface: 'chat' })
+    await writeSettings(first.page, { agentDefaultSurface: 'chat', experimentalNativeChat: true })
     await first.page.getByRole('button', { name: 'New tab' }).first().click({ force: true })
     await first.page
       .getByRole('menuitem', { name: /^Claude(?:\s|$)/i })
