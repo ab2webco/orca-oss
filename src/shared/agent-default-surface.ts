@@ -13,16 +13,23 @@ export type AgentDefaultSurfaceSettings = Partial<
 >
 
 /**
- * Settings > Agents' Open agents as. A profile from before the choice reads Experimental's
- * Default view, which already opened Claude and Codex as chats whether or not the chat view was on.
+ * Settings > Agents' Open agents as, as saved. A profile from before the choice reads Experimental's
+ * Default view. Writes compare against this, so a choice made while Chat UI is off survives turning it on.
  */
-export function resolveAgentDefaultSurface(
+export function savedAgentDefaultSurface(
   settings: AgentDefaultSurfaceSettings | null | undefined
 ): AgentDefaultSurface {
   if (settings?.agentDefaultSurface === 'chat' || settings?.agentDefaultSurface === 'terminal') {
     return settings.agentDefaultSurface
   }
   return settings?.openAgentTabsInChatByDefault === true ? 'chat' : 'terminal'
+}
+
+/** The default agents open as: Terminal while Experimental > Chat UI is off (ORCA-1775), else the saved one. */
+export function resolveAgentDefaultSurface(
+  settings: AgentDefaultSurfaceSettings | null | undefined
+): AgentDefaultSurface {
+  return settings?.experimentalNativeChat === true ? savedAgentDefaultSurface(settings) : 'terminal'
 }
 
 /**

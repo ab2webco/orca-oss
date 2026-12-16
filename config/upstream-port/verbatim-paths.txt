@@ -2350,7 +2350,6 @@ src/renderer/src/runtime/native-chat/host-capabilities/structured-agent-session-
 src/renderer/src/runtime/native-chat/host-capabilities/structured-agent-session-host-support.ts
 src/renderer/src/runtime/native-chat/host-capabilities/structured-chat-host-permission.ts
 src/renderer/src/runtime/native-chat/journal/structured-agent-session-journal-reads.ts
-src/renderer/src/runtime/native-chat/local-sessions/local-structured-chats.ts
 src/renderer/src/runtime/native-chat/local-sessions/local-structured-session-owner.ts
 src/renderer/src/runtime/native-chat/local-sessions/local-structured-session-tab-retirement.ts
 src/renderer/src/runtime/native-chat/model-catalogs/host-model-catalog-snapshots.ts
@@ -2794,7 +2793,6 @@ src/shared/agent-launch/choices/agent-launch-profile.ts
 src/shared/agent-launch/choices/agent-launch-settings.ts
 src/shared/agent-launch/choices/default-agent-settings.ts
 src/shared/agent-launch/choices/resume-launch-recipe.ts
-src/shared/agent-launch/choices/structured-native-chat-launch-route.ts
 src/shared/agent-launch/choices/tui-agent-launch-defaults.ts
 src/shared/agent-launch/contracts/agent-launch-intent.ts
 src/shared/agent-launch/contracts/agent-launch-pane-verdict.ts

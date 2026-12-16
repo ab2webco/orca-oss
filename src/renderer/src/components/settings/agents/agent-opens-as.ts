@@ -4,7 +4,7 @@ import { NATIVE_CHAT_SUPPORTED_AGENTS } from '../../../../../shared/native-chat-
 import { normalizeNativeChatProviderChoices } from '../../../../../shared/native-chat/settings/native-chat-providers'
 import {
   agentOpensAsChat,
-  resolveAgentDefaultSurface
+  savedAgentDefaultSurface
 } from '../../../../../shared/agent-default-surface'
 import { isTuiAgentEnabled } from '../../../../../shared/tui-agent-selection'
 import type { TuiAgent } from '../../../../../shared/tui-agent'
@@ -45,7 +45,7 @@ export function agentOpensAsUpdates(
   Partial<Pick<GlobalSettings, 'experimentalNativeChat'>> {
   const choices = normalizeNativeChatProviderChoices(settings.nativeChatProviders)
   const chat = value === 'chat'
-  if (chat === (resolveAgentDefaultSurface(settings) === 'chat')) {
+  if (chat === (savedAgentDefaultSurface(settings) === 'chat')) {
     delete choices[agent]
   } else {
     choices[agent] = chat

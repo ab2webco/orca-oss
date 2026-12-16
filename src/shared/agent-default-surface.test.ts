@@ -3,7 +3,8 @@ import {
   agentDefaultSurfaceUpdates,
   agentOpensAsChat,
   migratedAgentDefaultSurface,
-  resolveAgentDefaultSurface
+  resolveAgentDefaultSurface,
+  savedAgentDefaultSurface
 } from './agent-default-surface'
 
 describe('resolveAgentDefaultSurface', () => {
@@ -16,13 +17,20 @@ describe('resolveAgentDefaultSurface', () => {
     ).toBe('chat')
   })
 
-  it('keeps Chat when the old default view was on with the chat view off, as Claude chats did', () => {
+  it('keeps the saved Chat from the old default view while the chat view is off', () => {
     expect(
-      resolveAgentDefaultSurface({
+      savedAgentDefaultSurface({
         experimentalNativeChat: false,
         openAgentTabsInChatByDefault: true
       })
     ).toBe('chat')
+  })
+
+  it('reads Terminal with Experimental > Chat UI off, and the saved Chat again once it is on', () => {
+    const saved = { agentDefaultSurface: 'chat' as const, nativeChatProviders: { claude: true } }
+    expect(resolveAgentDefaultSurface({ ...saved, experimentalNativeChat: false })).toBe('terminal')
+    expect(resolveAgentDefaultSurface(saved)).toBe('terminal')
+    expect(resolveAgentDefaultSurface({ ...saved, experimentalNativeChat: true })).toBe('chat')
   })
 
   it('reads Terminal for a new profile', () => {
