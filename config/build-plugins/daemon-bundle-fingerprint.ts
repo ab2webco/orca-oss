@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
+import { isBuiltin } from 'node:module'
 import { isAbsolute, relative, resolve } from 'node:path'
 import type { Plugin, Rollup } from 'vite'
 import { DAEMON_BUNDLE_FINGERPRINT_PLACEHOLDER } from '../../src/main/daemon/daemon-bundle-fingerprint'
@@ -20,12 +21,14 @@ const DAEMON_ENTRY_NAME = 'daemon-entry'
  * not hashed whole: one the daemon shares with the app also carries app-only code. An update that
  * leaves the daemon's modules alone then keeps the fingerprint, so the app no longer calls the
  * running daemon stale and asks for a restart that closes every terminal (ORCA-1766).
- * Null when the bundle has no daemon entry.
+ * Null, with nothing stamped, when the bundle has no daemon entry or an external package cannot be
+ * fingerprinted: the app then compares app versions, as before, instead of trusting a hash that
+ * misses a package.
  */
 export function stampDaemonBundleFingerprint(
   bundle: OutputBundle,
   moduleOf: ModuleOf,
-  externalOf: (id: string) => string = (id) => id,
+  externalOf: (id: string) => string | null = (id) => id,
   root = process.cwd()
 ): string | null {
   const chunks = Object.values(bundle).filter((item): item is OutputChunk => item.type === 'chunk')
@@ -41,8 +44,11 @@ export function stampDaemonBundleFingerprint(
       continue
     }
     const module = moduleOf(id)
-    // Why relative: the same source built from another checkout must give the same fingerprint.
-    parts.set(id, module?.code == null ? `external:${externalOf(id)}` : module.code)
+    const external = module?.code == null ? externalOf(id) : null
+    if (module?.code == null && external === null) {
+      return null
+    }
+    parts.set(id, module?.code == null ? `external:${external}` : module.code)
     if (module) {
       pending.push(...module.importedIds, ...module.dynamicallyImportedIds)
     }
@@ -64,9 +70,12 @@ export function stampDaemonBundleFingerprint(
   return fingerprint
 }
 
-/** An external package the daemon loads, by installed version and pnpm patch (node-pty). */
-function externalPackageFingerprint(id: string, root: string): string {
-  if (id.startsWith('node:') || id.startsWith('.') || id.startsWith('/')) {
+/**
+ * An external package the daemon loads, by installed version and pnpm patch (node-pty). Null when
+ * its version or patch cannot be read, so the build stamps nothing rather than a hash that ignores it.
+ */
+export function externalPackageFingerprint(id: string, root: string): string | null {
+  if (isBuiltin(id) || id.startsWith('.') || isAbsolute(id)) {
     return id
   }
   const name = id.startsWith('@') ? id.split('/').slice(0, 2).join('/') : id.split('/')[0]
@@ -74,6 +83,9 @@ function externalPackageFingerprint(id: string, root: string): string {
     const { version } = JSON.parse(
       readFileSync(resolve(root, 'node_modules', name, 'package.json'), 'utf8')
     ) as { version?: string }
+    if (!version) {
+      return null
+    }
     const manifest = JSON.parse(readFileSync(resolve(root, 'package.json'), 'utf8')) as {
       pnpm?: { patchedDependencies?: Record<string, string> }
     }
@@ -85,7 +97,7 @@ function externalPackageFingerprint(id: string, root: string): string {
       : ''
     return `${id}@${version}#${patchHash}`
   } catch {
-    return id
+    return null
   }
 }
 
