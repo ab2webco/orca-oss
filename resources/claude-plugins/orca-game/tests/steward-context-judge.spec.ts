@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { contextCostOf } from '../hooks/steward-context-cost'
+import { fixedPrefixOf } from '../hooks/steward-context-session'
 import {
   contextJudgePromptOf,
   contextVerdictOf,
@@ -57,10 +58,32 @@ describe('contextVerdictOf', () => {
   })
 })
 
+describe('fixedPrefixOf', () => {
+  it('reads the breakdown total less its Messages row, and 0 when it is not itemized', () => {
+    const breakdown = {
+      totalTokens: 120_000,
+      messageBreakdown: {
+        toolCallTokens: 5000,
+        toolResultTokens: 70_000,
+        attachmentTokens: 1000,
+        assistantMessageTokens: 8000,
+        userMessageTokens: 2000,
+        redirectedContextTokens: 1000,
+        unattributedTokens: 0
+      }
+    }
+    expect(fixedPrefixOf(breakdown)).toBe(33_000)
+    expect(fixedPrefixOf({ totalTokens: 120_000 })).toBe(0)
+    expect(fixedPrefixOf(undefined)).toBe(0)
+  })
+})
+
 describe('contextJudgePromptOf', () => {
   it('gives the moment, context, cache and costs as facts', () => {
     const prompt = contextJudgePromptOf(INPUT)
-    expect(prompt).toContain('Moment: a task just closed (worker-done).')
+    expect(prompt).toContain(
+      'Moment: a task just closed and no new task has started yet (worker-done).'
+    )
     expect(prompt).toContain('Context: 180k tokens; compaction window 400k; safety ceiling 250k')
     expect(prompt).toContain('Prompt cache: warm, 1h TTL, 58 min left.')
     expect(prompt).toContain('Stay: next request $0.036, then $0.036 per request.')
@@ -108,6 +131,22 @@ describe('contextCostOf', () => {
     })
     expect(cost?.stayNextUsd).toBeCloseTo(1.6)
     expect(cost?.breakEvenRequests).toBe(0)
+  })
+
+  it('keeps the fixed prefix cached through a warm compaction, and rewrites it on a cold one', () => {
+    const at = (warm: boolean) =>
+      contextCostOf({
+        model: 'claude-opus-5-5',
+        tokens: 200_000,
+        warm,
+        ttl: '1h',
+        summaryTokens: 15_000,
+        fixedTokens: 30_000
+      })
+    expect(at(true)?.compactNowUsd).toBeCloseTo(0.04 + 0.16 + 0.12 + 0.006)
+    expect(at(true)?.compactLaterUsd).toBeCloseTo(0.009)
+    // Opus 5.5 uncached input: 4 per million, the 5m write over 1.25.
+    expect(at(false)?.compactNowUsd).toBeCloseTo(0.8 + 0.16 + 0.12 + 0.24)
   })
 
   it('cannot price an unknown model', () => {

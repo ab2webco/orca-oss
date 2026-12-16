@@ -57,7 +57,7 @@ const ANSWER = [
 ].join(' ')
 
 const MOMENT_WORDS: Readonly<Record<ContextMoment, string>> = {
-  'task-boundary': 'a task just closed',
+  'task-boundary': 'a task just closed and no new task has started yet',
   'phase-change': 'the work moved to another phase',
   idle: 'the session sat idle until its prompt cache lapsed',
   'cold-cache': 'a new turn is about to start on a cold prompt cache'
@@ -77,7 +77,7 @@ function costLines(cost: ContextCost | null, summaryTokens: number): string[] {
   }
   return [
     `Stay: next request ${money(cost.stayNextUsd)}, then ${money(cost.stayLaterUsd)} per request.`,
-    `Compact now: ${money(cost.compactNowUsd)} once (summary about ${k(summaryTokens)}), then ${money(cost.compactLaterUsd)} per request.`,
+    `Compact now: ${money(cost.compactNowUsd)} once (about ${k(summaryTokens)} left after it), then ${money(cost.compactLaterUsd)} per request.`,
     cost.breakEvenRequests === null
       ? 'Compacting never pays back.'
       : cost.breakEvenRequests === 0
@@ -103,7 +103,9 @@ export function contextJudgePromptOf(input: ContextJudgeInput): string {
     ...costLines(input.cost, input.summaryTokens),
     `Phase: ${input.phase ?? 'unknown'}.`,
     `<task>\n${task === '' ? 'unknown' : task}\n</task>`,
-    tools.length === 0 ? 'No recent tools.' : `Recent tools:\n${tools.join('\n')}`,
+    tools.length === 0
+      ? 'No recent tools.'
+      : `Recent tools, oldest first (the last one ends the turn):\n${tools.join('\n')}`,
     ANSWER
   ].join('\n')
 }

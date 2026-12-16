@@ -42,7 +42,9 @@ describe('the context steward asks Haiku at a task boundary', () => {
     await bash($, WORKER_DONE)
     await turnEnd($, clock)
     expect(world.asked).toHaveLength(1)
-    expect(world.asked[0]).toContain('a task just closed (worker-done)')
+    expect(world.asked[0]).toContain(
+      'a task just closed and no new task has started yet (worker-done)'
+    )
     expect(world.asked[0]).toContain('Prompt cache: warm, 1h TTL')
     expect(world.asked[0]).toContain('Compact now: $')
     expect(world.compacts).toHaveLength(1)

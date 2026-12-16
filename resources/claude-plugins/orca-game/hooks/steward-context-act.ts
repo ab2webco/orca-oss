@@ -60,6 +60,8 @@ export type ContextSession = {
   idleMinutes: number
   model: string
   summaryTokens: number
+  /** The system prompt, tools and memory a compaction keeps; 0 when unread. */
+  fixedTokens: number
   tools: readonly string[]
 }
 
@@ -98,7 +100,8 @@ async function noteSteward(
     ...s.cache,
     model: s.model,
     tokens: s.tokens,
-    summaryTokens: s.summaryTokens
+    summaryTokens: s.summaryTokens,
+    fixedTokens: s.fixedTokens
   })
   await note($, {
     moment: 'context',
@@ -214,9 +217,10 @@ export async function judgeAndAct(
       ...s.cache,
       model: s.model,
       tokens: s.tokens,
-      summaryTokens: s.summaryTokens
+      summaryTokens: s.summaryTokens,
+      fixedTokens: s.fixedTokens
     }),
-    summaryTokens: s.summaryTokens,
+    summaryTokens: s.summaryTokens + s.fixedTokens,
     phase: extra.phase,
     task: extra.task,
     tools: s.tools

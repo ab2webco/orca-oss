@@ -18,6 +18,35 @@ import { isMember, runtime } from './steward-runtime'
 // The context steward's session state and what it reads of the session at a moment (ORCA-1768).
 
 const MINUTE = 60_000
+const MESSAGE_PARTS = [
+  'toolCallTokens',
+  'toolResultTokens',
+  'attachmentTokens',
+  'assistantMessageTokens',
+  'userMessageTokens',
+  'redirectedContextTokens',
+  'unattributedTokens'
+] as const
+
+/**
+ * What survives any compaction: the breakdown's total less its Messages row (the system prompt,
+ * tools, memory). Measured by the engine; 0 when the session does not itemize its messages.
+ */
+export function fixedPrefixOf(breakdown: unknown): number {
+  if (typeof breakdown !== 'object' || breakdown === null) {
+    return 0
+  }
+  const total: unknown = Reflect.get(breakdown, 'totalTokens')
+  const parts: unknown = Reflect.get(breakdown, 'messageBreakdown')
+  if (typeof total !== 'number' || typeof parts !== 'object' || parts === null) {
+    return 0
+  }
+  const messages = MESSAGE_PARTS.map((key) => Reflect.get(parts, key)).reduce<number>(
+    (sum, one) => sum + (typeof one === 'number' && one > 0 ? one : 0),
+    0
+  )
+  return Math.max(0, total - messages)
+}
 export const TTL_MS = { '5m': 5 * MINUTE, '1h': 60 * MINUTE } as const
 export const NO_BOUNDARY: Readonly<Record<ContextRole, ContextBoundary | null>> = {
   member: null,
@@ -43,6 +72,7 @@ export const contextState = {
   isColdJudged: false,
   lastPhase: null as string | null,
   leadIdleAskedAt: null as number | null,
+  /** The last compaction's own size (its summary and kept messages), without the fixed prefix. */
   summaryTokens: SUMMARY_TOKENS_DEFAULT,
   tools: [] as string[],
   env: null as CacheEnv | null
@@ -102,6 +132,7 @@ export async function contextSessionOf(
     idleMinutes: Math.round(since / MINUTE),
     model: await $.session.model().catch(() => ''),
     summaryTokens: contextState.summaryTokens,
+    fixedTokens: fixedPrefixOf(usage?.context.breakdown),
     tools: contextState.tools
   }
 }
