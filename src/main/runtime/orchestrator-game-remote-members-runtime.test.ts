@@ -616,6 +616,34 @@ describe("a lead's earlier-lead remote members stay in its project (ORCA-848)", 
       expect(db.getCurrentRunForPane(LEAD_PANE)?.id).toBe(own)
     })
 
+    const endMembers = (db: OrchestrationDb, state: string, runId?: string) =>
+      sqliteOf(db)
+        .prepare(
+          `UPDATE worker_dispatches SET state = ? WHERE dispatch_id IN
+           (SELECT id FROM dispatch_contexts WHERE ? IS NULL OR run_id = ?)`
+        )
+        .run(state, runId ?? null, runId ?? null)
+
+    it('yields a held Run whose only member was stopped, its task left blocked, to the orphan', async () => {
+      const { db, internals, earlierRunId } = orphanedRun()
+      const own = db.getCurrentRunForPane(LEAD_PANE)?.id as string
+      remoteMemberOf(db, own, 'ORCA-stopped', LEAD_PANE)
+      sqliteOf(db).prepare(`UPDATE tasks SET status = 'blocked' WHERE run_id = ?`).run(own)
+      endMembers(db, 'stopped', own)
+
+      await expect(takeOver(internals, 'term_lead', LEAD_PANE)).resolves.toBe(earlierRunId)
+    })
+
+    it.each(['stopped', 'abandoned', 'failed'])(
+      'leaves a Run whose member is %s',
+      async (state) => {
+        const { db, internals } = orphanedRun()
+        endMembers(db, state)
+
+        await expect(takeOver(internals, 'term_fresh', FRESH_PANE)).resolves.toBeNull()
+      }
+    )
+
     it('keeps the Run a lead pane coordinates while a member of it works', async () => {
       const { db, internals } = orphanedRun()
       const own = db.getCurrentRunForPane(LEAD_PANE)?.id as string

@@ -13,9 +13,10 @@ const MEMBER_AT_WORK = `d.status IN ('pending', 'dispatched')
           AND COALESCE(w.stage, '') <> 'released'`
 
 /**
- * Whether a lead's own Run still has work: a member at work, a task not yet finished (a gated member's
- * task is `blocked`, a queued one `ready`), or a pending decision gate. Binding another Run to its
- * pane would leave that work with no coordinator.
+ * Whether a lead's own Run still has work: a member at work, a task not yet finished (`ready` when
+ * queued), or a pending decision gate (a gated member's task is `blocked`, so the gate counts it).
+ * A `blocked` task alone is not work: stop, abandon and a removed workspace leave it so for good.
+ * Binding another Run to its pane would leave that work with no coordinator.
  */
 export function runHasUnfinishedWork(db: OrchestrationDb, runId: string): boolean {
   const sqlite = sqliteOf(db)
@@ -29,7 +30,7 @@ export function runHasUnfinishedWork(db: OrchestrationDb, runId: string): boolea
       .get(runId) ||
     sqlite
       .prepare(
-        `SELECT 1 FROM tasks WHERE run_id = ? AND status IN ('pending', 'ready', 'dispatched', 'blocked') LIMIT 1`
+        `SELECT 1 FROM tasks WHERE run_id = ? AND status IN ('pending', 'ready', 'dispatched') LIMIT 1`
       )
       .get(runId) ||
     sqlite
