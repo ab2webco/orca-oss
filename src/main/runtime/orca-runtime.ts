@@ -1047,7 +1047,7 @@ import { relayFederatedControlMail } from './rpc/methods/orchestration-federated
 import { GameLeads, type GameLeadSession } from './orchestrator-game-leads'
 import { bindGameLeadRun, takeOverGameLeadRun } from './orchestrator-game-lead-run-takeover'
 import { orphanedLeadRunOf, runHasUnfinishedWork } from './orchestrator-game-orphan-lead-run'
-import { liveMemberTerminalsOf } from './orchestrator-game-live-members'
+import { liveMemberTerminalsOf, memberSessionsOf } from './orchestrator-game-live-members'
 import { GameLeadRoster } from './orchestrator-game-lead-roster'
 import {
   GameLeadSessions,
@@ -34595,11 +34595,7 @@ export class OrcaRuntimeService {
     if (!db) {
       return []
     }
-    const ptyIdByHandle = new Map([...this.handleByPtyId].map(([ptyId, handle]) => [handle, ptyId]))
-    return liveMemberTerminalsOf(db).flatMap(({ terminalHandle, name }) => {
-      const sessionId = ptyIdByHandle.get(terminalHandle)
-      return sessionId ? [{ sessionId, name }] : []
-    })
+    return memberSessionsOf(liveMemberTerminalsOf(db), this.handleByPtyId)
   }
 
   private async takeOverOrphanGameLeadRun(

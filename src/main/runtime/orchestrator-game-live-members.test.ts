@@ -1,6 +1,10 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { OrchestrationDb } from './orchestration/db'
-import { liveMemberTerminalsOf } from './orchestrator-game-live-members'
+import {
+  liveMemberTerminalsOf,
+  memberSessionsOf,
+  onlyLiveSessions
+} from './orchestrator-game-live-members'
 import { sqliteOf } from './orchestrator-game-remote-members'
 
 const databases: OrchestrationDb[] = []
@@ -52,5 +56,48 @@ describe('liveMemberTerminalsOf (ORCA-1766)', () => {
     expect(liveMemberTerminalsOf(db)).toEqual([])
     memberOf(db, run.id, 'ORCA-1766', 'term_a')
     expect(liveMemberTerminalsOf(db)).toHaveLength(1)
+  })
+})
+
+describe('a member launched from another machine (ORCA-1766)', () => {
+  const attach = (db: OrchestrationDb, id: string, state: string, handle: string | null) =>
+    sqliteOf(db)
+      .prepare(
+        `INSERT INTO remote_dispatch_attachments (dispatch_id, task_id, home_peer_fingerprint, runtime_epoch, state, terminal_handle)
+         VALUES (?, ?, 'fp', 'epoch', ?, ?)`
+      )
+      .run(id, `task_${id}`, state, handle)
+
+  it('lists a live host-side attachment, and leaves out an ended one or one with no terminal', () => {
+    const db = new OrchestrationDb(':memory:')
+    databases.push(db)
+    attach(db, 'a', 'ready', 'term_remote')
+    attach(db, 'b', 'stopped', 'term_stopped')
+    attach(db, 'c', 'ready', null)
+
+    expect(liveMemberTerminalsOf(db)).toEqual([{ terminalHandle: 'term_remote', name: 'task_a' }])
+  })
+})
+
+describe('memberSessionsOf and onlyLiveSessions (ORCA-1766)', () => {
+  it('maps each terminal handle to the daemon session this runtime holds it under', () => {
+    const held = new Map([['pty_1', 'term_a']])
+    expect(
+      memberSessionsOf(
+        [
+          { terminalHandle: 'term_a', name: 'A' },
+          { terminalHandle: 'term_unheld', name: 'B' }
+        ],
+        held
+      )
+    ).toEqual([{ sessionId: 'pty_1', name: 'A' }])
+  })
+
+  it('keeps only the sessions the daemon still runs', () => {
+    const members = [
+      { sessionId: 's1', name: 'A' },
+      { sessionId: 's2', name: 'B' }
+    ]
+    expect(onlyLiveSessions(members, new Set(['s2']))).toEqual([{ sessionId: 's2', name: 'B' }])
   })
 })

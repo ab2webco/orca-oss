@@ -1,4 +1,5 @@
 import { ipcMain } from 'electron'
+import { onlyLiveSessions } from '../runtime/orchestrator-game-live-members'
 import { DaemonPtyRouter } from '../daemon/daemon-pty-router'
 import { DegradedDaemonPtyProvider } from '../daemon/degraded-daemon-pty-provider'
 import type { DaemonPtyAdapter } from '../daemon/daemon-pty-adapter'
@@ -178,7 +179,7 @@ export function registerDaemonManagementHandlers(
     'pty:management:liveMembers',
     async (): Promise<{ members: LiveMemberSession[] }> => {
       const live = new Set((await collectSessions(getDaemonAdapters())).map((s) => s.sessionId))
-      return { members: (runtime?.liveMemberSessions() ?? []).filter((m) => live.has(m.sessionId)) }
+      return { members: onlyLiveSessions(runtime?.liveMemberSessions() ?? [], live) }
     }
   )
 

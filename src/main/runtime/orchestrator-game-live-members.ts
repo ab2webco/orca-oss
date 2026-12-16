@@ -26,6 +26,41 @@ export function liveMemberTerminalsOf(db: OrchestrationDb): LiveMemberTerminal[]
         ORDER BY d.created_at, d.rowid`
     )
     .all() as LiveMemberTerminal[]
+  // Why: a member a lead on another machine launched exists on this host only as an attachment.
+  const attached = sqliteOf(db)
+    .prepare(
+      `SELECT a.terminal_handle AS terminalHandle,
+              COALESCE(NULLIF(t.display_name, ''), NULLIF(t.task_title, ''), a.task_id) AS name
+         FROM remote_dispatch_attachments a
+         LEFT JOIN tasks t ON t.id = a.task_id
+        WHERE a.state IN ('starting', 'ready', 'start_unknown', 'stopping', 'stop_unknown')
+          AND a.stage <> 'released'
+          AND a.terminal_handle IS NOT NULL
+        ORDER BY a.created_at, a.rowid`
+    )
+    .all() as LiveMemberTerminal[]
   const seen = new Set<string>()
-  return rows.filter((row) => !seen.has(row.terminalHandle) && seen.add(row.terminalHandle))
+  return [...rows, ...attached].filter(
+    (row) => !seen.has(row.terminalHandle) && seen.add(row.terminalHandle)
+  )
+}
+
+/** The daemon session of each member terminal this runtime holds (a ptyId is the daemon sessionId). */
+export function memberSessionsOf(
+  members: readonly LiveMemberTerminal[],
+  handleByPtyId: ReadonlyMap<string, string>
+): { sessionId: string; name: string }[] {
+  const ptyIdByHandle = new Map([...handleByPtyId].map(([ptyId, handle]) => [handle, ptyId]))
+  return members.flatMap(({ terminalHandle, name }) => {
+    const sessionId = ptyIdByHandle.get(terminalHandle)
+    return sessionId ? [{ sessionId, name }] : []
+  })
+}
+
+/** Only the members whose session the daemon still runs. */
+export function onlyLiveSessions<T extends { sessionId: string }>(
+  members: readonly T[],
+  liveSessionIds: ReadonlySet<string>
+): T[] {
+  return members.filter((member) => liveSessionIds.has(member.sessionId))
 }
