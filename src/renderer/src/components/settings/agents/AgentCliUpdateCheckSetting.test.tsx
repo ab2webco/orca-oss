@@ -39,34 +39,5 @@ it('keeps the paired host reminder switch editable without a policy', () => {
   fireEvent.click(screen.getByRole('radio', { name: 'Off' }))
   expect(save).toHaveBeenCalledWith({ checkAgentCliUpdates: false })
 })
-it.each([undefined, 'auto'] as const)('locks every team segment for %s', (agentCliUpdateMode) => {
-  vi.useFakeTimers({ toFake: ['Date'], now: 10000 })
-  useAppStore.setState({
-    orcaProfileAuthStatus: {
-      activeProfileId: 'a',
-      configured: true,
-      persistence: 'memory-only',
-      state: 'connected' as const,
-      cloud: { cloudProfileId: 'a', userId: 'a', email: 'person@example.com', linkedAt: 0 },
-      capabilities: {
-        refreshedAt: 1,
-        receivedAt: 10000,
-        refreshedAtSource: 'server',
-        flags: { team_settings: true },
-        teamPolicy: { orgIds: ['a'], agentCliUpdateMode, updateDelayDays: 2 }
-      }
-    }
-  })
-  const save = show()
-  expect(
-    screen.getByText(agentCliUpdateMode ? 'Managed by your team' : 'Waiting for team policy')
-  ).toBeTruthy()
-  expect(
-    screen.getByRole('radio', { name: agentCliUpdateMode ? 'Auto-update' : 'Off', checked: true })
-  ).toBeTruthy()
-  for (const radio of screen.getAllByRole('radio')) {
-    expect(radio.getAttribute('aria-disabled')).toBe('true')
-    fireEvent.click(radio)
-  }
-  expect(save).not.toHaveBeenCalled()
-})
+// Upstream's team-policy lock case is not carried: our auth status has no team policy, so the row
+// is never locked here (orca-profiles.ts OrcaCloudCapabilities is flags and refreshedAt only).
