@@ -1203,11 +1203,12 @@ matches …` (ORCA-866).
   member whose agent is not running is refused and nothing is sent. `say` types the text as the
   member's next prompt, queued if it is mid-turn, and sends nothing while it waits on a question or
   dialog. `interrupt` sends one Esc to a working member, which ends its turn and keeps its session;
-  an idle one gets nothing. `model` drives a Claude member's `/model` menu with its "this session
+  an idle one gets nothing. A member no fresh hook confirms (`unknown` in `game watch`) is live but
+  unconfirmed: it takes a message and the Esc, but no model switch until a hook shows it idle. `model` drives a Claude member's `/model` menu with its "this session
   only" key, so the account's default stays as it was, and the steward stands down for that pick as
   for any person's `/model`; it takes a full id (`claude-opus-5-5`) or an alias (`opus`), and
-  refuses a full id whose family row serves another version, a member mid-turn or waiting, and a
-  Codex member. A member on a paired host is reached on that host. The member's Home in the Team
+  refuses a full id whose family row serves another version, a member mid-turn or waiting, a prompt
+  that holds a draft (Enter would send it), and a Codex member. A member on a paired host is reached on that host. The member's Home in the Team
   panel has the same three: a message box with Send, Interrupt, and a model picker, calling the same
   code ([`orchestrator-game-steer.ts`](../../src/shared/orchestrator-game-steer.ts)).
 - `orca game member <ticket|handle|character>` — one member in one read, bounded to fit a lead's turn

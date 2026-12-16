@@ -21032,7 +21032,10 @@
         "noPicker": "Claude's /model menu did not open; open its terminal to check.",
         "noSessionKey": "Its Claude Code would save the pick as the account default; update Claude Code.",
         "unreachable": "That model is not in its Claude's /model menu.",
-        "version": "Its /model menu serves another version."
+        "version": "Its /model menu serves another version.",
+        "unconfirmed": "Orca cannot tell whether it is mid-turn; interrupt it first.",
+        "draft": "Its prompt holds a draft; clear it in its terminal first.",
+        "noScreen": "Its host's Orca cannot read the screen; update it."
       },
       "modelWhenIdle": "Switches once its turn ends"
     }

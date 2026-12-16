@@ -14,12 +14,27 @@ import {
   claudeSteerModelOf,
   isClaudePickerEffort
 } from './claude-model-steer-target'
+import type { GameMemberPhase } from './orchestrator-game-member-phase'
 import type { RuntimeTerminalSend } from './runtime-types'
 
 export type GameSteerVerb = 'say' | 'interrupt' | 'model'
 
-/** What the member's agent is doing, as far as steering it goes. */
-export type GameSteerState = 'working' | 'waiting' | 'idle' | 'limited' | 'gone'
+/** What the member's agent is doing, as far as steering it goes; `unknown`: live, but no fresh hook says how. */
+export type GameSteerState = 'working' | 'waiting' | 'idle' | 'limited' | 'unknown' | 'gone'
+
+const STATE_OF_PHASE: Record<GameMemberPhase, GameSteerState> = {
+  working: 'working',
+  'needs-you': 'waiting',
+  idle: 'idle',
+  limited: 'limited',
+  unknown: 'unknown',
+  asleep: 'gone',
+  finished: 'gone'
+}
+
+/** The one reading of a member's phase that both `game say|interrupt|model` and the card steer by. */
+export const gameSteerStateOfPhase = (phase: GameMemberPhase | null | undefined): GameSteerState =>
+  phase ? STATE_OF_PHASE[phase] : 'gone'
 
 /** The member `game say`, `interrupt` and `model` act on, from the CLI's fleet row or the card. */
 export type GameSteerSubject = {
@@ -49,6 +64,9 @@ export type GameSteerReason =
   | 'no-session-key'
   | 'unreachable'
   | 'version'
+  | 'unconfirmed'
+  | 'draft'
+  | 'no-screen'
 
 export type GameSteerOutcome =
   | { verb: GameSteerVerb; done: true; queuedInAsk?: true }
@@ -83,7 +101,8 @@ export function gameSteerRefusalOf(
     return 'no-terminal'
   }
   if (request.verb === 'interrupt') {
-    return subject.state === 'working' ? null : 'not-working'
+    // Why unknown too: one Esc ends a turn its stale hook hides and costs an idle Claude nothing.
+    return subject.state === 'working' || subject.state === 'unknown' ? null : 'not-working'
   }
   // Why: typed text would answer the question or dialog the member waits on.
   if (subject.state === 'waiting') {
@@ -91,6 +110,9 @@ export function gameSteerRefusalOf(
   }
   if (request.verb === 'say') {
     return subject.state === 'limited' ? 'limited' : null
+  }
+  if (subject.state === 'unknown') {
+    return 'unconfirmed'
   }
   // Why: `/model` typed mid-turn is queued as a prompt, so the picker never opens to steer.
   return subject.state === 'working' ? 'working' : null
@@ -157,6 +179,12 @@ async function switchMemberModel(
     }
   }
   await driver.settle()
+  const composer = composerLineOf(await readPaneScreen(call, terminal))
+  if (composer !== CLAUDE_MODEL_PICKER_COMMAND) {
+    // Why: Enter would submit a draft typed before `/model` with it; take back only what we typed.
+    await driver.press('\u007f'.repeat(CLAUDE_MODEL_PICKER_COMMAND.length))
+    return { verb: 'model', done: false, reason: composer === null ? 'no-screen' : 'draft' }
+  }
   await driver.press('\r')
   await driver.waitForPicker()
   const served = claudePickerVersionMismatchOf(await readPaneScreen(call, terminal), model)
@@ -172,6 +200,18 @@ async function switchMemberModel(
   return outcome === 'switched'
     ? { verb: 'model', done: true }
     : { verb: 'model', done: false, reason: outcome }
+}
+
+/** The text in Claude's prompt line (`❯ …`), or null when the screen cannot be read. */
+export function composerLineOf(screen: string | null): string | null {
+  if (screen === null) {
+    return null
+  }
+  const prompts = screen
+    .split('\n')
+    .map((line) => /^\s*(?:│\s*)?[❯>](?: (.*?))?\s*│?\s*$/.exec(line))
+    .filter((match) => match !== null && !/^\d+\./.test(match[1] ?? ''))
+  return prompts.length ? (prompts.at(-1)![1] ?? '').trim() : null
 }
 
 /** One line for each outcome, as the CLI prints it after the member's name. */
@@ -218,6 +258,12 @@ export function gameSteerOutcomeText(outcome: GameSteerOutcome, request: GameSte
       return 'not switched: its Claude Code saves a /model pick as the account default; update Claude Code'
     case 'unreachable':
       return "not switched: that model or effort is not in its Claude's /model menu"
+    case 'unconfirmed':
+      return 'not switched: no fresh hook shows whether it is mid-turn; `orca game interrupt` it first, then retry'
+    case 'draft':
+      return 'not switched: its prompt holds a draft, which Enter would send; clear it in its terminal first'
+    case 'no-screen':
+      return "not switched: its host's Orca cannot read the pane's screen; update Orca there"
     case 'version':
       return `not switched: its /model menu serves version ${detail ?? 'another'} of that family, not the one asked for`
   }

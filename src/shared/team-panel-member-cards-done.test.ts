@@ -53,6 +53,11 @@ describe('what a finished turn says about the work', () => {
     expect(card && teamIdleCiOf(card)).toBeNull()
   })
 
+  it('steers a done member with an open green PR as idle, as `game say` reads it (ORCA-1672)', () => {
+    const card = memberOf(agent({ review: review({ ci: 'success' }) }))
+    expect(card).toMatchObject({ condition: 'done', phase: 'idle' })
+  })
+
   it('reads done and green once merged', () => {
     expect(memberOf(agent({ review: review({ state: 'merged', ci: 'success' }) }))).toMatchObject({
       condition: 'done',

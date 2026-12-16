@@ -34,6 +34,8 @@ export class FakeClaude {
       if (char === '\r') {
         this.submit(this.line.trim())
         this.line = ''
+      } else if (char === '\u007f') {
+        this.line = this.line.slice(0, -1)
       } else {
         this.line += char
       }

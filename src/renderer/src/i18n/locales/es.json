@@ -21019,7 +21019,10 @@
         "noPicker": "El menú /model de Claude no se abrió; abre su terminal para revisarlo.",
         "noSessionKey": "Su Claude Code guardaría la elección como predeterminada de la cuenta; actualiza Claude Code.",
         "unreachable": "Ese modelo no está en el menú /model de su Claude.",
-        "version": "Su menú /model sirve otra versión."
+        "version": "Su menú /model sirve otra versión.",
+        "unconfirmed": "Orca no sabe si está a mitad de turno; interrúmpelo primero.",
+        "draft": "Su prompt tiene un borrador; bórralo primero en su terminal.",
+        "noScreen": "El Orca de su host no puede leer la pantalla; actualízalo."
       },
       "modelWhenIdle": "Cambia cuando termine su turno"
     }

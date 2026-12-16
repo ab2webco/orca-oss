@@ -10,10 +10,10 @@ import type { GameFleetRow } from '../../shared/orchestrator-game-fleet-verbs'
 import type { GameSteerCall } from '../../shared/claude-model-rpc-driver'
 import {
   gameSteerOutcomeText,
+  gameSteerStateOfPhase,
   runGameSteer,
   type GameSteerOutcome,
-  type GameSteerRequest,
-  type GameSteerState
+  type GameSteerRequest
 } from '../../shared/orchestrator-game-steer'
 
 type Client = Parameters<CommandHandler>[0]['client']
@@ -24,13 +24,6 @@ export type GameSteerResult = {
   member: { name: string; ticket: string | null; host: string | null }
   outcome: GameSteerOutcome
   line: string
-}
-
-const STATE_OF_PHASE: Partial<Record<GameFleetRow['phase'], GameSteerState>> = {
-  working: 'working',
-  'needs-you': 'waiting',
-  idle: 'idle',
-  limited: 'limited'
 }
 
 const text = (flags: Map<string, string | boolean>, name: string): string => {
@@ -100,7 +93,7 @@ async function steer(
   const outcome = await runGameSteer(
     memberCallOf(client, state, row),
     {
-      state: STATE_OF_PHASE[row.phase] ?? 'gone',
+      state: gameSteerStateOfPhase(row.phase),
       agentType: row.agent,
       terminalHandle: row.terminalHandle
     },

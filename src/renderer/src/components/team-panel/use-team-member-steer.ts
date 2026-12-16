@@ -3,34 +3,24 @@ import { useAppStore } from '@/store'
 import { callRuntimeRpc, type RuntimeClientTarget } from '@/runtime/runtime-rpc-client'
 import { gameInboxTargetOf } from '@/components/game-inbox/game-owner-questions-client'
 import {
+  gameSteerStateOfPhase,
   runGameSteer,
   type GameSteerOutcome,
   type GameSteerRequest,
-  type GameSteerState,
   type GameSteerSubject
 } from '../../../../shared/orchestrator-game-steer'
-import type { TeamCondition, TeamMemberCard } from '../../../../shared/team-panel-model-types'
+import type { TeamMemberCard } from '../../../../shared/team-panel-model-types'
 
 const STEER_TIMEOUT_MS = 15_000
 const CLIENT = { id: 'team-panel', type: 'desktop' as const }
 
-const STATE_OF_CONDITION: Partial<Record<TeamCondition, GameSteerState>> = {
-  working: 'working',
-  waiting: 'waiting',
-  idle: 'idle',
-  limited: 'limited'
-}
-
-type SteerCard = Pick<
-  TeamMemberCard,
-  'condition' | 'agentType' | 'terminalHandle' | 'host' | 'found'
->
+type SteerCard = Pick<TeamMemberCard, 'phase' | 'agentType' | 'terminalHandle' | 'host' | 'found'>
 
 /** The card's member as the shared steering core reads it (the CLI reads the same from its fleet row). */
 export function teamSteerSubjectOf(card: SteerCard): GameSteerSubject {
   return {
     // Why gone for a found session: it is not a member of the lead's Run, as `game say` refuses it.
-    state: card.found ? 'gone' : (STATE_OF_CONDITION[card.condition] ?? 'gone'),
+    state: card.found ? 'gone' : gameSteerStateOfPhase(card.phase),
     agentType: card.agentType,
     terminalHandle: card.terminalHandle
   }

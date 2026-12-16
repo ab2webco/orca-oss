@@ -41,7 +41,22 @@ const REASON_TEXT: Record<GameSteerReason, () => string> = {
       "That model is not in its Claude's /model menu."
     ),
   version: () =>
-    translate('teamPanel.steer.reason.version', 'Its /model menu serves another version.')
+    translate('teamPanel.steer.reason.version', 'Its /model menu serves another version.'),
+  unconfirmed: () =>
+    translate(
+      'teamPanel.steer.reason.unconfirmed',
+      'Orca cannot tell whether it is mid-turn; interrupt it first.'
+    ),
+  draft: () =>
+    translate(
+      'teamPanel.steer.reason.draft',
+      'Its prompt holds a draft; clear it in its terminal first.'
+    ),
+  'no-screen': () =>
+    translate(
+      'teamPanel.steer.reason.noScreen',
+      "Its host's Orca cannot read the screen; update it."
+    )
 }
 
 /** What the card's steering line says after a Send, an Interrupt or a model pick. */

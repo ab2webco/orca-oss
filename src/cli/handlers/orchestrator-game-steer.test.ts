@@ -113,6 +113,18 @@ it('interrupt sends one Esc to a working member and nothing to an idle one', asy
   expect(process.exitCode).toBeUndefined()
 })
 
+it('interrupt sends the Esc to a member no fresh hook confirms, never calling it gone', async () => {
+  const { client, calls } = fakeClient(teamOf(busy('CIN-3', 'term_3', { restored: true })))
+
+  await run('game interrupt', client, [['member', 'CIN-3']])
+
+  expect(sends(calls)).toEqual([
+    { terminal: 'term_3', text: '\u001b', client: { id: 'orca-cli', type: 'desktop' } }
+  ])
+  expect(printed().line).not.toMatch(/not running/)
+  expect(process.exitCode).toBeUndefined()
+})
+
 it("reaches a paired host's member through that host, never this home's panes", async () => {
   const far = busy('CIN-3', 'term_far', {
     remote: { host: 'm1', environmentId: 'env_m1', stateKnown: true }

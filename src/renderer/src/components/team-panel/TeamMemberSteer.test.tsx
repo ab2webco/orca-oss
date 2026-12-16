@@ -4,6 +4,7 @@ import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { TeamCondition, TeamHost } from '../../../../shared/team-panel-model-types'
+import type { GameMemberPhase } from '../../../../shared/orchestrator-game-member-phase'
 
 vi.mock('@/i18n/i18n', () => ({
   translate: (_key: string, fallback: string, options?: Record<string, unknown>) =>
@@ -34,6 +35,7 @@ afterEach(async () => {
 async function render(
   over: Partial<{
     condition: TeamCondition
+    phase: GameMemberPhase
     agentType: string
     host: TeamHost
     found: boolean
@@ -46,6 +48,7 @@ async function render(
   const card = {
     name: 'Mochi',
     condition: 'working' as TeamCondition,
+    phase: 'working' as GameMemberPhase,
     agentType: 'claude',
     terminalHandle: 'term_m',
     host: { kind: 'local' } as TeamHost,
@@ -116,6 +119,29 @@ describe('TeamMemberSteer', () => {
     )
   })
 
+  it('steers a done member whose PR is open, as `game say` accepts it (review of #1945)', async () => {
+    const container = await render({ condition: 'done', phase: 'idle' })
+    await type(container, 'Rebase on main')
+    await submit(container)
+    expect(callRuntimeRpc).toHaveBeenCalledWith(
+      { kind: 'local' },
+      'terminal.send',
+      expect.objectContaining({ terminal: 'term_m', text: 'Rebase on main', agentPrompt: true }),
+      { timeoutMs: 15_000 }
+    )
+  })
+
+  it('offers Interrupt on a member no fresh hook confirms, as `game interrupt` sends it', async () => {
+    const container = await render({ condition: 'working', phase: 'unknown' })
+    await click(container, '[data-team-steer-interrupt]')
+    expect(callRuntimeRpc).toHaveBeenCalledWith(
+      { kind: 'local' },
+      'terminal.send',
+      { terminal: 'term_m', text: '\u001b', client: CLIENT },
+      { timeoutMs: 15_000 }
+    )
+  })
+
   it("reaches a paired host's member on that host", async () => {
     const container = await render({
       host: { kind: 'remote', name: 'm1', environmentId: 'env_m1', reachable: true }
@@ -131,7 +157,7 @@ describe('TeamMemberSteer', () => {
   })
 
   it('blocks Send and Interrupt while the member waits on a question', async () => {
-    const container = await render({ condition: 'waiting' })
+    const container = await render({ condition: 'waiting', phase: 'needs-you' })
 
     expect(container.querySelector<HTMLInputElement>('[data-team-steer-message]')?.disabled).toBe(
       true
@@ -143,10 +169,10 @@ describe('TeamMemberSteer', () => {
 
   it('offers the model picker on a Claude member only', async () => {
     expect(
-      (await render({ condition: 'idle' })).querySelector('[data-team-steer-model]')
+      (await render({ condition: 'idle', phase: 'idle' })).querySelector('[data-team-steer-model]')
     ).not.toBeNull()
     expect(
-      (await render({ condition: 'idle', agentType: 'codex' })).querySelector(
+      (await render({ condition: 'idle', phase: 'idle', agentType: 'codex' })).querySelector(
         '[data-team-steer-model]'
       )
     ).toBeNull()
@@ -154,7 +180,9 @@ describe('TeamMemberSteer', () => {
 
   it('is not shown for a member that is not running, a found session or an unreachable host', async () => {
     expect(
-      (await render({ condition: 'done' })).querySelector('[data-team-member-steer]')
+      (await render({ condition: 'done', phase: 'finished' })).querySelector(
+        '[data-team-member-steer]'
+      )
     ).toBeNull()
     expect((await render({ found: true })).querySelector('[data-team-member-steer]')).toBeNull()
     expect(

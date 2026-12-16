@@ -6,7 +6,9 @@ import { FakeClaude } from './__tests__/fake-claude-model-tui'
 import type { GameSteerCall } from './claude-model-rpc-driver'
 import { claudeSteerModelOf } from './claude-model-steer-target'
 import {
+  composerLineOf,
   gameSteerOutcomeText,
+  gameSteerStateOfPhase,
   runGameSteer,
   type GameSteerRequest,
   type GameSteerSubject
@@ -107,6 +109,36 @@ describe('game interrupt (ORCA-1672)', () => {
   })
 })
 
+describe('a member no fresh hook confirms (ORCA-1672 review)', () => {
+  it('reads unknown as live but unconfirmed, the same for the CLI and the card', () => {
+    expect(gameSteerStateOfPhase('unknown')).toBe('unknown')
+    expect(gameSteerStateOfPhase('needs-you')).toBe('waiting')
+    expect(gameSteerStateOfPhase('asleep')).toBe('gone')
+    expect(gameSteerStateOfPhase('finished')).toBe('gone')
+    expect(gameSteerStateOfPhase(undefined)).toBe('gone')
+  })
+
+  it('interrupts it with one Esc and takes a message, but refuses a model switch with why', async () => {
+    const sent: Sent[] = []
+    const call = paneOf(null, sent)
+    const subject = member({ state: 'unknown' })
+    expect(await steer(call, subject, { verb: 'interrupt' })).toEqual({
+      verb: 'interrupt',
+      done: true
+    })
+    expect(await steer(call, subject, { verb: 'say', text: 'status?' })).toEqual({
+      verb: 'say',
+      done: true
+    })
+    const model = await steer(call, subject, { verb: 'model', model: 'opus', effort: null })
+    expect(model).toEqual({ verb: 'model', done: false, reason: 'unconfirmed' })
+    expect(sent.map((one) => one.text)).toEqual(['\u001b', 'status?'])
+    expect(gameSteerOutcomeText(model, { verb: 'model', model: 'opus', effort: null })).toMatch(
+      /no fresh hook/
+    )
+  })
+})
+
 describe('game model (ORCA-1672)', () => {
   let dir: string
   let settings: string
@@ -133,6 +165,29 @@ describe('game model (ORCA-1672)', () => {
     expect(cli.session).toEqual({ model: 'Sonnet', effort: 'low' })
     expect(cli.picker).toBeNull()
     expect(readFileSync(settings, 'utf8')).toBe(ACCOUNT_SETTINGS)
+  })
+
+  it('refuses over a half-typed draft, takes back its own `/model` and submits nothing', async () => {
+    const cli = new FakeClaude(settings)
+    cli.line = 'half a thought'
+    const sent: Sent[] = []
+    const outcome = await steer(paneOf(cli, sent), member(), {
+      verb: 'model',
+      model: 'haiku',
+      effort: null
+    })
+    expect(outcome).toEqual({ verb: 'model', done: false, reason: 'draft' })
+    expect(sent.some((one) => String(one.text).includes('\r'))).toBe(false)
+    expect(cli.line).toBe('half a thought')
+    expect(cli.session.model).toBe('Opus')
+    expect(readFileSync(settings, 'utf8')).toBe(ACCOUNT_SETTINGS)
+  })
+
+  it("reads the prompt line from Claude's screen, boxed or not, never a picker row", () => {
+    expect(composerLineOf('older output\n❯ /model\n')).toBe('/model')
+    expect(composerLineOf('│ > draft/model          │')).toBe('draft/model')
+    expect(composerLineOf('❯ \n  ❯ 2. Opus ✔')).toBe('')
+    expect(composerLineOf(null)).toBeNull()
   })
 
   it('refuses a full id whose family row serves another version, and closes the picker', async () => {

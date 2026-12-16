@@ -23,10 +23,7 @@ const CLAUDE_MODELS = CLAUDE_SESSION_OPTION_CATALOG.models.map(({ id, label }) =
 export function TeamMemberSteer({
   card
 }: {
-  card: Pick<
-    TeamMemberCard,
-    'name' | 'condition' | 'agentType' | 'terminalHandle' | 'host' | 'found'
-  >
+  card: Pick<TeamMemberCard, 'name' | 'phase' | 'agentType' | 'terminalHandle' | 'host' | 'found'>
 }): React.JSX.Element | null {
   const { run, pending } = useTeamMemberSteer(card)
   const [text, setText] = useState('')
@@ -95,7 +92,9 @@ export function TeamMemberSteer({
           variant="outline"
           size="xs"
           data-team-steer-interrupt=""
-          disabled={subject.state !== 'working' || pending !== null}
+          disabled={
+            (subject.state !== 'working' && subject.state !== 'unknown') || pending !== null
+          }
           onClick={() => void go({ verb: 'interrupt' })}
         >
           {translate('teamPanel.steer.interrupt', 'Interrupt')}

@@ -5,6 +5,7 @@ import type { HostedReviewProvider, HostedReviewState } from './hosted-review'
 import type { OrchestratorGameSceneExtension } from './orchestrator-game-scene'
 import type { GameReviewVerdict, GameStaleSource, GameStatusGroup } from './orchestrator-game-state'
 import type { GameLaunchChosenBy, GameTicketKind } from './orchestrator-game-ticket-kind'
+import type { GameMemberPhase } from './orchestrator-game-member-phase'
 import type { GameReviewGate } from './orchestrator-game-review-gate'
 import type { TeamLeadAction } from './team-panel-list-action'
 import type { TeamAction } from './team-panel-actions'
@@ -153,6 +154,8 @@ export type TeamMemberCard = TeamAgentFacts & {
   limitResetsAt: number | null
   /** Started outside `game launch`: stopped by name, never acted on in bulk. */
   found: boolean
+  /** Its phase as `game watch` reads it, which steering goes by (ORCA-1672); absent when offline. */
+  phase?: GameMemberPhase
   /** Runs in the lead's folder, which has no git for a worktree of its own (ORCA-1135). */
   inFolder?: true
   /** A queued launch's place in its host's setup queue and what holds it there (ORCA-1480). */
