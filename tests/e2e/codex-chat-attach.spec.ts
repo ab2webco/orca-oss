@@ -78,7 +78,7 @@ test('an attached image reaches Codex as a local image', async ({
 
   await waitForSessionReady(orcaPage)
   await waitForActiveWorktree(orcaPage)
-  await writeSettings(orcaPage, { agentDefaultSurface: 'chat' })
+  await writeSettings(orcaPage, { agentDefaultSurface: 'chat', experimentalNativeChat: true })
   await openCodexChat(orcaPage)
   await expect(orcaPage.getByText('Start a chat with Codex')).toBeVisible({ timeout: 20_000 })
 

@@ -39,7 +39,7 @@ test('a Codex chat resumes its thread after Orca restarts', async ({
     await attachRepoAndOpenTerminal(first.page, repoPath)
     await waitForSessionReady(first.page)
     await waitForActiveWorktree(first.page)
-    await writeSettings(first.page, { agentDefaultSurface: 'chat' })
+    await writeSettings(first.page, { agentDefaultSurface: 'chat', experimentalNativeChat: true })
     await openCodexChat(first.page)
     await expect(first.page.getByText('Start a chat with Codex')).toBeVisible({ timeout: 20_000 })
     await sendInCodexChat(first.page, 'Where am I?')

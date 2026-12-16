@@ -25,11 +25,17 @@ export function resolveAgentDefaultSurface(
   return settings?.openAgentTabsInChatByDefault === true ? 'chat' : 'terminal'
 }
 
-/** Whether a new tab of this agent opens as a chat: its own Chat | CLI choice, else the default. */
+/**
+ * Whether a new tab of this agent opens as a chat: its own Chat | CLI choice, else the default.
+ * With Experimental > Chat UI off, never: the owner chose that switch over Open agents as (ORCA-1775).
+ */
 export function agentOpensAsChat(
   settings: AgentDefaultSurfaceSettings | null | undefined,
   agent: string | null | undefined
 ): boolean {
+  if (settings?.experimentalNativeChat !== true) {
+    return false
+  }
   const own = agent
     ? normalizeNativeChatProviderChoices(settings?.nativeChatProviders)[agent]
     : null

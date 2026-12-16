@@ -25,7 +25,8 @@ export function agentOpensAsValue(
   settings: Pick<
     GlobalSettings,
     'agentDefaultSurface' | 'nativeChatProviders' | 'openAgentTabsInChatByDefault'
-  >,
+  > &
+    Partial<Pick<GlobalSettings, 'experimentalNativeChat'>>,
   agent: TuiAgent
 ): 'chat' | 'cli' {
   return agentOpensAsChat(settings, agent) ? 'chat' : 'cli'
