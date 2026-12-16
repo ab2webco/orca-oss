@@ -173,6 +173,8 @@ describe('LocalPtyProvider', () => {
       expect(newEntries[0]).toHaveProperty('worktreeId', 'repo::/tmp/owned-cwd')
       expect(newEntries[0]).not.toHaveProperty('wslDistro')
       expect(newEntries[1]).not.toHaveProperty('wslDistro')
+      // A local pane has no recorded Codex home, so nothing may offer it to the shared-server check.
+      expect(newEntries[0]).not.toHaveProperty('rootProcessId')
     })
 
     it('reports native and WSL ownership explicitly on Windows', async () => {
