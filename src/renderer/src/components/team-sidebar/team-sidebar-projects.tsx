@@ -2,7 +2,6 @@ import React, { useMemo, useState } from 'react'
 import { Check, ChevronDown, ChevronRight, Search, Server, X } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { translate } from '@/i18n/i18n'
-import { useAppStore } from '@/store'
 import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
 import {
@@ -26,9 +25,6 @@ import {
 import { TeamSidebarProjectRowView } from './team-sidebar-project-row'
 import type { TeamSidebarProjectRow } from './use-team-sidebar-projects'
 import type { TeamSidebarLive } from './team-sidebar-live'
-
-// Why: below this the four chips and the host label no longer fit one line (the 220 px minimum).
-const NARROW_SIDEBAR_PX = 250
 
 const CHIP_LABEL: Record<TeamSidebarProjectChip, [string, string]> = {
   all: ['teamSidebar.projects.chip.all', 'All'],
@@ -62,12 +58,10 @@ function hostOptionsOf(rows: readonly TeamSidebarProjectRow[]): HostOption[] {
 function HostFilter({
   hostId,
   options,
-  narrow,
   onChange
 }: {
   hostId: string | null
   options: readonly HostOption[]
-  narrow: boolean
   onChange: (hostId: string | null) => void
 }): React.JSX.Element {
   const allHosts = translate('teamSidebar.projects.host.all', 'All hosts')
@@ -91,7 +85,7 @@ function HostFilter({
           )}
         >
           <Server className="size-3.5" />
-          {narrow && !chosen ? null : <span className="max-w-16 truncate">{label}</span>}
+          <span className={cn('max-w-16 truncate', !chosen && '@max-[250px]:hidden')}>{label}</span>
           <ChevronDown className="size-3" />
         </Button>
       </DropdownMenuTrigger>
@@ -186,7 +180,6 @@ export function TeamSidebarProjectsSection({
   const prefs = useTeamSidebarProjectPrefs()
   const [query, setQuery] = useState('')
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(() => new Set())
-  const narrow = useAppStore((s) => s.sidebarWidth) < NARROW_SIDEBAR_PX
   const hostOptions = useMemo(() => hostOptionsOf(rows), [rows])
   // Why: a saved host that holds no project now reads as All hosts, never as an empty list.
   const hostId = hostOptions.some((one) => one.hostId === prefs.hostId) ? prefs.hostId : null
@@ -290,7 +283,9 @@ export function TeamSidebarProjectsSection({
     )
   }
   return (
-    <section data-team-sidebar-section="projects">
+    // Why a container query: a small window draws the sidebar narrower than its saved width.
+    // Below 250 px the four chips and the host label no longer fit one line (the 220 px minimum).
+    <section data-team-sidebar-section="projects" className="@container">
       <TeamSidebarSectionLabel
         title={translate('teamSidebar.projects.title', 'Projects')}
         count={
@@ -311,7 +306,7 @@ export function TeamSidebarProjectsSection({
               data-team-sidebar-project-search=""
               aria-label={translate('teamSidebar.projects.search', 'Search projects')}
               placeholder={translate('teamSidebar.projects.search', 'Search projects')}
-              className="h-7 border-worktree-sidebar-border bg-background pl-7 text-xs"
+              className="h-7 border-worktree-sidebar-border bg-background pl-7 text-xs md:text-xs"
               onChange={(event) => setQuery(event.target.value)}
               onKeyDown={(event) => {
                 if (event.key === 'Escape') {
@@ -333,14 +328,13 @@ export function TeamSidebarProjectsSection({
           <HostFilter
             hostId={hostId}
             options={hostOptions}
-            narrow={narrow}
             onChange={(next) =>
               updateTeamSidebarProjectPrefs((before) => ({ ...before, hostId: next }))
             }
           />
         </div>
         <div
-          className={cn('flex flex-wrap', narrow ? 'gap-0.5' : 'gap-1')}
+          className="flex flex-wrap gap-1 @max-[250px]:gap-0.5"
           role="radiogroup"
           aria-label={translate('teamSidebar.projects.chips', 'Show projects')}
         >
@@ -359,7 +353,7 @@ export function TeamSidebarProjectsSection({
                     })
               }`}
               onClick={() => updateTeamSidebarProjectPrefs((before) => ({ ...before, chip }))}
-              className={cn(CHIP, narrow && 'px-1.5', prefs.chip === chip && CHIP_ON)}
+              className={cn(CHIP, '@max-[250px]:px-1.5', prefs.chip === chip && CHIP_ON)}
             >
               {translate(CHIP_LABEL[chip][0], CHIP_LABEL[chip][1])}
             </button>
