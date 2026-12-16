@@ -2828,7 +2828,6 @@ src/shared/agent-launch/picker/agent-launch-picker-effective-choices.ts
 src/shared/agent-launch/picker/agent-launch-picker-listing.ts
 src/shared/agent-launch/picker/agent-launch-picker-permission.ts
 src/shared/agent-launch/picker/agent-launch-picker-receipt.ts
-src/shared/agent-launch/picker/agent-launch-picker-rows.ts
 src/shared/agent-launch/picker/agent-launch-picker-search-share.ts
 src/shared/agent-launch/picker/agent-launch-picker-search.ts
 src/shared/agent-launch/picker/agent-launch-picker-speed.ts

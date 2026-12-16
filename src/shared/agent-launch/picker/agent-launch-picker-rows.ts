@@ -6,6 +6,7 @@ import {
 } from '../choices/structured-native-chat-launch-route'
 import type { ExecutionHostId } from '../../execution-host/execution-host'
 import type { TuiAgent } from '../catalog/tui-agent'
+import { nativeChatUiEnabled } from '../choices/native-chat-ui-enabled'
 import { filterEnabledTuiAgents, TUI_AGENT_AUTO_PICK_ORDER } from '../catalog/tui-agent-selection'
 import type { AgentSessionChatProgram } from '../../agent-session/agent-discovery/agent-session-agent-availability'
 import { agentSessionInstallCommand } from '../../agent-session/lifecycle/launch/agent-session-setup-commands'
@@ -103,7 +104,10 @@ export function buildNewTabAgentMenuRows(args: {
   }
   const runnable: TuiAgent[] = []
   const unavailable = new Map<TuiAgent, ChatUnavailableReason>()
-  const chatAgents = filterEnabledTuiAgents(args.chatAgents, settings?.disabledTuiAgents)
+  // Our adaptation, off the verbatim list: with Chat UI off no row offers a chat (ORCA-1775).
+  const chatAgents = nativeChatUiEnabled(settings)
+    ? filterEnabledTuiAgents(args.chatAgents, settings?.disabledTuiAgents)
+    : []
   const canOpen = (agent: TuiAgent): boolean =>
     chatProgramOffered(args.chatProgram(agent)) ||
     (args.chatProgram(agent) === 'unknown' && installed.includes(agent))
