@@ -28,7 +28,8 @@ const GameEventPostParams = z.object({
   kind: z.enum(GAME_EVENT_KINDS),
   ticket: z.string().max(40).optional(),
   text: z.string().max(GAME_EVENT_TEXT_MAX).optional(),
-  key: z.string().max(120).optional()
+  key: z.string().max(120).optional(),
+  host: z.string().max(120).optional()
 })
 
 const GameEventsParams = z
@@ -170,7 +171,8 @@ export const ORCHESTRATOR_GAME_BOARD_METHODS: RpcMethod[] = [
         kind: params.kind,
         ticket: params.ticket,
         text: params.text,
-        key: params.key
+        key: params.key,
+        host: params.host
       })
   }),
   defineMethod({

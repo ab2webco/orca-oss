@@ -51,6 +51,53 @@ describe('orca game launch on a paired host', () => {
     )
   })
 
+  it('records the paired host on the start event, for placement to read (ORCA-1798)', async () => {
+    const { client, calls } = fakeClient(stateWith())
+
+    await launch(client, 'CIN-12', [
+      ['on', 'imac'],
+      ['repo', 'name:cineco']
+    ])
+
+    expect(calls.find(([method]) => method === 'game.eventPost')?.[1]).toEqual(
+      expect.objectContaining({ kind: 'claimed', ticket: 'CIN-12', host: 'imac' })
+    )
+  })
+
+  it('refuses --on a host whose last member start stopped at agent startup, until --past-start-block says why (ORCA-1798)', async () => {
+    const stalled = {
+      'game.events': {
+        events: [
+          {
+            at: '2026-12-16T19:59:24.000Z',
+            kind: 'failed',
+            ticket: 'CIN-9',
+            text: 'member ctx_9 start failed: Agent startup blocked: codex-trust-workspace',
+            by: 'lead',
+            host: 'imac'
+          }
+        ]
+      }
+    }
+    const remote: [string, string][] = [
+      ['on', 'imac'],
+      ['repo', 'name:cineco']
+    ]
+    const refused = fakeClient(stateWith(), undefined, stalled)
+    await expect(launch(refused.client, 'CIN-12', remote)).rejects.toThrow(
+      /^imac's last member start \(CIN-9\) stopped at agent startup at 2026-12-16T19:59:24\.000Z: Agent startup blocked: codex-trust-workspace\. /
+    )
+    expect(refused.calls.map(([method]) => method)).not.toContain('orchestration.workerStart')
+
+    const warn = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const { client, calls } = fakeClient(stateWith(), undefined, stalled)
+    await launch(client, 'CIN-12', [...remote, ['past-start-block', 'trust accepted on imac']])
+    expect(warn).toHaveBeenCalledWith(
+      'Starting on a host that stalled its last start: trust accepted on imac'
+    )
+    expect(calls.map(([method]) => method)).toContain('orchestration.workerStart')
+  })
+
   it('refuses --on without the host repo before any call (ORCA-794)', async () => {
     const { client, calls } = fakeClient(stateWith())
 
