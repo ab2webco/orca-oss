@@ -189,7 +189,13 @@ export function OnboardingGuidedSetup({
             id="lead"
             label={translate('onboarding.lead.label', 'Lead')}
             check={lead.check}
-            okText={translate('onboarding.lead.ok', 'Running')}
+            okText={
+              lead.check.kind === 'ok' && lead.check.detail
+                ? translate('onboarding.lead.okOn', 'Running on {{host}}', {
+                    host: lead.check.detail
+                  })
+                : translate('onboarding.lead.ok', 'Running')
+            }
             todoText={
               account.local
                 ? translate('onboarding.lead.on', 'On {{account}}', { account: accountName })

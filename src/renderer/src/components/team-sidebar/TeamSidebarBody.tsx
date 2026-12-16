@@ -2,6 +2,7 @@ import React, { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { translate } from '@/i18n/i18n'
 import { Button } from '@/components/ui/button'
+import { useAppStore } from '@/store'
 import { useNow } from '@/components/dashboard/useNow'
 import { useLocalHostName } from '@/lib/use-local-host-name'
 import { useTeamPanelModel } from '@/components/team-panel/use-team-panel-model'
@@ -36,6 +37,7 @@ import { TeamSidebarAgents } from './team-sidebar-sections'
 import { TeamSidebarProjectsSection } from './team-sidebar-projects'
 import { TeamSidebarWorkingNow } from './team-sidebar-working-now'
 import { useTeamSidebarProjectRows, type TeamSidebarProjectRow } from './use-team-sidebar-projects'
+import { useTeamProjectLead, useWorktreeProjectName } from './team-project-lead'
 
 /** A project with a lead opens its team; one without opens its newest workspace (ORCA-1757). */
 function selectTeamSidebarProject(row: TeamSidebarProjectRow): void {
@@ -195,6 +197,8 @@ export function TeamSidebarBody(): React.JSX.Element {
   const team = section.kind === 'ready' && section.value.kind === 'team' ? section.value : null
   // Why: the workspace's host may run no team while the project's lead runs on another (ORCA-1652).
   const projectLead = team ? null : teamSidebarProjectLead(leads)
+  const activeWorktreeId = useAppStore((s) => s.activeWorktreeId)
+  const projectLeadState = useTeamProjectLead(useWorktreeProjectName(activeWorktreeId))
 
   let body: React.JSX.Element
   if (team) {
@@ -226,6 +230,8 @@ export function TeamSidebarBody(): React.JSX.Element {
           projectRows={projectRows}
           projectLead={projectLead}
           onStart={startTeam ? (accountId) => startTeam('lead', accountId) : null}
+          onStartAnyway={startTeam ? () => startTeam('lead', null, { anyway: true }) : null}
+          projectLeadState={projectLeadState}
           onSetUp={startTeam ? () => startTeam('setup') : null}
           onSelectLead={selectTeamSidebarLead}
         />
@@ -244,7 +250,10 @@ export function TeamSidebarBody(): React.JSX.Element {
         </span>
         {/* Why only with no lead: the lead's Home header carries the same settings then. */}
         {team ? null : <TeamSidebarProjectSettings />}
-        <TeamSidebarAddMenu leadWorktreeId={team?.lead.worktreeId ?? null} />
+        <TeamSidebarAddMenu
+          leadWorktreeId={team?.lead.worktreeId ?? null}
+          projectLead={projectLeadState}
+        />
       </div>
       <div className="worktree-sidebar-scrollbar min-h-0 flex-1 overflow-y-auto pb-3">
         <TeamSidebarWorkingNow

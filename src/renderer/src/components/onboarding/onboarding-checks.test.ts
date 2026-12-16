@@ -123,3 +123,19 @@ describe('onboardingReady', () => {
     expect(onboardingReady([ok, ok, ok, { kind: 'todo' }])).toBe(false)
   })
 })
+
+describe('leadCheckOf with the project lead on another host (ORCA-1783)', () => {
+  const base = { hasLead: false, hasWorkspace: true, startedAt: null, now: 0 }
+
+  it('reads green with the host it runs on, so no second lead is offered', () => {
+    expect(leadCheckOf({ ...base, leadElsewhere: 'mac-mini' })).toEqual({
+      kind: 'ok',
+      detail: 'mac-mini'
+    })
+  })
+
+  it('a host that did not answer is a check it could not make, never a Start', () => {
+    expect(leadCheckOf({ ...base, leadUnread: true })).toEqual({ kind: 'unknown' })
+    expect(leadCheckOf(base)).toEqual({ kind: 'todo' })
+  })
+})

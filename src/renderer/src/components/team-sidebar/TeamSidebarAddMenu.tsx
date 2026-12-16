@@ -20,6 +20,9 @@ import { openWorkspaceCreationComposerWithTourHandoff } from '@/components/conte
 import { useStartTeam } from '@/components/team-panel/use-start-team'
 import { useTeamSidebarStore } from './team-sidebar-store'
 import { TeamStartLeadMenuItem } from './team-start-lead'
+import type { TeamProjectLead } from './team-project-lead'
+import { TeamProjectLeadItems } from './team-project-lead-items'
+import { refreshTeamSidebarLeads } from './use-team-sidebar-leads'
 
 const ROW = 'gap-2 rounded-[7px] px-2 py-1.5 text-[12px] leading-5 font-medium'
 const ICON = 'size-4 shrink-0 text-muted-foreground'
@@ -64,9 +67,12 @@ function TeamGroup({ worktreeId, groupId }: { worktreeId: string; groupId: strin
 
 /** The + beside the Team header; what it offers follows the selection (ORCA-1652). */
 export function TeamSidebarAddMenu({
-  leadWorktreeId
+  leadWorktreeId,
+  projectLead
 }: {
   leadWorktreeId: string | null
+  /** The open project's lead on any host; with one, Start becomes Go to the lead (ORCA-1783). */
+  projectLead: TeamProjectLead
 }): React.JSX.Element {
   const [open, setOpen] = useState(false)
   const selection = useTeamSidebarStore((s) => s.selection)
@@ -81,7 +87,16 @@ export function TeamSidebarAddMenu({
   const label = translate('teamSidebar.add.label', 'New')
 
   return (
-    <DropdownMenu open={open} onOpenChange={setOpen}>
+    <DropdownMenu
+      open={open}
+      onOpenChange={(next) => {
+        // Why read on open: the 30 s poll may still list a lead that stopped, or miss a new one.
+        if (next) {
+          refreshTeamSidebarLeads()
+        }
+        setOpen(next)
+      }}
+    >
       <Tooltip>
         <TooltipTrigger asChild>
           <DropdownMenuTrigger asChild>
@@ -105,7 +120,10 @@ export function TeamSidebarAddMenu({
         {open && !project && leadWorktreeId && groupId ? (
           <TeamGroup worktreeId={leadWorktreeId} groupId={groupId} />
         ) : null}
-        {!project && !leadWorktreeId ? (
+        {!project && !leadWorktreeId && projectLead.kind !== 'none' ? (
+          <TeamProjectLeadItems projectLead={projectLead} className={ROW} iconClassName={ICON} />
+        ) : null}
+        {!project && !leadWorktreeId && projectLead.kind === 'none' ? (
           <TeamStartLeadMenuItem
             className={ROW}
             iconClassName={ICON}

@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react'
+import React, { useEffect, useMemo } from 'react'
 import { DropdownMenuSeparator } from '@/components/ui/dropdown-menu'
 import type { TuiAgent } from '../../../../shared/tui-agent'
 import { agentRowAccountOf } from './new-tab-agent-row-account'
@@ -7,6 +7,12 @@ import { QuickLaunchAgentMenuItems } from './QuickLaunchButton'
 import { useNewTabAgentAccounts } from './use-new-tab-agent-accounts'
 import { useNewTabTeamActions } from './use-new-tab-team-actions'
 import { useNewTabTeamMenu } from './use-new-tab-team-menu'
+import {
+  useTeamProjectLead,
+  useWorktreeProjectName
+} from '@/components/team-sidebar/team-project-lead'
+import { TeamProjectLeadItems } from '@/components/team-sidebar/team-project-lead-items'
+import { refreshTeamSidebarLeads } from '@/components/team-sidebar/use-team-sidebar-leads'
 
 type NewTabMenuSectionsProps = {
   worktreeId: string
@@ -18,6 +24,8 @@ type NewTabMenuSectionsProps = {
 
 const NO_HIDDEN: readonly TuiAgent[] = []
 const TEAM_COVERED: readonly TuiAgent[] = ['claude-agent-teams']
+const ROW = 'gap-2 rounded-[7px] px-2 py-1.5 text-[12px] leading-5 font-medium'
+const ICON = 'size-4 shrink-0 text-muted-foreground'
 
 /**
  * The + menu below its search, as upstream 1.4.304 lays it out: the icon row, the project's team,
@@ -30,8 +38,13 @@ export function NewTabMenuSections(props: NewTabMenuSectionsProps): React.JSX.El
   const actions = useNewTabTeamActions({ worktreeId, groupId, menu, onFocusTerminal })
   const { state } = menu
   const team = state.kind === 'lead-live' || state.kind === 'lead-closed' ? state : null
+  const projectLead = useTeamProjectLead(useWorktreeProjectName(worktreeId))
+  // Why read now: the menu mounts on open, and another host may have started a lead since the poll.
+  useEffect(() => refreshTeamSidebarLeads(), [])
+  // Why another host counts: its lead is this project's lead too (ORCA-1783, D8).
+  const elsewhere = state.kind === 'no-team' && projectLead.kind !== 'none' ? projectLead : null
   // Why: a lead live, kept or restoring means the project has a team, so no second one.
-  const hiddenAgents = state.kind === 'no-team' ? NO_HIDDEN : TEAM_COVERED
+  const hiddenAgents = state.kind === 'no-team' && !elsewhere ? NO_HIDDEN : TEAM_COVERED
   const teamAccount = useMemo(
     () =>
       agentRowAccountOf({
@@ -47,6 +60,12 @@ export function NewTabMenuSections(props: NewTabMenuSectionsProps): React.JSX.El
     <>
       {props.children}
       <DropdownMenuSeparator />
+      {elsewhere ? (
+        <>
+          <TeamProjectLeadItems projectLead={elsewhere} className={ROW} iconClassName={ICON} />
+          <DropdownMenuSeparator />
+        </>
+      ) : null}
       {team ? (
         <>
           <NewTabTeamMenuItems

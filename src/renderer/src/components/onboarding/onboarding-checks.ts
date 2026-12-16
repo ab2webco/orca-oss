@@ -78,9 +78,19 @@ export function leadCheckOf(args: {
   hasWorkspace: boolean
   startedAt: number | null
   now: number
+  /** The host the project's lead already runs on, when it is not this workspace's (ORCA-1783). */
+  leadElsewhere?: string | null
+  /** A host that may run the project's lead did not answer, so no second lead is started. */
+  leadUnread?: boolean
 }): OnboardingCheck {
   if (args.hasLead) {
     return { kind: 'ok', detail: null }
+  }
+  if (args.leadElsewhere) {
+    return { kind: 'ok', detail: args.leadElsewhere }
+  }
+  if (args.leadUnread) {
+    return { kind: 'unknown' }
   }
   if (!args.hasWorkspace) {
     return { kind: 'fail', reason: 'no-workspace' }
