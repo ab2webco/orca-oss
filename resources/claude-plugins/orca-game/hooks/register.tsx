@@ -8,6 +8,7 @@ import { questSessionStart, registerQuest } from './quest'
 import { registerStewardCompact } from './steward-step'
 import {
   contextHoldsPrompt,
+  noteContextPhaseBefore,
   noteContextToolCall,
   noteContextTurnEnd,
   noteContextTurnStart,
@@ -97,6 +98,7 @@ export const register: Register = (on, options) => {
     const run = async (input: typeof e) => {
       const refusal = await gameToolDenyOf($, input)
       const answered = refusal === null ? await next(input) : { deny: refusal }
+      noteContextPhaseBefore(e)
       noteStewardToolCall($, e, answered)
       noteContextToolCall(e, answered, await $.clock.now())
       return answered

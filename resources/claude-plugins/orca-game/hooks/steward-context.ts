@@ -46,6 +46,13 @@ export const setContextStewardConfig = (config: ContextStewardConfig): void => {
   contextState.config = config
 }
 
+/** Before the steward reads a main call: the phase it found, so a move in the first turn counts. */
+export function noteContextPhaseBefore(e: { agentId?: string }): void {
+  if (e.agentId === undefined) {
+    contextState.lastPhase ??= runtime.track.phase
+  }
+}
+
 /** A main-loop tool call that ran: a report, a PR or a merge closes the task the session was on. */
 export function noteContextToolCall(
   e: { tool: unknown; agentId?: string },

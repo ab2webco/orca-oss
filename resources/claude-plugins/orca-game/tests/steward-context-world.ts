@@ -55,7 +55,12 @@ export type World = {
   submitted: string[]
   /** The cache TTL the session's env names. */
   ttl?: '5m' | '1h'
+  /** The lead's effort plan for the member; absent, `orca game plan` names none. */
+  plan?: unknown[]
 }
+
+const planOf = (phases: unknown[] | undefined) =>
+  phases === undefined ? null : { source: 'lead', kind: null, phases }
 
 export const verdict = (decision: 'compact' | 'wait', why = 'the task is done', keep = 'the PR') =>
   JSON.stringify({ decision, why, keep })
@@ -148,11 +153,30 @@ export const start = async ($: Engine, on: On, world: World) => {
           : { isAnswered: true, text, usage: { input_tokens: 900, output_tokens: 40 } }
     } as never
   })
+  on('turn.step', async function* (_$, e) {
+    yield* []
+    return {
+      turnId: e.turnId,
+      index: e.index,
+      answer: '',
+      toolUses: [],
+      stopReason: 'end_turn',
+      usage: null
+    } as never
+  })
   on('tool.call', () => ({ result: world.toolResult ?? {}, text: '' }) as never)
-  on('process.run', () => ({
+  on('process.run', (_$, e) => ({
     value: {
       exitCode: 0,
-      stdout: JSON.stringify(STATE),
+      stdout: JSON.stringify(
+        e.argv.includes('plan')
+          ? {
+              id: 'p',
+              ok: true,
+              result: { ticket: 'ORCA-7', known: true, plan: planOf(world.plan) }
+            }
+          : STATE
+      ),
       stderr: '',
       isStdoutTruncated: false,
       isStderrTruncated: false
@@ -194,4 +218,19 @@ export const turnEnd = async (
 ) => {
   await $.turn.complete({ ...TURN, ...extra } as never)
   await clock.advance(2000)
+}
+
+/** One main-loop request; the steward reads the lead's plan at the first. */
+export const step = async ($: Engine) => {
+  const stream = $.turn.step({
+    turnId: 't2',
+    index: 0,
+    messageCount: 1,
+    model: 'claude-opus-5-5',
+    effort: 'high'
+  } as never)
+  for await (const _chunk of stream) {
+    // drain
+  }
+  await stream.result
 }
