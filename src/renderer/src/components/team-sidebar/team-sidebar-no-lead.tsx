@@ -13,7 +13,7 @@ import { statusToneTextClass } from '@/components/status-tone'
 import { useLeadStartPending } from '@/components/team-panel/lead-start-pending'
 import { leadCheckOf } from '@/components/onboarding/onboarding-checks'
 import { cn } from '@/lib/utils'
-import { localHostDisplayLabel } from '@/lib/local-host-display-label'
+import { useLocalHostName } from '@/lib/use-local-host-name'
 import { StatusDot } from '@/components/StatusDot'
 import type { TeamSidebarProjectRow } from './use-team-sidebar-projects'
 import type { TeamProjectLead } from './team-project-lead'
@@ -115,9 +115,10 @@ export function TeamSidebarNoLead({
   /** Agents working in this project with no lead; the owner chose the count alone (ORCA-1757). */
   workingHere?: number
 }): React.JSX.Element {
+  const localHostName = useLocalHostName()
   if (projectLead) {
     const name = projectLead.label ?? translate('teamSidebar.noLead.unnamed', 'The lead')
-    const host = projectLead.hostLabel ?? localHostDisplayLabel()
+    const host = projectLead.hostLabel ?? localHostName
     return (
       <section data-team-sidebar-section="project-lead">
         <TeamSidebarSectionLabel

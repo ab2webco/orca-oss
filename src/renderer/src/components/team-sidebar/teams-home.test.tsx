@@ -26,7 +26,8 @@ vi.mock('@/components/team-panel/use-team-panel-model', () => ({
       : { kind: 'loading' }
   })
 }))
-vi.mock('@/lib/local-host-display-label', () => ({ localHostDisplayLabel: () => 'This Mac' }))
+// Why a renamed host: the user's name for this machine must win over the generic label.
+vi.mock('@/lib/use-local-host-name', () => ({ useLocalHostName: () => 'Studio' }))
 
 const QUESTION_HOSTS: { hosts: GameOwnerQuestionHost[] } = { hosts: [] }
 vi.mock('@/components/game-inbox/game-inbox-app-state', () => ({
@@ -201,6 +202,12 @@ describe('All teams', () => {
     show()
     const card = document.querySelector('[data-teams-home-team="orca"]') as HTMLElement
     expect(card.textContent).toContain('3 members, 1 working, 1 waiting')
+  })
+
+  it('names the local team’s machine as the person renamed it, beside its lead and counts', () => {
+    show()
+    const card = document.querySelector('[data-teams-home-team="orca"]') as HTMLElement
+    expect(card.textContent).toContain('Studio, 3 members, 1 working')
   })
 
   it('answers another host’s question here, through that host and that project', async () => {

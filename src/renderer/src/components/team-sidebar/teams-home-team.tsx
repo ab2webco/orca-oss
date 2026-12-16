@@ -4,7 +4,7 @@ import { cn } from '@/lib/utils'
 import { translate } from '@/i18n/i18n'
 import { useAppStore } from '@/store'
 import { Button } from '@/components/ui/button'
-import { localHostDisplayLabel } from '@/lib/local-host-display-label'
+import { useLocalHostName } from '@/lib/use-local-host-name'
 import { TeamStatusMark } from '@/components/team-panel/TeamStatusMark'
 import { teamAgeText } from '@/components/team-panel/team-card-text'
 import {
@@ -132,8 +132,10 @@ export function TeamsHomeTeam({
     lead.paneKey ? (s.agentStatusByPaneKey[lead.paneKey]?.state ?? null) : null
   )
   const status = teamSidebarLeadStatus(lead, paneState, null)
-  const line = teamsHomeTeamLine(lead)
-  const host = lead.hostLabel ?? localHostDisplayLabel()
+  const localHostName = useLocalHostName()
+  const detail = [leadNameOf(lead), lead.hostLabel ?? localHostName, teamsHomeTeamLine(lead)]
+    .filter(Boolean)
+    .join(', ')
   return (
     <div
       data-teams-home-team={lead.key}
@@ -153,11 +155,9 @@ export function TeamsHomeTeam({
           <span className="flex min-w-0 items-center gap-1.5 text-[13px]">
             <Crown className="size-3 shrink-0 text-foreground" aria-hidden="true" />
             <b className="truncate font-medium text-foreground">{lead.projectName}</b>
-            <span className="truncate text-muted-foreground">{leadNameOf(lead)}</span>
           </span>
-          <span className="truncate text-[11.5px] text-muted-foreground">
-            {line ? `${host}, ${line}` : host}
-          </span>
+          {/* Why it wraps: the counts are the line's point, and a narrow sidebar cut them first. */}
+          <span className="break-words text-[11.5px] text-muted-foreground">{detail}</span>
         </span>
         {questions > 0 ? (
           <span

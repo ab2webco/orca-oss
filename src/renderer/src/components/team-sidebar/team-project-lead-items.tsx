@@ -1,7 +1,7 @@
 import React from 'react'
 import { Crown, Loader2, RefreshCw } from 'lucide-react'
 import { translate } from '@/i18n/i18n'
-import { localHostDisplayLabel } from '@/lib/local-host-display-label'
+import { useLocalHostName } from '@/lib/use-local-host-name'
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu'
 import type { TeamProjectLead } from './team-project-lead'
 import { teamSidebarLeadName } from './team-sidebar-leads'
@@ -10,11 +10,12 @@ import { refreshTeamSidebarLeads } from './use-team-sidebar-leads'
 
 /** `Mochi on mac-mini`: who the project's lead is and where it runs. */
 export function teamProjectLeadWhere(
-  lead: Extract<TeamProjectLead, { kind: 'lead' }>['lead']
+  lead: Extract<TeamProjectLead, { kind: 'lead' }>['lead'],
+  localHostName: string
 ): string {
   return translate('teamSidebar.projectLead.where', '{{name}} on {{host}}', {
     name: teamSidebarLeadName(lead, null) ?? translate('teamSidebar.noLead.unnamed', 'The lead'),
-    host: lead.hostLabel ?? localHostDisplayLabel()
+    host: lead.hostLabel ?? localHostName
   })
 }
 
@@ -31,6 +32,7 @@ export function TeamProjectLeadItems({
   className: string
   iconClassName: string
 }): React.JSX.Element | null {
+  const localHostName = useLocalHostName()
   switch (projectLead.kind) {
     case 'none':
       return null
@@ -45,7 +47,7 @@ export function TeamProjectLeadItems({
           <span className="flex min-w-0 flex-1 flex-col">
             <span>{translate('teamSidebar.projectLead.goTo', 'Go to the lead')}</span>
             <span className="truncate text-[11px] font-normal text-muted-foreground">
-              {teamProjectLeadWhere(projectLead.lead)}
+              {teamProjectLeadWhere(projectLead.lead, localHostName)}
             </span>
           </span>
         </DropdownMenuItem>

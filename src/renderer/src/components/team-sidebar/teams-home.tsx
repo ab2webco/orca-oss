@@ -5,7 +5,7 @@ import { useAppStore } from '@/store'
 import { Button } from '@/components/ui/button'
 import { useNow } from '@/components/dashboard/useNow'
 import { useTeamPanelModel } from '@/components/team-panel/use-team-panel-model'
-import { localHostDisplayLabel } from '@/lib/local-host-display-label'
+import { useLocalHostName } from '@/lib/use-local-host-name'
 import { useGameInboxAppState } from '@/components/game-inbox/game-inbox-app-state'
 import { answerGameOwnerQuestion } from '@/components/game-inbox/game-owner-questions-client'
 import { signalGameOwnerQuestionsChanged } from '@/components/game-inbox/game-owner-questions-signal'
@@ -84,6 +84,7 @@ function TeamsHomeNeedsYou({
   partial: boolean
 }) {
   const environments = useAppStore((s) => s.runtimeEnvironments)
+  const localHostName = useLocalHostName()
   const total = groups.reduce((sum, group) => sum + group.questions.length, 0)
   return (
     <section
@@ -109,7 +110,7 @@ function TeamsHomeNeedsYou({
             const host = group.environmentId
               ? (environments.find((one) => one.id === group.environmentId)?.name ??
                 group.environmentId)
-              : localHostDisplayLabel()
+              : localHostName
             return (
               <div
                 key={group.key}
@@ -159,6 +160,7 @@ export function TeamsHome(): React.JSX.Element {
   const teams = useMemo(() => teamsHomeTeams(rows, asksByProject), [rows, asksByProject])
   const counts = teamsHomeCounts(rows)
   const environments = useAppStore((s) => s.runtimeEnvironments)
+  const localHostName = useLocalHostName()
   const unread = useMemo(() => {
     const labels = reads
       .filter((one) => one.state === 'failed')
@@ -167,11 +169,11 @@ export function TeamsHome(): React.JSX.Element {
       labels.push(
         environmentId
           ? (environments.find((one) => one.id === environmentId)?.name ?? environmentId)
-          : localHostDisplayLabel()
+          : localHostName
       )
     }
     return [...new Set(labels)]
-  }, [reads, hostLabelOf, questionHosts, environments])
+  }, [reads, hostLabelOf, questionHosts, environments, localHostName])
   const reading = rows.length === 0 && reads.some((one) => one.state === 'pending')
   return (
     <div data-teams-home="" className="flex flex-col pb-3">
