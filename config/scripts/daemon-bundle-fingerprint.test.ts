@@ -1,6 +1,12 @@
-import { describe, expect, it } from 'vitest'
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { afterEach, describe, expect, it } from 'vitest'
 import type { Rollup } from 'vite'
-import { stampDaemonBundleFingerprint } from '../build-plugins/daemon-bundle-fingerprint'
+import {
+  externalPackageFingerprint,
+  stampDaemonBundleFingerprint
+} from '../build-plugins/daemon-bundle-fingerprint'
 import { DAEMON_BUNDLE_FINGERPRINT_PLACEHOLDER as STAMP } from '../../src/main/daemon/daemon-bundle-fingerprint'
 
 const ROOT = '/repo'
@@ -129,5 +135,87 @@ describe('stampDaemonBundleFingerprint (ORCA-1766)', () => {
     } as unknown as Rollup.OutputBundle
     expect(stampDaemonBundleFingerprint(bundle, () => null)).toBeNull()
     expect(codeOf(bundle, 'index.js')).toBe(STAMP)
+  })
+})
+
+describe('externalPackageFingerprint (ORCA-1766)', () => {
+  const roots: string[] = []
+  afterEach(() => {
+    for (const root of roots.splice(0)) {
+      rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 })
+    }
+  })
+
+  function checkout(options: { version?: string; patch?: string; patchFile?: boolean } = {}) {
+    const root = mkdtempSync(join(tmpdir(), 'orca-1766-fingerprint-'))
+    roots.push(root)
+    const version = options.version ?? '1.1.0'
+    mkdirSync(join(root, 'node_modules', 'node-pty'), { recursive: true })
+    writeFileSync(
+      join(root, 'node_modules', 'node-pty', 'package.json'),
+      JSON.stringify({ name: 'node-pty', version })
+    )
+    writeFileSync(
+      join(root, 'package.json'),
+      JSON.stringify({ pnpm: { patchedDependencies: { [`node-pty@${version}`]: 'p.patch' } } })
+    )
+    if (options.patchFile !== false) {
+      writeFileSync(join(root, 'p.patch'), options.patch ?? 'patch one')
+    }
+    return root
+  }
+
+  it('names a package by its installed version and its patch', () => {
+    const base = externalPackageFingerprint('node-pty', checkout())
+    expect(base).toContain('node-pty@1.1.0#')
+    expect(externalPackageFingerprint('node-pty', checkout({ patch: 'patch two' }))).not.toBe(base)
+    expect(externalPackageFingerprint('node-pty', checkout({ version: '1.2.0' }))).not.toBe(base)
+  })
+
+  it('gives a package under node_modules the same name from another checkout', () => {
+    expect(externalPackageFingerprint('node-pty', checkout())).toBe(
+      externalPackageFingerprint('node-pty', checkout())
+    )
+  })
+
+  it('returns null for a package it cannot find, so the build stamps nothing', () => {
+    expect(externalPackageFingerprint('not-installed', checkout())).toBeNull()
+  })
+
+  it('returns null when the package has a patch whose file cannot be read', () => {
+    expect(externalPackageFingerprint('node-pty', checkout({ patchFile: false }))).toBeNull()
+  })
+
+  it('keeps Node built-ins, with or without the node: prefix, and relative paths as they are', () => {
+    const root = checkout()
+    expect(externalPackageFingerprint('node:fs', root)).toBe('node:fs')
+    expect(externalPackageFingerprint('fs', root)).toBe('fs')
+    expect(externalPackageFingerprint('./native.node', root)).toBe('./native.node')
+  })
+})
+
+describe('stampDaemonBundleFingerprint with an external it cannot name (ORCA-1766)', () => {
+  it('stamps nothing, leaving the placeholder, so the app falls back to comparing versions', () => {
+    const fresh = {
+      'daemon-entry.js': {
+        type: 'chunk',
+        fileName: 'daemon-entry.js',
+        isEntry: true,
+        name: 'daemon-entry',
+        facadeModuleId: `${ROOT}/src/daemon-entry.ts`,
+        code: `y("${STAMP}")`
+      }
+    } as unknown as Rollup.OutputBundle
+    const result = stampDaemonBundleFingerprint(
+      fresh,
+      (id) =>
+        id === `${ROOT}/src/daemon-entry.ts`
+          ? { code: 'main()', importedIds: ['node-pty'], dynamicallyImportedIds: [] }
+          : null,
+      () => null,
+      ROOT
+    )
+    expect(result).toBeNull()
+    expect(codeOf(fresh, 'daemon-entry.js')).toBe(`y("${STAMP}")`)
   })
 })
