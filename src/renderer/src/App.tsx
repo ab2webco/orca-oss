@@ -64,6 +64,7 @@ import { MobileInstallRequestDialog } from './components/MobileInstallRequestDia
 import { GameOwnerQuestionsWatcher } from './components/game-inbox/GameOwnerQuestionsWatcher'
 import { LeadHomeAutoOpen } from './components/team-sidebar/LeadHomeAutoOpen'
 import { StarNagCard } from './components/StarNagCard'
+import { AgentCliUpdateNotices } from './components/agent-cli-update/AgentCliUpdateNotices'
 import { MemoryPressureWarningCard } from './components/memory-pressure/MemoryPressureWarningCard'
 import { StarNagAgentValueMomentObserver } from './components/star-nag/StarNagAgentValueMomentObserver'
 import { StarNagToastHost } from './components/star-nag/StarNagToastHost'
@@ -2727,6 +2728,14 @@ function App(): React.JSX.Element {
                 </RecoverableRenderErrorBoundary>
               </Suspense>
             ) : null}
+            <RecoverableRenderErrorBoundary
+              boundaryId="overlay.agent-cli-update-card"
+              surface="overlay"
+              resetKey={activeView}
+              compact
+            >
+              <AgentCliUpdateNotices />
+            </RecoverableRenderErrorBoundary>
             <RecoverableRenderErrorBoundary
               boundaryId="overlay.star-nag"
               surface="overlay"

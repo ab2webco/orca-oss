@@ -70,12 +70,14 @@ import { ORCHESTRATOR_GAME_MEMBER_MCP_GRANT_METHODS } from './orchestrator-game-
 import { ORCHESTRATOR_GAME_STEWARD_LOG_METHODS } from './orchestrator-game-steward-log'
 import { ORCHESTRATOR_GAME_DECISION_METHODS } from './orchestrator-game-decisions'
 import { ORCHESTRATOR_GAME_HANDOFF_METHODS } from './orchestrator-game-handoff'
+import { AGENT_CLI_UPDATE_METHODS } from './host-management/agent-cli-update'
 
 // Why: a flat manifest keeps registration order explicit and provides one
 // grep-point for "what methods does the RPC server expose?" — useful when
 // auditing the security boundary or wiring new CLI commands.
 export const ALL_RPC_METHODS: readonly RpcAnyMethod[] = [
   ...STATUS_METHODS,
+  ...AGENT_CLI_UPDATE_METHODS,
   ...AI_VAULT_METHODS,
   ...ARTIFACT_METHODS,
   ...DASHBOARD_POPOUT_METHODS,

@@ -1,15 +1,19 @@
+import { ipcRenderer } from 'electron'
 import type { AgentCliAutoUpdateState } from '../../shared/updater/agent-cli-update-mode'
 
-/** Upstream's automatic Claude CLI update. This build updates no agent CLI on its own, so its
- *  state stays idle, no change is ever announced, and no prompt is claimed. */
+/** Upstream's automatic Claude CLI update, run by main (ipc/settings/agent-cli-auto-update.ts). */
 export const agentCliAutoUpdateApi = {
   getState: (): Promise<AgentCliAutoUpdateState> =>
-    Promise.resolve({ agent: 'claude', status: 'idle' }),
-  evaluate: (): Promise<void> => Promise.resolve(),
-  claimPrompt: (): Promise<{ claimed: boolean }> => Promise.resolve({ claimed: false }),
-  onChanged:
-    (_callback: (state: AgentCliAutoUpdateState) => void): (() => void) =>
-    () => {}
+    ipcRenderer.invoke('agentCliAutoUpdate:getState'),
+  evaluate: (): Promise<void> => ipcRenderer.invoke('agentCliAutoUpdate:evaluate'),
+  claimPrompt: (): Promise<{ claimed: boolean }> =>
+    ipcRenderer.invoke('agentCliAutoUpdate:claimPrompt'),
+  onChanged: (callback: (state: AgentCliAutoUpdateState) => void): (() => void) => {
+    const listener = (_event: Electron.IpcRendererEvent, state: AgentCliAutoUpdateState) =>
+      callback(state)
+    ipcRenderer.on('agentCliAutoUpdate:changed', listener)
+    return () => ipcRenderer.removeListener('agentCliAutoUpdate:changed', listener)
+  }
 }
 
 export type AgentCliAutoUpdateApi = typeof agentCliAutoUpdateApi

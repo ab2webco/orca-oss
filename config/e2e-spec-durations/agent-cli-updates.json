@@ -1,0 +1,4 @@
+{
+  "seconds": 45,
+  "source": "estimate from codex-terminal-server-isolation (two settings passes, one host check), until a changed-spec report measures it (ORCA-1730)"
+}
