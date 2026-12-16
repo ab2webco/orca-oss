@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs'
+import type { BrowserWindow } from 'electron'
 import { translateMain } from '../i18n/main-i18n'
 import { writeFileAtomically } from '../codex-accounts/fs-utils'
 import { parseClaudeOauthBlob, readRefreshToken } from './oauth-refresh'
@@ -130,13 +131,32 @@ export function noteLegacyClaudeKeychainSlotBlob(
   void showUnusableSlotDialog(readLoginEndedReason(credentialsJson), fingerprint)
 }
 
+function findVisibleWindow(windows: typeof BrowserWindow): BrowserWindow | null {
+  const focused = windows.getFocusedWindow()
+  if (focused && !focused.isDestroyed() && focused.isVisible()) {
+    return focused
+  }
+  return (
+    windows.getAllWindows().find((window) => !window.isDestroyed() && window.isVisible()) ?? null
+  )
+}
+
 async function showUnusableSlotDialog(
   loginEndedReason: string | null,
   fingerprint: string
 ): Promise<void> {
   try {
-    const { dialog } = await import('electron')
-    const { response } = await dialog.showMessageBox({
+    const electron = await import('electron')
+    // Why: with no visible parent, macOS runs the box in a nested runModal loop that froze the
+    // whole app until it was dismissed (ORCA-1680); a sheet on a visible window does not.
+    const parent = findVisibleWindow(electron.BrowserWindow)
+    if (!parent) {
+      electron.app.once('browser-window-focus', () => {
+        void showUnusableSlotDialog(loginEndedReason, fingerprint)
+      })
+      return
+    }
+    const { response } = await electron.dialog.showMessageBox(parent, {
       type: 'warning',
       title: translateMain('claudeAuth.legacySlotUnusable.title', 'Claude login needs repair'),
       message:

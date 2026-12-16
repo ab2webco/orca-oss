@@ -9,14 +9,45 @@ import {
   resetLegacyClaudeKeychainSlotWarningForTests
 } from './claude-legacy-keychain-slot-warning'
 
-const { showMessageBoxMock } = vi.hoisted(() => ({
-  showMessageBoxMock: vi.fn()
+type FakeWindow = { isDestroyed: () => boolean; isVisible: () => boolean }
+
+const { showMessageBoxMock, windowState, appListeners } = vi.hoisted(() => ({
+  showMessageBoxMock: vi.fn(),
+  windowState: { focused: null as FakeWindow | null, all: [] as FakeWindow[] },
+  appListeners: new Map<string, ((...args: unknown[]) => void)[]>()
 }))
 
 vi.mock('electron', () => ({
-  app: { getLocale: () => 'en' },
+  app: {
+    getLocale: () => 'en',
+    once: (event: string, listener: (...args: unknown[]) => void) => {
+      appListeners.set(event, [...(appListeners.get(event) ?? []), listener])
+    }
+  },
+  BrowserWindow: {
+    getFocusedWindow: () => windowState.focused,
+    getAllWindows: () => windowState.all
+  },
   dialog: { showMessageBox: showMessageBoxMock }
 }))
+
+function fakeWindow(visible = true): FakeWindow {
+  return { isDestroyed: () => false, isVisible: () => visible }
+}
+
+function emitApp(event: string, ...args: unknown[]): void {
+  const listeners = appListeners.get(event) ?? []
+  appListeners.delete(event)
+  for (const listener of listeners) {
+    listener(...args)
+  }
+}
+
+/** The options object, wherever the call put it (after the parent window). */
+function dialogOptions(callIndex = 0): Record<string, unknown> {
+  const args = showMessageBoxMock.mock.calls[callIndex] as unknown[]
+  return args.at(-1) as Record<string, unknown>
+}
 
 const NOW = 1_700_000_000_000
 
@@ -87,6 +118,10 @@ describe('noteLegacyClaudeKeychainSlotBlob', () => {
     setPlatform('darwin')
     vi.clearAllMocks()
     showMessageBoxMock.mockResolvedValue({ response: 0 })
+    appListeners.clear()
+    const window = fakeWindow()
+    windowState.focused = window
+    windowState.all = [window]
     resetLegacyClaudeKeychainSlotWarningForTests()
     warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
   })
@@ -116,7 +151,7 @@ describe('noteLegacyClaudeKeychainSlotBlob', () => {
   it('says managed accounts are unaffected and points at /login', async () => {
     noteLegacyClaudeKeychainSlotBlob(blob(), NOW)
     await vi.waitFor(() => expect(showMessageBoxMock).toHaveBeenCalledTimes(1))
-    const options = showMessageBoxMock.mock.calls[0][0] as { message: string; detail: string }
+    const options = dialogOptions() as { message: string; detail: string }
     expect(options.detail).toContain('unaffected')
     expect(options.detail).toContain('/login')
   })
@@ -160,7 +195,7 @@ describe('noteLegacyClaudeKeychainSlotBlob', () => {
       NOW
     )
     await vi.waitFor(() => expect(showMessageBoxMock).toHaveBeenCalledTimes(1))
-    const options = showMessageBoxMock.mock.calls[0][0] as {
+    const options = dialogOptions() as {
       message: string
       detail: string
       buttons: string[]
@@ -169,6 +204,45 @@ describe('noteLegacyClaudeKeychainSlotBlob', () => {
     expect(options.detail).toContain('/login')
     expect(options.detail).toContain('claude setup-token')
     expect(options.buttons).toEqual(['OK', "Don't show again"])
+  })
+
+  // Why: on macOS a message box with no parent window runs a nested runModal loop that left
+  // the whole app unresponsive until it was dismissed (ORCA-1680).
+  it('attaches the dialog to the focused window instead of showing an app-modal box', async () => {
+    const focused = fakeWindow()
+    windowState.focused = focused
+    windowState.all = [fakeWindow(false), focused]
+    noteLegacyClaudeKeychainSlotBlob(blob(), NOW)
+    await vi.waitFor(() => expect(showMessageBoxMock).toHaveBeenCalledTimes(1))
+    const args = showMessageBoxMock.mock.calls[0] as unknown[]
+    expect(args).toHaveLength(2)
+    expect(args[0]).toBe(focused)
+  })
+
+  it('attaches to a visible window when none is focused', async () => {
+    const visible = fakeWindow()
+    windowState.focused = null
+    windowState.all = [fakeWindow(false), visible]
+    noteLegacyClaudeKeychainSlotBlob(blob(), NOW)
+    await vi.waitFor(() => expect(showMessageBoxMock).toHaveBeenCalledTimes(1))
+    expect(showMessageBoxMock.mock.calls[0][0]).toBe(visible)
+  })
+
+  it('waits for a window instead of showing a parentless dialog when none is visible', async () => {
+    windowState.focused = null
+    windowState.all = [fakeWindow(false)]
+    noteLegacyClaudeKeychainSlotBlob(blob(), NOW)
+    await new Promise((resolve) => setImmediate(resolve))
+    await new Promise((resolve) => setImmediate(resolve))
+    expect(warnSpy).toHaveBeenCalledTimes(1)
+    expect(showMessageBoxMock).not.toHaveBeenCalled()
+
+    const shown = fakeWindow()
+    windowState.focused = shown
+    windowState.all = [shown]
+    emitApp('browser-window-focus', {}, shown)
+    await vi.waitFor(() => expect(showMessageBoxMock).toHaveBeenCalledTimes(1))
+    expect(showMessageBoxMock.mock.calls[0][0]).toBe(shown)
   })
 
   describe("Don't show again", () => {

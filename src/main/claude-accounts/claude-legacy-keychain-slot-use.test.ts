@@ -37,8 +37,10 @@ describe('isClaudeMachineWideSlotUnusedByOrca', () => {
     expect(isClaudeMachineWideSlotUnusedByOrca(settings(accounts, 'a'))).toBe(true)
   })
 
-  it('is false while the host selection is the system default login', () => {
-    expect(isClaudeMachineWideSlotUnusedByOrca(settings([account('a')], null))).toBe(false)
+  // Why: the owner uses only long-lived tokens; a System default selection must not bring back a
+  // dialog asking for a /login nobody needs (ORCA-1680).
+  it('is true while the host selection is the system default login', () => {
+    expect(isClaudeMachineWideSlotUnusedByOrca(settings([account('a')], null))).toBe(true)
   })
 
   it('is false when one account still launches on its stored login', () => {
@@ -50,8 +52,8 @@ describe('isClaudeMachineWideSlotUnusedByOrca', () => {
     expect(isClaudeMachineWideSlotUnusedByOrca(settings([], null))).toBe(false)
   })
 
-  it('is false when the selection names an account that no longer exists', () => {
-    expect(isClaudeMachineWideSlotUnusedByOrca(settings([account('a')], 'gone'))).toBe(false)
+  it('is true when the selection names an account that no longer exists', () => {
+    expect(isClaudeMachineWideSlotUnusedByOrca(settings([account('a')], 'gone'))).toBe(true)
   })
 
   it('is true when a custom-endpoint account sits beside long-lived-token accounts', () => {
@@ -61,9 +63,9 @@ describe('isClaudeMachineWideSlotUnusedByOrca', () => {
     expect(isClaudeMachineWideSlotUnusedByOrca(settings(accounts, 'glm'))).toBe(true)
   })
 
-  it('keeps the dialog for that same set of accounts while nothing is selected', () => {
+  it('hides the dialog for that same set of accounts while nothing is selected', () => {
     const endpoint = account('glm', { authMethod: 'custom-endpoint', longLivedTokenSetAt: null })
     const accounts = [account('a'), account('b'), account('c'), account('d'), endpoint]
-    expect(isClaudeMachineWideSlotUnusedByOrca(settings(accounts, null))).toBe(false)
+    expect(isClaudeMachineWideSlotUnusedByOrca(settings(accounts, null))).toBe(true)
   })
 })

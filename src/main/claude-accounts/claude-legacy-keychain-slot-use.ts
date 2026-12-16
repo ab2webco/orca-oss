@@ -1,6 +1,5 @@
 import type { GlobalSettings } from '../../shared/global-settings-types'
 import type { ClaudeManagedAccount } from '../../shared/managed-account-types'
-import { getSelectedClaudeAccountIdForTarget } from './runtime-selection'
 
 export type ClaudeLegacySlotUseSettings = Pick<
   GlobalSettings,
@@ -22,17 +21,13 @@ function authenticatesWithoutMachineWideLogin(account: ClaudeManagedAccount): bo
 
 /**
  * Whether Orca has no use for the machine-wide Claude login: every managed account launches on
- * a long-lived token or a custom endpoint, and the host selection is one of them. A system-default
- * selection keeps the dialog: unpinned terminals then launch with no CLAUDE_CONFIG_DIR and the CLI
- * reads the machine-wide item, so "Don't show again" is the answer there.
+ * a long-lived token or a custom endpoint. The host selection does not count: an owner who keeps
+ * only long-lived tokens never needs that /login, even on System default (ORCA-1680). With no
+ * managed account the machine-wide login is the only one, so the dialog stays.
  */
 export function isClaudeMachineWideSlotUnusedByOrca(
   settings: ClaudeLegacySlotUseSettings
 ): boolean {
   const accounts = settings.claudeManagedAccounts ?? []
-  if (accounts.length === 0 || !accounts.every(authenticatesWithoutMachineWideLogin)) {
-    return false
-  }
-  const hostAccountId = getSelectedClaudeAccountIdForTarget(settings, { runtime: 'host' })
-  return hostAccountId !== null && accounts.some((account) => account.id === hostAccountId)
+  return accounts.length > 0 && accounts.every(authenticatesWithoutMachineWideLogin)
 }
