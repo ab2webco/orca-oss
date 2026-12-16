@@ -1,7 +1,8 @@
 import type { EngineInterface, On, TurnStepInput } from 'claude-code'
 
 import { advisorPinsOf } from './advisor-report'
-import { cacheEnvOf, switchCostOf, type CacheEnv, type CacheGate } from './steward-cache'
+import { switchCostOf, type CacheGate } from './steward-cache'
+import { stewardCacheEnvOf } from './steward-cache-env'
 import {
   STEWARD_RETURNING_PHASES,
   cacheNowOf,
@@ -33,30 +34,6 @@ const STAND_DOWN_WHY: Readonly<Record<StandDownWhy, string>> = {
   override: STEWARD_MOMENT_WHY['stand-down'],
   opusplan: 'opusplan switches the model with plan mode',
   fallback: 'an automatic fallback answered this turn'
-}
-
-// Why one call per name: the engine lists the variables a module reads from these literals.
-async function envOf($: EngineInterface): Promise<CacheEnv> {
-  const read = (value: Promise<string | undefined | null>) =>
-    value.then((one) => one ?? undefined).catch(() => undefined)
-  const [key, bedrock, vertex, betasOff, ttl, force5m, enable1h] = await Promise.all([
-    read($.env.get('ANTHROPIC_API_KEY')),
-    read($.env.get('CLAUDE_CODE_USE_BEDROCK')),
-    read($.env.get('CLAUDE_CODE_USE_VERTEX')),
-    read($.env.get('CLAUDE_CODE_DISABLE_EXPERIMENTAL_BETAS')),
-    read($.env.get('CLAUDE_CODE_PROMPT_CACHE_TTL')),
-    read($.env.get('FORCE_PROMPT_CACHING_5M')),
-    read($.env.get('ENABLE_PROMPT_CACHING_1H'))
-  ])
-  return cacheEnvOf({
-    ANTHROPIC_API_KEY: key,
-    CLAUDE_CODE_USE_BEDROCK: bedrock,
-    CLAUDE_CODE_USE_VERTEX: vertex,
-    CLAUDE_CODE_DISABLE_EXPERIMENTAL_BETAS: betasOff,
-    CLAUDE_CODE_PROMPT_CACHE_TTL: ttl,
-    FORCE_PROMPT_CACHING_5M: force5m,
-    ENABLE_PROMPT_CACHING_1H: enable1h
-  })
 }
 
 const OPUSPLAN_FLAG = /(?:^|\s)--model(?:=|\s+)opusplan(?:\[1m\])?(?:\s|$)/i
@@ -152,7 +129,7 @@ export async function stewardStepOf($: EngineInterface, e: TurnStepInput): Promi
   if (runtime.base === null) {
     runtime.base = { model: e.model, effort: stewardEffortOf(e.effort) }
     runtime.pins = await advisorPinsOf($)
-    runtime.env = await envOf($)
+    runtime.env = await stewardCacheEnvOf($)
     runtime.isOpusplanFlag = await isOpusplanFlag($)
     if (role === 'member') {
       void refreshPlan($).catch(() => undefined)

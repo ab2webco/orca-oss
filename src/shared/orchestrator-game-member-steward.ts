@@ -204,6 +204,10 @@ export const parseRelayedGameMemberSteward = (value: unknown): GameMemberSteward
     ? (parseGameMemberSteward({ ...value, version: GAME_MEMBER_STEWARD_VERSION }) ?? null)
     : null
 
+/** A decision about the model or effort; the context steward's rows (ORCA-1768) keep the pick. */
+export const isGameStewardPickDecision = (one: GameStewardDecision): boolean =>
+  one.moment !== 'stand-down' && one.moment !== 'context'
+
 // Why 2 minutes: a new model lands on the next step, so a busy member serves it well within that.
 const SKIP_GRACE_MS = 120_000
 
@@ -214,7 +218,7 @@ export function isGameStewardSkipped(
   labelOf: (model: string) => string,
   now: number
 ): boolean {
-  const applied = steward.decisions.findLast((one) => one.applied && one.moment !== 'stand-down')
+  const applied = steward.decisions.findLast((one) => one.applied && isGameStewardPickDecision(one))
   return (
     steward.standDown === null &&
     steward.model !== null &&
@@ -233,7 +237,7 @@ export function gameStewardOffPlanOf(steward: GameMemberSteward): GameStewardDec
   if (steward.plan !== 'plan') {
     return null
   }
-  const latest = steward.decisions.findLast((one) => one.moment !== 'stand-down')
+  const latest = steward.decisions.findLast(isGameStewardPickDecision)
   const isOnPlan = latest?.source === 'plan' || latest?.source === 'cost'
   return latest && (!isOnPlan || latest.isFloored === true) ? latest : null
 }

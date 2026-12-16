@@ -1,38 +1,65 @@
 import type { GameLocale } from './game-strings'
 
-// The context steward's rules (ORCA-1714): when a member's main conversation is compacted at a task
-// boundary instead of running on to Claude's late auto-compact. Pure, so specs pin them.
+// The context steward's rules (ORCA-1714, ORCA-1768): Haiku decides at each key moment whether a
+// session's main conversation compacts now or waits; the only fixed number that compacts is a safety
+// ceiling far under the window, for when Haiku fails, is off or is over budget. Pure, so specs pin them.
 
 export type ContextStewardMode = 'off' | 'measure' | 'active'
+export type ContextJudgeMode = 'haiku' | 'off'
 export type ContextStewardConfig = {
   mode: ContextStewardMode
-  /** Context tokens past which a closed task compacts. */
-  thresholdTokens: number
+  /** Who decides at a moment: Haiku, or nobody (only the ceiling compacts). */
+  judge: ContextJudgeMode
+  /** Past this any main turn end compacts, Haiku or not. */
+  ceilingTokens: number
+  /** Below this a compaction cannot pay for its own summary, so Haiku is not asked. */
+  floorTokens: number
 }
 
 export const CONTEXT_STEWARD_DEFAULT: ContextStewardConfig = {
   mode: 'active',
-  thresholdTokens: 120_000
+  judge: 'haiku',
+  ceilingTokens: 250_000,
+  floorTokens: 60_000
 }
-/** The share of the window past which a turn's end compacts even mid-task. */
-export const CONTEXT_HARD_LIMIT = 0.8
-const THRESHOLD_MIN_K = 40
-const THRESHOLD_MAX_K = 900
+/** The ceiling never sits past this share of the compaction window, whatever the account set. */
+export const CONTEXT_CEILING_SHARE = 0.8
+const CEILING_K = { min: 40, max: 900 }
+const FLOOR_K = { min: 20, max: 400 }
 
 const MODES: readonly ContextStewardMode[] = ['off', 'measure', 'active']
+const JUDGES: readonly ContextJudgeMode[] = ['haiku', 'off']
+
+const kOption = (raw: unknown, range: { min: number; max: number }, fallback: number): number => {
+  const value = Number(raw)
+  return Number.isFinite(value) && value >= range.min && value <= range.max
+    ? Math.round(value) * 1000
+    : fallback
+}
 
 /** The plugin's userConfig values, stored per account in its Claude settings; bad values fall back. */
 export function contextStewardConfigOf(
   options: Readonly<Record<string, unknown>>
 ): ContextStewardConfig {
-  const mode = MODES.find((one) => one === options.contextSteward) ?? CONTEXT_STEWARD_DEFAULT.mode
-  const raw = Number(options.contextThresholdK)
-  const thresholdTokens =
-    Number.isFinite(raw) && raw >= THRESHOLD_MIN_K && raw <= THRESHOLD_MAX_K
-      ? Math.round(raw) * 1000
-      : CONTEXT_STEWARD_DEFAULT.thresholdTokens
-  return { mode, thresholdTokens }
+  const d = CONTEXT_STEWARD_DEFAULT
+  const ceilingTokens = kOption(options.contextCeilingK, CEILING_K, d.ceilingTokens)
+  const floorTokens = Math.min(
+    kOption(options.contextFloorK, FLOOR_K, d.floorTokens),
+    ceilingTokens
+  )
+  return {
+    mode: MODES.find((one) => one === options.contextSteward) ?? d.mode,
+    judge: JUDGES.find((one) => one === options.contextJudge) ?? d.judge,
+    ceilingTokens,
+    floorTokens
+  }
 }
+
+/** The ceiling in force: the account's, kept under the window Claude compacts against. */
+export const ceilingOf = (config: ContextStewardConfig, window: number): number =>
+  window > 0
+    ? Math.min(config.ceilingTokens, Math.round(window * CONTEXT_CEILING_SHARE))
+    : config.ceilingTokens
 
 /** Whose conversation the steward judges: a member, the lead, or any other Orca-launched pane. */
 export type ContextRole = 'member' | 'lead' | 'pane'
@@ -43,8 +70,14 @@ export type ContextBoundary =
   | 'pr-opened'
   | 'pr-merged'
   | 'member-settled'
-/** The lead's task boundary counts past this share of its window, so it spends compactionLimit slowly. */
-export const LEAD_THRESHOLD_SHARE = 0.5
+  | 'lead-idle'
+
+/**
+ * When Haiku is asked: a task closed, the work changed phase, the cache lapsed while the session
+ * sat idle, or a turn is about to start on a cold cache. `ceiling` is no moment Haiku hears.
+ */
+export type ContextMoment = 'task-boundary' | 'phase-change' | 'idle' | 'cold-cache'
+export type ContextWhy = ContextMoment | 'ceiling'
 
 const WORKER_DONE = /\borca\b.*\borchestration\s+send\b.*--type[=\s]+['"]?worker_done\b/s
 const MERGE_READY = /\borca\b.*\borchestration\s+send\b.*--type[=\s]+['"]?merge_ready\b/s
@@ -86,53 +119,74 @@ export function contextBoundaryOf(
         : null
 }
 
-export type ContextMove =
-  | { act: 'none' }
-  | {
-      act: 'compact' | 'measure'
-      why: 'task-closed' | 'hard-limit'
-      boundary: ContextBoundary | null
-    }
-
-/** Past this a closed task compacts: the account's threshold, or half the window for the lead. */
-export const thresholdOf = (
-  config: ContextStewardConfig,
-  role: ContextRole,
-  window: number
-): number =>
-  role === 'lead' && window > 0
-    ? Math.max(config.thresholdTokens, Math.round(window * LEAD_THRESHOLD_SHARE))
-    : config.thresholdTokens
+/** The lead's idle turn end asks again only once its context grew this much since the last ask. */
+export const LEAD_IDLE_REGROWTH = 0.15
 
 /**
- * At a main turn's end: compact when a task closed and the context is past the threshold, or at
- * any turn end past the hard limit; in measure mode say so without compacting. Never mid-task below
- * the hard limit, so a session is never compacted while it still needs what it read.
+ * The moment a main turn's end is, if any: a closed task first; for the lead, a turn that ends idle
+ * on its watch, once its context has grown since the last such ask; then a change of phase.
+ */
+export function contextMomentOf(input: {
+  role: ContextRole
+  boundary: ContextBoundary | null
+  tokens: number
+  phase: string | null
+  lastPhase: string | null
+  isLeadWatching: boolean
+  leadIdleAskedAt: number | null
+}): { moment: ContextMoment; boundary: ContextBoundary | null } | null {
+  if (input.boundary !== null) {
+    return { moment: 'task-boundary', boundary: input.boundary }
+  }
+  const isRegrown =
+    input.leadIdleAskedAt === null ||
+    input.tokens >= input.leadIdleAskedAt * (1 + LEAD_IDLE_REGROWTH)
+  if (input.role === 'lead' && input.isLeadWatching && isRegrown) {
+    return { moment: 'task-boundary', boundary: 'lead-idle' }
+  }
+  const isPhaseChange =
+    input.phase !== null && input.lastPhase !== null && input.phase !== input.lastPhase
+  return isPhaseChange ? { moment: 'phase-change', boundary: null } : null
+}
+
+export type ContextMove =
+  | { act: 'none' }
+  | { act: 'ceiling' }
+  | { act: 'ask'; moment: ContextMoment }
+
+/**
+ * What a moment does: past the ceiling compact without asking; at a moment past the floor, ask
+ * Haiku while the judge is on and within budget; otherwise nothing. Never below the floor, so a
+ * small conversation never pays a summary it cannot earn back.
  */
 export function contextMoveOf(input: {
   config: ContextStewardConfig
   tokens: number | null
   window: number
-  boundary: ContextBoundary | null
-  role?: ContextRole
+  moment: ContextMoment | null
+  isJudgeAllowed: boolean
 }): ContextMove {
-  const { config, tokens, window, boundary } = input
+  const { config, tokens, window, moment } = input
   if (config.mode === 'off' || tokens === null) {
     return { act: 'none' }
   }
-  const act = config.mode === 'active' ? 'compact' : 'measure'
-  if (window > 0 && tokens >= window * CONTEXT_HARD_LIMIT) {
-    return { act, why: 'hard-limit', boundary }
+  if (tokens >= ceilingOf(config, window)) {
+    return { act: 'ceiling' }
   }
-  if (boundary !== null && tokens >= thresholdOf(config, input.role ?? 'member', window)) {
-    return { act, why: 'task-closed', boundary }
+  if (
+    moment === null ||
+    tokens < config.floorTokens ||
+    config.judge === 'off' ||
+    !input.isJudgeAllowed
+  ) {
+    return { act: 'none' }
   }
-  return { act: 'none' }
+  return { act: 'ask', moment }
 }
 
 /** What the summary must keep so the member carries on, and can still report, after it. */
 export const CONTEXT_COMPACT_INSTRUCTIONS = [
-  'This is an Orca member session compacted at a task boundary. Keep, verbatim where they are ids,',
+  'This is an Orca member session compacted by its context steward. Keep, verbatim where they are ids,',
   'paths or commands: the ticket id and title; the brief or task file path; the task id, dispatch',
   "id, the member's terminal handle and every `orca orchestration` command the brief gave, with its",
   'flags; the branch and worktree; every commit (sha and subject); every PR (number, URL, head sha,',
@@ -143,7 +197,7 @@ export const CONTEXT_COMPACT_INSTRUCTIONS = [
 
 /** What the lead's summary must keep so it goes on leading the Run it led before. */
 export const LEAD_COMPACT_INSTRUCTIONS = [
-  'This is the Orca lead session, compacted at a task boundary; it stays the lead and keeps',
+  'This is the Orca lead session, compacted by its context steward; it stays the lead and keeps',
   'coordinating. Keep, verbatim where they are ids, paths or commands: that this session ran',
   '`orca game lead` and follows the rules it printed; the lead watch it runs (its command and',
   'task id) so it is not started twice; every member in flight with its ticket, task id, dispatch',
@@ -155,30 +209,54 @@ export const LEAD_COMPACT_INSTRUCTIONS = [
 
 /** What a plain pane's summary must keep so the person's work carries on. */
 export const PANE_COMPACT_INSTRUCTIONS = [
-  'This session was compacted at a task boundary (a PR opened or merged). Keep, verbatim where',
-  'they are ids, paths or commands: what the person asked for, the branch and worktree, every',
-  'commit (sha and subject) and PR (number, URL, CI state), the decisions made and why, and what',
-  'is left. Drop file contents and tool output that can be read again.'
+  'This session was compacted by its context steward. Keep, verbatim where they are ids, paths or',
+  'commands: what the person asked for, the branch and worktree, every commit (sha and subject) and',
+  'PR (number, URL, CI state), the decisions made and why, and what is left. Drop file contents and',
+  'tool output that can be read again.'
 ].join(' ')
 
-export const compactInstructionsOf = (role: ContextRole): string =>
-  role === 'lead'
-    ? LEAD_COMPACT_INSTRUCTIONS
-    : role === 'pane'
-      ? PANE_COMPACT_INSTRUCTIONS
-      : CONTEXT_COMPACT_INSTRUCTIONS
+/** The role's own instructions, then the focus Haiku named for this moment. */
+export const compactInstructionsOf = (role: ContextRole, focus?: string): string => {
+  const base =
+    role === 'lead'
+      ? LEAD_COMPACT_INSTRUCTIONS
+      : role === 'pane'
+        ? PANE_COMPACT_INSTRUCTIONS
+        : CONTEXT_COMPACT_INSTRUCTIONS
+  return focus === undefined || focus === '' ? base : `${base} Focus: ${focus}`
+}
 
-const WHY_WORDS: Readonly<Record<GameLocale, Record<'task-closed' | 'hard-limit', string>>> = {
-  en: { 'task-closed': 'task closed', 'hard-limit': 'context past 80%' },
-  es: { 'task-closed': 'tarea cerrada', 'hard-limit': 'contexto sobre el 80%' }
+const WHY_WORDS: Readonly<Record<GameLocale, Record<ContextWhy, string>>> = {
+  en: {
+    'task-boundary': 'task closed',
+    'phase-change': 'phase changed',
+    idle: 'idle, cache lapsed',
+    'cold-cache': 'cache cold',
+    ceiling: 'safety ceiling'
+  },
+  es: {
+    'task-boundary': 'tarea cerrada',
+    'phase-change': 'cambio de fase',
+    idle: 'inactiva, caché vencida',
+    'cold-cache': 'caché fría',
+    ceiling: 'techo de seguridad'
+  }
 }
-const MEASURE_WORDS: Readonly<Record<GameLocale, string>> = {
-  en: 'measure mode: would compact',
-  es: 'modo medición: compactaría'
-}
-const FAILED_WORDS: Readonly<Record<GameLocale, string>> = {
-  en: 'compaction did not run',
-  es: 'la compactación no se hizo'
+const WORDS: Readonly<
+  Record<GameLocale, { measure: string; failed: string; wait: string; next: string }>
+> = {
+  en: {
+    measure: 'measure mode: would compact',
+    failed: 'compaction did not run',
+    wait: 'Haiku: wait',
+    next: 'ceiling'
+  },
+  es: {
+    measure: 'modo medición: compactaría',
+    failed: 'la compactación no se hizo',
+    wait: 'Haiku: esperar',
+    next: 'techo'
+  }
 }
 
 const kOf = (tokens: number): string => `${Math.round(tokens / 1000)}k`
@@ -187,21 +265,35 @@ export type ContextOutcome =
   | { kind: 'compacted'; before: number; after: number | null }
   | { kind: 'measured'; before: number }
   | { kind: 'failed'; before: number; reason: string }
+  | { kind: 'waited'; before: number; ceiling: number }
 
-/** The status line, as the advisor's context steward drew it: "context 140k → 12k (task closed)". */
+/**
+ * The status line: "context 140k → 12k (task closed: PR open, nothing left to read)", or for a
+ * wait "context 140k (task closed; Haiku: wait: still fixing the test; ceiling 250k)".
+ */
 export function contextStatusOf(
   outcome: ContextOutcome,
-  why: 'task-closed' | 'hard-limit',
-  locale: GameLocale
+  why: ContextWhy,
+  locale: GameLocale,
+  said?: string
 ): string {
-  const reason = WHY_WORDS[locale][why]
+  const words = WORDS[locale]
+  const reason = WHY_WORDS[locale][why] + (said ? `: ${said}` : '')
   const before = kOf(outcome.before)
   if (outcome.kind === 'compacted') {
     const after = outcome.after === null ? '?' : kOf(outcome.after)
-    return `context ${before} → ${after} (${reason})`
+    return `context ${before} → ${after} (${reason})`.slice(0, 200)
+  }
+  if (outcome.kind === 'waited') {
+    const wait = `${words.wait}${said ? `: ${said}` : ''}`
+    const moment = WHY_WORDS[locale][why]
+    return `context ${before} (${moment}; ${wait}; ${words.next} ${kOf(outcome.ceiling)})`.slice(
+      0,
+      200
+    )
   }
   if (outcome.kind === 'measured') {
-    return `context ${before} (${reason}; ${MEASURE_WORDS[locale]})`
+    return `context ${before} (${reason}; ${words.measure})`.slice(0, 200)
   }
-  return `context ${before} (${reason}; ${FAILED_WORDS[locale]}: ${outcome.reason})`.slice(0, 200)
+  return `context ${before} (${reason}; ${words.failed}: ${outcome.reason})`.slice(0, 200)
 }

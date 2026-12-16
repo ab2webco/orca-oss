@@ -93,29 +93,53 @@ export function stewardVerdictOf(text: string): StewardVerdict | null {
   return { phase, confidence, why: line.slice(0, WHY_CHARS) }
 }
 
+export type JudgeFailure = 'api-error' | 'empty-reply' | 'aborted' | 'refused'
+export type JudgeReply =
+  | { text: string; tokens: { input: number; output: number } }
+  | { failure: JudgeFailure }
+
+/** One low-effort Haiku call on the session's own account; never throws (ORCA-1242, ORCA-1768). */
+export async function completeStewardJudge(
+  $: EngineInterface,
+  request: { system: string; prompt: string; maxTokens: number }
+): Promise<JudgeReply> {
+  const reply = await $.model
+    .complete({
+      model: STEWARD_JUDGE_MODEL,
+      effort: 'low',
+      maxTokens: request.maxTokens,
+      timeoutMs: JUDGE_TIMEOUT_MS,
+      system: request.system,
+      prompt: request.prompt
+    })
+    .catch(() => null)
+  if (reply === null) {
+    return { failure: 'refused' }
+  }
+  if (!reply.isAnswered) {
+    return { failure: reply.reason }
+  }
+  return {
+    text: reply.text,
+    tokens: { input: reply.usage.input_tokens, output: reply.usage.output_tokens }
+  }
+}
+
 /** Asks Haiku once; never throws, and a slow, failed or unreadable answer is no verdict. */
 export async function askStewardJudge(
   $: EngineInterface,
   input: StewardJudgeInput
 ): Promise<StewardJudgement> {
-  const reply = await $.model
-    .complete({
-      model: STEWARD_JUDGE_MODEL,
-      effort: 'low',
-      maxTokens: 200,
-      timeoutMs: JUDGE_TIMEOUT_MS,
-      system: SYSTEM,
-      prompt: stewardJudgePromptOf(input)
-    })
-    .catch(() => null)
-  if (reply === null) {
-    return { verdict: null, failure: 'refused' }
-  }
-  if (!reply.isAnswered) {
-    return { verdict: null, failure: reply.reason }
+  const reply = await completeStewardJudge($, {
+    system: SYSTEM,
+    prompt: stewardJudgePromptOf(input),
+    maxTokens: 200
+  })
+  if ('failure' in reply) {
+    return { verdict: null, failure: reply.failure }
   }
   const verdict = stewardVerdictOf(reply.text)
   return verdict === null
     ? { verdict: null, failure: 'unreadable' }
-    : { verdict, tokens: { input: reply.usage.input_tokens, output: reply.usage.output_tokens } }
+    : { verdict, tokens: reply.tokens }
 }

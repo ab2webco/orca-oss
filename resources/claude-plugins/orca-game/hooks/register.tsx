@@ -6,7 +6,13 @@ import { POLL_EVERY_MS, refresh, refreshSoon } from './fleet-sync'
 import { watchFleet } from './fleet-watch'
 import { questSessionStart, registerQuest } from './quest'
 import { registerStewardCompact } from './steward-step'
-import { noteContextToolCall, noteContextTurnEnd, setContextStewardConfig } from './steward-context'
+import {
+  contextHoldsPrompt,
+  noteContextToolCall,
+  noteContextTurnEnd,
+  noteContextTurnStart,
+  setContextStewardConfig
+} from './steward-context'
 import { noteAskNotification } from './steward-context-asks'
 import { contextStewardConfigOf } from './steward-context-rules'
 import { registerPaneSession } from './pane-session'
@@ -22,6 +28,7 @@ import { questToolCall, questTurnComplete } from './quest-turns'
 import { bumpLive, liveAsk, liveTurnEnd, liveTurnStart } from './live-turn'
 import { gameToolDenyOf } from './tool-guards'
 import {
+  isLeadWatchRunning,
   noteLeadWatchTurnEnd,
   noteLeadWatchTurnStart,
   syncLeadWatch,
@@ -59,6 +66,7 @@ export const register: Register = (on, options) => {
   })
 
   on('turn.start', async ($, e, next) => {
+    noteContextTurnStart(e.agentId)
     if (e.agentId === undefined) {
       noteAskNotification(e.text)
       noteLeadWatchTurnStart()
@@ -71,7 +79,7 @@ export const register: Register = (on, options) => {
   on('turn.complete', async ($, e, next) => {
     questTurnComplete(e.agentId)
     noteStewardTurnComplete($, e.agentId)
-    noteContextTurnEnd($, e)
+    noteContextTurnEnd($, e, isLeadWatchRunning())
     if (e.agentId === undefined) {
       noteLeadWatchTurnEnd($)
       liveTurnEnd(e, await $.clock.now())
@@ -128,6 +136,8 @@ export const register: Register = (on, options) => {
   on('prompt.submit', async ($, e, next) => {
     noteAskNotification(e.text)
     await noteStewardPrompt($, e.text, e.origin.kind).catch(() => undefined)
-    return next(e)
+    // Why before next: on a cold cache the turn should run on the conversation Haiku chose.
+    const held = await contextHoldsPrompt($, e).catch(() => null)
+    return held === null ? next(e) : { drop: held }
   })
 }

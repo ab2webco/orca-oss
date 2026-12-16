@@ -11,17 +11,32 @@
     "contextSteward": {
       "type": "string",
       "title": "Context steward",
-      "description": "Compacts a member's conversation when a turn closes a task past the threshold, or past 80% of the window: active compacts, measure only logs what it would do, off does nothing. Set per account.",
+      "description": "The context steward: at each key moment (a task closed, a phase changed, the cache lapsed while idle, a turn about to start on a cold cache) Haiku decides whether the conversation compacts now or waits, and past the safety ceiling it compacts without asking. active compacts, measure only logs what it would do, off does nothing. Set per account.",
       "options": ["active", "measure", "off"],
       "default": "active"
     },
-    "contextThresholdK": {
+    "contextJudge": {
+      "type": "string",
+      "title": "Context steward judge",
+      "description": "Who decides at a moment: haiku asks Haiku, off asks no one, so only the safety ceiling compacts.",
+      "options": ["haiku", "off"],
+      "default": "haiku"
+    },
+    "contextCeilingK": {
       "type": "number",
-      "title": "Context steward threshold (thousands of tokens)",
-      "description": "Context size, in thousands of tokens, past which a closed task compacts (40 to 900).",
-      "default": 120,
+      "title": "Context safety ceiling (thousands of tokens)",
+      "description": "Past this any turn end compacts, whatever Haiku says or when it cannot answer; kept under 80% of the compaction window (40 to 900).",
+      "default": 250,
       "min": 40,
       "max": 900
+    },
+    "contextFloorK": {
+      "type": "number",
+      "title": "Context judge floor (thousands of tokens)",
+      "description": "Below this Haiku is not asked, since a summary cannot pay for itself (20 to 400).",
+      "default": 60,
+      "min": 20,
+      "max": 400
     }
   }
 }
