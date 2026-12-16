@@ -84,4 +84,14 @@ describe('WSL plugin sources', () => {
     )
     expect(wslPluginSources(null).claudeAgentViewSource).not.toBe('')
   })
+
+  it('follow the resolver the manager was given, not the module default', async () => {
+    const { WslHookRelayManager } = await import('./wsl-hook-relay-manager')
+    const manager = new WslHookRelayManager()
+    manager.setManagedHookSettingsResolver(() => ({ claudeSubagentNavigationEnabled: false }))
+    const sources = (
+      manager as unknown as { deps: { pluginSources: () => { claudeAgentViewSource?: string } } }
+    ).deps.pluginSources()
+    expect(sources.claudeAgentViewSource).toBe('')
+  })
 })

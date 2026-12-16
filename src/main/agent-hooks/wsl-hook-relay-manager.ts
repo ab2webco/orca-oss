@@ -17,7 +17,8 @@ import {
   REINSTALL_ONE_SHOT_DELAY_MS,
   RUNNING_TEARDOWN_COOLDOWN_MS,
   STABLE_UPTIME_MS,
-  type WslHookRelayManagerDeps
+  type WslHookRelayManagerDeps,
+  wslPluginSources
 } from './wsl-hook-relay-deps'
 import { wireWslRelayLink } from './wsl-hook-relay-link'
 import { WslRelayRecovery } from './wsl-hook-relay-recovery'
@@ -61,6 +62,10 @@ export class WslHookRelayManager {
 
   constructor(deps: Partial<WslHookRelayManagerDeps> = {}) {
     this.deps = { ...defaultWslHookRelayDeps, ...deps }
+    // Why: the default reads the module's null resolver; read the manager's live one instead.
+    if (!deps.pluginSources) {
+      this.deps.pluginSources = () => wslPluginSources(this.deps.managedHookSettings())
+    }
     this.recovery = new WslRelayRecovery({
       isDistroRunning: (distro) => this.deps.isDistroRunning(distro),
       warn: (message) => this.deps.warn(message),

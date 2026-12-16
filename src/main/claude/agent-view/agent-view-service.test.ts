@@ -77,4 +77,19 @@ describe('ClaudeAgentViewService', () => {
       true
     )
   })
+
+  it('does not hold a launch when a profile reconcile never finishes', async () => {
+    vi.useFakeTimers()
+    try {
+      const { service, reconcileConfig } = make()
+      await service.reconcile({ claudeSubagentNavigationEnabled: true })
+      reconcileConfig.mockImplementation(() => new Promise<void>(() => {}))
+      const prepared = service.prepareProfile('/ud/claude-accounts/a3/auth')
+      const again = service.prepareProfile('/ud/claude-accounts/a3/auth')
+      await vi.advanceTimersByTimeAsync(300)
+      await expect(Promise.all([prepared, again])).resolves.toEqual([undefined, undefined])
+    } finally {
+      vi.useRealTimers()
+    }
+  })
 })

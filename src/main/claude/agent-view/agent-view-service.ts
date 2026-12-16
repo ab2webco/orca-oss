@@ -113,15 +113,17 @@ export class ClaudeAgentViewService {
 
   prepareProfile(configDir: string): Promise<void> {
     const dir = resolve(configDir)
+    // Why: bounded like readyForLaunch so a stuck reconcile cannot hold a launch forever.
     if (this.configs.has(dir)) {
-      return this.tail
+      return withTimeout(this.tail, 200, undefined).then(() => undefined)
     }
     this.configs.add(dir)
-    return this.enqueue(async () => {
+    const queued = this.enqueue(async () => {
       if (this.writesConfig) {
         await this.deps.reconcileConfig(join(dir, 'settings.json'), this.enabled)
       }
     })
+    return withTimeout(queued, 200, undefined).then(() => undefined)
   }
 
   ready(): Promise<void> {
