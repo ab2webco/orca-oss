@@ -188,7 +188,7 @@ jobs:
 
   git_compatibility:
     name: Git compatibility
-    if: github.event_name == 'merge_group' || github.event_name == 'pull_request'
+    if: github.event_name == 'merge_group'
     runs-on: ubuntu-26.04
     # Why: looser than the other test jobs because this one builds Git 2.25.5
     # from source and pulls container images; healthy runs stay under 2 minutes.
@@ -201,22 +201,6 @@ jobs:
           persist-credentials: false
 
       - uses: ./.github/actions/install-node-dependencies
-
-      - name: 'PROOF ORCA-1784 (temporary): refuse Docker Hub'
-        run: |
-          for host in registry-1.docker.io auth.docker.io index.docker.io production.cloudflare.docker.com; do
-            echo "0.0.0.0 $host" | sudo tee -a /etc/hosts
-          done
-          docker image ls --digests | grep alpine/git || echo 'no alpine/git image cached'
-          if docker pull --quiet docker.io/alpine/git@sha256:c0280cf9572316299b08544065d3bf35db65043d5e3963982ec50647d2746e26; then
-            echo 'Docker Hub still answers: the block did not take' >&2
-            exit 1
-          fi
-          echo 'Docker Hub pull refused as intended'
-          image="$(ORCA_GIT_COMPAT_REGISTRIES='docker.io mirror.gcr.io' bash config/scripts/pull-git-compat-image.sh alpine/git sha256:37088a64dbc2b87bd6df18dd10949b3391f63dd04c215bfef4f61c5e2015fc50)"
-          echo "Docker Hub first, refused, fell back to: $image"
-          [ "$image" = 'mirror.gcr.io/alpine/git@sha256:37088a64dbc2b87bd6df18dd10949b3391f63dd04c215bfef4f61c5e2015fc50' ]
-          docker image rm "$image"
 
       - name: Verify Git binary compatibility matrix
         run: |
