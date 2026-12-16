@@ -66,6 +66,19 @@ it('counts connected local Claude terminals, not remote, WSL or other agents', (
   expect(runtime.hasLocalAgentPty('claude')).toBe(false)
 })
 
+it('counts an Agent Teams terminal as Claude, which runs the same binary', () => {
+  const runtime = new OrcaRuntimeService()
+  runtime.registerPty('teams', 'repo::/wt', null, {
+    tabId: 'tab_teams',
+    leafId: LEAF,
+    launchAgent: 'claude-agent-teams',
+    launchConfig: LAUNCH
+  })
+  expect(runtime.hasLocalAgentPty('claude')).toBe(true)
+  runtime.onPtyExit('teams', 0)
+  expect(runtime.hasLocalAgentPty('claude')).toBe(false)
+})
+
 it('gives every caller on one runtime the same updater', () => {
   const runtime = {}
   const host = { requireStore: () => storeFixture().store, hasLocalAgentPty: () => false }
@@ -75,10 +88,12 @@ it('gives every caller on one runtime the same updater', () => {
 function storeFixture() {
   let settings: GlobalSettings = getDefaultSettings('/home/user')
   const writes: Partial<GlobalSettings>[] = []
+  const notified: (boolean | undefined)[] = []
   let flushes = 0
   const store = {
     getSettings: () => settings,
-    updateSettings: (updates: Partial<GlobalSettings>) => {
+    updateSettings: (updates: Partial<GlobalSettings>, options?: { notifyListeners?: boolean }) => {
+      notified.push(options?.notifyListeners)
       writes.push(updates)
       settings = { ...settings, ...updates }
     },
@@ -86,7 +101,7 @@ function storeFixture() {
       flushes += 1
     }
   }
-  return { store, writes, flushes: () => flushes }
+  return { store, writes, notified, flushes: () => flushes }
 }
 
 it('writes and flushes the prompt answer only when its check still holds', async () => {
@@ -104,4 +119,13 @@ it('writes and flushes the prompt answer only when its check still holds', async
   expect(fixture.writes).toEqual([{ agentCliAutoUpdatePromptSeen: true }])
   expect(fixture.flushes()).toBe(1)
   expect(next.agentCliAutoUpdatePromptSeen).toBe(true)
+})
+
+it('tells the renderer when the prompt answer is written', async () => {
+  const fixture = storeFixture()
+  await agentCliUpdateStoreOf(fixture.store).updateSettingsAndFlush(
+    { agentCliAutoUpdatePromptSeen: true },
+    { notifyListeners: true }
+  )
+  expect(fixture.notified).toEqual([true])
 })

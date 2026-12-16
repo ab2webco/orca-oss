@@ -17,7 +17,7 @@ export type AgentCliAutoUpdateService = {
 /** The settings store as the auto-updater reads and writes it. */
 export type AgentCliUpdateSettingsStore = {
   getSettings(): GlobalSettings
-  updateSettings(updates: Partial<GlobalSettings>): unknown
+  updateSettings(updates: Partial<GlobalSettings>, options?: { notifyListeners?: boolean }): unknown
   flush(): void
 }
 
@@ -38,13 +38,16 @@ export function agentCliUpdateStoreOf(store: AgentCliUpdateSettingsStore) {
     getSettings: () => store.getSettings(),
     updateSettingsAndFlush: async (
       updates: Partial<GlobalSettings>,
-      options: { shouldUpdate?: (current: GlobalSettings) => boolean } = {}
+      options: {
+        notifyListeners?: boolean
+        shouldUpdate?: (current: GlobalSettings) => boolean
+      } = {}
     ) => {
       // Checked and written in one synchronous step, so no other write lands in between.
       if (options.shouldUpdate && !options.shouldUpdate(store.getSettings())) {
         return store.getSettings()
       }
-      store.updateSettings(updates)
+      store.updateSettings(updates, { notifyListeners: options.notifyListeners })
       store.flush()
       return store.getSettings()
     }
