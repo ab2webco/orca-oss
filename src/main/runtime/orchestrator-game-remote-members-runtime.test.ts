@@ -542,6 +542,9 @@ describe("a lead's earlier-lead remote members stay in its project (ORCA-848)", 
       getPaneKeyForTerminalHandle: (handle: string) => string | null
     }
 
+    const takeOver = (internals: Takeover, handle: string, paneKey: string) =>
+      internals.takeOverOrphanGameLeadRun('repo:repo-orca', { handle, paneKey })
+
     function orphanedRun(livePanes: readonly string[] = []) {
       const { runtime, db } = leadInOrca(livePanes)
       const internals = runtime as unknown as Takeover
@@ -566,36 +569,21 @@ describe("a lead's earlier-lead remote members stay in its project (ORCA-848)", 
     it("binds this project's Run whose lead no longer runs, not another project's", async () => {
       const { db, internals, earlierRunId } = orphanedRun()
 
-      await expect(
-        internals.takeOverOrphanGameLeadRun('repo:repo-orca', {
-          handle: 'term_fresh',
-          paneKey: FRESH_PANE
-        })
-      ).resolves.toBe(earlierRunId)
+      await expect(takeOver(internals, 'term_fresh', FRESH_PANE)).resolves.toBe(earlierRunId)
       expect(db.getCurrentRunForPane(FRESH_PANE)?.coordinator_handle).toBe('term_fresh')
     })
 
     it('leaves a Run whose lead pane still runs', async () => {
       const { db, internals } = orphanedRun([ORCA_PANE])
 
-      await expect(
-        internals.takeOverOrphanGameLeadRun('repo:repo-orca', {
-          handle: 'term_fresh',
-          paneKey: FRESH_PANE
-        })
-      ).resolves.toBeNull()
+      await expect(takeOver(internals, 'term_fresh', FRESH_PANE)).resolves.toBeNull()
       expect(db.getCurrentRunForPane(FRESH_PANE)).toBeUndefined()
     })
 
     it('takes the orphaned Run for a lead pane whose own Run has no member at work', async () => {
       const { db, internals, earlierRunId } = orphanedRun()
 
-      await expect(
-        internals.takeOverOrphanGameLeadRun('repo:repo-orca', {
-          handle: 'term_lead',
-          paneKey: LEAD_PANE
-        })
-      ).resolves.toBe(earlierRunId)
+      await expect(takeOver(internals, 'term_lead', LEAD_PANE)).resolves.toBe(earlierRunId)
       expect(db.getCurrentRunForPane(LEAD_PANE)?.id).toBe(earlierRunId)
     })
 
@@ -603,12 +591,7 @@ describe("a lead's earlier-lead remote members stay in its project (ORCA-848)", 
       const { db, internals } = orphanedRun()
       sqliteOf(db).prepare(`UPDATE dispatch_contexts SET status = 'completed'`).run()
 
-      await expect(
-        internals.takeOverOrphanGameLeadRun('repo:repo-orca', {
-          handle: 'term_fresh',
-          paneKey: FRESH_PANE
-        })
-      ).resolves.toBeNull()
+      await expect(takeOver(internals, 'term_fresh', FRESH_PANE)).resolves.toBeNull()
       expect(db.getCurrentRunForPane(FRESH_PANE)).toBeUndefined()
     })
 
@@ -619,12 +602,7 @@ describe("a lead's earlier-lead remote members stay in its project (ORCA-848)", 
       db.createDispatchContext(task.id, 'term_gated', LEAD_PANE)
       db.createGate({ taskId: task.id, question: 'Which way?' })
 
-      await expect(
-        internals.takeOverOrphanGameLeadRun('repo:repo-orca', {
-          handle: 'term_lead',
-          paneKey: LEAD_PANE
-        })
-      ).resolves.toBeNull()
+      await expect(takeOver(internals, 'term_lead', LEAD_PANE)).resolves.toBeNull()
       expect(db.getCurrentRunForPane(LEAD_PANE)?.id).toBe(own)
     })
 
@@ -634,12 +612,7 @@ describe("a lead's earlier-lead remote members stay in its project (ORCA-848)", 
       const task = db.createTask({ spec: 'queued', taskTitle: 'ORCA-queued', runId: own })
       sqliteOf(db).prepare(`UPDATE tasks SET status = 'ready' WHERE id = ?`).run(task.id)
 
-      await expect(
-        internals.takeOverOrphanGameLeadRun('repo:repo-orca', {
-          handle: 'term_lead',
-          paneKey: LEAD_PANE
-        })
-      ).resolves.toBeNull()
+      await expect(takeOver(internals, 'term_lead', LEAD_PANE)).resolves.toBeNull()
       expect(db.getCurrentRunForPane(LEAD_PANE)?.id).toBe(own)
     })
 
@@ -648,12 +621,7 @@ describe("a lead's earlier-lead remote members stay in its project (ORCA-848)", 
       const own = db.getCurrentRunForPane(LEAD_PANE)?.id as string
       remoteMemberOf(db, own, 'ORCA-own', LEAD_PANE)
 
-      await expect(
-        internals.takeOverOrphanGameLeadRun('repo:repo-orca', {
-          handle: 'term_lead',
-          paneKey: LEAD_PANE
-        })
-      ).resolves.toBeNull()
+      await expect(takeOver(internals, 'term_lead', LEAD_PANE)).resolves.toBeNull()
       expect(db.getCurrentRunForPane(LEAD_PANE)?.id).toBe(own)
     })
   })
