@@ -34,6 +34,13 @@ import { savesClaudeSessionIn, savesPicksIn } from './agent-session-saved-chats'
 import { agentSessionStatusMethods } from './agent-session-status-method'
 import { done, refused, unknownSession, type Refused } from './agent-session-rpc-results'
 import { claudeSendContent } from './claude-send-content'
+import {
+  claudeChatWorktreeId,
+  closeChatTabInWindows,
+  endClaudeChatFromExitCommand,
+  isClaudeChatExitCommand,
+  type ClaudeChatExitDeps
+} from './claude-chat-exit-command'
 import { codexSendBlocks, createCodexChat } from './codex-chat-create'
 import { agentSessionConversationCommandMethod } from './agent-session-conversation-command-method'
 import { CodexStructuredSession } from './codex-structured-session'
@@ -46,7 +53,14 @@ import {
 /** The agentSession.* methods upstream's chat UI calls, served by our structured Claude sessions. */
 export function agentSessionRpcMethods(
   registry: ClaudeStructuredSessionRegistry = claudeStructuredSessions,
-  tabs: AgentSessionTabInventory = agentSessionTabs
+  tabs: AgentSessionTabInventory = agentSessionTabs,
+  exit: ClaudeChatExitDeps = {
+    closeSession: async (sessionId) => {
+      tabs.remove(sessionId)
+      await registry.close(sessionId)
+    },
+    closeTab: closeChatTabInWindows
+  }
 ): readonly RpcAnyMethod[] {
   return [
     defineMethod({
@@ -142,6 +156,13 @@ export function agentSessionRpcMethods(
         params
       ): Promise<AgentSessionMutationResult<AgentSessionSendResult> | Refused> => {
         const session = registry.get(params.envelope.sessionId)
+        if (isClaudeChatExitCommand(params.body.blocks)) {
+          const worktreeId = claudeChatWorktreeId(registry, tabs, params.envelope.sessionId)
+          if (worktreeId) {
+            await endClaudeChatFromExitCommand(params.envelope.sessionId, worktreeId, exit)
+            return refused('This chat ended.')
+          }
+        }
         if (!session) {
           return unknownSession(params.envelope.sessionId)
         }

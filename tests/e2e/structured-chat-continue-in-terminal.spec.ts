@@ -4,7 +4,7 @@
  * the chat's conversation, and the chat stays open.
  */
 
-import { mkdirSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import type { Page } from '@stablyai/playwright-test'
 import { test, expect } from './helpers/orca-app'
@@ -105,4 +105,88 @@ test('a structured Claude chat continues in a terminal from its tab menu and its
     )
     .toBe(2)
   await orcaPage.screenshot({ path: testInfo.outputPath('04-header-forked-terminal.png') })
+})
+
+test('/exit ends a structured Claude chat: its tab closes and the host drops the session', async ({
+  orcaPage,
+  electronApp
+}, testInfo) => {
+  test.setTimeout(120_000)
+  await waitForSessionReady(orcaPage)
+  const worktreeId = await waitForActiveWorktree(orcaPage)
+  await writeSettings(orcaPage, { agentDefaultSurface: 'chat' })
+  await orcaPage.getByRole('button', { name: 'New tab' }).first().click({ force: true })
+  await orcaPage
+    .getByRole('menuitem', { name: /^Claude(?:\s|$)/i })
+    .first()
+    .click({ force: true })
+  const composer = orcaPage.getByRole('textbox', { name: /^Ask anything/ })
+  await expect(composer).toBeVisible({ timeout: 30_000 })
+  await composer.click()
+  await orcaPage.keyboard.type('hello')
+  await orcaPage.keyboard.press('Enter')
+  await expect(orcaPage.getByText('answer:hello')).toBeVisible({ timeout: 30_000 })
+  const userData = await electronApp.evaluate(({ app }) => app.getPath('userData'))
+  const inventory = path.join(userData, 'agent-session-tabs.json')
+  const listedChats = (): number =>
+    existsSync(inventory) ? (JSON.parse(readFileSync(inventory, 'utf8')) as unknown[]).length : 0
+  await expect.poll(listedChats, { timeout: 10_000 }).toBe(1)
+
+  await composer.click()
+  await orcaPage.keyboard.type('/exit')
+  await orcaPage.screenshot({ path: testInfo.outputPath('05-exit-typed.png') })
+  await orcaPage.keyboard.press('Enter')
+  await expect
+    .poll(async () => (await tabCounts(orcaPage, worktreeId))['agent-session'] ?? 0, {
+      timeout: 15_000
+    })
+    .toBe(0)
+  await expect.poll(listedChats, { timeout: 15_000 }).toBe(0)
+  await orcaPage.screenshot({ path: testInfo.outputPath('06-chat-ended-by-exit.png') })
+})
+
+test("closing a structured chat's tab ends its session on the host and leaves another chat working", async ({
+  orcaPage,
+  electronApp
+}, testInfo) => {
+  test.setTimeout(120_000)
+  await waitForSessionReady(orcaPage)
+  const worktreeId = await waitForActiveWorktree(orcaPage)
+  await writeSettings(orcaPage, { agentDefaultSurface: 'chat' })
+  const userData = await electronApp.evaluate(({ app }) => app.getPath('userData'))
+  const inventory = path.join(userData, 'agent-session-tabs.json')
+  const listedChats = (): number =>
+    existsSync(inventory) ? (JSON.parse(readFileSync(inventory, 'utf8')) as unknown[]).length : 0
+  const composer = orcaPage.getByRole('textbox', { name: /^Ask anything/ })
+  for (const prompt of ['first', 'second']) {
+    await orcaPage.getByRole('button', { name: 'New tab' }).first().click({ force: true })
+    await orcaPage
+      .getByRole('menuitem', { name: /^Claude(?:\s|$)/i })
+      .first()
+      .click({ force: true })
+    await expect(composer).toBeVisible({ timeout: 30_000 })
+    await composer.click()
+    await orcaPage.keyboard.type(prompt)
+    await orcaPage.keyboard.press('Enter')
+    await expect(orcaPage.getByText(`answer:${prompt}`)).toBeVisible({ timeout: 30_000 })
+  }
+  await expect.poll(listedChats, { timeout: 10_000 }).toBe(2)
+
+  await orcaPage.getByText('Claude Chat', { exact: true }).last().click({ button: 'right' })
+  await orcaPage
+    .getByRole('menuitem', { name: /^Close(\s|$)/ })
+    .first()
+    .click()
+  await expect
+    .poll(async () => (await tabCounts(orcaPage, worktreeId))['agent-session'] ?? 0)
+    .toBe(1)
+  await expect.poll(listedChats, { timeout: 15_000 }).toBe(1)
+
+  await orcaPage.getByText('Claude Chat', { exact: true }).first().click()
+  await expect(composer).toBeVisible({ timeout: 30_000 })
+  await composer.click()
+  await orcaPage.keyboard.type('still here')
+  await orcaPage.keyboard.press('Enter')
+  await expect(orcaPage.getByText('answer:still here')).toBeVisible({ timeout: 30_000 })
+  await orcaPage.screenshot({ path: testInfo.outputPath('07-other-chat-after-close.png') })
 })
