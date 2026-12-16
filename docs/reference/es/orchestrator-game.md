@@ -400,7 +400,7 @@ camino 3D se comprueba en local en macOS. El canvas expone `data-diorama-islands
 `-cues` y `-camera`, y el escenario `data-team-scene-webgl`, para los specs.
 
 ### Office: el edificio 3D
-<!-- sourceHash: 09c45810b35ddc26 -->
+<!-- sourceHash: 83ef8aaf879a10e8 -->
 
 Desde ORCA-1302 Office con `quality: high` (Illustrated, el valor por defecto) dibuja al equipo como
 un edificio 3D con el kit toon del diorama; `quality: low` (Low resources) y un renderer sin WebGL
@@ -540,31 +540,50 @@ Por eso:
   `orca game steward-log` la imprime por decisión, con los turnos que de verdad tomó cada fase que
   dejó.
 
-**El steward de contexto (ORCA-1714).** Claude compacta solo cerca del final de la ventana, así que
-los miembros releen cientos de miles de tokens mucho después de cerrar la tarea que los leyó (un host,
-una semana: 10 compactaciones en 124 sesiones de miembros, todas automáticas, con media de 334k). En
-el pane de un miembro el mod compacta la conversación principal con `$.session.compact` del motor,
-1,5 s después de que termina un turno, cuando el turno cerró una tarea (un `orca orchestration send
---type worker_done` o `merge_ready` que salió bien, o `gh pr create`) por encima del umbral de la
-cuenta (120k por defecto), o al final de cualquier turno por encima del 80 % de la ventana. Desde
-ORCA-1753 el líder y cualquier otro pane que Orca lanzó (define `ORCA_PANE_KEY`) siguen la misma
-regla con sus propios límites de tarea: el del líder es un merge o una cola (`gh pr merge`, `game
-merge`, `game queue`) o un miembro que detuvo o descartó (`game stop`, `game drop`), por encima de
-la mitad de su ventana o del umbral de la cuenta, el mayor, para que gaste `compactionLimit` despacio
-(cada una sigue contando); el de otro pane es `gh pr create` o `gh pr merge`. El resumen del líder
-conserva que es el líder, su watch, cada miembro en curso con sus ids y PR, cada pregunta `oq_` y la
-ruta del handoff. La ventana es aquella con la que compacta Claude (la del desglose de `/context`,
-400k en una cuenta gestionada), no el 1M del modelo. Nunca a mitad de una tarea por debajo del
-límite duro, a mitad de un turno (la compactación corre solo cuando termina un turno principal),
-mientras espera un `orchestration ask` que la sesión mandó al fondo (hasta que llega su notificación
-o pasa su timeout), tras un turno interrumpido, en un subagente ni en un `claude` anidado. Cada fila del
-registro dice su `role`. El resumen de un miembro conserva el ticket, la ruta del brief, los ids y
-comandos `orca orchestration`, la rama, los commits, los PR con el reporte enviado para cada uno, las
-decisiones y lo que falta. Antes vuelve a leer el contexto y se aparta si otro steward o la persona
-ya compactaron. La línea de estado dice `context 140k → 12k (task closed)`; los últimos 50
-movimientos quedan en la clave `contextSteward` del store del mod (el transcript los escribe con
-`trigger` `manual`). Un miembro headless (`claude -p`, SDK) aún no puede compactar desde un mod:
-registra `failed` con el motivo.
+**El steward de contexto (ORCA-1714, ORCA-1753, ORCA-1768).** Claude compacta solo cerca del final
+de su ventana, así que las sesiones releen cientos de miles de tokens mucho después de cerrar el
+trabajo que los leyó. En cada pane que Orca lanzó (un miembro, el líder o cualquier pane con
+`ORCA_PANE_KEY`) el mod deja que el juez Haiku del steward decida cuándo compacta la conversación
+principal, y la compacta con `$.session.compact` del motor. Le pregunta a Haiku en cuatro momentos:
+
+- **Cierre de tarea**, 1,5 s después de que termina el turno que la cerró. Un miembro: un
+  `orca orchestration send --type worker_done` o `merge_ready` que salió bien, o `gh pr create`. El
+  líder: un merge o una cola (`gh pr merge`, `game merge`, `game queue`), un miembro que detuvo o
+  descartó (`game stop`, `game drop`), o un turno que termina en reposo sobre el watch que corre el
+  mod, preguntado de nuevo solo cuando el contexto creció un 15 % desde la última vez. Otro pane:
+  `gh pr create` o `gh pr merge`.
+- **Cambio de fase**: el steward de modelo pasó la sesión a otra fase (`map`, `implement`, …).
+- **Reposo**: la sesión quedó sin turnos hasta que venció la caché del prompt (su TTL más 5 s).
+- **Caché fría**: un turno está por empezar sobre una caché vencida. El motor rechaza compactar bajo
+  el turno que retiene un hook de prompt, así que cuando Haiku dice compactar el prompt de la persona
+  se retiene, la conversación se compacta y el mismo texto se envía de nuevo (o vuelve a la caja del
+  prompt si no se puede). Las líneas del propio lead watch se revisan antes de que el mod las envíe.
+
+Haiku lee hechos, no suposiciones: el rol y el momento, el contexto en tokens, la ventana de
+compactación (la del desglose de `/context`, 400k en una cuenta gestionada) y el techo, el estado de
+la caché, su TTL y los minutos que le quedan o desde que venció, lo que cuesta quedarse y compactar a
+los precios del modelo (la próxima petición, cada una después, el resumen, y tras cuántas peticiones
+compactar se paga), la fase, el ticket y las últimas diez herramientas. Responde `compact` o `wait`,
+por qué, y lo que el resumen debe conservar, que se suma a las instrucciones del rol (un miembro
+conserva su ticket, brief, ids, comandos, rama, commits y PR; el líder, que es el líder, su watch, los
+miembros en curso y los ids `oq_`; un pane, lo que pidió la persona, la rama, los commits y los PR).
+Sin veredicto (un error de la API, un timeout, una respuesta ilegible) espera. Los números fijos
+deciden solo dos cosas: por debajo del piso (`contextFloorK`, 60k) no se pregunta a Haiku, porque un
+resumen no se paga; por encima del techo de seguridad (`contextCeilingK`, 250k, siempre bajo el 80 %
+de la ventana) cualquier final de turno principal compacta sin preguntar, que es también lo que cubre
+un juez que falló, está apagado o gastó sus 40 preguntas de la sesión.
+
+Nunca actúa a mitad de un turno, mientras espera un `orchestration ask` que la sesión mandó al fondo
+(hasta que llega su notificación o pasa su timeout), tras un turno interrumpido, en un subagente ni
+en un `claude` anidado, y antes vuelve a leer el contexto y se aparta si otro steward o la persona ya
+compactaron. La línea de estado dice cada decisión y por qué:
+`context 182k → 14k (task closed: PR open, nothing left to read)`, o
+`context 182k (task closed; Haiku: wait: still fixing the test; ceiling 250k)`. Las últimas 50 filas
+(rol, momento, fuente, decisión, el porqué y el foco de Haiku, caché, antes, después, resultado)
+quedan en la clave `contextSteward` del store del mod; para un miembro o el líder cada una es también
+una fila `context` en `orca game steward-log <ticket>`, con la caché y el costo de compactar, que la
+tarjeta del miembro deja fuera de sus movimientos de modelo. Un miembro headless (`claude -p`, SDK)
+aún no puede compactar desde un mod: registra `failed` con el motivo.
 
 **La compuerta PreCompact (ORCA-1030, ORCA-1753).** Toda sesión de Claude en un pane de Orca consulta
 la compuerta de Orca (`claude-precompact-gate.sh`, `.cmd` en Windows, instalada en local y por SSH o
@@ -579,11 +598,14 @@ modelo, que la compuerta no puede leer, así que permite; también permite mient
 W − 20k, y en esa franja permite solo mientras la caché del prompt está caliente; con la ventana
 gestionada de 400k eso es de 367k a 380k
 ([`precompact-gate-bands.ts`](../../../src/main/claude/precompact-gate-bands.ts)). Un modelo
-desconocido o un archivo de settings que no puede leer permite.
+desconocido o un archivo de settings que no puede leer permite. Con el techo del steward de contexto
+en 250k la compuerta es el último respaldo, para una sesión donde el mod no está cargado.
 
 Las opciones del mod, guardadas por cuenta en su configuración de Claude (`/config` o
-`pluginConfigs`), eligen `contextSteward` (`active` por defecto, `measure` para solo registrar y decir
-lo que haría, u `off`) y `contextThresholdK` (de 40 a 900, en miles de tokens).
+`pluginConfigs`), eligen `contextSteward` (`active` por defecto, `measure` para preguntar a Haiku y
+registrar lo que haría sin compactar, u `off`), `contextJudge` (`haiku` por defecto, u `off` para que
+solo compacte el techo), `contextCeilingK` (de 40 a 900, 250 por defecto) y `contextFloorK` (de 20 a
+400, 60 por defecto), en miles de tokens.
 
 `rewardWeights` se fusiona clave por clave como `orchestrator`: el proyecto puede bajar una recompensa
 en `orca.yaml` mientras un dev desactiva otra en el JSON de Settings del proyecto. Igual que las listas

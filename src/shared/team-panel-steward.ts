@@ -1,5 +1,6 @@
 import {
   gameStewardOffPlanOf,
+  isGameStewardPickDecision,
   type GameMemberSteward,
   type GameStewardCache,
   type GameStewardDecision,
@@ -94,7 +95,7 @@ const cacheWhyOf = (decision: GameStewardDecision, why: string): string => {
 }
 
 const latestOf = (steward: GameMemberSteward) =>
-  steward.decisions.findLast((one) => one.moment !== 'stand-down')
+  steward.decisions.findLast(isGameStewardPickDecision)
 
 export function teamStewardCreditOf(steward: GameMemberSteward, label: string): TeamStewardCredit {
   const latest = latestOf(steward)
@@ -118,7 +119,7 @@ export function teamStewardOf(steward: GameMemberSteward | undefined): { steward
   }
   const steps = steward.decisions
     // Why: a decision that kept model and effort as they were is no move to show (ORCA-1606).
-    .filter((one) => one.moment !== 'stand-down' && !isSamePick(one.from, one.to))
+    .filter((one) => isGameStewardPickDecision(one) && !isSamePick(one.from, one.to))
     .slice(-TEAM_STEWARD_STEPS_MAX)
     .map((one) => ({
       at: one.at,
@@ -133,7 +134,7 @@ export function teamStewardOf(steward: GameMemberSteward | undefined): { steward
   // Why hidden while it stands down: those decisions carry no note, so the last would read as now.
   const noted = steward.standDown
     ? undefined
-    : steward.decisions.findLast((one) => one.cache !== undefined)
+    : steward.decisions.findLast((one) => one.cache !== undefined && isGameStewardPickDecision(one))
   const note = noted?.cache
   const cache =
     noted && note

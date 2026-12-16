@@ -1,95 +1,56 @@
 import type { EngineInterface } from 'claude-code'
 
-import { gameLocale } from './game-strings'
 import {
-  compactInstructionsOf,
-  CONTEXT_STEWARD_DEFAULT,
+  judgeAndAct,
+  type ContextActResult,
+  type ContextDefer,
+  type ContextSession
+} from './steward-context-act'
+import { isAskWaiting, noteBackgroundAsk } from './steward-context-asks'
+import { CONTEXT_JUDGE_BUDGET } from './steward-context-judge'
+import {
   contextBoundaryOf,
+  contextMomentOf,
   contextMoveOf,
-  contextStatusOf,
   type ContextBoundary,
-  type ContextOutcome,
+  type ContextMoment,
   type ContextRole,
   type ContextStewardConfig
 } from './steward-context-rules'
-import { isLeadStarted } from './lead-started'
-import { isPaneSession } from './pane-session'
-import { isAskWaiting, noteBackgroundAsk } from './steward-context-asks'
-import { isMember, runtime } from './steward-runtime'
+import {
+  contextRoleOf,
+  contextSessionOf,
+  contextState,
+  contextTaskOf,
+  NO_BOUNDARY,
+  TTL_MS
+} from './steward-context-session'
+import { runtime } from './steward-runtime'
 
-// The context steward (ORCA-1714, ORCA-1753): a member's, the lead's or another Orca pane's main
-// conversation is compacted when a turn closed a task past the threshold, or past 80% of the window,
-// instead of running on to Claude's own auto-compact near the end of the window. Only at a main
-// turn's end, so never mid-turn nor while the session waits in an ask, a backgrounded one too. The
-// window is the one Claude Code compacts against (400k managed), not the model's 1M. Measure mode
-// only logs.
+export { CONTEXT_STORE_KEY, type ContextLogRow } from './steward-context-act'
 
-export const CONTEXT_STORE_KEY = 'contextSteward'
-const LOG_MAX = 50
-// Why a wait: `$.session.compact` rejects while the turn that just ended still runs, and another
-// steward compacting at the same boundary lands first, which the re-read below then sees.
+// The context steward (ORCA-1714, ORCA-1753, ORCA-1768): at each key moment of a member's, the
+// lead's or another Orca pane's main conversation (a task closed, a phase changed, the cache lapsed
+// while idle, a turn about to start on a cold cache) Haiku decides whether it compacts now or waits;
+// past the safety ceiling it compacts without asking. Only between turns, never while an ask the
+// session sent to the background still waits. Measure mode decides and logs without compacting.
+
+// Why a wait: `$.session.compact` rejects while the turn that just ended still runs.
 const COMPACT_AFTER_MS = 1500
-
-export type ContextLogRow = {
-  at: number
-  session: string
-  /** Absent on rows written before ORCA-1753, all of them a member's. */
-  role?: ContextRole
-  mode: ContextStewardConfig['mode']
-  why: 'task-closed' | 'hard-limit'
-  boundary: ContextBoundary | null
-  before: number
-  window: number
-  outcome: ContextOutcome['kind']
-  after?: number
-  reason?: string
-}
-
+// Why past the TTL: the cache's own clock started at the last request, a little before the turn end.
+const IDLE_SLACK_MS = 5000
+const TOOL_LINES = 10
 const ROLES: readonly ContextRole[] = ['member', 'lead', 'pane']
-const NO_BOUNDARY: Readonly<Record<ContextRole, ContextBoundary | null>> = {
-  member: null,
-  lead: null,
-  pane: null
-}
-
-const state: {
-  config: ContextStewardConfig
-  /** Why per role: the tool call is judged before the turn end resolves whose session this is. */
-  boundary: Record<ContextRole, ContextBoundary | null>
-  /** The hard limit acts once per compaction, not on every turn past it, measured or failed. */
-  isHardSpent: boolean
-} = { config: CONTEXT_STEWARD_DEFAULT, boundary: { ...NO_BOUNDARY }, isHardSpent: false }
 
 export const setContextStewardConfig = (config: ContextStewardConfig): void => {
-  state.config = config
+  contextState.config = config
 }
 
-async function logRow(
-  $: EngineInterface,
-  row: Omit<ContextLogRow, 'at' | 'session'>
-): Promise<void> {
-  const [at, session, held] = await Promise.all([
-    $.clock.now(),
-    $.session.id(),
-    $.store.get(CONTEXT_STORE_KEY)
-  ])
-  const rows = Array.isArray(held) ? (held as ContextLogRow[]) : []
-  await $.store.set(CONTEXT_STORE_KEY, [...rows, { at, session, ...row }].slice(-LOG_MAX))
-}
-
-/** Whose conversation this is; null for a nested `claude` or a session Orca did not launch. */
-async function contextRoleOf($: EngineInterface): Promise<ContextRole | null> {
-  if (await isMember($)) {
-    return 'member'
+/** Before the steward reads a main call: the phase it found, so a move in the first turn counts. */
+export function noteContextPhaseBefore(e: { agentId?: string }): void {
+  if (e.agentId === undefined) {
+    contextState.lastPhase ??= runtime.track.phase
   }
-  if (runtime.role === 'member' || !(await isPaneSession($))) {
-    return null
-  }
-  const pane = await $.env.get('ORCA_PANE_KEY').catch(() => undefined)
-  if (pane === undefined || pane === '') {
-    return null
-  }
-  return (await isLeadStarted($).catch(() => false)) ? 'lead' : 'pane'
 }
 
 /** A main-loop tool call that ran: a report, a PR or a merge closes the task the session was on. */
@@ -98,125 +59,233 @@ export function noteContextToolCall(
   answered: { isError?: true; result?: unknown },
   now: number
 ): void {
-  if (e.agentId !== undefined || state.config.mode === 'off') {
+  if (e.agentId !== undefined || contextState.config.mode === 'off') {
     return
   }
   const command: unknown = Reflect.get(e, 'command')
+  const path: unknown = Reflect.get(e, 'file_path')
   if (String(e.tool) === 'Bash' && typeof command === 'string') {
     noteBackgroundAsk(command, answered.result, now)
   }
+  const detail = typeof command === 'string' ? command : typeof path === 'string' ? path : ''
+  contextState.tools = [...contextState.tools, `${String(e.tool)} ${detail}`.slice(0, 120)].slice(
+    -TOOL_LINES
+  )
   const call = {
     tool: String(e.tool),
     ...(typeof command === 'string' ? { command } : {}),
     isError: answered.isError === true
   }
   for (const role of ROLES) {
-    state.boundary[role] = contextBoundaryOf(call, role) ?? state.boundary[role]
+    contextState.boundary[role] = contextBoundaryOf(call, role) ?? contextState.boundary[role]
   }
 }
 
-async function compactNow(
+/** Runs a due moment, or the ceiling, through Haiku and the compaction; spends the boundary. */
+async function act(
   $: EngineInterface,
-  role: ContextRole,
-  why: 'task-closed' | 'hard-limit',
-  before: number,
-  window: number
-): Promise<void> {
-  const boundary = state.boundary[role]
-  if (isAskWaiting(await $.clock.now())) {
-    return
+  base: Omit<ContextSession, 'why' | 'boundary'>,
+  moment: ContextMoment | null,
+  boundary: ContextBoundary | null,
+  defer?: ContextDefer
+): Promise<ContextActResult | null> {
+  const move = contextMoveOf({
+    config: contextState.config,
+    tokens: base.tokens,
+    window: base.window,
+    moment,
+    isJudgeAllowed: contextState.judgeCalls < CONTEXT_JUDGE_BUDGET
+  })
+  if (move.act === 'none' || (move.act === 'ceiling' && contextState.isCeilingSpent)) {
+    return null
   }
-  const usage = await $.session.usage().catch(() => null)
-  const tokens = usage?.context.tokens ?? before
-  // Why: another plugin's steward or the person compacted in the meantime.
-  if (contextMoveOf({ config: state.config, tokens, window, boundary, role }).act !== 'compact') {
-    return
+  if (move.act === 'ask') {
+    contextState.judgeCalls += 1
   }
-  let outcome: ContextOutcome
-  try {
-    // Why: a turn that started meanwhile (a watch line, the person) makes this reject, never mid-turn.
-    const result = await $.session.compact({ instructions: compactInstructionsOf(role) })
-    outcome =
-      result.skip !== undefined
-        ? { kind: 'failed', before: tokens, reason: result.skip }
-        : {
-            kind: 'compacted',
-            before: result.tokensBefore ?? tokens,
-            after: result.tokensAfter ?? null
-          }
-  } catch (error) {
-    const reason = error instanceof Error ? error.message : String(error)
-    outcome = { kind: 'failed', before: tokens, reason: reason.slice(0, 120) }
+  const why = move.act === 'ceiling' ? 'ceiling' : move.moment
+  const result = await judgeAndAct(
+    $,
+    contextState.config,
+    { ...base, why, boundary },
+    { phase: runtime.track.phase, task: contextTaskOf() },
+    defer === undefined
+      ? undefined
+      : (compact) => defer(() => compact().then((done) => noteActed(done, why)))
+  )
+  return noteActed(result, why)
+}
+
+function noteActed(result: ContextActResult, why: string): ContextActResult {
+  if (result.outcome === 'compacted') {
+    contextState.summaryTokens = result.after ?? contextState.summaryTokens
+  } else if (why === 'ceiling' && result.outcome !== 'deferred') {
+    contextState.isCeilingSpent = true
   }
-  // Why no retry on failure: a headless member can never compact, and would log it every turn.
-  state.boundary = { ...NO_BOUNDARY }
-  state.isHardSpent = outcome.kind !== 'compacted' && (state.isHardSpent || why === 'hard-limit')
-  $.ui.status(contextStatusOf(outcome, why, gameLocale()))
-  await logRow($, {
-    role,
-    mode: 'active',
-    why,
-    boundary,
-    before: outcome.before,
-    window,
-    outcome: outcome.kind,
-    ...(outcome.kind === 'compacted' && outcome.after !== null ? { after: outcome.after } : {}),
-    ...(outcome.kind === 'failed' ? { reason: outcome.reason } : {})
+  return result
+}
+
+function armIdle($: EngineInterface, role: ContextRole, ttl: '5m' | '1h'): void {
+  const seq = contextState.seq
+  $.clock.after(TTL_MS[ttl] + IDLE_SLACK_MS, () => {
+    if (seq !== contextState.seq || contextState.isColdJudged) {
+      return
+    }
+    void (async () => {
+      const now = await $.clock.now()
+      if (isAskWaiting(now)) {
+        return
+      }
+      const base = await contextSessionOf($, role, now)
+      if (base !== null && !base.cache.warm) {
+        contextState.isColdJudged = true
+        await act($, base, 'idle', null)
+      }
+    })().catch(() => undefined)
   })
 }
 
 async function onTurnEnd($: EngineInterface): Promise<void> {
-  const role = state.config.mode === 'off' ? null : await contextRoleOf($)
+  const role = contextState.config.mode === 'off' ? null : await contextRoleOf($)
+  const now = await $.clock.now()
+  contextState.isTurnRunning = false
+  contextState.seq += 1
+  contextState.lastTurnEndAt = now
+  contextState.isColdJudged = false
   // Why the boundary stays: the turn that reads the ask's answer closes the task instead.
-  if (role === null || isAskWaiting(await $.clock.now())) {
+  if (role === null || isAskWaiting(now)) {
     return
   }
-  // Why the breakdown: context.window is the model's (1M), not the window Claude compacts against.
-  const usage = await $.session.usage({ breakdown: 'summary' }).catch(() => null)
-  const tokens = usage?.context.tokens ?? null
-  const window = usage?.context.breakdown?.rawMaxTokens ?? usage?.context.window ?? 0
-  const move = contextMoveOf({
-    config: state.config,
-    tokens,
-    window,
-    boundary: state.boundary[role],
-    role
+  const base = await contextSessionOf($, role, now)
+  if (base === null) {
+    return
+  }
+  armIdle($, role, base.cache.ttl)
+  const phase = runtime.track.phase
+  const due = contextMomentOf({
+    role,
+    boundary: contextState.boundary[role],
+    tokens: base.tokens,
+    phase,
+    lastPhase: contextState.lastPhase,
+    isLeadWatching: contextState.isLeadWatching,
+    leadIdleAskedAt: contextState.leadIdleAskedAt
   })
-  if (move.act === 'none' || tokens === null || (move.why === 'hard-limit' && state.isHardSpent)) {
-    return
-  }
-  if (move.act === 'measure') {
-    state.isHardSpent = state.isHardSpent || move.why === 'hard-limit'
-    state.boundary = { ...NO_BOUNDARY }
-    $.ui.status(contextStatusOf({ kind: 'measured', before: tokens }, move.why, gameLocale()))
-    await logRow($, {
-      role,
-      mode: 'measure',
-      why: move.why,
-      boundary: move.boundary,
-      before: tokens,
-      window,
-      outcome: 'measured'
-    })
-    return
-  }
+  contextState.lastPhase = phase ?? contextState.lastPhase
+  const moment = due?.moment ?? null
+  const boundary = due?.boundary ?? null
+  contextState.boundary = { ...NO_BOUNDARY }
+  const seq = contextState.seq
   $.clock.after(COMPACT_AFTER_MS, () => {
-    void compactNow($, role, move.why, tokens, window).catch(() => undefined)
+    if (seq !== contextState.seq) {
+      return
+    }
+    if (boundary === 'lead-idle' && base.tokens >= contextState.config.floorTokens) {
+      contextState.leadIdleAskedAt = base.tokens
+    }
+    void act($, base, moment, boundary).catch(() => undefined)
   })
 }
 
 /** A main turn ended; an aborted one means the person stepped in, so nothing moves. */
 export function noteContextTurnEnd(
   $: EngineInterface,
-  e: { agentId?: string; isAborted: boolean }
+  e: { agentId?: string; isAborted: boolean },
+  isLeadWatching = false
 ): void {
-  if (e.agentId === undefined && !e.isAborted) {
-    void onTurnEnd($).catch(() => undefined)
+  if (e.agentId !== undefined) {
+    return
   }
+  contextState.isLeadWatching = isLeadWatching
+  if (e.isAborted) {
+    contextState.isTurnRunning = false
+    contextState.seq += 1
+    return
+  }
+  void onTurnEnd($).catch(() => undefined)
+}
+
+export function noteContextTurnStart(agentId: string | undefined): void {
+  if (agentId === undefined) {
+    contextState.isTurnRunning = true
+    contextState.seq += 1
+  }
+}
+
+/** A turn about to start on a cold cache: the base to judge, or null when none is due. */
+async function coldBaseOf($: EngineInterface) {
+  if (
+    contextState.config.mode === 'off' ||
+    contextState.isTurnRunning ||
+    contextState.isColdJudged
+  ) {
+    return null
+  }
+  if (contextState.lastTurnEndAt === null) {
+    return null
+  }
+  const now = await $.clock.now()
+  const role = await contextRoleOf($)
+  if (role === null || isAskWaiting(now)) {
+    return null
+  }
+  const base = await contextSessionOf($, role, now)
+  if (base === null || base.cache.warm) {
+    return null
+  }
+  contextState.isColdJudged = true
+  return base
+}
+
+/**
+ * Before the mod itself starts a turn (the lead watch's lines), from a timer: on a cold cache
+ * Haiku decides whether to compact first, since the whole prefix is paid again anyway.
+ */
+export async function contextBeforeTurn($: EngineInterface): Promise<void> {
+  const base = await coldBaseOf($)
+  if (base !== null) {
+    await act($, base, 'cold-cache', null)
+  }
+}
+
+// Why a function: the lint rule reads `.fill(<object>)` as an array fill, and this one is the prompt box.
+const draftOf = (text: string): { text: string } => ({ text })
+
+/**
+ * A prompt the person sent onto a cold cache. The engine refuses a compaction under the turn a
+ * prompt hook holds, so when Haiku says compact the prompt is held, the conversation compacts on
+ * the clock and the same text is sent again; if it cannot be, it goes back into the prompt box.
+ * Returns the reason to hold it, or null to let it through.
+ */
+export async function contextHoldsPrompt(
+  $: EngineInterface,
+  e: { text: string; command?: unknown; isMeta?: true; attachments?: readonly unknown[] }
+): Promise<string | null> {
+  if (e.command !== undefined || e.isMeta === true || (e.attachments?.length ?? 0) > 0) {
+    return null
+  }
+  const base = await coldBaseOf($)
+  if (base === null) {
+    return null
+  }
+  let held: string | null = null
+  await act($, base, 'cold-cache', null, (compact) => {
+    held = 'compacting first: the prompt cache is cold'
+    $.clock.after(0, () => {
+      void compact()
+        .catch(() => undefined)
+        .then(() => $.prompt.submit({ text: e.text }))
+        .then((sent) =>
+          sent.drop === undefined ? undefined : Promise.reject(new Error(sent.drop))
+        )
+        .catch(() => $.prompt.fill(draftOf(e.text)).catch(() => undefined))
+    })
+  })
+  return held
 }
 
 /** Any compaction of the main conversation, Claude's, another plugin's or the person's, starts over. */
 export function noteContextCompacted(): void {
-  state.boundary = { ...NO_BOUNDARY }
-  state.isHardSpent = false
+  contextState.boundary = { ...NO_BOUNDARY }
+  contextState.isCeilingSpent = false
+  contextState.leadIdleAskedAt = null
 }

@@ -497,29 +497,48 @@ on Opus 5.5, Sonnet 5.5, Haiku 5.5 and Fable 5.1+ (not on Bedrock or Vertex, or 
   effort", and hide it while the steward stands down. `orca game steward-log` prints it per
   decision, with the turns each phase it left really took.
 
-**The context steward (ORCA-1714).** Claude compacts only near the end of the window, so members
-re-read hundreds of thousands of tokens long after the task that read them closed (one host, one
-week: 10 compactions in 124 member sessions, all automatic, at a mean 334k). In a member's pane the
-mod compacts the main conversation with the engine's `$.session.compact`, 1.5 s after a turn ends,
-when the turn closed a task (a successful `orca orchestration send --type worker_done` or
-`merge_ready`, or `gh pr create`) past the account's threshold (120k by default), or at any turn end
-past 80 % of the window. The lead and any other pane Orca launched (it sets `ORCA_PANE_KEY`) get
-the same rule since ORCA-1753, with their own boundaries: the lead's is a merge or queue (`gh pr
-merge`, `game merge`, `game queue`) or a member it stopped or dropped (`game stop`, `game drop`),
-past half its window or the account's threshold, whichever is higher, so it spends
-`compactionLimit` slowly (each one still counts); another pane's is `gh pr create` or `gh pr merge`.
-The lead's summary keeps that it is the lead, its watch, every member in flight with its ids and
-PR, every `oq_` question and the handoff path. The window is the one Claude compacts against (the
-`/context` breakdown's, 400k on a managed account), not the model's 1M. Never mid-task below the
-hard limit, mid-turn (the compaction runs only after a main turn ends), while an `orchestration
-ask` the session sent to the background still waits (until its notification arrives or its timeout
-has passed), after an interrupted turn, in a subagent or in a nested `claude`. Each row in the log names its `role`. A
-member's summary keeps the ticket, the brief's path, ids and
-`orca orchestration` commands, the branch, commits, PRs with the report sent for each, decisions and
-what is left. It re-reads the context first and steps back when another steward or the person
-compacted already. The status line says `context 140k → 12k (task closed)`; the last 50 moves are
-in the mod's store key `contextSteward` (the transcript writes them as `trigger` `manual`). A
-headless member (`claude -p`, SDK) cannot compact from a mod yet: it logs `failed` with the reason.
+**The context steward (ORCA-1714, ORCA-1753, ORCA-1768).** Claude compacts only near the end of
+its window, so sessions re-read hundreds of thousands of tokens long after the work that read them
+closed. In every pane Orca launched (a member, the lead, or any pane with `ORCA_PANE_KEY`) the mod
+lets the steward's Haiku judge decide when the main conversation compacts, and compacts it with the
+engine's `$.session.compact`. It asks Haiku at four moments:
+
+- **Task boundary**, 1.5 s after the turn that closed it ends. A member: a successful
+  `orca orchestration send --type worker_done` or `merge_ready`, or `gh pr create`. The lead: a merge
+  or queue (`gh pr merge`, `game merge`, `game queue`), a member it stopped or dropped (`game stop`,
+  `game drop`), or a turn that ends idle on the watch the mod runs, asked again only once the
+  context has grown 15 % since the last such ask. Another pane: `gh pr create` or `gh pr merge`.
+- **Phase change**: the model steward moved the session to another phase (`map`, `implement`, …).
+- **Idle**: the session sat with no turn until its prompt cache lapsed (its TTL plus 5 s).
+- **Cold cache**: a turn is about to start on a lapsed cache. The engine refuses a compaction under
+  the turn a prompt hook holds, so when Haiku says compact the person's prompt is held, the
+  conversation compacts, and the same text is sent again (back in the prompt box if it cannot be).
+  The lead watch's own lines are checked before the mod submits them.
+
+Haiku reads facts, not guesses: the role and moment, the context in tokens, the compaction window
+(the `/context` breakdown's, 400k on a managed account) and the ceiling, the cache's state, TTL and
+minutes left or since it lapsed, what staying and compacting cost at the model's prices (the next
+request, each later one, the summary, and after how many requests compacting pays back), the phase,
+the ticket and the last ten tool calls. It answers `compact` or `wait`, why, and what the summary
+must keep, which is added to the role's own instructions (a member keeps its ticket, brief, ids,
+commands, branch, commits and PRs; the lead keeps that it leads, its watch, members in flight and
+`oq_` ids; a pane keeps the person's ask, branch, commits and PRs). No verdict (an API error, a
+timeout, an unreadable answer) waits. Fixed numbers decide only two things: below the floor
+(`contextFloorK`, 60k) Haiku is not asked, since a summary cannot pay for itself; past the safety
+ceiling (`contextCeilingK`, 250k, kept under 80 % of the window) any main turn end compacts without
+asking, which is also what covers a judge that failed, is off, or spent its 40 asks for the session.
+
+It never acts mid-turn, while an `orchestration ask` the session sent to the background still waits
+(until its notification arrives or its timeout has passed), after an interrupted turn, in a
+subagent or in a nested `claude`, and it re-reads the context first and steps back when another
+steward or the person compacted already. The status line says each decision and why:
+`context 182k → 14k (task closed: PR open, nothing left to read)`, or
+`context 182k (task closed; Haiku: wait: still fixing the test; ceiling 250k)`. The last 50 rows
+(role, moment, source, decision, Haiku's why and focus, cache, before, after, outcome) are in the
+mod's store key `contextSteward`; for a member or the lead each one is also a `context` row in
+`orca game steward-log <ticket>`, with the cache and the cost of compacting, which the member card
+leaves out of its model moves. A headless member (`claude -p`, SDK) cannot compact from a mod yet:
+it logs `failed` with the reason.
 
 **The PreCompact gate (ORCA-1030, ORCA-1753).** Every Claude session in an Orca pane asks Orca's gate
 (`claude-precompact-gate.sh`, `.cmd` on Windows, installed locally and over SSH or WSL) before an
@@ -533,11 +552,14 @@ while `CLAUDE_AUTOCOMPACT_PCT_OVERRIDE` moves Claude's own compaction point. For
 asks), allows from W − 20k on, and in that band allows only while the prompt cache is warm; at the
 managed 400k window that is 367k to 380k
 ([`precompact-gate-bands.ts`](../../src/main/claude/precompact-gate-bands.ts)). An unknown model or a
-settings file it cannot read allows.
+settings file it cannot read allows. With the context steward's ceiling at 250k the gate is the last
+backstop, for a session where the mod is not loaded.
 
 The mod's options, kept per account in its Claude settings (`/config` or `pluginConfigs`), choose
-`contextSteward` (`active` by default, `measure` to only log and say what it would do, or `off`) and
-`contextThresholdK` (40 to 900, thousands of tokens).
+`contextSteward` (`active` by default, `measure` to ask Haiku and log what it would do without
+compacting, or `off`), `contextJudge` (`haiku` by default, or `off` so only the ceiling compacts),
+`contextCeilingK` (40 to 900, 250 by default) and `contextFloorK` (20 to 400, 60 by default), in
+thousands of tokens.
 
 `rewardWeights` merges key by key like `orchestrator`: the project can lower one reward in
 `orca.yaml` while a dev turns another off in the project's Settings JSON. Like the lists below it

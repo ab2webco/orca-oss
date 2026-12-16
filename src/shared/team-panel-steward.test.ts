@@ -7,7 +7,7 @@ import {
   teamModelCreditTextOf
 } from './team-panel-agent-model'
 import { teamCardsOf } from './team-panel-member-cards'
-import { teamStewardOf } from './team-panel-steward'
+import { teamStewardCreditOf, teamStewardOf } from './team-panel-steward'
 
 const sonnet = { model: 'claude-sonnet-5-5', effort: 'medium' }
 const opus = { model: 'claude-opus-5-5', effort: 'high' }
@@ -242,5 +242,25 @@ describe('no-op steward moves (ORCA-1606)', () => {
     const same = decision({ at: 2, moment: 'person', phase: 'deciding', from: opus, to: opus })
     const row = teamStewardOf(steward({ decisions: [decision(), same] })).steward
     expect(row?.steps.map((one) => one.moment)).toEqual(['edit'])
+  })
+})
+
+describe('the context steward in the steward log (ORCA-1768)', () => {
+  it('keeps the plan and the credit from a compaction decision, which keeps the pick', () => {
+    const compacted = decision({
+      at: 2,
+      moment: 'context',
+      phase: 'pr-ci',
+      from: opus,
+      to: opus,
+      source: 'haiku',
+      why: 'compact now (task-boundary worker-done, 182k → 14k, compacted): PR open'
+    })
+    const held = steward({ decisions: [decision(), compacted] })
+    const row = teamStewardOf(held).steward
+    expect(row?.plan).toBe('following')
+    expect(row?.steps.map((one) => one.moment)).toEqual(['edit'])
+    expect(row?.cache).toBeUndefined()
+    expect(teamStewardCreditOf(held, 'Opus 5.5').reason).toBe('edit')
   })
 })

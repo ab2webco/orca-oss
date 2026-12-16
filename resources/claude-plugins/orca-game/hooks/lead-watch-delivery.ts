@@ -23,6 +23,7 @@ import {
   WATCH_TICKS_ENV,
   watchLinesOf
 } from './lead-watch-lines'
+import { contextBeforeTurn } from './steward-context'
 
 /**
  * The lead's watch, run by the mod: `game watch --lead` for the session's life, each `alert` and
@@ -130,7 +131,10 @@ async function deliver($: EngineInterface): Promise<void> {
     return
   }
   isSubmitting = true
-  const isDone = await (owedText === undefined ? deliverLines($, box.overdue) : submitOwed($))
+  // Why first: the mod submits these lines itself, so its own prompt hook never sees them (ORCA-1768).
+  const isDone = await contextBeforeTurn($)
+    .catch(() => undefined)
+    .then(() => (owedText === undefined ? deliverLines($, box.overdue) : submitOwed($)))
     .catch(() => false)
     .finally(() => {
       isSubmitting = false

@@ -31,7 +31,8 @@ export type StewardCacheNote = {
   known: boolean
   ttl: CacheTtl
   contextTokens: number
-  why: CacheGateWhy | 'compacted'
+  /** A context steward row (ORCA-1768) says compact, wait or ceiling. */
+  why: CacheGateWhy | 'compacted' | 'compact' | 'wait' | 'ceiling'
   extraUsd: number | null
   breakEven: number | null
   /** The switch's expected saving over the phase's turns left; null when unpriced (ORCA-1604). */
@@ -50,6 +51,7 @@ export type StewardDecision = {
     | 'stand-down'
     | 'cold'
     | 'compacted'
+    | 'context'
   phase: StewardPhase | null
   from: StewardPick
   to: StewardPick
@@ -64,6 +66,7 @@ export type StewardDecision = {
     | 'opusplan'
     | 'fallback'
     | 'cache'
+    | 'ceiling'
     | 'none'
   why: string
   isFloored?: true
@@ -92,6 +95,7 @@ export const STEWARD_MOMENT_WHY: Readonly<Record<StewardDecision['moment'], stri
   'stand-down': 'another choice is in force',
   cold: 'the cache went cold: the held switch costs nothing more now',
   compacted: 'a compaction rewrote the history: the held switch lands with it',
+  context: 'the context steward compacted or waited (ORCA-1768)',
   'lead-watch': 'the lead waits on its members',
   'lead-review': "the lead reads a member's report or diff",
   'lead-decide': 'the lead launches, merges, plans or answers',
