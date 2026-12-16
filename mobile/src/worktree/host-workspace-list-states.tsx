@@ -1,4 +1,5 @@
 import { ActivityIndicator, StyleSheet, View } from 'react-native'
+import { useKeyboardHeight } from '../components/use-keyboard-height'
 import { Text } from '../theme/dynamic-type-text'
 import { colors, spacing, typography } from '../theme/mobile-theme'
 import {
@@ -13,6 +14,8 @@ export function HostWorkspaceListStates(
   }
 ) {
   const state = selectHostWorkspaceListState(props)
+  // Why: a search with no match shows its message while the keyboard is up; centre it above (ORCA-1765).
+  const keyboardHeight = useKeyboardHeight()
   if (state === 'loading') {
     return (
       <View style={styles.centered}>
@@ -32,7 +35,10 @@ export function HostWorkspaceListStates(
   }
   if (state === 'empty') {
     return (
-      <View style={styles.centered}>
+      <View
+        testID="host-workspace-list-empty"
+        style={[styles.centered, { paddingBottom: keyboardHeight }]}
+      >
         <Text style={styles.emptyText}>
           {props.search
             ? 'No matching worktrees'

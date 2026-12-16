@@ -30,3 +30,8 @@ export function TextInput({
 }: TextInputProps & { ref?: Ref<NativeTextInput> }) {
   return <NativeTextInput maxFontSizeMultiplier={maxFontSizeMultiplier} {...props} />
 }
+
+/** The box that holds the keyboard, from React Native's TextInput.State, for a sheet to scroll to. */
+export const focusedTextInput = (): ReturnType<
+  typeof NativeTextInput.State.currentlyFocusedInput
+> => NativeTextInput.State.currentlyFocusedInput()

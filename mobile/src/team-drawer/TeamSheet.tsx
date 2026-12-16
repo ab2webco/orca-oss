@@ -19,7 +19,7 @@ import { TeamMetricsSummary } from './TeamMetricsSummary'
 import { TeamInboxTab } from './TeamInboxTab'
 import { teamInboxWordsOf } from './team-inbox-words'
 import { useTeamSheetDrag } from './use-team-sheet-drag'
-import { useTeamSheetKeyboardLift, useTeamThreadBottomAnchor } from './use-team-sheet-keyboard'
+import { useTeamSheetKeyboardLift, useTeamSheetScrollKeeper } from './use-team-sheet-keyboard'
 import { PeekBar, TEAM_PEEK_HEIGHT } from './TeamPeekBar'
 import { TeamSheetTabBar, type TeamTab } from './TeamSheetTabBar'
 import { TeamHostsTab } from './TeamHostsTab'
@@ -84,7 +84,7 @@ export function TeamSheet({
   const parked = drag.resting
   // Why only open: at the peek the keyboard belongs to the terminal's input, which lifts itself.
   const lift = useTeamSheetKeyboardLift(insets.bottom, open)
-  const anchorBottom = useTeamThreadBottomAnchor(scrollRef, scrollY, tab === 'thread')
+  const keepScroll = useTeamSheetScrollKeeper(scrollRef, scrollY, open, tab === 'thread')
   // Why: the Thread reads like a chat, so it opens on its newest post until the person scrolls.
   const followEnd = useRef(false)
   // Why scroll, not a key: a keyed ScrollView remounted the stage's WebView on every switch (ORCA-1307).
@@ -157,7 +157,7 @@ export function TeamSheet({
                 <Animated.ScrollView
                   ref={scrollRef}
                   testID="team-sheet-scroll"
-                  onLayout={anchorBottom}
+                  onLayout={keepScroll}
                   bounces={false}
                   onScroll={drag.scrollHandler}
                   scrollEventThrottle={16}
