@@ -5330,3 +5330,5 @@ src/shared/shell/command-resolution/windows-append-only-seed-dirs.ts
 src/shared/shell/launch/cli-runtime-pairing-inputs.ts
 src/shared/shell/launch/windows-environment-expansion.ts
 src/shared/text/byte-order-mark.ts
+src/renderer/src/components/right-sidebar/ai-vault/session-actions/ai-vault-session-cli-fork-copy.tsx
+src/renderer/src/components/right-sidebar/ai-vault/session-list/AiVaultSessionSurfaceSwitchMenuItems.tsx
