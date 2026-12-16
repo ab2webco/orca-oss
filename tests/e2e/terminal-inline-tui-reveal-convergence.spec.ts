@@ -234,6 +234,26 @@ function describeProbe(probe: RevealProbe | null): string {
   )
 }
 
+const GEOMETRY_AGREES = 'geometry-agrees'
+
+function formatSize(size: { cols: number; rows: number } | null): string {
+  return size ? `${size.cols}x${size.rows}` : 'null'
+}
+
+function revealGeometryVerdict(probe: RevealProbe | null): string {
+  if (!probe) {
+    return 'pane-not-mounted'
+  }
+  const grid = `${probe.cols}x${probe.rows}`
+  if (formatSize(probe.proposed) !== grid) {
+    return `fit proposal ${formatSize(probe.proposed)} diverges from xterm grid ${grid}`
+  }
+  if (formatSize(probe.appliedPtySize) !== grid) {
+    return `PTY applied size ${formatSize(probe.appliedPtySize)} diverges from xterm grid ${grid}`
+  }
+  return GEOMETRY_AGREES
+}
+
 async function activateTerminalTab(page: Page, tabId: string): Promise<void> {
   await page.evaluate((targetTabId) => {
     const store = window.__store
@@ -443,21 +463,31 @@ async function assertRevealConvergence(
     .toBeGreaterThan(convergedFrame)
 
   // Geometry: no stale-80x24 leg — xterm grid, fit proposal, and PTY-applied
-  // size must agree without any manual resize.
+  // size must agree without any manual resize. Why poll: a layout change that
+  // lands just before this read (CI saw an update banner take 4 rows) is owed
+  // one refit; a grid left stale never agrees and still fails (ORCA-1773).
+  let geometryProbe: RevealProbe | null = null
+  await expect
+    .poll(
+      async () => {
+        geometryProbe = await probeRevealedPane(page, tabId)
+        return revealGeometryVerdict(geometryProbe)
+      },
+      {
+        timeout: 10_000,
+        message: `${label}: xterm grid, fit proposal and PTY-applied size did not agree`
+      }
+    )
+    .toBe(GEOMETRY_AGREES)
+    .catch((error) => {
+      testInfo.annotations.push({
+        type: `${label}-geometry-probe`,
+        description: describeProbe(geometryProbe)
+      })
+      throw error
+    })
   const probe = await probeRevealedPane(page, tabId)
   expect(probe, `${label}: pane disappeared after convergence`).not.toBeNull()
-  expect(probe!.proposed, `${label}: fit proposal diverges: ${describeProbe(probe)}`).toEqual({
-    cols: probe!.cols,
-    rows: probe!.rows
-  })
-  expect(
-    probe!.appliedPtySize,
-    `${label}: PTY applied-size read unavailable: ${describeProbe(probe)}`
-  ).not.toBeNull()
-  expect(
-    probe!.appliedPtySize,
-    `${label}: PTY applied size diverges: ${describeProbe(probe)}`
-  ).toEqual({ cols: probe!.cols, rows: probe!.rows })
 
   // Painted pixels: the live block guarantees box-drawing + text ink in the
   // pane's bottom rows. Blank band + healthy buffer = paint-layer divergence
