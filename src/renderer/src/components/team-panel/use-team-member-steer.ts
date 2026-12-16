@@ -1,7 +1,6 @@
 import { useState } from 'react'
-import { useAppStore } from '@/store'
 import { callRuntimeRpc, type RuntimeClientTarget } from '@/runtime/runtime-rpc-client'
-import { gameInboxTargetOf } from '@/components/game-inbox/game-owner-questions-client'
+import { useTeamPanelTarget } from './use-team-panel-model'
 import {
   gameSteerStateOfPhase,
   runGameSteer,
@@ -26,17 +25,20 @@ export function teamSteerSubjectOf(card: SteerCard): GameSteerSubject {
   }
 }
 
-/** The runtime holding the member's pane: its paired host's, else the one this window reads. */
+/**
+ * The runtime holding the member's pane: its paired host's, else the Team's own host, since a
+ * local card is local to the host game.state was read from, not to the workspace in focus.
+ */
 export function teamSteerTargetOf(
   card: Pick<TeamMemberCard, 'host'>,
-  activeHostId: string | null | undefined
+  teamTarget: RuntimeClientTarget | null
 ): RuntimeClientTarget | null {
   if (card.host.kind === 'remote') {
     return card.host.environmentId && card.host.reachable
       ? { kind: 'environment', environmentId: card.host.environmentId }
       : null
   }
-  return gameInboxTargetOf(activeHostId)
+  return teamTarget
 }
 
 /** Runs `game say`, `interrupt` or `model` on the card's member; null when its host is out of reach. */
@@ -44,9 +46,9 @@ export function useTeamMemberSteer(card: SteerCard): {
   run: ((request: GameSteerRequest) => Promise<GameSteerOutcome>) | null
   pending: GameSteerRequest['verb'] | null
 } {
-  const activeHostId = useAppStore((state) => state.activeWorkspaceExecutionHostId)
+  const teamTarget = useTeamPanelTarget()
   const [pending, setPending] = useState<GameSteerRequest['verb'] | null>(null)
-  const target = teamSteerTargetOf(card, activeHostId)
+  const target = teamSteerTargetOf(card, teamTarget)
   const subject = teamSteerSubjectOf(card)
   const run = async (request: GameSteerRequest): Promise<GameSteerOutcome> => {
     if (!target) {

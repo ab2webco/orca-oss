@@ -183,6 +183,39 @@ describe('game model (ORCA-1672)', () => {
     expect(readFileSync(settings, 'utf8')).toBe(ACCOUNT_SETTINGS)
   })
 
+  it('leaves a turn that took `/model` as a prompt running: no picker, so no Esc (review of #1945)', async () => {
+    const cli = new FakeClaude(settings)
+    // Why busy with an idle card: the member started a turn after Orca last read its phase.
+    cli.busy = true
+    const sent: Sent[] = []
+    const outcome = await steer(paneOf(cli, sent), member(), {
+      verb: 'model',
+      model: 'haiku',
+      effort: null
+    })
+    expect(outcome).toEqual({ verb: 'model', done: false, reason: 'no-picker' })
+    expect(cli.queued).toEqual(['/model'])
+    expect(cli.interrupts).toBe(0)
+    expect(sent.map((one) => one.text)).not.toContain('\u001b')
+  })
+
+  it('names a screen with no prompt line as that, not as an Orca to update (review of #1945)', async () => {
+    const sent: Sent[] = []
+    const call: GameSteerCall = async <T>(method: string, params: Record<string, unknown>) => {
+      if (method === 'terminal.read') {
+        return { terminal: { screen: ['✻ Compacting conversation…'] } } as T
+      }
+      sent.push(params)
+      return { send: { handle: params.terminal, accepted: true, bytesWritten: 1 } } as T
+    }
+    const outcome = await steer(call, member(), { verb: 'model', model: 'haiku', effort: null })
+    expect(outcome).toEqual({ verb: 'model', done: false, reason: 'no-prompt' })
+    expect(sent.map((one) => one.text)).toEqual(['/model', '\u007f'.repeat(6)])
+    expect(
+      gameSteerOutcomeText(outcome, { verb: 'model', model: 'haiku', effort: null })
+    ).not.toMatch(/update Orca/)
+  })
+
   it("reads the prompt line from Claude's screen, boxed or not, never a picker row", () => {
     expect(composerLineOf('older output\n❯ /model\n')).toBe('/model')
     expect(composerLineOf('│ > draft/model          │')).toBe('draft/model')

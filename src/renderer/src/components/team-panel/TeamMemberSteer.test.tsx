@@ -16,12 +16,20 @@ const callRuntimeRpc = vi.fn(async (..._args: unknown[]) => ({
 vi.mock('@/runtime/runtime-rpc-client', () => ({
   callRuntimeRpc: (...args: unknown[]) => callRuntimeRpc(...args)
 }))
+const hosts = vi.hoisted(() => ({
+  // Why both: the workspace in focus may sit on another host than the one the Team was read from.
+  active: null as string | null,
+  team: { kind: 'local' } as { kind: 'local' } | { kind: 'environment'; environmentId: string }
+}))
 vi.mock('@/store', () => ({
-  useAppStore: (pick: (state: unknown) => unknown) => pick({ activeWorkspaceExecutionHostId: null })
+  useAppStore: (pick: (state: unknown) => unknown) =>
+    pick({ activeWorkspaceExecutionHostId: hosts.active })
 }))
 vi.mock('@/components/game-inbox/game-owner-questions-client', () => ({
-  gameInboxTargetOf: () => ({ kind: 'local' })
+  gameInboxTargetOf: (id: string | null) =>
+    id ? { kind: 'environment', environmentId: id } : { kind: 'local' }
 }))
+vi.mock('./use-team-panel-model', () => ({ useTeamPanelTarget: () => hosts.team }))
 
 import { TeamMemberSteer } from './TeamMemberSteer'
 
@@ -30,6 +38,8 @@ afterEach(async () => {
   await act(async () => roots.splice(0).forEach((root) => root.unmount()))
   document.body.innerHTML = ''
   callRuntimeRpc.mockClear()
+  hosts.active = null
+  hosts.team = { kind: 'local' }
 })
 
 async function render(
@@ -46,6 +56,7 @@ async function render(
   const root = createRoot(container)
   roots.push(root)
   const card = {
+    paneKey: 'tab-1:1',
     name: 'Mochi',
     condition: 'working' as TeamCondition,
     phase: 'working' as GameMemberPhase,
@@ -154,6 +165,44 @@ describe('TeamMemberSteer', () => {
       kind: 'environment',
       environmentId: 'env_m1'
     })
+  })
+
+  it("sends a local member's steer to the Team's host, not the focused workspace's (review of #1945)", async () => {
+    hosts.active = 'env_focused'
+    hosts.team = { kind: 'environment', environmentId: 'env_team' }
+    const container = await render()
+    await type(container, 'Push the fix')
+
+    await submit(container)
+    await click(container, '[data-team-steer-interrupt]')
+
+    expect(callRuntimeRpc.mock.calls.map((one) => one[0])).toEqual([
+      { kind: 'environment', environmentId: 'env_team' },
+      { kind: 'environment', environmentId: 'env_team' }
+    ])
+  })
+
+  it("starts the next member's Home with an empty box and no result line (review of #1945)", async () => {
+    const container = document.createElement('div')
+    document.body.appendChild(container)
+    const root = createRoot(container)
+    roots.push(root)
+    const base = {
+      phase: 'working' as GameMemberPhase,
+      agentType: 'claude',
+      host: { kind: 'local' } as TeamHost,
+      found: false
+    }
+    const mochi = { ...base, paneKey: 'tab-1:1', name: 'Mochi', terminalHandle: 'term_m' }
+    const pip = { ...base, paneKey: 'tab-2:1', name: 'Pip', terminalHandle: 'term_p' }
+    await act(async () => root.render(<TeamMemberSteer card={mochi} />))
+    await click(container, '[data-team-steer-interrupt]')
+    await type(container, 'half a thought for Mochi')
+
+    await act(async () => root.render(<TeamMemberSteer card={pip} />))
+
+    expect(container.querySelector<HTMLInputElement>('[data-team-steer-message]')?.value).toBe('')
+    expect(container.querySelector('[data-team-steer-line]')).toBeNull()
   })
 
   it('blocks Send and Interrupt while the member waits on a question', async () => {

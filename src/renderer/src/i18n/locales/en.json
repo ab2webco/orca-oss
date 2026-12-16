@@ -21035,7 +21035,8 @@
         "version": "Its /model menu serves another version.",
         "unconfirmed": "Orca cannot tell whether it is mid-turn; interrupt it first.",
         "draft": "Its prompt holds a draft; clear it in its terminal first.",
-        "noScreen": "Its host's Orca cannot read the screen; update it."
+        "noScreen": "Its host's Orca cannot read the screen; update it.",
+        "noPrompt": "Its screen shows no prompt line; open its terminal to check."
       },
       "modelWhenIdle": "Switches once its turn ends"
     }

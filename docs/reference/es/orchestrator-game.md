@@ -867,7 +867,7 @@ orchestratorGame:
   `icon` y `pin`.
 
 ## El líder del proyecto: `orchestratorGame.orchestrator`
-<!-- sourceHash: a85963802890b5d6 -->
+<!-- sourceHash: 1b039839ed6ca96d -->
 
 Un líder es una sesión que coordina y nunca trabaja un ticket: cada ticket va a un miembro en su
 propio worktree y pestaña, que reporta de vuelta mediante la orquestación de Orca. Las claves se
@@ -1295,9 +1295,12 @@ matches …` (ORCA-866).
   cuenta queda como estaba, y el steward se aparta de esa elección como ante el `/model` de una
   persona; acepta un id completo (`claude-opus-5-5`) o un alias (`opus`), y rechaza un id completo
   cuya fila de familia sirve otra versión, un miembro a mitad de turno o esperando, un prompt con un
-  borrador (Enter lo enviaría) y un miembro de Codex. A un miembro en un host emparejado se llega en ese host. El Home del miembro en el panel Team
-  tiene los mismos tres: una caja de mensaje con Enviar, Interrumpir y un selector de modelo, que
-  llaman al mismo código ([`orchestrator-game-steer.ts`](../../../src/shared/orchestrator-game-steer.ts)).
+  borrador (Enter lo enviaría) o en el que no se ve la línea de entrada, y un miembro de Codex. Si el
+  menú no se abre no envía Esc, porque `/model` entró entonces como prompt de un turno que el miembro
+  acababa de empezar. A un miembro en un host emparejado se llega en ese host. El Home del miembro en
+  el panel Team tiene los mismos tres: una caja de mensaje con Enviar, Interrumpir y un selector de
+  modelo, que llaman al mismo código en el host del que se leyó el Team, no en el del workspace
+  enfocado, y con un borrador y una línea de resultado que se quedan con su miembro ([`orchestrator-game-steer.ts`](../../../src/shared/orchestrator-game-steer.ts)).
 - `orca game member <ticket|handle|character>` — un miembro en una sola lectura, acotada para caber en un turno
   del líder ([`orchestrator-game-member-report.ts`](../../../src/shared/orchestrator-game-member-report.ts)).
   **Now**: estado, fase, última herramienta, actividad vinculada, un límite de uso y sus últimas 20

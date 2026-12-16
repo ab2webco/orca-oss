@@ -19,12 +19,18 @@ import { teamSteerSubjectOf, useTeamMemberSteer } from './use-team-member-steer'
 // Why families, not versions: each host's CLI maps `opus` to its own Opus, as the chat picker does.
 const CLAUDE_MODELS = CLAUDE_SESSION_OPTION_CATALOG.models.map(({ id, label }) => ({ id, label }))
 
+type SteerRowCard = Pick<
+  TeamMemberCard,
+  'paneKey' | 'name' | 'phase' | 'agentType' | 'terminalHandle' | 'host' | 'found'
+>
+
 /** The member card's steering row: a message, an interrupt and a model, as `game say|interrupt|model` (ORCA-1672). */
-export function TeamMemberSteer({
-  card
-}: {
-  card: Pick<TeamMemberCard, 'name' | 'phase' | 'agentType' | 'terminalHandle' | 'host' | 'found'>
-}): React.JSX.Element | null {
+export function TeamMemberSteer({ card }: { card: SteerRowCard }): React.JSX.Element | null {
+  // Why keyed: a draft or a result line belongs to one member, never to the next one's Home.
+  return <TeamMemberSteerRow key={card.paneKey} card={card} />
+}
+
+function TeamMemberSteerRow({ card }: { card: SteerRowCard }): React.JSX.Element | null {
   const { run, pending } = useTeamMemberSteer(card)
   const [text, setText] = useState('')
   const [line, setLine] = useState<{ text: string; failed: boolean } | null>(null)

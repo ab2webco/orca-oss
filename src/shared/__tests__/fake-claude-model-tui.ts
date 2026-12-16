@@ -10,6 +10,10 @@ export class FakeClaude {
   session = { model: 'Opus', effort: 'medium' }
   picker: { cursor: number; effort: number } | null = null
   line = ''
+  /** Mid-turn: a submitted line waits in `queued` and Esc ends the turn, counted in `interrupts`. */
+  busy = false
+  queued: string[] = []
+  interrupts = 0
   private readonly efforts = ['Low', 'Medium', 'High', 'xHigh', 'Max']
   private readonly watchers = new Set<(data: string) => void>()
 
@@ -34,6 +38,9 @@ export class FakeClaude {
       if (char === '\r') {
         this.submit(this.line.trim())
         this.line = ''
+      } else if (char === '\u001b') {
+        this.interrupts += this.busy ? 1 : 0
+        this.busy = false
       } else if (char === '\u007f') {
         this.line = this.line.slice(0, -1)
       } else {
@@ -79,6 +86,10 @@ export class FakeClaude {
   }
 
   private submit(text: string): void {
+    if (this.busy) {
+      this.queued.push(text)
+      return
+    }
     const [command, value] = text.split(/\s+/)
     if (command === '/model' && !value) {
       const current = this.rows.indexOf(this.session.model)

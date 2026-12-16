@@ -21022,7 +21022,8 @@
         "version": "Su menú /model sirve otra versión.",
         "unconfirmed": "Orca no sabe si está a mitad de turno; interrúmpelo primero.",
         "draft": "Su prompt tiene un borrador; bórralo primero en su terminal.",
-        "noScreen": "El Orca de su host no puede leer la pantalla; actualízalo."
+        "noScreen": "El Orca de su host no puede leer la pantalla; actualízalo.",
+        "noPrompt": "Su pantalla no muestra la línea de entrada; abre su terminal para revisar."
       },
       "modelWhenIdle": "Cambia cuando termine su turno"
     }

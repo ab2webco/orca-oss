@@ -67,6 +67,7 @@ export type GameSteerReason =
   | 'unconfirmed'
   | 'draft'
   | 'no-screen'
+  | 'no-prompt'
 
 export type GameSteerOutcome =
   | { verb: GameSteerVerb; done: true; queuedInAsk?: true }
@@ -179,11 +180,13 @@ async function switchMemberModel(
     }
   }
   await driver.settle()
-  const composer = composerLineOf(await readPaneScreen(call, terminal))
+  const screen = await readPaneScreen(call, terminal)
+  const composer = composerLineOf(screen)
   if (composer !== CLAUDE_MODEL_PICKER_COMMAND) {
     // Why: Enter would submit a draft typed before `/model` with it; take back only what we typed.
     await driver.press('\u007f'.repeat(CLAUDE_MODEL_PICKER_COMMAND.length))
-    return { verb: 'model', done: false, reason: composer === null ? 'no-screen' : 'draft' }
+    const reason = screen === null ? 'no-screen' : composer === null ? 'no-prompt' : 'draft'
+    return { verb: 'model', done: false, reason }
   }
   await driver.press('\r')
   await driver.waitForPicker()
@@ -202,7 +205,7 @@ async function switchMemberModel(
     : { verb: 'model', done: false, reason: outcome }
 }
 
-/** The text in Claude's prompt line (`❯ …`), or null when the screen cannot be read. */
+/** The text in Claude's prompt line (`❯ …`); null with no screen or no prompt line drawn on it. */
 export function composerLineOf(screen: string | null): string | null {
   if (screen === null) {
     return null
@@ -264,6 +267,8 @@ export function gameSteerOutcomeText(outcome: GameSteerOutcome, request: GameSte
       return 'not switched: its prompt holds a draft, which Enter would send; clear it in its terminal first'
     case 'no-screen':
       return "not switched: its host's Orca cannot read the pane's screen; update Orca there"
+    case 'no-prompt':
+      return 'not switched: its screen shows no prompt line, so Orca cannot tell what Enter would send; open its terminal to check'
     case 'version':
       return `not switched: its /model menu serves version ${detail ?? 'another'} of that family, not the one asked for`
   }

@@ -1208,9 +1208,12 @@ matches …` (ORCA-866).
   only" key, so the account's default stays as it was, and the steward stands down for that pick as
   for any person's `/model`; it takes a full id (`claude-opus-5-5`) or an alias (`opus`), and
   refuses a full id whose family row serves another version, a member mid-turn or waiting, a prompt
-  that holds a draft (Enter would send it), and a Codex member. A member on a paired host is reached on that host. The member's Home in the Team
+  that holds a draft (Enter would send it) or that no prompt line shows, and a Codex member. When
+  the menu never opens it sends no Esc, since `/model` then went in as a prompt to a turn the member
+  had just started. A member on a paired host is reached on that host. The member's Home in the Team
   panel has the same three: a message box with Send, Interrupt, and a model picker, calling the same
-  code ([`orchestrator-game-steer.ts`](../../src/shared/orchestrator-game-steer.ts)).
+  code on the host the Team was read from, not the focused workspace's, and with a draft and result
+  line that stay with their member ([`orchestrator-game-steer.ts`](../../src/shared/orchestrator-game-steer.ts)).
 - `orca game member <ticket|handle|character>` — one member in one read, bounded to fit a lead's turn
   ([`orchestrator-game-member-report.ts`](../../src/shared/orchestrator-game-member-report.ts)).
   **Now**: state, phase, last tool, linked activity, a usage limit, and its last 20 terminal lines

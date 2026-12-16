@@ -56,6 +56,11 @@ const REASON_TEXT: Record<GameSteerReason, () => string> = {
     translate(
       'teamPanel.steer.reason.noScreen',
       "Its host's Orca cannot read the screen; update it."
+    ),
+  'no-prompt': () =>
+    translate(
+      'teamPanel.steer.reason.noPrompt',
+      'Its screen shows no prompt line; open its terminal to check.'
     )
 }
 
