@@ -18,15 +18,17 @@ import {
   parseHooksJsonText,
   readHooksJsonWithRaw
 } from '../../agent-hooks/hooks-json-read'
-import { writeHooksJsonAsync } from './agent-view-host-adapters'
+import { renamePlain, writeHooksJsonAsync } from './agent-view-host-adapters'
 import {
   claudeAgentViewChord,
   parseClaudeAgentViewBindings,
   serializeClaudeAgentViewBindings
 } from './agent-view-keybindings'
-import { readHooksJsonRemote, writeHooksJsonRemote } from '../../agent-hooks/installer-utils-remote'
-import { readTextFileRemote } from '../../agent-hooks/installer-utils-remote'
-import { renamePlain } from './agent-view-host-adapters'
+import {
+  readHooksJsonRemote,
+  readTextFileRemote,
+  writeHooksJsonRemote
+} from '../../agent-hooks/installer-utils-remote'
 import { CLAUDE_AGENT_VIEW_PLUGIN } from '../../../shared/agent-hook-listener/providers/claude/view/claude-agent-view'
 
 // Called only after the user opts in; a surviving marker remembers deletions and edited chords.

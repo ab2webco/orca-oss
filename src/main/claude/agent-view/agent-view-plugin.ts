@@ -1,7 +1,6 @@
 import { join } from 'node:path'
 import { createHash } from 'node:crypto'
-import { writeHooksJson } from '../../agent-hooks/installer-utils'
-import { writeManagedScript } from '../../agent-hooks/installer-utils'
+import { writeHooksJson, writeManagedScript } from '../../agent-hooks/installer-utils'
 import { writeHooksJsonAsync } from './agent-view-host-adapters'
 import { CLAUDE_AGENT_VIEW_PLUGIN } from '../../../shared/agent-hook-listener/providers/claude/view/claude-agent-view'
 import { CLAUDE_AGENT_VIEW_MOD_SOURCE } from './agent-view-mod-source'

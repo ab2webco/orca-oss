@@ -5505,12 +5505,15 @@ export function registerPtyHandlers(
         if (!isSafePtySessionId(sessionId, app.getPath('userData'))) {
           throw new Error('Invalid PTY session id')
         }
-        await getClaudeAgentViewService().readyForLaunch({
+        const claudeViewReady = getClaudeAgentViewService().readyForLaunch({
           settings: ptySettings,
           isWsl: shouldSkipCodexHomeEnvForWindowsShell(daemonShellOverride, cwd),
           launchAgent: isTuiAgent(args.launchAgent) ? args.launchAgent : undefined,
           launchCommand
         })
+        if (claudeViewReady) {
+          await claudeViewReady
+        }
         env = buildPtyHostEnv(sessionId, env ?? {}, {
           isPackaged: app.isPackaged,
           resourcesPath: process.resourcesPath,
@@ -7556,12 +7559,15 @@ export function registerPtyHandlers(
           }
           // Why: clone before mutating so injections don't leak back into args.env (renderer may reuse it).
           env = { ...baseEnv }
-          await getClaudeAgentViewService().readyForLaunch({
+          const claudeViewReady = getClaudeAgentViewService().readyForLaunch({
             settings: ptySettings,
             isWsl: shouldSkipCodexHomeEnvForWindowsShell(effectiveShellOverride, cwd),
             launchAgent: isTuiAgent(args.launchAgent) ? args.launchAgent : undefined,
             launchCommand
           })
+          if (claudeViewReady) {
+            await claudeViewReady
+          }
           try {
             buildPtyHostEnv(sessionIdForEnv, env, {
               isPackaged: app.isPackaged,

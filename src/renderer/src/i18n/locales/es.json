@@ -1343,7 +1343,10 @@
       "claudeAgentRowView": {
         "parentViewFailed": "Claude no pudo abrir la conversación principal. Vuelve a intentarlo en el panel de Claude.",
         "childViewFailed": "Claude no pudo abrir este agente. Vuelve a intentarlo en el panel de Claude.",
-        "openParentConversation": "Abrir la conversación principal"
+        "openParentConversation": "Abrir la conversación principal",
+        "subagentNavigationSetup": "Activa la navegación de subagentes de Claude en Configuración → Agentes y luego inicia Claude 2.1.300+ en Orca. Comprueba que keybindings.json siga asignando Ctrl+Alt+G, H o V a command:orca-agent-view.",
+        "permissionPrompt": "Responde a la solicitud de permiso de Claude antes de cambiar de agente.",
+        "parentNavigationSetup": "Claude no pudo abrir la conversación principal. Activa la navegación de subagentes en Ajustes → Agentes y reinicia Claude en este panel."
       }
     },
     "hooks": {

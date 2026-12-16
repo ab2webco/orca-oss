@@ -7,8 +7,10 @@ import { isAgentStatusHooksEnabledForAgent } from '../../../shared/agent-hook-li
 import { getAgentLaunchExecutableName } from '../../../shared/agent-launch/startup/agent-command-line-intent'
 import { withTimeout } from '../../../shared/concurrency/promise-timeout-fallback'
 import type { TuiAgent } from '../../../shared/agent-launch/catalog/tui-agent'
-import { listClaudeProfileHomesAsync } from './agent-view-profile-homes'
-import { resolveLoginShellEnvironment } from './agent-view-profile-homes'
+import {
+  listClaudeProfileHomesAsync,
+  resolveLoginShellEnvironment
+} from './agent-view-profile-homes'
 import { reconcileClaudeAgentViewConfig } from './agent-view-config'
 import { ensureClaudeAgentViewPluginAsync } from './agent-view-plugin'
 import { getManagedAgentHookTarget } from '../../../shared/managed-agent-hook-targets'
@@ -126,12 +128,13 @@ export class ClaudeAgentViewService {
     return this.tail
   }
 
-  async readyForLaunch(args: {
+  // Why: returns undefined (no await) when no wait applies, so a spawn handler adds no microtask tick.
+  readyForLaunch(args: {
     settings?: NavigationSettings
     isWsl?: boolean
     launchAgent?: TuiAgent
     launchCommand?: string
-  }): Promise<void> {
+  }): Promise<void> | undefined {
     if (
       args.settings?.claudeSubagentNavigationEnabled === false ||
       !isAgentStatusHooksEnabledForAgent(args.settings, 'claude') ||
@@ -142,7 +145,7 @@ export class ClaudeAgentViewService {
     ) {
       return
     }
-    await withTimeout(this.tail, 200, undefined)
+    return withTimeout(this.tail, 200, undefined).then(() => undefined)
   }
 
   read(configDir = this.defaultConfig): { pluginDir: string; configDir: string } | undefined {

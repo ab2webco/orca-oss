@@ -160,6 +160,7 @@ for (const platform of PLATFORMS) {
     target: 'node18',
     format: 'cjs',
     outfile: join(outDir, 'wsl-agent-hook-relay.js'),
+    mainFields: ['module', 'main'],
     sourcemap: false,
     minify: true,
     define: {
