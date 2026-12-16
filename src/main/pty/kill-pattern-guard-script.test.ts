@@ -80,6 +80,7 @@ const MAC_TREE: Proc[] = [
 const FAKE_PGREP = String.raw`
 const procs = JSON.parse(require('fs').readFileSync(process.env.FAKE_PROCS, 'utf8'))
 const argv = process.argv.slice(2)
+require('fs').appendFileSync(process.env.FAKE_PGREP_LOG, argv.join('|') + '\n')
 const flags = new Set()
 let i = 0
 for (; i < argv.length; i++) {
@@ -116,10 +117,17 @@ const procs = JSON.parse(require('fs').readFileSync(process.env.FAKE_PROCS, 'utf
 for (const proc of procs) console.log(' ' + proc.pid + ' ' + proc.ppid + ' ' + proc.tty + ' ' + proc.args)
 `
 
+// macOS killall's -s dry run: every operand is a literal process name, and options are skipped.
+const FAKE_KILLALL_DRY_RUN = String.raw`
+const procs = JSON.parse(require('fs').readFileSync(process.env.FAKE_PROCS, 'utf8'))
+const names = process.argv.slice(2).filter((arg) => !arg.startsWith('-'))
+for (const proc of procs) if (names.includes(proc.comm)) console.log('kill -term ' + proc.pid)
+`
+
 const roots: string[] = []
 afterEach(() => roots.splice(0).forEach((root) => rmSync(root, { recursive: true, force: true })))
 
-function setup(tree: Proc[], os: 'Darwin' | 'Linux' = 'Darwin') {
+function setup(tree: Proc[], os = 'Darwin') {
   const root = mkdtempSync(join(tmpdir(), 'kill-guard-'))
   roots.push(root)
   const guard = join(root, 'guard')
@@ -144,7 +152,8 @@ function setup(tree: Proc[], os: 'Darwin' | 'Linux' = 'Darwin') {
   writeFileSync(join(root, 'procs.json'), JSON.stringify(procs))
   for (const [name, source] of [
     ['pgrep', FAKE_PGREP],
-    ['ps', FAKE_PS]
+    ['ps', FAKE_PS],
+    ['killall-dry-run', FAKE_KILLALL_DRY_RUN]
   ] as const) {
     writeFileSync(join(root, `${name}.js`), source)
     script(join(bin, name), `#!/bin/sh\nexec "${process.execPath}" "${root}/${name}.js" "$@"\n`)
@@ -152,20 +161,31 @@ function setup(tree: Proc[], os: 'Darwin' | 'Linux' = 'Darwin') {
   script(join(bin, 'uname'), `#!/bin/sh\necho ${os}\n`)
   for (const tool of ['pkill', 'killall']) {
     script(join(guard, tool), POSIX_KILL_PATTERN_GUARD)
-    script(join(bin, tool), `#!/bin/sh\nprintf '%s|' ${tool} "$@" >> "${root}/log"\n`)
+    const dryRun = `[ "$1" = -s ] && exec "${process.execPath}" "${root}/killall-dry-run.js" "$@"\n`
+    script(
+      join(bin, tool),
+      `#!/bin/sh\n${tool === 'killall' ? dryRun : ''}printf '%s|' ${tool} "$@" >> "${root}/log"\n`
+    )
   }
   const run = (tool: 'pkill' | 'killall', ...args: string[]) => {
     const result = spawnSync(join(guard, tool), args, {
       env: {
         PATH: `${guard}:${bin}:${tools}`,
         FAKE_PROCS: join(root, 'procs.json'),
+        FAKE_PGREP_LOG: join(root, 'pgrep-log'),
         FAKE_CALLER: String(process.pid),
         FAKE_OS: os
       },
       encoding: 'utf8'
     })
-    const log = existsSync(join(root, 'log')) ? readFileSync(join(root, 'log'), 'utf8') : ''
-    return { status: result.status, stderr: result.stderr, log }
+    const read = (name: string) =>
+      existsSync(join(root, name)) ? readFileSync(join(root, name), 'utf8') : ''
+    return {
+      status: result.status,
+      stderr: result.stderr,
+      log: read('log'),
+      pgrep: read('pgrep-log')
+    }
   }
   return { root, run }
 }
@@ -211,7 +231,7 @@ describe.skipIf(process.platform === 'win32')('the pkill/killall guard (ORCA-178
     const { run } = setup(MAC_TREE)
     const login = run('killall', 'login')
     expect(login.status).toBe(1)
-    expect(login.stderr).toContain('1 terminal pane wrapper(s)')
+    expect(login.stderr).toContain('2 terminal pane wrapper(s)')
     expect(run('killall', '-9', 'node')).toMatchObject({ status: 0, log: 'killall|-9|node|' })
   })
 
@@ -223,6 +243,54 @@ describe.skipIf(process.platform === 'win32')('the pkill/killall guard (ORCA-178
     expect(result.log).toBe('')
   })
 
+  it('reads a -c or -I after the first operand as a pattern, as BSD pkill does', () => {
+    const { run } = setup(MAC_TREE)
+    const trailing = run('pkill', '-f', 'orca-1785-none', '-c')
+    expect(trailing.status).toBe(1)
+    expect(trailing.stderr).toMatch(/^ {2}60 \/usr\/bin\/login -flpq/m)
+    const cluster = run('pkill', '-fq', 'next')
+    expect(cluster.status).toBe(1)
+    expect(cluster.stderr).toContain('combined options')
+    expect(trailing.log + cluster.log).toBe('')
+    const late = setup(MAC_TREE).run('pkill', '-I', '-f', 'orca-1785-none', '-I')
+    expect(late.pgrep).toBe('-f|orca-1785-none|-I\n')
+  })
+
+  it("matches killall's names literally, so parentheses in a helper's name still count", () => {
+    const { run } = setup(MAC_TREE)
+    const result = run('killall', 'Orca Helper (GPU)')
+    expect(result.status).toBe(1)
+    expect(result.stderr).toMatch(/^ {2}42 \/Applications\/Orca\.app\//m)
+    expect(result.log).toBe('')
+  })
+
+  it('finds Orca through an app ancestor when no ancestor holds a tty', () => {
+    const headless = MAC_TREE.filter((proc) => proc.pid !== 'caller').concat(
+      { pid: 57, ppid: 40, tty: '??', comm: 'claude', args: '/Users/me/.local/bin/claude' },
+      { pid: 'caller', ppid: 57, tty: '??', comm: 'zsh', args: '/bin/zsh -c pkill' }
+    )
+    const result = setup(headless).run('pkill', '-f', 'next start', '-f', '3147')
+    expect(result.status).toBe(1)
+    expect(result.stderr).toContain('2 terminal pane wrapper(s) and 2 Orca process(es)')
+    expect(result.log).toBe('')
+  })
+
+  it('refuses a match it cannot place under any Orca terminal', () => {
+    const orphan = MAC_TREE.map((proc) => (proc.pid === 'caller' ? { ...proc, ppid: 1 } : proc))
+    const result = setup(orphan).run('pkill', '-f', 'next start')
+    expect(result.status).toBe(1)
+    expect(result.stderr).toContain('cannot find the terminal')
+    expect(result.log).toBe('')
+  })
+
+  it('leaves Git Bash on Windows unchanged', () => {
+    const { run } = setup(MAC_TREE, 'MINGW64_NT-10.0-19045')
+    expect(run('pkill', '-f', 'next start', '-f', '3147')).toMatchObject({
+      status: 0,
+      log: 'pkill|-f|next start|-f|3147|'
+    })
+  })
+
   it("on Linux protects an Electron install's processes, never a relay's node", () => {
     const electron = setup([])
     const dir = join(electron.root, 'Orca')
@@ -232,6 +300,7 @@ describe.skipIf(process.platform === 'win32')('the pkill/killall guard (ORCA-178
       { pid: 1, ppid: 0, tty: '?', comm: 'systemd', args: '/sbin/init' },
       { pid: 40, ppid: 1, tty: '?', comm: 'orca', args: host },
       { pid: 43, ppid: 1, tty: '?', comm: 'orca', args: helper },
+      { pid: 44, ppid: 1, tty: '?', comm: 'orca (renderer)', args: `${dir}/orca --type=renderer` },
       { pid: 50, ppid: 40, tty: 'pts/1', comm: 'bash', args: '/bin/bash -l' },
       { pid: 52, ppid: 50, tty: 'pts/1', comm: 'claude', args: 'claude' },
       { pid: 'caller', ppid: 52, tty: '?', comm: 'bash', args: 'bash -c pkill' },
@@ -245,6 +314,8 @@ describe.skipIf(process.platform === 'win32')('the pkill/killall guard (ORCA-178
       'Linux'
     )
     expect(desktop.run('pkill', '-f', 'type=gpu').status).toBe(1)
+    expect(desktop.run('killall', 'orca (renderer)').status).toBe(1)
+    expect(desktop.run('killall', 'bash').stderr).toContain('1 terminal pane wrapper(s)')
     expect(desktop.run('pkill', '-f', 'next start').log).toBe('pkill|-f|next start|')
 
     const relay = setup(
