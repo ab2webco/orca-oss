@@ -20995,6 +20995,33 @@
       "readingFile": "Leyendo {{file}}",
       "searching": "Buscando en el código",
       "web": "Leyendo la web"
+    },
+    "steer": {
+      "message": "Mensaje para {{name}}",
+      "send": "Enviar",
+      "interrupt": "Interrumpir",
+      "model": "Cambiar modelo",
+      "sent": "Enviado.",
+      "interrupted": "Interrumpido; su sesión sigue abierta.",
+      "switched": "Cambiado a {{model}} para esta sesión.",
+      "reason": {
+        "noTerminal": "Orca no llega a su terminal.",
+        "gone": "Su agente no está corriendo.",
+        "limited": "Su cuenta llegó a su límite de uso; muévelo primero.",
+        "waiting": "Espera una pregunta o un diálogo; respóndelo primero.",
+        "working": "Está a mitad de turno; interrúmpelo primero o espera.",
+        "notWorking": "No está trabajando; no hay nada que interrumpir.",
+        "notClaude": "Aquí solo un miembro de Claude cambia de modelo; usa su terminal.",
+        "badModel": "Ese no es un modelo de Claude.",
+        "badEffort": "Ese no es un nivel de esfuerzo.",
+        "empty": "Escribe un mensaje primero.",
+        "refused": "Su terminal rechazó la entrada.",
+        "noPicker": "El menú /model de Claude no se abrió; abre su terminal para revisarlo.",
+        "noSessionKey": "Su Claude Code guardaría la elección como predeterminada de la cuenta; actualiza Claude Code.",
+        "unreachable": "Ese modelo no está en el menú /model de su Claude.",
+        "version": "Su menú /model sirve otra versión."
+      },
+      "modelWhenIdle": "Cambia cuando termine su turno"
     }
   },
   "claudeDeadHooks": {

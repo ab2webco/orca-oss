@@ -867,7 +867,7 @@ orchestratorGame:
   `icon` y `pin`.
 
 ## El líder del proyecto: `orchestratorGame.orchestrator`
-<!-- sourceHash: 51ad231eef5aeaac -->
+<!-- sourceHash: b0562f05fa11d130 -->
 
 Un líder es una sesión que coordina y nunca trabaja un ticket: cada ticket va a un miembro en su
 propio worktree y pestaña, que reporta de vuelta mediante la orquestación de Orca. Las claves se
@@ -1282,6 +1282,20 @@ matches …` (ORCA-866).
   deja, pero nombrado con cuánto lleva esperando, para que el líder lea su terminal y lo empuje (ORCA-1618).
   `orca game push <clave>[,<clave>...]` empuja solo a los miembros nombrados, cada clave buscada
   como en `game stop`; una clave que no nombra a ningún miembro o nombra a varios no empuja a nadie (ORCA-1707).
+- `orca game say <miembro> <texto>`, `orca game interrupt <miembro>` y `orca game model <miembro>
+  <modelo> [--effort <nivel>]` dirigen a un miembro vivo sin relanzarlo (ORCA-1672). La clave se
+  busca como en `game stop`; una clave que no nombra a ningún miembro o nombra a varios, una sesión
+  que este líder no lanzó o un miembro cuyo agente no corre se rechazan y no se envía nada. `say`
+  escribe el texto como el siguiente prompt del miembro, en cola si está a mitad de turno, y no envía
+  nada mientras espera una pregunta o un diálogo. `interrupt` envía un Esc a un miembro que trabaja,
+  lo que termina su turno y mantiene su sesión; uno inactivo no recibe nada. `model` maneja el menú
+  `/model` de un miembro de Claude con su tecla "solo esta sesión", así el modelo predeterminado de la
+  cuenta queda como estaba, y el steward se aparta de esa elección como ante el `/model` de una
+  persona; acepta un id completo (`claude-opus-5-5`) o un alias (`opus`), y rechaza un id completo
+  cuya fila de familia sirve otra versión, un miembro a mitad de turno o esperando, y un miembro de
+  Codex. A un miembro en un host emparejado se llega en ese host. El Home del miembro en el panel Team
+  tiene los mismos tres: una caja de mensaje con Enviar, Interrumpir y un selector de modelo, que
+  llaman al mismo código ([`orchestrator-game-steer.ts`](../../../src/shared/orchestrator-game-steer.ts)).
 - `orca game member <ticket|handle|character>` — un miembro en una sola lectura, acotada para caber en un turno
   del líder ([`orchestrator-game-member-report.ts`](../../../src/shared/orchestrator-game-member-report.ts)).
   **Now**: estado, fase, última herramienta, actividad vinculada, un límite de uso y sus últimas 20
