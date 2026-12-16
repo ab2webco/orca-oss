@@ -12,5 +12,7 @@ export type PtyProcessInfo = {
   terminalHandle?: string
   /** Exact WSL owner reported by the PTY provider; null means native Windows. */
   wslDistro?: string | null
+  /** The pane's root shell process, when the provider can report it. */
+  rootProcessId?: number
   agentSessionOwners?: AgentSessionOwnerBinding[]
 }

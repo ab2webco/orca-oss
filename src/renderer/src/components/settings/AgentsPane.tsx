@@ -41,6 +41,7 @@ import { AgentPermissionsSetting } from './agents/permissions/AgentPermissionsSe
 import { summarizeAgentPermissions } from './agents/agent-permissions-summary'
 import { AgentInstalledCatalog } from './agents/AgentInstalledCatalog'
 import { AgentWorkspaceTrustSetting } from './agents/AgentWorkspaceTrustSetting'
+import { CodexTerminalServerIsolationSetting } from './agents/CodexTerminalServerIsolationSetting'
 import { createAgentAvailabilityUpdateQueue } from './agents/AgentAvailabilityControl'
 
 export { getAgentsPaneSearchEntries } from './agents-search'
@@ -223,7 +224,13 @@ export function AgentsPane({
         />
         <AgentStatusHooksSetting settings={settings} updateSettings={updateSettings} />
         {!isPairedWebClientWindow() ? (
-          <AgentWorkspaceTrustSetting settings={settings} updateSettings={updateSettings} />
+          <>
+            <AgentWorkspaceTrustSetting settings={settings} updateSettings={updateSettings} />
+            <CodexTerminalServerIsolationSetting
+              settings={settings}
+              updateSettings={updateSettings}
+            />
+          </>
         ) : null}
         <AgentGeneratedTabTitlesSetting settings={settings} updateSettings={updateSettings} />
         {!isPairedWebClientWindow() ? (

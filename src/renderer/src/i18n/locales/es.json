@@ -241,7 +241,15 @@
         "permissionsDescription": "Cuánto pueden hacer los agentes sin preguntar: Aprobar por mí, Acceso total o la configuración propia de cada agente."
       },
       "defaultSurfaceKeptTerminal": "{{agents}} siguen en el terminal, como lo configuraste.",
-      "defaultSurfaceKeptChat": "{{agents}} siguen como chats, como lo configuraste."
+      "defaultSurfaceKeptChat": "{{agents}} siguen como chats, como lo configuraste.",
+      "codexTerminalServerIsolation": {
+        "title": "Ejecutar cada terminal de Codex en su propio servidor",
+        "description": "Mantiene correctos el estado de Orca y el cierre de pestañas. Desactívalo para usar el servidor compartido de Codex y su vista de agentes. Se aplica a terminales nuevos."
+      },
+      "codexSharedServerWarning": {
+        "title": "Avisar cuando una pestaña de Codex comparte un servidor",
+        "description": "Muestra un aviso en un Codex que iniciaste tú cuando comparte un servidor con otras pestañas, porque su estado de agente puede ser incorrecto."
+      }
     },
     "mcpServers": {
       "status": {
@@ -9048,7 +9056,12 @@
             "agentPermissions": "Permisos de agentes",
             "agentPermissionsDescription": "Cambia los permisos predeterminados de los agentes entre Yolo y Manual.",
             "agentRuntime": "Runtime del agente",
-            "agentRuntimeDescription": "Elige si los agentes se detectan y ejecutan en Windows o en WSL de forma predeterminada."
+            "agentRuntimeDescription": "Elige si los agentes se detectan y ejecutan en Windows o en WSL de forma predeterminada.",
+            "7e15b89f6e": "servidor",
+            "ff457e1e7b": "demonio",
+            "9f3becc4e8": "compartido",
+            "34337ed5c7": "aislar",
+            "9a84e65118": "vista de agentes"
           }
         },
         "appearance": {
@@ -22052,6 +22065,27 @@
       "dismiss": "Descartar",
       "dontShowAgain": "No volver a mostrar",
       "learnMore": "Más información"
+    },
+    "codexSharedServerBanner": {
+      "title": "Este Codex comparte un servidor con tus otras pestañas de Codex",
+      "body": "Las sesiones pueden terminar de forma inesperada y el estado del agente puede ser incorrecto.",
+      "fix": "Solucionar",
+      "copied": "Copiado",
+      "turningOff": "Desactivando…",
+      "stopServer": "Detener servidor",
+      "stopping": "Deteniendo…",
+      "cancel": "Cancelar",
+      "copyCommand": "Copiar comando",
+      "howToUndo": "Cómo deshacerlo",
+      "undoRun": "Para volver a activar el uso compartido, ejecuta:",
+      "turnOffSharing": "Desactivar el uso compartido",
+      "dialogQuestion": "¿Dar a cada pestaña de Codex su propio servidor?",
+      "stopSummary": "Detiene el servidor en ejecución y cierra todas las sesiones de Codex que lo usan.",
+      "dialogSummary": "Desactiva el uso compartido del servidor de Codex, también fuera de Orca.",
+      "alsoStop": "Detener también el servidor en ejecución (cierra todas las sesiones de Codex que lo usan, también fuera de Orca)",
+      "couldNotTurnOff": "No se pudo desactivar el uso compartido.",
+      "stopFailedAfterOff": "El uso compartido está desactivado, pero el servidor no se detuvo.",
+      "turnOffAndStop": "Desactivar y detener servidor"
     }
   },
   "workspace": {

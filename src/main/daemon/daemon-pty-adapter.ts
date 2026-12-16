@@ -1664,6 +1664,7 @@ export class DaemonPtyAdapter implements IPtyProvider {
             ...(worktreeId ? { worktreeId } : {}),
             ...(session.terminalHandle ? { terminalHandle: session.terminalHandle } : {}),
             ...(session.wslDistro !== undefined ? { wslDistro: session.wslDistro } : {}),
+            ...(session.pid ? { rootProcessId: session.pid } : {}),
             ...this.validatedAgentSessionOwners(session.agentSessionOwners)
           })
         )

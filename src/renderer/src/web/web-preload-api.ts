@@ -3590,6 +3590,10 @@ function createPtyApi(): NonNullable<Partial<PreloadApi>['pty']> {
     // Why: paired web panes cannot provide a local post-boundary process scan.
     confirmForegroundProcess: () => Promise.resolve(null),
     getCwd: () => Promise.resolve('~'),
+    // Why: a paired client's panes run on the host, whose ~/.codex this window cannot reach.
+    isCodexOnSharedServer: () => Promise.resolve({ joined: false as const }),
+    disableCodexSharedServerAutoStart: () => Promise.resolve(false),
+    stopCodexSharedServer: () => Promise.resolve(false),
     getSize: () => Promise.resolve(null),
     listSessions: () => Promise.resolve([]),
     getAuthoritativeBufferSnapshotCapabilities: (ids) =>
