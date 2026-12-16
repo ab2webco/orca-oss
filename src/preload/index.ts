@@ -1302,6 +1302,12 @@ const api = {
     /** Resolve a PTY's live cwd via `/proc` (Linux) or `lsof` (macOS); `''` when unknown or unresolvable. */
     getCwd: (id: string): Promise<string> => ipcRenderer.invoke('pty:getCwd', { id }),
 
+    isCodexOnSharedServer: (id: string) => ipcRenderer.invoke('pty:isCodexOnSharedServer', { id }),
+    disableCodexSharedServerAutoStart: (id: string): Promise<boolean> =>
+      ipcRenderer.invoke('pty:disableCodexSharedServerAutoStart', { id }),
+    stopCodexSharedServer: (id: string): Promise<boolean> =>
+      ipcRenderer.invoke('pty:stopCodexSharedServer', { id }),
+
     /** The PTY's last APPLIED size (real winsize), or null if unknown — lets the renderer detect drift after a dropped resize and re-assert. */
     getSize: (id: string): Promise<{ cols: number; rows: number } | null> =>
       ipcRenderer.invoke('pty:getSize', { id }),

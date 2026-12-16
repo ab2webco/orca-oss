@@ -1,0 +1,4 @@
+{
+  "seconds": 60,
+  "source": "estimate from settings-agents-open-as (two settings passes plus two new terminal tabs), until a changed-spec report measures it (ORCA-1730)"
+}

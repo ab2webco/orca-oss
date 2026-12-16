@@ -22,6 +22,19 @@ describe('PtyProcessListAdmission', () => {
     ).toEqual({ id: 'pty-1', cwd: '/repo', title: 'shell' })
   })
 
+  it('keeps a pane root process id only when it is a real pid', () => {
+    const admission = new PtyProcessListAdmission()
+    const row = { id: 'pty-1', cwd: '/repo', title: 'shell' }
+
+    expect(admission.admit({ ...row, rootProcessId: 4242 })).toEqual({
+      ...row,
+      rootProcessId: 4242
+    })
+    for (const rootProcessId of [0, -1, 1.5, Number.NaN, '4242']) {
+      expect(admission.admit({ ...row, rootProcessId } as never)).toEqual(row)
+    }
+  })
+
   it('rejects aggregate entry and byte amplification', () => {
     const entryAdmission = new PtyProcessListAdmission()
     for (let index = 0; index < MAX_AGGREGATED_PTY_PROCESS_LIST_ENTRIES; index += 1) {

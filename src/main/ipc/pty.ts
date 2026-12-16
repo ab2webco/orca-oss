@@ -208,6 +208,8 @@ import { parseWslPath, wslUncDirectoryExistsAsync } from '../wsl'
 import { mergePersistedWindowsPath, resolvePathEnvKey } from '../pty/windows-environment-path'
 import { addOrcaWslInteropEnv, stampWslOrchestrationCompatibilityHost } from '../pty/wsl-orca-env'
 import { resolveCodexShellLaunchPreflightCommand } from '../pty/codex-shell-launch-preflight'
+import { withCodexTerminalServerIsolationEnv } from '../../shared/agent-launch/startup/codex-terminal-server-isolation'
+import { registerPtyCodexSharedServerHandlers } from './pty-codex-shared-server'
 import { PtyProducerFlowController } from './pty-producer-flow-control'
 import { beginTerminalInstall } from './watcher-removal-gate'
 import {
@@ -5512,6 +5514,8 @@ export function registerPtyHandlers(
         promoteAgentTeamsShimPath(env, requestedAgentTeamsPath)
       }
 
+      // Why every provider: the shell's codex wrapper on this computer, WSL or an SSH host reads it.
+      env = withCodexTerminalServerIsolationEnv(env, getSettings?.())
       const authEnvToDelete = claudeAuth?.stripAuthEnv
         ? [...CLAUDE_MANAGED_LAUNCH_ENV_TO_DELETE]
         : undefined
@@ -5561,7 +5565,9 @@ export function registerPtyHandlers(
         args.envToDelete ?? [],
         isDaemonHostSpawn ? getInheritedAgentHookEnvKeysToDelete(env) : [],
         // Why: ungated, unlike the agent-hook keys — the local provider and the relay host also spread their own process.env into every spawn.
-        getInheritedClaudeSessionStampEnvKeysToDelete(env)
+        getInheritedClaudeSessionStampEnvKeysToDelete(env),
+        // Why: a daemon or relay that inherited an opt-out must not keep it once isolation is back on.
+        env?.ORCA_CODEX_ISOLATE === undefined ? ['ORCA_CODEX_ISOLATE'] : []
       )
       if (skipCodexHomeEnv) {
         spawnOptions.envToDelete = mergePtyEnvDeletions(
@@ -7542,9 +7548,11 @@ export function registerPtyHandlers(
           }
         }
         spawnTiming.mark('host_env')
-        const spawnEnv = preAllocatedHandle
-          ? { ...env, ORCA_TERMINAL_HANDLE: preAllocatedHandle }
-          : env
+        // Why every provider: the shell's codex wrapper on this computer, WSL or an SSH host reads it.
+        const spawnEnv = withCodexTerminalServerIsolationEnv(
+          preAllocatedHandle ? { ...env, ORCA_TERMINAL_HANDLE: preAllocatedHandle } : env,
+          getSettings?.()
+        )
         const envToDelete = claudeAuth?.stripAuthEnv
           ? [...CLAUDE_MANAGED_LAUNCH_ENV_TO_DELETE]
           : undefined
@@ -7557,7 +7565,9 @@ export function registerPtyHandlers(
           skipCodexHomeEnv ? CODEX_HOME_ENV_KEYS : [],
           // Why: the persistent daemon compares its own merged CODEX_HOME pair;
           // main cannot safely decide ownership for a process it may not parent.
-          stripInheritedOrcaCodexHome ? ['ORCA_CODEX_HOME'] : []
+          stripInheritedOrcaCodexHome ? ['ORCA_CODEX_HOME'] : [],
+          // Why: a daemon or relay that inherited an opt-out must not keep it once isolation is back on.
+          spawnEnv?.ORCA_CODEX_ISOLATE === undefined ? ['ORCA_CODEX_ISOLATE'] : []
         )
         if (codexResumeHomeSelected) {
           combinedEnvToDelete = removeCodexHomeDeletionRequests(combinedEnvToDelete)
@@ -9105,6 +9115,12 @@ export function registerPtyHandlers(
     } catch {
       return ''
     }
+  })
+
+  registerPtyCodexSharedServerHandlers({
+    getPtyConnectionId: (ptyId) => ptyOwnership.get(ptyId),
+    hasPtyProvider: hasPtyProviderForInspection,
+    listProviderProcesses: (ptyId) => getProviderForPty(ptyId).listProcesses()
   })
 
   // Why: prefer the provider's APPLIED size over the requested ptySizes so the renderer's resume drift-check can spot a dropped resize; null means "cannot confirm" → re-forward once.

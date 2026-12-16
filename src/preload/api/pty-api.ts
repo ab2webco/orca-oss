@@ -1,3 +1,4 @@
+import type { CodexSharedServerStatus } from '../../shared/agent-launch/startup/codex-shared-server-command'
 import type { AgentPaneLaunchRequest } from '../../shared/agent-launch/contracts/agent-pane-launch-request'
 import type { PtySessionListScope } from '../../shared/terminal/pty/lifecycle/pty-listed-session'
 import type { TerminalInputKind } from '../../shared/terminal/input/terminal-input-kind'
@@ -170,6 +171,12 @@ export type PtyApi = {
   }>
   confirmForegroundProcess: (id: string) => Promise<string | null>
   getCwd: (id: string) => Promise<string>
+  /** Whether a local pane's typed `codex` joined Codex's shared server (macOS and Linux). */
+  isCodexOnSharedServer: (id: string) => Promise<CodexSharedServerStatus>
+  /** Turns off Codex's daemon auto-start in the pane's CODEX_HOME; true only once verified off. */
+  disableCodexSharedServerAutoStart: (id: string) => Promise<boolean>
+  /** Stops the pane's shared server; true only once it is verified gone. */
+  stopCodexSharedServer: (id: string) => Promise<boolean>
   getSize: (id: string) => Promise<{ cols: number; rows: number } | null>
   /** Omitted lists every host; a scope names one (null: this machine) and its failure rejects. */
   listSessions: (scope?: PtySessionListScope) => Promise<PtyListedSession[]>

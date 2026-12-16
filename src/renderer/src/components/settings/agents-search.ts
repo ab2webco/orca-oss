@@ -25,6 +25,13 @@ import {
   getAgentWorkspaceTrustTitle
 } from './agents/AgentWorkspaceTrustSetting'
 import {
+  getCodexSharedServerWarningDescription,
+  getCodexSharedServerWarningTitle,
+  getCodexTerminalServerIsolationDescription,
+  getCodexTerminalServerIsolationSearchKeywords,
+  getCodexTerminalServerIsolationTitle
+} from './agents/CodexTerminalServerIsolationSetting'
+import {
   getAgentTeamsGameSearchEntry,
   getGamePanelSearchEntries
 } from './orchestrator-game-panel-search'
@@ -181,6 +188,16 @@ const getAllAgentsPaneSearchEntries = createLocalizedCatalog(() => [
       ...translateSearchKeyword('auto.components.settings.agents.search.c64059f50d', 'prompt'),
       ...translateSearchKeyword('auto.components.settings.agents.search.0d752916f8', 'hooks')
     ]
+  },
+  {
+    title: getCodexTerminalServerIsolationTitle(),
+    description: getCodexTerminalServerIsolationDescription(),
+    keywords: getCodexTerminalServerIsolationSearchKeywords()
+  },
+  {
+    title: getCodexSharedServerWarningTitle(),
+    description: getCodexSharedServerWarningDescription(),
+    keywords: getCodexTerminalServerIsolationSearchKeywords()
   },
   {
     title: translate('auto.components.settings.AgentsPane.9f30095d49', 'Agent permissions'),

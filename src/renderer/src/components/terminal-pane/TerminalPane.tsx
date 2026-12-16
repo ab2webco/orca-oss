@@ -61,6 +61,7 @@ import CloseTerminalDialog, { type CloseTerminalDialogCopyKind } from './CloseTe
 import { resolveLeafCloseCopyKind } from '../terminal/terminal-close-copy-kind'
 import { RUNNING_CLOSE_PROBE_TIMEOUT_MS } from '../terminal/running-terminal-close-guard'
 import CodexRestartChip from '../CodexRestartChip'
+import { CodexSharedServerBanner } from './provider-notices/codex-server-isolation/CodexSharedServerBanner'
 import { MobileDriverOverlay } from './MobileDriverOverlay'
 import { stripSshReconnectOwnedErrorLines, TerminalErrorToast } from './TerminalErrorToast'
 import { TerminalSessionStateSaveFailureDialog } from './TerminalSessionStateSaveFailureDialog'
@@ -3304,12 +3305,20 @@ function TerminalPane(
           return null
         }
         return createPortal(
-          <CodexRestartChip
-            key={`codex-restart-${pane.id}-${ptyId}`}
-            isVisible={isVisible}
-            ptyId={ptyId}
-            shouldFocus={isActive && isVisible && activePane?.id === pane.id}
-          />,
+          <>
+            <CodexRestartChip
+              key={`codex-restart-${pane.id}-${ptyId}`}
+              isVisible={isVisible}
+              ptyId={ptyId}
+              shouldFocus={isActive && isVisible && activePane?.id === pane.id}
+            />
+            <CodexSharedServerBanner
+              key={`codex-shared-server-${pane.id}-${ptyId}`}
+              ptyId={ptyId}
+              tabId={tabId}
+              leafId={pane.leafId}
+            />
+          </>,
           pane.container,
           `codex-restart-${pane.id}`
         )

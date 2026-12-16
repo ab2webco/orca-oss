@@ -5271,3 +5271,6 @@ src/renderer/src/components/feature-tips/chat-ui-here-feature-tip-demo.ts
 src/renderer/src/components/settings/agents/permissions/AgentPermissionModeMenu.tsx
 src/renderer/src/components/settings/agents/permissions/agent-permission-mode-label.ts
 src/renderer/src/components/settings/agents/permissions/AgentPermissionsSetting.tsx
+src/shared/agent-launch/startup/codex-terminal-server-isolation.ts
+src/shared/agent-launch/startup/codex-shared-server-command.ts
+src/renderer/src/components/terminal-pane/provider-notices/codex-server-isolation/CodexSharedServerFixDialog.tsx

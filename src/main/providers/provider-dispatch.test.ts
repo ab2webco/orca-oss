@@ -71,7 +71,7 @@ describe('PTY provider dispatch', () => {
   }
   const mainWindowIpcEvent = { sender: mainWindow.webContents }
 
-  function setup(): void {
+  function setup(getSettings?: () => unknown): void {
     handlers.clear()
     handleMock.mockReset()
     onMock.mockReset()
@@ -81,7 +81,7 @@ describe('PTY provider dispatch', () => {
     onMock.mockImplementation((channel: string, handler: (...a: unknown[]) => unknown) => {
       handlers.set(channel, handler)
     })
-    registerPtyHandlers(mainWindow as never)
+    registerPtyHandlers(mainWindow as never, undefined, undefined, getSettings as never)
   }
 
   function createMockProvider(id: string): IPtyProvider {
@@ -149,7 +149,9 @@ describe('PTY provider dispatch', () => {
       [
         'CLAUDE_CODE_CHILD_SESSION',
         'CLAUDE_CODE_SESSION_ID',
-        'CLAUDE_CODE_BRIDGE_SESSION_ID'
+        'CLAUDE_CODE_BRIDGE_SESSION_ID',
+        // With Codex isolation on, an opt-out the relay inherited must not reach the new shell.
+        'ORCA_CODEX_ISOLATE'
       ].sort()
     )
     expect(mockSshProvider.spawn).toHaveBeenCalledWith(
@@ -157,6 +159,24 @@ describe('PTY provider dispatch', () => {
     )
 
     unregisterSshPtyProvider('conn-123')
+  })
+
+  it('opts an SSH terminal out of Codex server isolation when the setting is off', async () => {
+    setup(() => ({ codexTerminalServerIsolation: false }))
+    const mockSshProvider = createMockProvider('ssh-pty-2')
+    registerSshPtyProvider('conn-456', mockSshProvider)
+
+    await handlers.get('pty:spawn')!(null, {
+      cols: 80,
+      rows: 24,
+      connectionId: 'conn-456'
+    })
+
+    const sshSpawnArgs = vi.mocked(mockSshProvider.spawn).mock.calls.at(-1)![0]
+    expect(sshSpawnArgs.env).toEqual({ ORCA_CODEX_ISOLATE: '0' })
+    expect(sshSpawnArgs.envToDelete ?? []).not.toContain('ORCA_CODEX_ISOLATE')
+
+    unregisterSshPtyProvider('conn-456')
   })
 
   it('throws for unknown connectionId', async () => {
