@@ -1,12 +1,10 @@
 import type { EngineInterface } from 'claude-code'
+import type { LeadWatchHoldReason } from './game-strings'
 
 /**
  * How long the lead's watch lines have waited for the mod to hand them over, and why, so a hold
  * shows on the band and ends after a few minutes instead of holding a report for hours (ORCA-1762).
  */
-
-/** What keeps the lines from the lead: its own turn, text in the prompt box, or Claude Code not answering the mod. */
-export type LeadWatchHoldReason = 'turn' | 'draft' | 'engine'
 
 export type LeadWatchHold = { count: number; heldMs: number; reason: LeadWatchHoldReason }
 

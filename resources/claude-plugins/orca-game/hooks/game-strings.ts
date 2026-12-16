@@ -1,7 +1,9 @@
 import type { GameAgentState, GameCi, GameLocale, GameReview, LocalizedName } from '../types'
 import type { CardState } from './lead-state'
-import type { LeadWatchHoldReason } from './lead-watch-hold'
 import { ES } from './locales/es'
+
+/** What keeps the lead's watch lines back: its own turn, text in the prompt box, or Claude Code not answering the mod. */
+export type LeadWatchHoldReason = 'turn' | 'draft' | 'engine'
 
 // Orca hands the session its UI language as ORCA_GAME_LOCALE; the mod ships the same two.
 export const GAME_LOCALES = ['en', 'es'] as const satisfies readonly GameLocale[]
