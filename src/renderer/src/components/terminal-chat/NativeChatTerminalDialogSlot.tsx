@@ -1,10 +1,8 @@
-import { NativeChatTuiDialogCard } from './NativeChatTuiDialogCard'
-import { NativeChatTuiPanelCard } from './NativeChatTuiPanelCard'
-import { isTuiDialogKind } from './native-chat-tui-dialog'
+import { NativeChatTuiScreenCard } from './NativeChatTuiScreenCard'
 import { useNativeChatTerminalScreen } from './native-chat-terminal-screen-context'
 import { useNativeChatTuiPanel } from './use-native-chat-tui-panel'
 
-/** Codex's hooks review, a Claude Code first-run dialog, or its /resume and /mcp overlays as a card above the composer (ORCA-1734). */
+/** Codex's hooks review, a Claude Code first-run screen, sign-in, or any of its menus as a card above the composer (ORCA-1734, ORCA-1708). */
 export function NativeChatTerminalDialogSlot({
   enabled,
   sendRaw,
@@ -23,8 +21,5 @@ export function NativeChatTerminalDialogSlot({
   if (!control) {
     return null
   }
-  if (!isTuiDialogKind(control.panel.kind)) {
-    return <NativeChatTuiPanelCard control={control} />
-  }
-  return <NativeChatTuiDialogCard control={control} onSwitchToTerminal={onSwitchToTerminal} />
+  return <NativeChatTuiScreenCard control={control} onSwitchToTerminal={onSwitchToTerminal} />
 }

@@ -1,4 +1,7 @@
 import { stripScrollbackAnsi } from './native-chat-scrape-fallback'
+import type { ChatTuiDialogKind } from './native-chat-tui-dialog-kind'
+
+export type { ChatTuiDialogKind }
 
 export const ARROW_DOWN = '\u001b[B'
 export const ARROW_UP = '\u001b[A'
@@ -14,11 +17,9 @@ export type ChatTuiPanelKind =
   | 'mcpTool'
   | 'login'
   | 'signedOut'
+  /** Any other Claude Code menu waiting on a key, read generically (ORCA-1708). */
+  | 'tuiMenu'
   | ChatTuiDialogKind
-/** Claude Code's first-run dialogs (2.1.345): asked once, before the first prompt. */
-type ClaudeTuiDialogKind = 'trustDialog' | 'mcpjsonDialog' | 'importsDialog' | 'bypassDialog'
-/** Plus Codex's "Hooks need review" (0.177), asked at start for a new or changed hook (ORCA-1734). */
-export type ChatTuiDialogKind = ClaudeTuiDialogKind | 'codexHooksDialog'
 export type ChatTuiPanelStatus = 'connected' | 'disabled' | 'failed' | 'attention'
 
 export type ChatTuiPanelRow = {

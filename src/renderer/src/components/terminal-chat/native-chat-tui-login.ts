@@ -3,7 +3,8 @@ import {
   readTuiOverlay,
   screenTextFromSerialized,
   tuiRowText,
-  type ChatTuiPanel
+  type ChatTuiPanel,
+  type TuiLine
 } from './native-chat-tui-panel'
 
 const NUMBERED = /^(\d+)\.\s+(.*)$/
@@ -21,7 +22,13 @@ export function readTuiLogin(screen: string | null | undefined): ChatTuiPanel | 
     return null
   }
   const panel: ChatTuiPanel = { ...overlay.base, kind: 'login' }
-  for (const line of overlay.rest) {
+  readTuiLoginLines(panel, overlay.rest)
+  return panel
+}
+
+/** The sign-in methods, link and code field of Claude Code's login, from its /login overlay or its first run. */
+export function readTuiLoginLines(panel: ChatTuiPanel, lines: readonly TuiLine[]): void {
+  for (const line of lines) {
     const { text, selected } = tuiRowText(line)
     const numbered = NUMBERED.exec(text)
     if (numbered) {
@@ -41,7 +48,6 @@ export function readTuiLogin(screen: string | null | undefined): ChatTuiPanel | 
       panel.body.push(text.replace(/\s*\(c to copy\)$/, ''))
     }
   }
-  return panel
 }
 
 /** The pane answered its last message with `Not logged in`, and nothing has signed it in since. */
