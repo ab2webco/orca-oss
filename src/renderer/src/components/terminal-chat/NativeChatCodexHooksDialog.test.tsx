@@ -15,7 +15,7 @@ vi.mock('../../store', () => ({
 }))
 
 import { NativeChatInteractiveCard } from './NativeChatInteractiveCard'
-import { ARROW_DOWN } from './native-chat-tui-panel'
+import { ARROW_DOWN } from '../../../../shared/native-chat-tui-panel'
 import { codexHooksDialogText } from './native-chat-codex-hooks-copy'
 
 const esHooks = es.components['native-chat'].tuiDialog.codexHooks

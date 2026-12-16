@@ -17,6 +17,7 @@ import { useMobileNativeChatSessionOptions } from './use-mobile-native-chat-sess
 import { useMobileClaudeSessionSwitch } from './mobile-claude-model-session-switch'
 import { useMobileNativeChatPrompts } from './use-mobile-native-chat-prompts'
 import { useMobileNativeChatStop } from './use-mobile-native-chat-stop'
+import { useMobileNativeChatTuiScreen } from './use-mobile-native-chat-tui-screen'
 import { useNativeChatAcceptedAction } from './use-native-chat-action-outcomes'
 import { useThrottledLatestValue } from './use-throttled-latest-value'
 import type { MobileNativeChatController } from './mobile-native-chat-controller-contract'
@@ -244,6 +245,18 @@ export function useMobileNativeChatController(args: {
     typeCommand: handleNativeChatDispatchCommand
   })
 
+  const tuiScreen = useMobileNativeChatTuiScreen({
+    client,
+    watching: showNativeChat && connState === 'connected',
+    working: nativeChatAgentWorking,
+    canSend: inputSendable,
+    terminal: activeHandleRef.current,
+    deviceTokenRef,
+    pausedRef: sessionSwitch.switchingRef,
+    onOpenTerminal: handleAgentPicker,
+    onUnreachable: onSendError
+  })
+
   const sessionOptions = useMobileNativeChatSessionOptions({
     agent: activeChatResolution?.agent ?? null,
     scopeKey: mobileNativeChatScopeKey(hostId, worktreeId, activeSessionTabId),
@@ -284,6 +297,7 @@ export function useMobileNativeChatController(args: {
     handleNativeChatCancelAsk: cancelAsk,
     handleNativeChatRespondPermission: respond,
     handleNativeChatStop,
+    nativeChatTuiScreen: tuiScreen,
     nativeChatFilePaths,
     loadNativeChatFiles,
     handleNativeChatQuestionAnswer,

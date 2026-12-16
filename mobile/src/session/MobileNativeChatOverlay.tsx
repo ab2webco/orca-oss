@@ -74,6 +74,7 @@ export function MobileNativeChatOverlay({
         onCancelAsk={controller.handleNativeChatCancelAsk}
         question={controller.nativeChatQuestion}
         onAnswerQuestion={controller.handleNativeChatQuestionAnswer}
+        tuiScreen={controller.nativeChatTuiScreen}
         permission={controller.nativeChatPermission}
         onRespondPermission={controller.handleNativeChatRespondPermission}
         onOpenFile={onOpenFile}

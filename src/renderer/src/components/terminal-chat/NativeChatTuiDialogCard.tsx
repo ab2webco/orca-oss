@@ -2,7 +2,7 @@ import { ShieldAlert, SquareTerminal } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { translate } from '@/i18n/i18n'
 import { codexHooksDialogText } from './native-chat-codex-hooks-copy'
-import type { ChatTuiPanelRow } from './native-chat-tui-panel'
+import type { ChatTuiPanelRow } from '../../../../shared/native-chat-tui-panel'
 import type { NativeChatTuiPanelControl } from './use-native-chat-tui-panel'
 
 // Why: this choice opens Codex's hook table, which only the terminal can drive (ORCA-1734).

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import older from './__fixtures__/claude-2.1.345-overlays.json'
 import screens from './__fixtures__/claude-2.1.348-first-run-and-menus.json'
-import { readTuiScreen } from './native-chat-tui-dialog'
+import { readTuiScreen } from '../../../../shared/native-chat-tui-dialog'
 
 const rows = (screen: string): [string, boolean][] =>
   readTuiScreen(screen)?.rows.map((row) => [row.label, row.selected]) ?? []

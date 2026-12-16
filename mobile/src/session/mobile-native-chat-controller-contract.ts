@@ -9,6 +9,7 @@ import type { parseAgentQuestion } from './mobile-native-chat-question'
 import type { MobileNativeChatSendOutcome } from './mobile-native-chat-send'
 import type { MobileNativeChatPendingMessage } from './use-mobile-native-chat-drafts'
 import type { useMobileNativeChatSession } from './use-mobile-native-chat-session'
+import type { MobileNativeChatTuiScreenControl } from './use-mobile-native-chat-tui-screen'
 import type { MobileNativeChatSessionOptionPickersProps } from './MobileNativeChatSessionOptionPickers'
 
 export type MobileNativeChatController = {
@@ -46,6 +47,8 @@ export type MobileNativeChatController = {
   handleNativeChatCancelAsk: () => Promise<boolean>
   handleNativeChatRespondPermission: (text: string) => Promise<boolean>
   handleNativeChatStop: () => void
+  /** A Claude Code screen or menu the pane waits on, read off its host's screen (ORCA-1708). */
+  nativeChatTuiScreen: MobileNativeChatTuiScreenControl | null
   nativeChatFilePaths: string[]
   loadNativeChatFiles: (query: string) => void
   handleNativeChatQuestionAnswer: (text: string) => Promise<boolean>

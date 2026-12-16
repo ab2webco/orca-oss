@@ -2,7 +2,7 @@ import { NativeChatTuiDialogCard } from './NativeChatTuiDialogCard'
 import { NativeChatTuiLoginCard, NativeChatTuiSignedOutCard } from './NativeChatTuiLoginCard'
 import { NativeChatTuiMenuCard } from './NativeChatTuiMenuCard'
 import { NativeChatTuiPanelCard } from './NativeChatTuiPanelCard'
-import { isTuiDialogKind } from './native-chat-tui-dialog'
+import { isTuiDialogKind } from '../../../../shared/native-chat-tui-dialog'
 import type { NativeChatTuiPanelControl } from './use-native-chat-tui-panel'
 
 /** The card for whatever Claude Code or Codex shows on the pane's screen and waits on. */

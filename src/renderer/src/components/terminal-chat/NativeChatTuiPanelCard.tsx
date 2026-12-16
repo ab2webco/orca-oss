@@ -4,7 +4,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { translate } from '@/i18n/i18n'
 import { cn } from '@/lib/utils'
-import type { ChatTuiPanelRow, ChatTuiPanelStatus } from './native-chat-tui-panel'
+import type { ChatTuiPanelRow, ChatTuiPanelStatus } from '../../../../shared/native-chat-tui-panel'
 import type { NativeChatTuiPanelControl } from './use-native-chat-tui-panel'
 
 const STATUS_DOT: Record<ChatTuiPanelStatus, string> = {

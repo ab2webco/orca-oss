@@ -1,4 +1,4 @@
-import { stripScrollbackAnsi } from './native-chat-scrape-fallback'
+import { stripScrollbackAnsi } from './terminal-scrollback-ansi'
 import type { ChatTuiDialogKind } from './native-chat-tui-dialog-kind'
 
 export type { ChatTuiDialogKind }
@@ -302,43 +302,4 @@ export function tuiPanelSearchEdit(previous: string, next: string): string {
     common += 1
   }
   return BACKSPACE.repeat(previous.length - common) + next.slice(common)
-}
-
-export type TuiPanelMove = 'done' | 'unreachable' | 'closed'
-
-const MAX_MOVES = 60
-
-/**
- * Presses ↑ or ↓ one row at a time until the row `targetKey` is the selected one, reading the
- * screen after each press: the list skips headings and scrolls, so a row index alone is not enough.
- */
-export async function moveTuiPanelSelection(args: {
-  targetKey: string
-  read: () => ChatTuiPanel | null
-  press: (key: string) => void
-  settle: () => Promise<void>
-}): Promise<TuiPanelMove> {
-  let panel = args.read()
-  const view = panel ? `${panel.kind}\u0000${panel.title}` : null
-  for (let move = 0; move <= MAX_MOVES; move += 1) {
-    if (!panel || `${panel.kind}\u0000${panel.title}` !== view) {
-      return 'closed'
-    }
-    const current = panel.rows.findIndex((row) => row.selected)
-    const target = panel.rows.findIndex((row) => row.key === args.targetKey)
-    if (target === -1) {
-      return 'unreachable'
-    }
-    if (current === target) {
-      return 'done'
-    }
-    const before = panel.rows[current]?.key ?? null
-    args.press(current < target ? ARROW_DOWN : ARROW_UP)
-    await args.settle()
-    panel = args.read()
-    if (panel && (panel.rows.find((row) => row.selected)?.key ?? null) === before) {
-      return 'unreachable'
-    }
-  }
-  return 'unreachable'
 }

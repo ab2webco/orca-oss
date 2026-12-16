@@ -3,12 +3,12 @@ import overlays from './__fixtures__/claude-2.1.345-overlays.json'
 import {
   ARROW_DOWN,
   ARROW_UP,
-  moveTuiPanelSelection,
   readTuiPanelFromScreen,
   screenTextFromSerialized,
   tuiPanelSearchEdit,
   type ChatTuiPanel
-} from './native-chat-tui-panel'
+} from '../../../../shared/native-chat-tui-panel'
+import { moveTuiPanelSelection } from '../../../../shared/native-chat-tui-panel-keys'
 
 // The fixtures are Claude Code 2.1.345's overlays at 100x40, as xterm's serialize addon returns
 // them (the same call the chat's screen reader makes), with account paths and names replaced.

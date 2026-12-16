@@ -6,7 +6,13 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { useState } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import overlays from './__fixtures__/claude-2.1.345-overlays.json'
-import { ARROW_DOWN, ARROW_UP, ENTER, ESC, screenTextFromSerialized } from './native-chat-tui-panel'
+import {
+  ARROW_DOWN,
+  ARROW_UP,
+  ENTER,
+  ESC,
+  screenTextFromSerialized
+} from '../../../../shared/native-chat-tui-panel'
 
 const storeState = { agentStatusByPaneKey: agentStatusesFrom({}) as ReadonlyMap<string, unknown> }
 vi.mock('../../store', () => ({

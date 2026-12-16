@@ -6,7 +6,7 @@ import type {
 import { translate } from '@/i18n/i18n'
 import { sendRuntimePtyInput } from '@/runtime/runtime-terminal-inspection'
 import type { NativeChatResolvedTarget } from './native-chat-composer-target'
-import { screenTextFromSerialized } from './native-chat-tui-panel'
+import { screenTextFromSerialized } from '../../../../shared/native-chat-tui-panel'
 
 const POLL_MS = 50
 const SETTLE_MAX_MS = 700

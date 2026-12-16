@@ -28,6 +28,8 @@ import type { MobileNativeChatSessionOptionPickersProps } from './MobileNativeCh
 import { MobileNativeChatMessage } from './MobileNativeChatMessage'
 import { MobileNativeChatAsk } from './MobileNativeChatAsk'
 import { MobileNativeChatPermission } from './MobileNativeChatPermission'
+import { MobileNativeChatTuiCard } from './MobileNativeChatTuiCard'
+import type { MobileNativeChatTuiScreenControl } from './use-mobile-native-chat-tui-screen'
 import type { MobileChatPermission } from './mobile-native-chat-permission'
 import { MobileNativeChatQuestion } from './MobileNativeChatQuestion'
 import { mobileChatQuestionKey, type MobileChatQuestion } from './mobile-native-chat-question'
@@ -106,6 +108,8 @@ type Props = {
   onAnswerQuestion?: (text: string) => Promise<boolean>
   permission?: MobileChatPermission | null
   onRespondPermission?: (send: string) => Promise<boolean>
+  /** A Claude Code screen or menu the pane waits on; it wins over the cards below. */
+  tuiScreen?: MobileNativeChatTuiScreenControl | null
   /** Open a worktree file tapped in agent markdown. */
   onOpenFile?: (relativePath: string) => void
   /** Pixels to lift the composer by when the soft keyboard is open. The route
@@ -154,6 +158,7 @@ export function MobileNativeChatView({
   onAnswerQuestion,
   permission,
   onRespondPermission,
+  tuiScreen,
   onOpenFile,
   keyboardInset = 0
 }: Props): React.JSX.Element {
@@ -350,11 +355,13 @@ export function MobileNativeChatView({
           ) : null}
         </GestureHandlerRootView>
       )}
-      {/* Pending agent prompt: a structured AskUserQuestion wins, then a
-          heuristic permission, then a heuristic question. The controller owns
-          dismissal (it must survive this subtree unmounting on a view toggle);
-          `ask` arrives already nulled while dismissed. */}
-      {ask ? (
+      {/* Pending agent prompt: a screen the pane waits on wins, then a structured
+          AskUserQuestion, then a heuristic permission, then a heuristic question.
+          The controller owns dismissal (it must survive this subtree unmounting on
+          a view toggle); `ask` arrives already nulled while dismissed. */}
+      {tuiScreen ? (
+        <MobileNativeChatTuiCard control={tuiScreen} />
+      ) : ask ? (
         <MobileNativeChatAsk
           key={askKey ?? 'ask'}
           prompt={ask}

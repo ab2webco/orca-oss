@@ -5,7 +5,7 @@ import '@testing-library/jest-dom/vitest'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import overlays from './__fixtures__/claude-2.1.345-overlays.json'
-import { ENTER } from './native-chat-tui-panel'
+import { ENTER } from '../../../../shared/native-chat-tui-panel'
 
 const storeState = { agentStatusByPaneKey: agentStatusesFrom({}) as ReadonlyMap<string, unknown> }
 vi.mock('../../store', () => ({

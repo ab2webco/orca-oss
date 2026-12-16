@@ -5,8 +5,13 @@ import '@testing-library/jest-dom/vitest'
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import screens from './__fixtures__/claude-2.1.348-first-run-and-menus.json'
-import { ARROW_DOWN, ENTER, ESC, screenTextFromSerialized } from './native-chat-tui-panel'
-import { TUI_MENU_HOLD_MS } from './use-native-chat-tui-panel'
+import {
+  ARROW_DOWN,
+  ENTER,
+  ESC,
+  screenTextFromSerialized
+} from '../../../../shared/native-chat-tui-panel'
+import { TUI_MENU_HOLD_MS } from '../../../../shared/native-chat-tui-panel-keys'
 
 const storeState = { agentStatusByPaneKey: agentStatusesFrom({}) as ReadonlyMap<string, unknown> }
 vi.mock('../../store', () => ({

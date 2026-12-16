@@ -1,25 +1,27 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { translate } from '@/i18n/i18n'
 import {
-  ARROW_DOWN,
-  ARROW_UP,
-  ENTER,
   ESC,
-  moveTuiPanelSelection,
   tuiPanelSearchEdit,
   type ChatTuiPanel,
   type ChatTuiPanelRow
-} from './native-chat-tui-panel'
-import { readTuiScreen } from './native-chat-tui-dialog'
+} from '../../../../shared/native-chat-tui-panel'
+import {
+  chooseTuiPanelRow,
+  closeTuiPanel,
+  pressTuiPanelBack,
+  showMoreTuiPanel,
+  submitTuiPanelText,
+  TUI_MENU_HOLD_MS,
+  type TuiPanelKeyDriver
+} from '../../../../shared/native-chat-tui-panel-keys'
+import { readTuiScreen } from '../../../../shared/native-chat-tui-dialog'
 
 const OPEN_POLL_MS = 300
 const IDLE_EVERY = 3
 const SETTLE_POLL_MS = 50
 const SETTLE_MAX_MS = 700
-// Why held: the composer's model picker opens /model on the pane for about a second; a menu the
-// person opened stays up until they answer it.
-export const TUI_MENU_HOLD_MS = 1_500
 
 export type NativeChatTuiPanelControl = {
   panel: ChatTuiPanel
@@ -155,40 +157,28 @@ export function useNativeChatTuiPanel(args: {
     [readTerminalScreen, sendRaw]
   )
 
+  const driver = useMemo<TuiPanelKeyDriver>(
+    () => ({
+      read,
+      press,
+      settle,
+      pause: () => wait(SETTLE_POLL_MS),
+      alive: () => aliveRef.current
+    }),
+    [press, read, settle]
+  )
+
   const choose = useCallback(
     (row: ChatTuiPanelRow): void =>
       run(async () => {
-        const moved = await moveTuiPanelSelection({ targetKey: row.key, read, press, settle })
-        if (moved === 'done') {
-          press(ENTER)
-          await settle()
-        } else if (moved === 'unreachable') {
+        if ((await chooseTuiPanelRow(driver, row)) === 'unreachable') {
           notifyUnreachable()
         }
       }),
-    [press, read, run, settle]
+    [driver, run]
   )
-
-  const back = useCallback(
-    (): void =>
-      run(async () => {
-        press(ESC)
-        await settle()
-      }),
-    [press, run, settle]
-  )
-
-  // Esc steps out one level at a time (search text, search, a sub-view), so press until it is gone.
-  const close = useCallback(
-    (): void =>
-      run(async () => {
-        for (let presses = 0; presses < 4 && read() !== null; presses += 1) {
-          press(ESC)
-          await settle()
-        }
-      }),
-    [press, read, run, settle]
-  )
+  const back = useCallback((): void => run(() => pressTuiPanelBack(driver)), [driver, run])
+  const close = useCallback((): void => run(() => closeTuiPanel(driver)), [driver, run])
 
   const setSearch = useCallback(
     (next: string): void => {
@@ -202,38 +192,12 @@ export function useNativeChatTuiPanel(args: {
   )
 
   const showMore = useCallback(
-    (direction: 'above' | 'below'): void =>
-      run(async () => {
-        const current = read()
-        const edge = direction === 'below' ? current?.rows.at(-1) : current?.rows[0]
-        if (!current || !edge) {
-          return
-        }
-        if (
-          (await moveTuiPanelSelection({ targetKey: edge.key, read, press, settle })) !== 'done'
-        ) {
-          return
-        }
-        const hidden = direction === 'below' ? current.moreBelow : current.moreAbove
-        const steps = Math.min(hidden, Math.max(1, current.rows.length - 1))
-        for (let step = 0; step < steps && aliveRef.current; step += 1) {
-          press(direction === 'below' ? ARROW_DOWN : ARROW_UP)
-          await wait(SETTLE_POLL_MS)
-        }
-        await settle()
-      }),
-    [press, read, run, settle]
+    (direction: 'above' | 'below'): void => run(() => showMoreTuiPanel(driver, direction)),
+    [driver, run]
   )
-
   const submitText = useCallback(
-    (text: string): void =>
-      run(async () => {
-        press(text)
-        await settle()
-        press(ENTER)
-        await settle()
-      }),
-    [press, run, settle]
+    (text: string): void => run(() => submitTuiPanelText(driver, text)),
+    [driver, run]
   )
 
   return enabled && panel

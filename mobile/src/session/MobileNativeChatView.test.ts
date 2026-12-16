@@ -41,6 +41,7 @@ vi.mock('lucide-react-native', () => ({
 vi.mock('./MobileNativeChatMessage', () => ({ MobileNativeChatMessage: 'ChatMessage' }))
 vi.mock('./MobileNativeChatAsk', () => ({ MobileNativeChatAsk: 'ChatAsk' }))
 vi.mock('./MobileNativeChatPermission', () => ({ MobileNativeChatPermission: 'ChatPermission' }))
+vi.mock('./MobileNativeChatTuiCard', () => ({ MobileNativeChatTuiCard: 'ChatTuiCard' }))
 vi.mock('./MobileNativeChatQuestion', () => ({ MobileNativeChatQuestion: 'ChatQuestion' }))
 vi.mock('./MobileAgentWorkingIndicator', () => ({
   MobileAgentWorkingIndicator: 'WorkingIndicator'
@@ -74,6 +75,8 @@ type Overrides = {
   onSend?: (text: string) => Promise<boolean>
   pending?: Parameters<typeof MobileNativeChatView>[0]['pending']
   keyboardInset?: number
+  permission?: Parameters<typeof MobileNativeChatView>[0]['permission']
+  tuiScreen?: Parameters<typeof MobileNativeChatView>[0]['tuiScreen']
 }
 
 function assistantTurn(id: string, text: string): NativeChatMessage {
@@ -261,5 +264,20 @@ describe('MobileNativeChatView', () => {
     } finally {
       safeArea.bottom = 0
     }
+  })
+
+  // Why (ORCA-1708): the pane's own screen is what Claude waits on; a card for anything else
+  // would answer a prompt that is not the one in front.
+  it('shows a screen the pane waits on ahead of a permission card', async () => {
+    const permission = { title: 'Allow Bash?', options: [{ label: 'Yes', send: '1' }] }
+    await render({ permission })
+    expect(renderer!.root.findAll((node) => node.type === 'ChatPermission')).toHaveLength(1)
+
+    const tuiScreen = { panel: { kind: 'tuiMenu', title: 'Select model' } } as NonNullable<
+      Overrides['tuiScreen']
+    >
+    await update({ permission, tuiScreen })
+    expect(renderer!.root.findAll((node) => node.type === 'ChatPermission')).toHaveLength(0)
+    expect(renderer!.root.find((node) => node.type === 'ChatTuiCard').props.control).toBe(tuiScreen)
   })
 })

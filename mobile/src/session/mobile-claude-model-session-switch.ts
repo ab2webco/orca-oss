@@ -1,4 +1,4 @@
-import { useCallback, useState, type MutableRefObject } from 'react'
+import { useCallback, useRef, useState, type MutableRefObject } from 'react'
 import { readClaudeModelPicker } from '../../../src/shared/claude-model-picker-screen'
 import {
   CLAUDE_MODEL_PICKER_COMMAND,
@@ -144,12 +144,15 @@ export function useMobileClaudeSessionSwitch(args: {
   typeCommand: (command: string) => Promise<MobileNativeChatSendOutcome>
 }): {
   switchForSession: (target: ClaudeModelSessionTarget) => Promise<boolean>
+  /** True while a switch drives /model on the pane. */
+  switchingRef: MutableRefObject<boolean>
   failure: string | null
   dismissFailure: () => void
 } {
   const { client, enabled, handleRef, deviceTokenRef, typeCommand } = args
   // Why not the composer banner: it sits under the open sheet and clears itself after 4 s.
   const [failure, setFailure] = useState<string | null>(null)
+  const switchingRef = useRef(false)
   const switchForSession = useCallback(
     async (target: ClaudeModelSessionTarget): Promise<boolean> => {
       setFailure(null)
@@ -159,12 +162,15 @@ export function useMobileClaudeSessionSwitch(args: {
         return false
       }
       const deviceToken = deviceTokenRef.current
+      switchingRef.current = true
       const outcome = await switchMobileClaudeModelForSession({
         client,
         terminal,
         ...(deviceToken ? { mobileClient: { id: deviceToken, type: 'mobile' as const } } : {}),
         typeCommand,
         target
+      }).finally(() => {
+        switchingRef.current = false
       })
       if (outcome !== 'switched') {
         setFailure(mobileClaudeSessionSwitchError(outcome))
@@ -174,5 +180,5 @@ export function useMobileClaudeSessionSwitch(args: {
     [client, deviceTokenRef, enabled, handleRef, typeCommand]
   )
   const dismissFailure = useCallback(() => setFailure(null), [])
-  return { switchForSession, failure, dismissFailure }
+  return { switchForSession, switchingRef, failure, dismissFailure }
 }

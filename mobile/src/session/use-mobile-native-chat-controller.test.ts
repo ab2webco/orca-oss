@@ -70,6 +70,10 @@ vi.mock('./use-mobile-native-chat-stop', () => ({
 vi.mock('./use-mobile-native-chat-file-search', () => ({
   useMobileNativeChatFileSearch: () => ({ nativeChatFilePaths: [], loadNativeChatFiles: vi.fn() })
 }))
+// Why: its own render test covers it; here it would load react-native's Flow source for AppState.
+vi.mock('./use-mobile-native-chat-tui-screen', () => ({
+  useMobileNativeChatTuiScreen: () => null
+}))
 // Partial: the stale-input heal reaches the real transport through image-send,
 // which must read the REAL timeout constant, not a copy that can silently drift.
 vi.mock('./mobile-native-chat-send', async (importOriginal) => ({

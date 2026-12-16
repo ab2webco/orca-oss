@@ -4,7 +4,7 @@ import {
   findClaudePickerRow,
   readClaudeModelPicker
 } from '../../../../shared/claude-model-picker-screen'
-import { screenTextFromSerialized } from './native-chat-tui-panel'
+import { screenTextFromSerialized } from '../../../../shared/native-chat-tui-panel'
 
 // Claude Code's /model picker at 100x40 as xterm's serialize addon returns it, captured from
 // 2.1.346 and 2.1.250 on a signed-out throwaway config dir (ORCA-1719).

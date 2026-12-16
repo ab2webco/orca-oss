@@ -1,6 +1,8 @@
 import { describe, expect, it, vi } from 'vitest'
 import screens from '../../renderer/src/components/native-chat/__fixtures__/claude-model-picker.json'
+import firstRun from '../../renderer/src/components/terminal-chat/__fixtures__/claude-2.1.348-first-run-and-menus.json'
 import { readClaudeModelPicker } from '../../shared/claude-model-picker-screen'
+import { readTuiScreen } from '../../shared/native-chat-tui-dialog'
 import { OrcaRuntimeService } from './orca-runtime'
 
 vi.mock('electron', () => ({
@@ -12,14 +14,16 @@ vi.mock('electron', () => ({
 
 const WORKTREE = 'repo-1::/tmp/worktree-a'
 
-async function claudePane(): Promise<{ runtime: OrcaRuntimeService; handle: string }> {
+async function claudePane(
+  // The size the fixture was captured at, so rows do not wrap.
+  size = { cols: 100, rows: 40 }
+): Promise<{ runtime: OrcaRuntimeService; handle: string }> {
   const runtime = new OrcaRuntimeService()
   runtime.setPtyController({
     write: () => true,
     kill: () => true,
     getForegroundProcess: async () => null,
-    // The size the fixture was captured at, so rows do not wrap.
-    getSize: () => ({ cols: 100, rows: 40 })
+    getSize: () => size
   })
   runtime.attachWindow(1)
   runtime.syncWindowGraph(1, {
@@ -73,5 +77,28 @@ describe('terminal.read with screen (ORCA-1720)', () => {
 
     expect(read.screen).toBeUndefined()
     expect(read.tail.length).toBeGreaterThan(0)
+  })
+})
+
+// Why (ORCA-1708): the phone polls this read every 2 s while a chat is open, to show the screen
+// Claude waits on as a card; a cursor past the last line keeps each reply to the screen alone.
+describe('terminal.read for the phone screen card (ORCA-1708)', () => {
+  it.each([
+    ['onboardingTheme', 'themeDialog'],
+    ['onboardingLoginUrl', 'login'],
+    ['apiKeyDialog', 'apiKeyDialog'],
+    ['configMenu', 'tuiMenu'],
+    ['idle', null]
+  ] as const)('returns %s as lines the screen readers take, with no tail', async (key, kind) => {
+    const { runtime, handle } = await claudePane({ cols: 100, rows: 32 })
+    runtime.onPtyData('pty-1', firstRun[key], 1)
+
+    const read = await runtime.readTerminal(handle, {
+      screen: true,
+      cursor: Number.MAX_SAFE_INTEGER
+    })
+
+    expect(read.tail).toEqual([])
+    expect(readTuiScreen(read.screen?.join('\n'))?.kind ?? null).toBe(kind)
   })
 })

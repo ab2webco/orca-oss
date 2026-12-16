@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import overlays from './__fixtures__/claude-2.1.345-overlays.json'
 import codexScreens from './__fixtures__/codex-0.177.4-hooks-review.json'
-import { readTuiScreen } from './native-chat-tui-dialog'
+import { readTuiScreen } from '../../../../shared/native-chat-tui-dialog'
 
 // Why (ORCA-1687, S3b): Claude asks these before the first prompt, and in the chat view the
 // terminal that shows them is hidden, so the session waited on a question no one could see.

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import overlays from './__fixtures__/claude-2.1.345-overlays.json'
-import { readTuiScreen } from './native-chat-tui-dialog'
+import { readTuiScreen } from '../../../../shared/native-chat-tui-dialog'
 
 // Why (ORCA-1687, S4): a signed-out pane answered every chat message with `Not logged in · Please
 // run /login`, and /login opened a menu, a sign-in link and a code field the chat could not show.
