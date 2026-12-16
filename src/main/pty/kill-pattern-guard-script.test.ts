@@ -127,6 +127,19 @@ for (const proc of procs) if (names.includes(proc.comm)) console.log('kill -term
 const roots: string[] = []
 afterEach(() => roots.splice(0).forEach((root) => rmSync(root, { recursive: true, force: true })))
 
+// The tree with Orca.app moved to a real Electron bundle on disk, which the guard requires of a host.
+function onDisk(tree: Proc[]): { tree: Proc[]; bundle: string } {
+  const root = mkdtempSync(join(tmpdir(), 'kill-guard-app-'))
+  roots.push(root)
+  const bundle = join(root, 'Orca.app')
+  mkdirSync(join(bundle, 'Contents/Frameworks/Electron Framework.framework'), { recursive: true })
+  const moved = tree.map((proc) => ({
+    ...proc,
+    args: proc.args.replaceAll('/Applications/Orca.app', bundle)
+  }))
+  return { tree: moved, bundle }
+}
+
 function setup(tree: Proc[], os = 'Darwin') {
   const root = mkdtempSync(join(tmpdir(), 'kill-guard-'))
   roots.push(root)
@@ -160,7 +173,11 @@ function setup(tree: Proc[], os = 'Darwin') {
   }
   script(join(bin, 'uname'), `#!/bin/sh\necho ${os}\n`)
   for (const tool of ['pkill', 'killall']) {
-    script(join(guard, tool), POSIX_KILL_PATTERN_GUARD)
+    // Why: Linux killall of a path reads each /proc/<pid>/exe; the fixture's proc dir stands in.
+    script(
+      join(guard, tool),
+      POSIX_KILL_PATTERN_GUARD.replace('proc_root=/proc', `proc_root=${join(root, 'proc')}`)
+    )
     const dryRun = `[ "$1" = -s ] && exec "${process.execPath}" "${root}/killall-dry-run.js" "$@"\n`
     script(
       join(bin, tool),
@@ -168,6 +185,9 @@ function setup(tree: Proc[], os = 'Darwin') {
     )
   }
   const run = (tool: 'pkill' | 'killall', ...args: string[]) => {
+    for (const name of ['log', 'pgrep-log']) {
+      rmSync(join(root, name), { force: true })
+    }
     const result = spawnSync(join(guard, tool), args, {
       env: {
         PATH: `${guard}:${bin}:${tools}`,
@@ -265,13 +285,29 @@ describe.skipIf(process.platform === 'win32')('the pkill/killall guard (ORCA-178
   })
 
   it('finds Orca through an app ancestor when no ancestor holds a tty', () => {
-    const headless = MAC_TREE.filter((proc) => proc.pid !== 'caller').concat(
+    const headless = onDisk(MAC_TREE.filter((proc) => proc.pid !== 'caller')).tree.concat(
       { pid: 57, ppid: 40, tty: '??', comm: 'claude', args: '/Users/me/.local/bin/claude' },
       { pid: 'caller', ppid: 57, tty: '??', comm: 'zsh', args: '/bin/zsh -c pkill' }
     )
     const result = setup(headless).run('pkill', '-f', 'next start', '-f', '3147')
     expect(result.status).toBe(1)
     expect(result.stderr).toContain('2 terminal pane wrapper(s) and 2 Orca process(es)')
+    expect(result.log).toBe('')
+  })
+
+  it('never takes the caller for Orca because its own command line names Orca.app', () => {
+    const { tree, bundle } = onDisk(
+      MAC_TREE.map((proc) =>
+        proc.pid === 'caller'
+          ? { ...proc, args: `/bin/zsh -c eval 'pkill -f "Orca.app/Contents"'` }
+          : proc
+      )
+    )
+    const result = setup(tree).run('pkill', '-f', 'Orca.app/Contents')
+    expect(result.status).toBe(1)
+    expect(result.stderr).toContain('2 Orca process(es)')
+    expect(result.stderr).toContain(`  42 ${bundle}/`)
+    expect(result.stderr).toContain(`  43 ${bundle}/`)
     expect(result.log).toBe('')
   })
 
@@ -317,6 +353,25 @@ describe.skipIf(process.platform === 'win32')('the pkill/killall guard (ORCA-178
     expect(desktop.run('killall', 'orca (renderer)').status).toBe(1)
     expect(desktop.run('killall', 'bash').stderr).toContain('1 terminal pane wrapper(s)')
     expect(desktop.run('pkill', '-f', 'next start').log).toBe('pkill|-f|next start|')
+
+    // psmisc killall signals whatever runs a file given by path, whatever its name or args.
+    writeFileSync(join(dir, 'orca'), '')
+    writeFileSync(join(desktop.root, 'node'), '')
+    for (const [pid, exe] of [
+      [40, join(dir, 'orca')],
+      [43, join(dir, 'orca')],
+      [62, join(desktop.root, 'node')]
+    ] as const) {
+      mkdirSync(join(desktop.root, 'proc', String(pid)), { recursive: true })
+      symlinkSync(exe, join(desktop.root, 'proc', String(pid), 'exe'))
+    }
+    const byPath = desktop.run('killall', join(dir, 'orca'))
+    expect(byPath.status).toBe(1)
+    expect(byPath.stderr).toContain('2 Orca process(es)')
+    expect(byPath.log).toBe('')
+    expect(desktop.run('killall', join(desktop.root, 'node')).log).toBe(
+      `killall|${join(desktop.root, 'node')}|`
+    )
 
     const relay = setup(
       linux('/usr/bin/node /home/me/.orca-remote/relay.js', '/usr/bin/node /srv/api.js'),

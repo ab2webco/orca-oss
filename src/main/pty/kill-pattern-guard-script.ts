@@ -2,7 +2,7 @@
 // so it reaches every agent's shell. It asks the real matcher what the same arguments hit (pgrep,
 // or macOS's killall -s dry run), takes one ps snapshot, and refuses when a hit is Orca's own:
 //   the PTY host (the first ancestor without a tty above the pane's tty-holding root, else the
-//   nearest ancestor that is an Electron app) and its parent,
+//   nearest ancestor whose executable lies in an Electron app on disk) and its parent,
 //   every process of that app (its .app bundle, or an install dir holding resources.pak),
 //   and each pane's terminal wrapper: a tty-holding child of the host or of an app process.
 // It refuses, too, when it cannot check: the safe form, pgrep then kill, always works. Only
@@ -38,6 +38,7 @@ case $os in
   *) exec "$real" "$@" ;;
 esac
 pgrep_bin=$(PATH=$clean command -v pgrep || true)
+proc_root=/proc
 
 refuse() {
   {
@@ -93,8 +94,9 @@ pkill_matches() {
 }
 
 # killall matches literal names. macOS's own dry run (-s) lists what it would signal; on Linux each
-# name becomes an exact pgrep on its first 15 characters, the length of a process name there, or
-# a pattern with -r. Dropping the user, age and tty filters can only widen the check.
+# name becomes an exact pgrep on its first 15 characters, the length of a process name there, a
+# pattern with -r, or, given a path, the processes running that file. Dropping the user, age and
+# tty filters can only widen the check.
 killall_matches() {
   if [ "$os" = Darwin ]; then
     "$real" -s "$@" 2>/dev/null | awk '$1 == "kill" { print $NF }'
@@ -119,6 +121,16 @@ killall_matches() {
     fi
     if [ -n "$regex" ]; then
       "$pgrep_bin" -- "$arg"
+    elif case $arg in */*) true ;; *) false ;; esac; then
+      # psmisc killall reads a name with a slash as an executable: it signals what runs that file.
+      code=1
+      for exe in "$proc_root"/[0-9]*/exe; do
+        if [ "$exe" -ef "$arg" ]; then
+          printf '%s\n' "$exe" | awk -F/ '{ print $(NF - 1) }'
+          code=0
+        fi
+      done
+      (exit "$code")
     else
       name=$(printf '%s\n' "$arg" | awk '{ s = substr($0, 1, 15); gsub(/[][\\.^$*+?(){}|]/, "\\\\&", s); print s }')
       "$pgrep_bin" -x -- "$name"
@@ -178,8 +190,9 @@ while read -r pid ppid has_tty kind dir; do
   [ -n "$pid" ] || continue
   if [ "$has_tty" = 1 ]; then seen=1; continue; fi
   app=
+  # Why on disk: a caller's own command line may name Orca.app, and must not make it the host.
   case $kind in
-    app) app=$dir ;;
+    app) if [ -d "$dir"Contents/Frameworks/"Electron Framework.framework" ]; then app=$dir; fi ;;
     dir) if [ -e "$dir"resources.pak ]; then app=$dir; fi ;;
   esac
   if [ -n "$seen" ] || [ -n "$app" ]; then
