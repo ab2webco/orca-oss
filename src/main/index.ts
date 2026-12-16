@@ -1,4 +1,5 @@
 /* eslint-disable max-lines -- main-process entry point; owns app lifecycle, service wiring, window creation, and hook/daemon startup with no cleaner split seam. */
+import { disposeAgentCliAutoUpdate } from './runtime/construction/runtime-agent-cli-auto-update'
 import { existsSync, statSync } from 'node:fs'
 import { setAppEnvironment } from '../shared/app-lifecycle/app-environment'
 import { ElectronAppEnvironment } from './host/electron-app-environment'
@@ -3665,6 +3666,10 @@ app.on('before-quit', () => {
   unsubscribeAgentAwakeStatusChanges = null
   agentAwakeService?.dispose()
   agentAwakeService = null
+  // Stops the Claude auto-update's timers and its in-flight check so quit never waits on them.
+  if (runtime) {
+    disposeAgentCliAutoUpdate(runtime)
+  }
   // Why: defer PTY cleanup to will-quit so the renderer captures scrollback before PTY-exit events unmount TerminalPane (dropping its capture callbacks).
   rateLimits?.stop()
 })

@@ -276,6 +276,10 @@
       "codexSharedServerWarning": {
         "title": "Warn when a Codex tab shares a server",
         "description": "Shows a notice on a Codex you started yourself when it shares a server with other tabs, because its agent status may be wrong."
+      },
+      "cliUpdateCheck": {
+        "description": "Update supported local CLIs between sessions",
+        "title": "Agent CLI updates"
       }
     },
     "mcpServers": {
@@ -399,6 +403,10 @@
         "sourcePlaceholder": "https://… or npx …",
         "addButton": "Add"
       }
+    },
+    "automaticUpdates": {
+      "saveFailed": "Could not save automatic updates.",
+      "modeOff": "Off"
     }
   },
   "menu": {
@@ -21882,7 +21890,40 @@
     "updateInstructions": "Update instructions:",
     "manualHint": "Run in a terminal:",
     "sectionHeading": "CLIs",
-    "updateAll": "Update all"
+    "updateAll": "Update all",
+    "invite": "Auto-update agent CLIs?",
+    "toastClose": "Close",
+    "auto": "Auto-update",
+    "keep": "Keep reminders",
+    "statusUpdating": "Updating CLIs",
+    "cardLabel": "Agent CLI updates",
+    "hideList": "Hide list",
+    "showList": "Show list",
+    "toastUpdate": "Update {{total}}",
+    "toastRetry": "Retry {{failed}}",
+    "manualSection": "Manual",
+    "thisComputer": "This computer",
+    "waiting": "Waiting for team policy",
+    "managed": "Managed by your team",
+    "policy": "Your team manages updates",
+    "offHelp": "Orca won’t check for CLI updates",
+    "remindHelp": "Show a reminder when updates are available",
+    "remind": "Update reminder",
+    "unreadAfterUpdate": "Orca could not read the version of {{location}} after the update.",
+    "readsVersion": "Orca reads {{agent}} {{version}} from {{location}}.",
+    "readsBehindLatest": "Orca reads {{agent}} {{version}} from {{location}}; the latest release is {{latest}}.",
+    "statusCount_one": "{{count}} CLI update",
+    "statusCount_other": "{{count}} CLI updates",
+    "toastUpdating_one": "Updating {{current}} of {{count}} CLI",
+    "toastUpdating_other": "Updating {{current}} of {{count}} CLIs",
+    "toastFailedCount_one": "{{count}} update failed",
+    "toastFailedCount_other": "{{count}} updates failed",
+    "toastDone_one": "{{count}} CLI updated",
+    "toastDone_other": "{{count}} CLIs updated",
+    "statusCount": "{{count}} CLI updates",
+    "toastUpdating": "Updating {{current}} of {{count}} CLIs",
+    "toastFailedCount": "{{count}} updates failed",
+    "toastDone": "{{count}} CLIs updated"
   },
   "agentLaunch": {
     "checkSettings": "Check the agent’s launch settings, then try again.",

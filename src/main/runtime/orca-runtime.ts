@@ -1,6 +1,11 @@
 /* eslint-disable max-lines -- Why: OrcaRuntimeService still owns the mutable live graph, PTY handles, waiters, mobile floor/layout state, and managed-worktree reconciliation. Stateless browser and file command adapters live beside it; the remaining split points need state-owner extraction before enforcing max-lines. */
 /* eslint-disable unicorn/no-useless-spread -- Why: waiter sets and handle keys are cloned intentionally before mutation so resolution and rejection can safely remove entries while iterating. */
 /* eslint-disable no-control-regex -- Why: terminal normalization must strip ANSI and OSC control sequences from PTY output before returning bounded text to agents. */
+import { agentProcessFamilyOf } from './agent-process-family'
+import {
+  agentCliAutoUpdateFor,
+  type AgentCliAutoUpdateService
+} from './construction/runtime-agent-cli-auto-update'
 import { dropStrandedSleepRecord } from './stranded-sleep-record'
 import {
   detectAgentStatusFromTitle,
@@ -14653,6 +14658,33 @@ export class OrcaRuntimeService {
     return candidates
       ? recentTerminalPathCandidatesIncludePath(candidates, pathText, absolutePath)
       : false
+  }
+
+  /** A connected local terminal (not SSH or WSL) launched with, or now running, `agent`; Agent Teams runs Claude. */
+  hasLocalAgentPty(agent: string): boolean {
+    for (const pty of this.ptysById.values()) {
+      if (
+        !pty.connectionId &&
+        !pty.isWsl &&
+        pty.connected &&
+        (agentProcessFamilyOf(pty.launchAgent) === agent ||
+          agentProcessFamilyOf(pty.foregroundAgent) === agent)
+      ) {
+        return true
+      }
+    }
+    return false
+  }
+
+  agentCliAutoUpdate(): AgentCliAutoUpdateService {
+    return agentCliAutoUpdateFor(this, {
+      requireStore: () => this.requireStore(),
+      hasLocalAgentPty: (agent) => this.hasLocalAgentPty(agent)
+    })
+  }
+
+  getAgentCliUpdateSettings(): GlobalSettings {
+    return this.requireStore().getSettings()
   }
 
   registerSubscriptionCleanup(

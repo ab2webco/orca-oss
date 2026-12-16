@@ -1473,8 +1473,9 @@ export class LocalPtyProvider implements IPtyProvider {
       title: proc.process || ptyShellName.get(id) || 'shell',
       ...(ptyWorktreeId.get(id) ? { worktreeId: ptyWorktreeId.get(id) } : {}),
       ...(ptyTerminalHandle.get(id) ? { terminalHandle: ptyTerminalHandle.get(id) } : {}),
-      ...(ptyWslDistroById.has(id) ? { wslDistro: ptyWslDistroById.get(id) ?? null } : {}),
-      ...(proc.pid > 0 ? { rootProcessId: proc.pid } : {})
+      // No rootProcessId: the Codex shared-server banner needs a launch-time pane home, which only
+      // daemon spawns record (recordCodexPaneAccountForSpawn), so a local pane has none to check.
+      ...(ptyWslDistroById.has(id) ? { wslDistro: ptyWslDistroById.get(id) ?? null } : {})
     }))
   }
 

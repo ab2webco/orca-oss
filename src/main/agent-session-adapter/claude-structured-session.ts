@@ -100,6 +100,11 @@ export class ClaudeStructuredSession {
     return this.end
   }
 
+  /** Its Claude process is running or starting; a chat restored from disk has none until used. */
+  get processOpen(): boolean {
+    return this.opening !== null || this.connection !== null
+  }
+
   private ensureOpen(): Promise<ClaudeSdkConnection> {
     if (this.connection) {
       return Promise.resolve(this.connection)

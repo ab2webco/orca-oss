@@ -701,3 +701,23 @@ describe('registerSettingsHandlers', () => {
     expect(rebuildAppMenuMock).toHaveBeenCalledTimes(1)
   })
 })
+
+describe('settings:set and Agent CLI updates', () => {
+  it('saves the mode with its on/off switch and drops a renderer prompt claim', async () => {
+    store.getSettings.mockReturnValue({})
+    store.updateSettings.mockReturnValue({})
+    registerSettingsHandlers(store as never)
+    const handler = handleMock.mock.calls.find((call) => call[0] === 'settings:set')?.[1] as (
+      event: unknown,
+      args: unknown
+    ) => Promise<unknown>
+    await handler(settingsInvokeEvent, {
+      agentCliUpdateMode: 'auto',
+      agentCliAutoUpdatePromptSeen: true
+    })
+    expect(store.updateSettings.mock.calls.at(-1)?.[0]).toEqual({
+      agentCliUpdateMode: 'auto',
+      checkAgentCliUpdates: true
+    })
+  })
+})

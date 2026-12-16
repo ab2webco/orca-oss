@@ -92,7 +92,7 @@ describe('native preload chat surface members', () => {
     expect(api.runtimeEnvironments.listRelayedWslHosts).toBeUndefined()
   })
 
-  it('answers no preview URL and an idle CLI auto-update, without asking main', async () => {
+  it('answers no preview URL without asking main', async () => {
     const api = await loadApi()
     await expect(
       api.fs.grantRuntimeFilePreview({
@@ -101,15 +101,28 @@ describe('native preload chat surface members', () => {
         relativePath: 'clip.mp4'
       })
     ).resolves.toBeNull()
+    expect(invoke).not.toHaveBeenCalled()
+  })
+
+  it("asks main for the CLI auto-update state and follows main's changes", async () => {
+    const api = await loadApi()
+    invoke.mockResolvedValueOnce({ agent: 'claude', status: 'running', targetVersion: '2.0.0' })
     await expect(api.agentCliAutoUpdate.getState()).resolves.toEqual({
       agent: 'claude',
-      status: 'idle'
+      status: 'running',
+      targetVersion: '2.0.0'
     })
-    await expect(api.agentCliAutoUpdate.claimPrompt()).resolves.toEqual({ claimed: false })
+    expect(invoke).toHaveBeenCalledWith('agentCliAutoUpdate:getState')
+    invoke.mockResolvedValueOnce({ claimed: true })
+    await expect(api.agentCliAutoUpdate.claimPrompt()).resolves.toEqual({ claimed: true })
+    expect(invoke).toHaveBeenCalledWith('agentCliAutoUpdate:claimPrompt')
     const listener = vi.fn()
-    api.agentCliAutoUpdate.onChanged(listener)()
-    expect(invoke).not.toHaveBeenCalled()
-    expect(listener).not.toHaveBeenCalled()
+    const stop = api.agentCliAutoUpdate.onChanged(listener)
+    const handler = on.mock.calls.find((call) => call[0] === 'agentCliAutoUpdate:changed')?.[1]
+    handler?.({}, { agent: 'claude', status: 'idle' })
+    expect(listener).toHaveBeenCalledWith({ agent: 'claude', status: 'idle' })
+    stop()
+    expect(removeListener).toHaveBeenCalledWith('agentCliAutoUpdate:changed', handler)
   })
 
   it("gives the renderer upstream's not_permitted for main's panel_forbidden, and other outcomes as they are", async () => {

@@ -35,6 +35,10 @@ const AUDITED_GLOBAL_FETCH_LINES = new Map<string, number>([
   ['main/amp/agent-status-plugin-source.ts', 1],
   ['main/opencode/hook-service.ts', 1],
   ['main/pi/agent-status-extension-source.ts', 1],
+  // `fetch` taken from getMainHttpClient(), which is Electron net.fetch, not undici
+  ['main/claude/managed-runtime/claude-managed-runtime.ts', 2],
+  ['main/github/api/github-release-fetch.ts', 1],
+  ['main/network/http-client.ts', 1],
   // local identifiers named `fetch` (git fetch), not HTTP
   ['main/ipc/worktree-remote.ts', 2],
   ['relay/git-handler.ts', 1]

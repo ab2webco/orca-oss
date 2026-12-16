@@ -249,6 +249,10 @@
       "codexSharedServerWarning": {
         "title": "Avisar cuando una pestaña de Codex comparte un servidor",
         "description": "Muestra un aviso en un Codex que iniciaste tú cuando comparte un servidor con otras pestañas, porque su estado de agente puede ser incorrecto."
+      },
+      "cliUpdateCheck": {
+        "description": "Actualizar las CLI locales compatibles entre sesiones",
+        "title": "Actualizaciones de CLI de agentes"
       }
     },
     "mcpServers": {
@@ -372,6 +376,10 @@
         "sourcePlaceholder": "https://… or npx …",
         "addButton": "Agregar"
       }
+    },
+    "automaticUpdates": {
+      "saveFailed": "No se pudo guardar la configuración de actualizaciones automáticas.",
+      "modeOff": "Desactivado"
     }
   },
   "menu": {
@@ -21869,7 +21877,40 @@
     "updateInstructions": "Instrucciones de actualización:",
     "manualHint": "Ejecuta en un terminal:",
     "sectionHeading": "CLI",
-    "updateAll": "Actualizar todo"
+    "updateAll": "Actualizar todo",
+    "invite": "¿Actualizar las CLI de agentes automáticamente?",
+    "toastClose": "Cerrar",
+    "auto": "Actualización automática",
+    "keep": "Mantener avisos",
+    "statusCount_one": "{{count}} actualización de CLI",
+    "statusCount_other": "{{count}} actualizaciones de CLI",
+    "toastUpdating_one": "Actualizando {{current}} de {{count}} CLI",
+    "toastUpdating_other": "Actualizando {{current}} de {{count}} CLI",
+    "toastFailedCount_one": "Falló {{count}} actualización",
+    "toastFailedCount_other": "Fallaron {{count}} actualizaciones",
+    "toastDone_one": "{{count}} CLI actualizada",
+    "toastDone_other": "{{count}} CLI actualizadas",
+    "statusUpdating": "Actualizando CLI",
+    "cardLabel": "Actualizaciones de las CLI de agentes",
+    "hideList": "Ocultar lista",
+    "showList": "Mostrar lista",
+    "toastUpdate": "Actualizar {{total}}",
+    "toastRetry": "Reintentar {{failed}}",
+    "manualSection": "Manual",
+    "thisComputer": "Este equipo",
+    "waiting": "Esperando la política del equipo",
+    "managed": "Gestionado por tu equipo",
+    "policy": "Tu equipo gestiona las actualizaciones",
+    "offHelp": "Orca no buscará actualizaciones de CLI",
+    "remindHelp": "Avisar cuando haya actualizaciones",
+    "remind": "Recordatorio",
+    "unreadAfterUpdate": "Orca no pudo leer la versión de {{location}} después de la actualización.",
+    "readsVersion": "Orca lee {{agent}} {{version}} desde {{location}}.",
+    "readsBehindLatest": "Orca lee {{agent}} {{version}} desde {{location}}; la versión más reciente es {{latest}}.",
+    "statusCount": "{{count}} actualizaciones de CLI",
+    "toastUpdating": "Actualizando {{current}} de {{count}} CLI",
+    "toastFailedCount": "Fallaron {{count}} actualizaciones",
+    "toastDone": "{{count}} CLI actualizadas"
   },
   "agentLaunch": {
     "checkSettings": "Revisa los ajustes de inicio del agente e inténtalo de nuevo.",
