@@ -1,0 +1,63 @@
+import type { GlobalSettings } from './global-settings-types'
+import type { AgentDefaultSurface } from './native-chat/settings/native-chat-appearance-settings'
+import { normalizeNativeChatProviderChoices } from './native-chat/settings/native-chat-providers'
+
+export type AgentDefaultSurfaceSettings = Partial<
+  Pick<
+    GlobalSettings,
+    | 'agentDefaultSurface'
+    | 'nativeChatProviders'
+    | 'experimentalNativeChat'
+    | 'openAgentTabsInChatByDefault'
+  >
+>
+
+/**
+ * Settings > Agents' Open agents as. A profile from before the choice reads Experimental's
+ * Default view, which already opened Claude and Codex as chats whether or not the chat view was on.
+ */
+export function resolveAgentDefaultSurface(
+  settings: AgentDefaultSurfaceSettings | null | undefined
+): AgentDefaultSurface {
+  if (settings?.agentDefaultSurface === 'chat' || settings?.agentDefaultSurface === 'terminal') {
+    return settings.agentDefaultSurface
+  }
+  return settings?.openAgentTabsInChatByDefault === true ? 'chat' : 'terminal'
+}
+
+/** Whether a new tab of this agent opens as a chat: its own Chat | CLI choice, else the default. */
+export function agentOpensAsChat(
+  settings: AgentDefaultSurfaceSettings | null | undefined,
+  agent: string | null | undefined
+): boolean {
+  const own = agent
+    ? normalizeNativeChatProviderChoices(settings?.nativeChatProviders)[agent]
+    : null
+  return typeof own === 'boolean' ? own : resolveAgentDefaultSurface(settings) === 'chat'
+}
+
+/**
+ * The writes for a new default. The old Experimental pair is mirrored so an older paired client
+ * still reads the choice, and Chat turns the chat view on because terminal agents open in it.
+ */
+export function agentDefaultSurfaceUpdates(
+  surface: AgentDefaultSurface
+): Pick<
+  GlobalSettings,
+  'agentDefaultSurface' | 'agentDefaultSurfaceChosen' | 'openAgentTabsInChatByDefault'
+> &
+  Partial<Pick<GlobalSettings, 'experimentalNativeChat'>> {
+  return {
+    agentDefaultSurface: surface,
+    agentDefaultSurfaceChosen: true,
+    openAgentTabsInChatByDefault: surface === 'chat',
+    ...(surface === 'chat' ? { experimentalNativeChat: true } : {})
+  }
+}
+
+/** Load-time migration: a profile saved before Open agents as keeps the Experimental choice it made. */
+export function migratedAgentDefaultSurface(
+  saved: AgentDefaultSurfaceSettings | null | undefined
+): Pick<GlobalSettings, 'agentDefaultSurface'> {
+  return { agentDefaultSurface: resolveAgentDefaultSurface(saved) }
+}

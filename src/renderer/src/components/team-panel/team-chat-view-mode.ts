@@ -4,6 +4,7 @@ import { isNativeChatTranscriptLocalReadable } from '@/lib/native-chat-transcrip
 import { canToggleNativeChat } from '../terminal-chat/native-chat-availability'
 import { findTerminalHandleTarget } from '../terminal-pane/terminal-handle-links'
 import { parsePaneKey } from '../../../../shared/stable-pane-id'
+import { resolveAgentDefaultSurface } from '../../../../shared/agent-default-surface'
 import type { TeamSessionRef } from '../../../../shared/team-panel-model-types'
 
 export type TeamChatViewRef = TeamSessionRef & { agentType?: string | null }
@@ -34,7 +35,7 @@ export function teamTabIdsToShowAsChat(
 ): string[] {
   if (
     state.settings?.experimentalNativeChat !== true ||
-    state.settings?.openAgentTabsInChatByDefault !== true
+    resolveAgentDefaultSurface(state.settings) !== 'chat'
   ) {
     return []
   }

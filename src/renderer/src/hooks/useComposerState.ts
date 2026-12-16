@@ -3533,6 +3533,8 @@ export function useComposerState(options: UseComposerStateOptions): UseComposerS
                 {
                   experimentalNativeChat: settings?.experimentalNativeChat,
                   openAgentTabsInChatByDefault: settings?.openAgentTabsInChatByDefault,
+                  agentDefaultSurface: settings?.agentDefaultSurface,
+                  nativeChatProviders: settings?.nativeChatProviders,
                   nativeChatSessionOptions: settings?.nativeChatSessionOptions
                 },
                 {
@@ -3609,6 +3611,8 @@ export function useComposerState(options: UseComposerStateOptions): UseComposerS
       settings?.experimentalNativeChat,
       settings?.nativeChatSessionOptions,
       settings?.openAgentTabsInChatByDefault,
+      settings?.agentDefaultSurface,
+      settings?.nativeChatProviders,
       settings?.terminalWindowsShell,
       taskSourceContext,
       telemetrySource
@@ -3863,6 +3867,8 @@ export function useComposerState(options: UseComposerStateOptions): UseComposerS
           {
             experimentalNativeChat: settings?.experimentalNativeChat,
             openAgentTabsInChatByDefault: settings?.openAgentTabsInChatByDefault,
+            agentDefaultSurface: settings?.agentDefaultSurface,
+            nativeChatProviders: settings?.nativeChatProviders,
             nativeChatSessionOptions: settings?.nativeChatSessionOptions
           },
           {
@@ -4092,6 +4098,8 @@ export function useComposerState(options: UseComposerStateOptions): UseComposerS
     settings?.experimentalNativeChat,
     settings?.nativeChatSessionOptions,
     settings?.openAgentTabsInChatByDefault,
+    settings?.agentDefaultSurface,
+    settings?.nativeChatProviders,
     smartNameMode,
     setSidebarOpen,
     setupDecision,
@@ -4444,6 +4452,8 @@ export function useComposerState(options: UseComposerStateOptions): UseComposerS
                 {
                   experimentalNativeChat: settings?.experimentalNativeChat,
                   openAgentTabsInChatByDefault: settings?.openAgentTabsInChatByDefault,
+                  agentDefaultSurface: settings?.agentDefaultSurface,
+                  nativeChatProviders: settings?.nativeChatProviders,
                   nativeChatSessionOptions: settings?.nativeChatSessionOptions
                 },
                 {
@@ -4714,6 +4724,8 @@ export function useComposerState(options: UseComposerStateOptions): UseComposerS
       settings?.experimentalNativeChat,
       settings?.nativeChatSessionOptions,
       settings?.openAgentTabsInChatByDefault,
+      settings?.agentDefaultSurface,
+      settings?.nativeChatProviders,
       smartNameMode,
       sourceIntentBlocksCreate,
       disabledTuiAgents,

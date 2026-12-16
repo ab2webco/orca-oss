@@ -21,6 +21,10 @@ import {
 } from './claude-statusline-items-copy'
 import { getAgentCacheTimerSearchEntries } from './agent-cache-timer-search'
 import {
+  getAgentWorkspaceTrustDescription,
+  getAgentWorkspaceTrustTitle
+} from './agents/AgentWorkspaceTrustSetting'
+import {
   getAgentTeamsGameSearchEntry,
   getGamePanelSearchEntries
 } from './orchestrator-game-panel-search'
@@ -138,13 +142,51 @@ const getAllAgentsPaneSearchEntries = createLocalizedCatalog(() => [
     keywords: getAgentAwakeSearchKeywords()
   },
   {
-    title: translate(
-      'auto.components.settings.agents.search.agentPermissions',
-      'Agent Permissions'
-    ),
+    title: translate('settings.agents.defaultSurfaceTitle', 'Open agents as'),
     description: translate(
-      'auto.components.settings.agents.search.agentPermissionsDescription',
-      'Switch agent permission defaults between Yolo and Manual.'
+      'settings.agents.search.defaultSurfaceDescription',
+      'Open new agents as a chat or in their terminal, and choose per agent.'
+    ),
+    keywords: [
+      ...translateSearchKeyword('settings.agents.search.chat', 'chat'),
+      ...translateSearchKeyword('settings.agents.search.terminal', 'terminal'),
+      ...translateSearchKeyword('settings.agents.search.cli', 'cli', { englishOnly: true }),
+      ...translateSearchKeyword('settings.agents.search.surface', 'open as')
+    ]
+  },
+  {
+    title: translate('settings.agents.defaultAgentTitle', 'Default agent'),
+    description: translate(
+      'settings.agents.search.defaultAgentDescription',
+      'The agent new tabs and workspaces start, or a blank terminal.'
+    ),
+    keywords: [
+      ...translateSearchKeyword('auto.components.settings.agents.search.d8f3a8b8a0', 'default'),
+      ...translateSearchKeyword('auto.components.settings.agents.search.96ba2373b6', 'agent'),
+      ...translateSearchKeyword('settings.agents.search.blank', 'blank')
+    ]
+  },
+  {
+    title: getAgentWorkspaceTrustTitle(),
+    description: getAgentWorkspaceTrustDescription(),
+    keywords: [
+      ...translateSearchKeyword(
+        'auto.components.settings.agents.search.agent-trust-trust',
+        'trust'
+      ),
+      ...translateSearchKeyword(
+        'auto.components.settings.agents.search.agent-trust-folder',
+        'folder'
+      ),
+      ...translateSearchKeyword('auto.components.settings.agents.search.c64059f50d', 'prompt'),
+      ...translateSearchKeyword('auto.components.settings.agents.search.0d752916f8', 'hooks')
+    ]
+  },
+  {
+    title: translate('auto.components.settings.AgentsPane.9f30095d49', 'Agent permissions'),
+    description: translate(
+      'settings.agents.search.permissionsDescription',
+      'How much agents can do without asking: Approve for me, Full access or each agent’s own settings.'
     ),
     keywords: [
       ...translateSearchKeyword('auto.components.settings.agents.search.permission', 'permission'),
@@ -155,7 +197,9 @@ const getAllAgentsPaneSearchEntries = createLocalizedCatalog(() => [
       ...translateSearchKeyword('auto.components.settings.agents.search.yolo', 'yolo'),
       ...translateSearchKeyword('auto.components.settings.agents.search.manual', 'manual'),
       ...translateSearchKeyword('auto.components.settings.agents.search.skip', 'skip'),
-      ...translateSearchKeyword('auto.components.settings.agents.search.checks', 'checks')
+      ...translateSearchKeyword('auto.components.settings.agents.search.checks', 'checks'),
+      ...translateSearchKeyword('settings.agents.search.approve', 'approve'),
+      ...translateSearchKeyword('settings.agents.search.fullAccess', 'full access')
     ]
   },
   ...getAgentCacheTimerSearchEntries()

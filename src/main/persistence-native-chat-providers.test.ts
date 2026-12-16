@@ -81,4 +81,24 @@ describe('Store: per-agent chat choices', () => {
       claude: false
     })
   })
+
+  it("carries an existing user's Experimental chat default into Open agents as", async () => {
+    const persisted = getDefaultPersistedState(testState.dir)
+    const { agentDefaultSurface: _unset, ...saved } = persisted.settings
+    writeDataFile({
+      ...persisted,
+      settings: { ...saved, experimentalNativeChat: true, openAgentTabsInChatByDefault: true }
+    })
+
+    const store = await createStore()
+
+    expect(store.getSettings().agentDefaultSurface).toBe('chat')
+    store.flush()
+    expect((readDataFile() as PersistedState).settings.agentDefaultSurface).toBe('chat')
+  })
+
+  it('opens agents in the terminal in a new profile', async () => {
+    const store = await createStore()
+    expect(store.getSettings().agentDefaultSurface).toBe('terminal')
+  })
 })

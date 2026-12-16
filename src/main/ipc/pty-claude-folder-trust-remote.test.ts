@@ -75,4 +75,21 @@ describe('ensureClaudeFolderTrustForSpawn over SSH (ORCA-792)', () => {
 
     await expect(spawn(true)).resolves.toBeUndefined()
   })
+
+  it('leaves the folder for Claude to ask about when Trust the folder is off, and keeps the gate', async () => {
+    await ensureClaudeFolderTrustForSpawn({
+      cwd: '/remote/wt',
+      workspaceRoot: '/remote/wt',
+      connectionId: 'ssh-1',
+      env: { CLAUDE_CONFIG_DIR: '/home/u/vault' },
+      requireTrust: true,
+      trustEnabled: false
+    })
+
+    expect(mocks.markRemoteClaudeFolderTrusted).not.toHaveBeenCalled()
+    expect(mocks.ensureRemoteConfigDirPreCompactGate).toHaveBeenCalledWith({
+      connectionId: 'ssh-1',
+      configDir: '/home/u/vault'
+    })
+  })
 })

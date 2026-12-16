@@ -203,7 +203,45 @@
       "permissionSameAsAll": "Igual que todos los agentes",
       "permissionSurfaceDifference": "Las terminales usan la configuración propia del agente; los chats nuevos usan {{mode}}.",
       "rowPermissions": "Permisos",
-      "rowPermissionsLabel": "Permisos de {{agent}}"
+      "rowPermissionsLabel": "Permisos de {{agent}}",
+      "defaultSurfaceKeptTerminal_one": "{{agents}} sigue en el terminal, como lo configuraste.",
+      "defaultSurfaceKeptTerminal_other": "{{agents}} siguen en el terminal, como lo configuraste.",
+      "defaultSurfaceKeptChat_one": "{{agents}} sigue como chat, como lo configuraste.",
+      "defaultSurfaceKeptChat_other": "{{agents}} siguen como chats, como lo configuraste.",
+      "newAgentsTitle": "Agentes nuevos",
+      "defaultSurfaceNowChat": "Los agentes ahora se abren como chats",
+      "defaultSurfaceNowTerminal": "Los agentes ahora se abren en el terminal",
+      "defaultSurfaceSetAllChat": "Poner todos en Chat",
+      "defaultSurfaceSetAllTerminal": "Poner todos en Terminal",
+      "defaultSurfaceTitle": "Abrir agentes como",
+      "localSaveFailed": "No se pudo guardar la configuración del agente. Inténtalo de nuevo.",
+      "defaultSurfaceDescription": "La opción predeterminada para los agentes en este equipo.",
+      "defaultOpensAsChat": "Chat",
+      "defaultSurfaceChatDescription": "Mensajes enriquecidos, elementos visuales e imágenes.",
+      "defaultSurfaceTerminal": "Terminal",
+      "defaultSurfaceTerminalDescription": "La CLI propia de cada agente.",
+      "defaultSurfacePerAgent": "Elegir por agente",
+      "defaultOpensAs": "Abrir {{value0}} como",
+      "defaultOpensAsCli": "CLI",
+      "defaultAgentTitle": "Agente predeterminado",
+      "defaultAgentAuto": "Automático",
+      "permissionEachOwn": "Configuración propia de cada agente",
+      "permissionMixed": "Mixto",
+      "permissionsAutoDescription": "Los <agents>agentes compatibles</agents> aprueban las acciones seguras por su cuenta.",
+      "permissionsMixed": "La mayoría de los agentes utilizan {{mode}}. Al elegir un modo, se restablecen las excepciones marcadas, excepto los argumentos personalizados.",
+      "permissionsMixedNoMajority": "Los agentes utilizan diferentes configuraciones. La elección de un modo se aplica a todos.",
+      "permissionsDescription": "Cuánto pueden hacer los agentes sin preguntarte. Los agentes con argumentos de lanzamiento personalizados los conservan.",
+      "autoUnsupported": "«Aprobar por mí» necesita una versión más reciente de Orca en este host.",
+      "otherAgentsPermissions": "Otros agentes",
+      "otherAgentsPermissionsLabel": "Permisos para otros agentes",
+      "workspaceTrustDescription": "Los agentes que inicia Orca pueden omitir su pregunta \"Do you trust this folder?\", así que los hooks y ajustes de agente del proyecto se ejecutan de inmediato. Desactívalo para que los agentes pregunten siempre. Un agente que pregunta mientras se ejecuta sin que estés mirando, como un worker de orquestación, espera hasta que respondas en su terminal. Las carpetas que ya son de confianza lo siguen siendo.",
+      "search": {
+        "defaultSurfaceDescription": "Abrir los agentes nuevos como chat o en su terminal, y elegir por agente.",
+        "defaultAgentDescription": "El agente que inician las pestañas y los espacios de trabajo nuevos, o un terminal en blanco.",
+        "permissionsDescription": "Cuánto pueden hacer los agentes sin preguntar: Aprobar por mí, Acceso total o la configuración propia de cada agente."
+      },
+      "defaultSurfaceKeptTerminal": "{{agents}} siguen en el terminal, como lo configuraste.",
+      "defaultSurfaceKeptChat": "{{agents}} siguen como chats, como lo configuraste."
     },
     "mcpServers": {
       "status": {
@@ -6665,7 +6703,8 @@
           "03e1a5081a": "en {{value0}}",
           "25a41a9aad": "Vuelve a detectar los agentes instalados en el servidor activo",
           "remoteDetectionFailed": "No se pudieron detectar los agentes instalados. Revisa la conexión con el host y vuelve a intentarlo.",
-          "retryDetection": "Reintentar"
+          "retryDetection": "Reintentar",
+          "9f30095d49": "Permisos de los agentes"
         },
         "AppIconSelector": {
           "d5a112dc9b": "Icono siguiente",
@@ -7106,7 +7145,8 @@
             "defaultCopy": "Elige cómo se abren las nuevas pestañas de terminal de agentes compatibles.",
             "defaultViewLabel": "Vista predeterminada de Chat UI",
             "defaultViewTerminal": "Chat en terminal",
-            "defaultViewNative": "Chat UI"
+            "defaultViewNative": "Chat UI",
+            "openAsMoved": "Si los agentes nuevos se abren como chat o en un terminal ahora se elige en Configuración → Agentes → Abrir agentes como."
           },
           "agentDashboard": {
             "title": "Panel de agentes",
@@ -12265,6 +12305,9 @@
         "PluginSettingsForm": {
           "requiredHint": "Obligatorio para ejecutarse.",
           "secretStored": "Guardado: escribe para reemplazarlo"
+        },
+        "agent-workspace-trust-copy": {
+          "title": "Confiar en la carpeta cuando Orca inicia un agente"
         }
       },
       "right": {
@@ -22062,6 +22105,16 @@
       "stopInstruction": "otra vez para detenerlo.",
       "settingsInstruction": "Cambia el modelo, el modo de dictado o el atajo cuando quieras en",
       "settingsLink": "Configuración → Voz"
+    },
+    "chatUiHere": {
+      "demoReply": "El inicio de sesión empieza en {{file}}: el navegador envía a /login, el servidor comprueba la contraseña y crea una sesión, y luego te redirige a la app. Este es el flujo:",
+      "demoTabTitle": "Explicar el inicio de sesión",
+      "demoPrompt": "Explica cómo funciona el inicio de sesión",
+      "demoBrowser": "Navegador",
+      "demoPassword": "contraseña",
+      "demoSession": "Sesión",
+      "demoCookie": "cookie",
+      "demoApp": "App"
     }
   },
   "pullRequestTab": {

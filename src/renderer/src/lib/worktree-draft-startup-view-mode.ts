@@ -17,6 +17,8 @@ export function resolveBackendDraftStartup(
     decideInitialAgentTabViewMode({
       experimentalNativeChat: state.settings?.experimentalNativeChat,
       openAgentTabsInChatByDefault: state.settings?.openAgentTabsInChatByDefault,
+      agentDefaultSurface: state.settings?.agentDefaultSurface,
+      nativeChatProviders: state.settings?.nativeChatProviders,
       agent: request.agent,
       promptDelivery: 'draft',
       launchDraftText: request.launchDraftPrompt,

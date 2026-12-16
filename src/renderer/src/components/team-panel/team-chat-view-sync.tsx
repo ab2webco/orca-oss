@@ -1,5 +1,6 @@
 import { useEffect } from 'react'
 import { useAppStore } from '@/store'
+import { resolveAgentDefaultSurface } from '../../../../shared/agent-default-surface'
 import { useSidebarTeamRosterStore } from '../sidebar/sidebar-team-roster'
 import { teamTabIdsToShowAsChat, type TeamChatViewRef } from './team-chat-view-mode'
 
@@ -23,7 +24,7 @@ export function TeamChatViewModeSync(): null {
   const on = useAppStore(
     (s) =>
       s.settings?.experimentalNativeChat === true &&
-      s.settings?.openAgentTabsInChatByDefault === true
+      resolveAgentDefaultSurface(s.settings) === 'chat'
   )
   const unifiedTabs = useAppStore((s) => s.unifiedTabsByWorktree)
   const terminalTabs = useAppStore((s) => s.tabsByWorktree)

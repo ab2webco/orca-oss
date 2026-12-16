@@ -8,6 +8,7 @@ import type { AgentWorkspaceTrustSettings } from './agent-launch/permissions/age
 type UpstreamChatSettings = Pick<
   UpstreamGlobalSettings,
   | 'agentDefaultSurface'
+  | 'agentDefaultSurfaceChosen'
   | 'agentLaunchChoices'
   | 'agentPermissionDefault'
   | 'agentPermissionOverrides'

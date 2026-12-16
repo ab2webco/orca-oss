@@ -11,6 +11,7 @@ import type { SleepingAgentLaunchConfig } from '../../../shared/agent-session-re
 import type { LaunchSource } from '../../../shared/telemetry-events'
 import type { StartupCommandDelivery } from '../../../shared/codex-startup-delivery'
 import type { TuiAgent } from '../../../shared/tui-agent'
+import type { GlobalSettings } from '../../../shared/global-settings-types'
 import {
   resolveTuiAgentLaunchArgs,
   resolveTuiAgentLaunchEnv
@@ -31,6 +32,8 @@ export function buildDirectWorkItemAgentStartupPlan(args: {
         agentDefaultEnv?: Partial<Record<TuiAgent, Record<string, string>>>
         experimentalNativeChat?: boolean
         openAgentTabsInChatByDefault?: boolean
+        agentDefaultSurface?: GlobalSettings['agentDefaultSurface']
+        nativeChatProviders?: GlobalSettings['nativeChatProviders']
         nativeChatSessionOptions?: PersistedNativeChatSessionOptions
       }
     | null

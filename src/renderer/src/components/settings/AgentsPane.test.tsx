@@ -17,7 +17,6 @@ import { AgentRuntimeSetting } from './AgentRuntimeSetting'
 import type * as AgentRuntimeSettingModule from './AgentRuntimeSetting'
 import {
   AgentAvailabilityControl,
-  AgentPermissionsSetting,
   AgentGeneratedTabTitlesSetting,
   AgentStatusHooksSetting,
   AgentsPane,
@@ -256,35 +255,34 @@ describe('AgentsPane', () => {
     expect(markup.match(/title="Install"/g)?.length).toBe(AGENT_CATALOG.length - 2)
   })
 
-  // ORCA-1328: an uninstalled row never shows Set default, so it must not reserve that label's width.
-  it('reserves the Set default width only on installed rows and titles every command line', () => {
+  // ORCA-1730: the default agent moved to New agents; an installed chat-capable row offers Chat | CLI instead.
+  it('offers Chat | CLI only on installed rows that can open as a chat, and titles every command line', () => {
     const markup = renderPane(getDefaultSettings('/tmp'))
     const row = (id: string): string =>
       markup.split(`data-agent-row="${id}"`)[1].split('data-agent-row=')[0]
-    const sizers = (id: string): number =>
-      row(id).match(/aria-hidden="true" class="invisible/g)?.length ?? 0
 
-    expect(sizers('claude')).toBe(2)
-    expect(sizers('codex')).toBe(0)
+    expect(row('claude')).toContain('data-agent-opens-as="claude"')
+    expect(row('codex')).not.toContain('data-agent-opens-as')
+    expect(markup).not.toContain('data-agent-row-default')
     expect(row('codex')).toMatch(/font-mono[^"]*" title="codex /)
     expect(row('claude')).toMatch(/font-mono[^"]*" title="claude/)
   })
 
-  it('draws the row controls in DOM order: toggle, Set default, docs, command', () => {
+  it('draws the row controls in DOM order: availability, Chat | CLI, docs, command', () => {
     const row = renderPane(getDefaultSettings('/tmp')).split('data-agent-row="claude"')[1]
     const at = (needle: string): number => row.indexOf(needle)
 
-    expect(at('role="radiogroup"')).toBeLessThan(at('data-agent-row-default'))
-    expect(at('data-agent-row-default')).toBeLessThan(at('target="_blank"'))
+    expect(at('aria-label="Claude availability"')).toBeLessThan(at('data-agent-opens-as'))
+    expect(at('data-agent-opens-as')).toBeLessThan(at('target="_blank"'))
     expect(at('target="_blank"')).toBeLessThan(at('command override'))
     expect(row.split('data-agent-row=')[0]).not.toMatch(/[\s:]order-/)
   })
 
-  it('gives an uninstalled row no Set default cell, so its command keeps the room', () => {
+  it('gives an uninstalled row no Chat | CLI cell, so its command keeps the room', () => {
     const row = renderPane(getDefaultSettings('/tmp')).split('data-agent-row="codex"')[1]
     const controls = row.split('data-agent-row=')[0]
 
-    expect(controls).not.toContain('data-agent-row-default')
+    expect(controls).not.toContain('data-agent-opens-as')
     expect(controls).toContain('grid-cols-[max-content_1.75rem_1.75rem]')
   })
 
@@ -503,24 +501,6 @@ describe('AgentsPane', () => {
     expect(matchesSettingsSearch('permission', getAgentsPaneSearchEntries())).toBe(true)
     expect(matchesSettingsSearch('yolo', getAgentsPaneSearchEntries())).toBe(true)
     expect(matchesSettingsSearch('manual', getAgentsPaneSearchEntries())).toBe(true)
-  })
-
-  it('applies the selected agent permission mode from settings without a mixed segment', () => {
-    const onChange = vi.fn()
-    const element = AgentPermissionsSetting({ mode: 'mixed', onChange })
-    const props = element.props.children.props.action.props as {
-      value: 'yolo'
-      onChange: (value: 'yolo' | 'manual' | 'mixed') => void
-      options: { value: string }[]
-    }
-
-    expect(props.value).toBe('yolo')
-    expect(props.options.map((option) => option.value)).toEqual(['yolo', 'manual'])
-    props.onChange('mixed')
-    expect(onChange).not.toHaveBeenCalled()
-
-    props.onChange('manual')
-    expect(onChange).toHaveBeenCalledWith('manual')
   })
 
   it('keeps catalog agent ids, labels, and commands discoverable in settings search', () => {

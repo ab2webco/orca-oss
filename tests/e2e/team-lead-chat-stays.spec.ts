@@ -158,7 +158,7 @@ test.describe('A lead tab keeps its chat (ORCA-1687)', () => {
     await waitForActiveTerminalManager(orcaPage, 30_000)
     await writeSettings(orcaPage, {
       experimentalNativeChat: true,
-      openAgentTabsInChatByDefault: true
+      agentDefaultSurface: 'chat'
     })
     const screenshotDir = path.join(process.cwd(), 'validation-screenshots', 'team-lead-chat-stays')
     mkdirSync(screenshotDir, { recursive: true })
