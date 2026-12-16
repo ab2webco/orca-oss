@@ -35,6 +35,8 @@ import { openLeadInbox, openLeadTab } from './team-sidebar-lead-home'
 import { useTeamSidebarAgentCard } from './use-team-sidebar-agent-card'
 import { AgentFacePainter } from './agent-face-painter'
 import { AgentHomeSkeleton } from './team-sidebar-skeleton'
+import { useTeamSidebarStore } from './team-sidebar-store'
+import { TeamsHome } from './teams-home'
 
 function LeadHome({
   team,
@@ -136,6 +138,18 @@ export default function AgentHomePanel(): React.JSX.Element {
   const diorama = useTeamSceneDiorama()
   // Why the pane key: the lead's own page belongs to that lead; another lead opens on its Home.
   const [leadPage, setLeadPage] = useState<string | null>(null)
+  const overview = useTeamSidebarStore((s) => s.overview)
+  if (overview) {
+    return (
+      <div
+        data-agent-home=""
+        data-agent-home-role="overview"
+        className="flex min-h-0 flex-1 flex-col overflow-y-auto scrollbar-sleek"
+      >
+        <TeamsHome />
+      </div>
+    )
+  }
   if (read.state === 'loading') {
     return (
       <div data-agent-home="" data-agent-home-state="loading">

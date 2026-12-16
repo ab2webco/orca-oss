@@ -36,6 +36,7 @@ import { TeamSidebarNoLeadConnected } from './team-sidebar-no-lead'
 import { TeamSidebarAgents } from './team-sidebar-sections'
 import { TeamSidebarProjectsSection } from './team-sidebar-projects'
 import { TeamSidebarWorkingNow } from './team-sidebar-working-now'
+import { TeamSidebarOverviewRow } from './team-sidebar-overview-row'
 import { useTeamSidebarProjectRows, type TeamSidebarProjectRow } from './use-team-sidebar-projects'
 import { useTeamProjectLead, useWorktreeProjectName } from './team-project-lead'
 
@@ -256,6 +257,7 @@ export function TeamSidebarBody(): React.JSX.Element {
         />
       </div>
       <div className="worktree-sidebar-scrollbar min-h-0 flex-1 overflow-y-auto pb-3">
+        <TeamSidebarOverviewRow teams={leads.length} />
         <TeamSidebarWorkingNow
           rows={projectRows}
           live={live}

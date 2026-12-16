@@ -27,6 +27,7 @@ import { translate } from '@/i18n/i18n'
 import { AgentSessionHistoryIcon } from './agent-session-history-icon'
 import type { ActivityBarItem } from './activity-bar-buttons'
 import { useTeamSidebarAgent } from '../team-sidebar/use-team-sidebar-agent'
+import { useTeamSidebarStore } from '../team-sidebar/team-sidebar-store'
 import {
   AGENT_CONNECTORS_TAB_SHOWN,
   agentRightSidebarItemOrder
@@ -111,6 +112,7 @@ export function useRightSidebarActivityItems({
   const pluginFetchStatus = usePluginPanelsStore((s) => s.fetchStatus)
   const pluginPanelErrors = usePluginPanelsStore((s) => s.panelErrors)
   const agentSelected = useTeamSidebarAgent() !== null
+  const overview = useTeamSidebarStore((s) => s.overview)
   const installedPluginTabKeys = useMemo(
     () => collectInstalledPluginTabKeys(installedPlugins),
     [installedPlugins]
@@ -183,9 +185,23 @@ export function useRightSidebarActivityItems({
   )
 
   // Why: with a lead or member selected the strip becomes that agent's, as upstream's bot view does (ORCA-1652).
+  // Why Home alone with All teams: no one agent is selected, so its Inbox and PRs have no owner (ORCA-1783).
   const stripItems = useMemo(
-    () => (agentSelected ? agentActivityItems(activityItems) : activityItems),
-    [activityItems, agentSelected]
+    () =>
+      agentSelected
+        ? agentActivityItems(activityItems)
+        : overview
+          ? [
+              {
+                id: 'agent' as const,
+                icon: House,
+                title: translate('teamsHome.title', 'All teams'),
+                shortcut: ''
+              },
+              ...activityItems
+            ]
+          : activityItems,
+    [activityItems, agentSelected, overview]
   )
   const visibleItems = useMemo(
     () =>
