@@ -17,6 +17,7 @@
 // Pi/OMP homes for those agents.
 
 import { createHash } from 'node:crypto'
+import { RelayClaudeAgentViewPlugin } from './claude-agent-view-plugin'
 import {
   existsSync,
   mkdirSync,
@@ -77,6 +78,8 @@ function isUsableId(id: string): boolean {
 }
 
 export type PluginSources = {
+  /** Source of the Claude agent-view mod the guest's Claude loads from `--plugin-dir`. */
+  claudeAgentViewSource?: string
   /** Source body of `orca-opencode-status.js` to drop into <overlay>/plugins/. */
   opencodePluginSource?: string
   /** Source body of Pi's `orca-agent-status.ts` to drop into <overlay>/extensions/. */
@@ -102,6 +105,7 @@ export function getRelayOpenCodePluginPath(overlayDir: string): string {
 }
 
 export class PluginOverlayManager {
+  readonly claudeAgentView: RelayClaudeAgentViewPlugin
   private opencodePluginSource: string | null = null
   private piExtensionSources: Record<PiAgentKind, string | null> = {
     pi: null,
@@ -115,6 +119,7 @@ export class PluginOverlayManager {
   constructor(opts?: { homeDir?: string }) {
     const home = opts?.homeDir ?? homedir()
     this.homeDir = home
+    this.claudeAgentView = new RelayClaudeAgentViewPlugin(home)
     this.opencodeRoot = join(home, RELAY_HOOKS_DIR, OPENCODE_OVERLAY_SUBDIR)
     this.piRoots = {
       pi: join(home, RELAY_HOOKS_DIR, PI_OVERLAY_SUBDIR_BY_KIND.pi),
@@ -130,6 +135,7 @@ export class PluginOverlayManager {
    *  process start. Future PTYs pick up the refreshed source when the relay
    *  writes plugin/extension files before spawn. */
   setSources(sources: PluginSources): void {
+    this.claudeAgentView.setSource(sources.claudeAgentViewSource)
     if (typeof sources.opencodePluginSource === 'string') {
       this.opencodePluginSource = sources.opencodePluginSource
     }

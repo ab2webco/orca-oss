@@ -1,4 +1,5 @@
 /* eslint-disable max-lines -- Why: keeps file/Keychain/snapshot/env-patch auth semantics together so PTY launch and quota-fetch paths can't drift. */
+import { getClaudeAgentViewService } from '../claude/agent-view/agent-view-service'
 import { execFile } from 'node:child_process'
 import { chmodSync, existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs'
 import { homedir } from 'node:os'
@@ -256,6 +257,10 @@ export class ClaudeRuntimeAuthService {
         // first interactive launch still opens the wizard. Idempotent — one
         // read that returns immediately once the flag is there.
         seedVaultOnboardingCompletion(injectedAccount.managedAuthPath)
+        // Why: an account created after startup still gets the subagent shortcut before its first launch.
+        await getClaudeAgentViewService()
+          .prepareProfile(injectedAccount.managedAuthPath)
+          .catch(() => {})
         await this.carryFirstRunAnswers(injectedAccount)
         this.ensureInjectedHostInstrumentation(injectedAccount)
         return this.getInjectedPreparation(injectedAccount, reservationId)

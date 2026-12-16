@@ -2,6 +2,7 @@
 // Extracted from the manager so its state machine stays readable; the manager
 // decides what a dead link means (cooldown, restart), this module guarantees
 // it finds out exactly once, whichever signal fires first.
+import { CLAUDE_AGENT_VIEW_RELAY_METHOD } from '../../shared/agent-hook-listener/providers/claude/view/claude-agent-view'
 import type { ChildProcessWithoutNullStreams } from 'node:child_process'
 
 import type { SshChannelMultiplexer } from '../ssh/ssh-channel-multiplexer'
@@ -13,6 +14,8 @@ export type WslRelayLinkOptions = {
   child: ChildProcessWithoutNullStreams
   distro: string
   ingest: (envelope: Record<string, unknown>, connectionId: string) => void
+  /** A Claude agent-view mod in the guest checking in; the desktop's registry answers. */
+  receiveClaudeAgentView?: (body: unknown) => unknown
   warn: (message: string) => void
   /** Called exactly once when the link dies — from EITHER a mux dispose
    *  (protocol error, keepalive timeout) or the child exiting. A mux death
@@ -44,6 +47,9 @@ export function wireWslRelayLink(options: WslRelayLinkOptions): void {
   })
 
   let dead = false
+  mux.onRequest(CLAUDE_AGENT_VIEW_RELAY_METHOD, ({ body }) =>
+    dead ? {} : (options.receiveClaudeAgentView?.(body) ?? {})
+  )
   const die = (reason: string): void => {
     if (dead) {
       return

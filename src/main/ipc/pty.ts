@@ -54,6 +54,9 @@ import {
 import { recordCrashBreadcrumb } from '../crash-reporting/crash-breadcrumb-store'
 import { isTuiAgent } from '../../shared/tui-agent-config'
 import { isTuiAgentEnabled } from '../../shared/tui-agent-selection'
+import { applyClaudeAgentViewEnv } from './pty/host-env/claude-agent-view'
+import { getClaudeAgentViewService } from '../claude/agent-view/agent-view-service'
+import { withClaudeAgentViewPlugin } from '../../shared/agent-hook-listener/providers/claude/view/claude-agent-view-launch'
 import {
   normalizeAgentProviderSession,
   type AgentProviderSessionMetadata,
@@ -1216,6 +1219,8 @@ export type BuildPtyHostEnvOptions = {
   wslDistro?: string | null
   agentStatusHooksEnabled: boolean
   codexStatusHooksEnabled?: boolean
+  claudeSubagentNavigationEnabled?: boolean
+  disabledTuiAgents?: Iterable<unknown> | null
   networkProxySettings?: NetworkProxySettings
   /** Keep indexed Git config off the sparse daemon wire; the daemon appends guard entries after merging its inherited env. */
   deferGitConfigGuardToDaemon?: boolean
@@ -1921,6 +1926,7 @@ export function buildPtyHostEnv(
 ): Record<string, string> {
   mergePersistedWindowsPath(baseEnv)
   Object.assign(baseEnv, buildConfiguredProxyEnv(opts.networkProxySettings))
+  applyClaudeAgentViewEnv(baseEnv, opts)
 
   // Why: local path's baseEnv includes process.env but the daemon path doesn't (fork inheritance, not IPC); check both sources so guards stay in lock-step across spawn paths.
   const preexistingOpenCodeConfigDir = resolveOpenCodeSourceConfigDir(baseEnv)
@@ -2004,6 +2010,15 @@ export function buildPtyHostEnv(
       const guestEndpoint = wslHookRelayManager.getGuestEndpointFilePath(distro)
       if (guestEndpoint) {
         baseEnv.ORCA_AGENT_HOOK_ENDPOINT = guestEndpoint
+      }
+      const claudeView =
+        opts.claudeSubagentNavigationEnabled !== false &&
+        isTuiAgentEnabled('claude', opts.disabledTuiAgents)
+          ? wslHookRelayManager.getClaudeAgentView(distro)
+          : null
+      if (claudeView) {
+        baseEnv.ORCA_CLAUDE_AGENT_VIEW_PLUGIN_DIR = claudeView.pluginDir
+        baseEnv.ORCA_CLAUDE_CONFIG_DIR = claudeView.configDir
       }
       // Why: OpenCode loads its status plugin from a guest config overlay, so point OPENCODE_CONFIG_DIR at the guest dir the relay materialized.
       const opencodeOverlayDir = wslHookRelayManager.getOpenCodeOverlayDir(distro)
@@ -2797,6 +2812,8 @@ export function registerPtyHandlers(
           wslDistro: ctx?.wslDistro ?? null,
           agentStatusHooksEnabled: isAgentStatusHooksEnabled(ptySettings),
           codexStatusHooksEnabled: isCodexStatusHooksEnabled(ptySettings),
+          claudeSubagentNavigationEnabled: ptySettings?.claudeSubagentNavigationEnabled,
+          disabledTuiAgents: ptySettings?.disabledTuiAgents,
           networkProxySettings: ptySettings
         })
         // Why: agents need their terminal handle at process start to self-identify in orchestration messages without an extra RPC.
@@ -5488,6 +5505,12 @@ export function registerPtyHandlers(
         if (!isSafePtySessionId(sessionId, app.getPath('userData'))) {
           throw new Error('Invalid PTY session id')
         }
+        await getClaudeAgentViewService().readyForLaunch({
+          settings: ptySettings,
+          isWsl: shouldSkipCodexHomeEnvForWindowsShell(daemonShellOverride, cwd),
+          launchAgent: isTuiAgent(args.launchAgent) ? args.launchAgent : undefined,
+          launchCommand
+        })
         env = buildPtyHostEnv(sessionId, env ?? {}, {
           isPackaged: app.isPackaged,
           resourcesPath: process.resourcesPath,
@@ -5503,6 +5526,8 @@ export function registerPtyHandlers(
           wslDistro: codexSelectionTarget.runtime === 'wsl' ? expectedWslDistro : null,
           agentStatusHooksEnabled: isAgentStatusHooksEnabled(ptySettings),
           codexStatusHooksEnabled: isCodexStatusHooksEnabled(ptySettings),
+          claudeSubagentNavigationEnabled: ptySettings?.claudeSubagentNavigationEnabled,
+          disabledTuiAgents: ptySettings?.disabledTuiAgents,
           networkProxySettings: ptySettings,
           deferGitConfigGuardToDaemon: provider.supportsGitCredentialGuardHost?.(sessionId) === true
         })
@@ -5599,6 +5624,24 @@ export function registerPtyHandlers(
               wslDistro: null
             })
       })
+      const agentViewPluginDir = !args.connectionId
+        ? (env?.ORCA_CLAUDE_AGENT_VIEW_PLUGIN_DIR ??
+          spawnOptions.env?.ORCA_CLAUDE_AGENT_VIEW_PLUGIN_DIR)
+        : undefined
+      if (agentViewPluginDir && mcp.command !== undefined) {
+        mcp.command = withClaudeAgentViewPlugin(
+          mcp.command,
+          agentViewPluginDir,
+          // Why: a WSL guest's plugin dir is a POSIX path whatever shell hosts wsl.exe.
+          agentViewPluginDir.startsWith('/')
+            ? 'posix'
+            : (orchestratorGamePaneShell({
+                platform: process.platform,
+                shellOverride: terminalRuntimeOptions.shellOverride,
+                wslDistro: null
+              }) ?? 'posix')
+        )
+      }
       if (mcp.command !== undefined) {
         spawnOptions.command = mcp.command
         spawnOptions.env = { ...spawnOptions.env, ...mcp.env }
@@ -7513,6 +7556,12 @@ export function registerPtyHandlers(
           }
           // Why: clone before mutating so injections don't leak back into args.env (renderer may reuse it).
           env = { ...baseEnv }
+          await getClaudeAgentViewService().readyForLaunch({
+            settings: ptySettings,
+            isWsl: shouldSkipCodexHomeEnvForWindowsShell(effectiveShellOverride, cwd),
+            launchAgent: isTuiAgent(args.launchAgent) ? args.launchAgent : undefined,
+            launchCommand
+          })
           try {
             buildPtyHostEnv(sessionIdForEnv, env, {
               isPackaged: app.isPackaged,
@@ -7529,6 +7578,8 @@ export function registerPtyHandlers(
               wslDistro: codexSelectionTarget.runtime === 'wsl' ? expectedWslDistro : null,
               agentStatusHooksEnabled: isAgentStatusHooksEnabled(ptySettings),
               codexStatusHooksEnabled: isCodexStatusHooksEnabled(ptySettings),
+              claudeSubagentNavigationEnabled: ptySettings?.claudeSubagentNavigationEnabled,
+              disabledTuiAgents: ptySettings?.disabledTuiAgents,
               networkProxySettings: ptySettings,
               deferGitConfigGuardToDaemon:
                 provider.supportsGitCredentialGuardHost?.(effectiveSessionId) === true
@@ -7580,6 +7631,16 @@ export function registerPtyHandlers(
           servers: isOrcaMcpServersAgentCommand(launchCommand) ? await listOrcaMcpServers() : [],
           shell: args.connectionId ? 'posix' : agentTeamsGameShell
         })
+        const agentViewPluginDir = !args.connectionId
+          ? spawnEnv?.ORCA_CLAUDE_AGENT_VIEW_PLUGIN_DIR
+          : undefined
+        if (agentViewPluginDir && mcp.command !== undefined) {
+          mcp.command = withClaudeAgentViewPlugin(
+            mcp.command,
+            agentViewPluginDir,
+            agentTeamsGameShell ?? 'posix'
+          )
+        }
         const spawnOptions: PtySpawnOptions = {
           cols: args.cols,
           rows: args.rows,

@@ -14226,6 +14226,19 @@ export class OrcaRuntimeService {
   // later occupies the same pane — that misroutes keystrokes (#7718). Handles
   // still awaiting their first PTY (ptyId null) may adopt it, which preserves
   // the mobile pre-spawn subscribe flow.
+  /** The stable pane key of a live terminal handle; null for a runtime-synthesized `pty:` terminal. */
+  getLiveTerminalPaneKey(handle: string): string | null {
+    const record = this.handles.get(handle)
+    if (!record || record.tabId.startsWith('pty:')) {
+      return null
+    }
+    try {
+      return makePaneKey(record.tabId, record.leafId)
+    } catch {
+      return null
+    }
+  }
+
   resolveLiveLeafForHandle(handle: string): { ptyId: string | null } | null {
     const record = this.handles.get(handle)
     if (!record) {

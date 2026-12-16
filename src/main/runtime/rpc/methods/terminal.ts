@@ -1,4 +1,5 @@
 /* oxlint-disable max-lines -- Why: terminal RPC methods are co-located for discoverability; splitting would scatter related handlers across files. */
+import { TERMINAL_CLAUDE_AGENT_VIEW_METHODS } from './terminal-claude-agent-view-method'
 import { z } from 'zod'
 import { randomUUID } from 'node:crypto'
 import {
@@ -1234,6 +1235,7 @@ const TerminalPublishViewAttributes = z.object({
 })
 
 export const TERMINAL_METHODS: RpcAnyMethod[] = [
+  ...TERMINAL_CLAUDE_AGENT_VIEW_METHODS,
   defineMethod({
     name: 'terminal.list',
     params: TerminalListParams,
