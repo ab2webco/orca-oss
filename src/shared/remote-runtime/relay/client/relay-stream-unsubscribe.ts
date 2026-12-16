@@ -32,12 +32,6 @@ export function buildStreamUnsubscribe(
   params: unknown,
   requestId?: string
 ): StreamUnsubscribe | null {
-  if (method === 'terminal.subscribeClaudeAgentViews') {
-    // Hosts that predate this release answer method_not_found, which the caller ignores.
-    return requestId
-      ? { method: 'terminal.unsubscribeClaudeAgentViews', params: { subscriptionId: requestId } }
-      : null
-  }
   if (!params || typeof params !== 'object') {
     return null
   }
