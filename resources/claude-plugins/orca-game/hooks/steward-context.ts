@@ -247,6 +247,9 @@ export async function contextBeforeTurn($: EngineInterface): Promise<void> {
   }
 }
 
+// Why a function: the lint rule reads `.fill(<object>)` as an array fill, and this one is the prompt box.
+const draftOf = (text: string): { text: string } => ({ text })
+
 /**
  * A prompt the person sent onto a cold cache. The engine refuses a compaction under the turn a
  * prompt hook holds, so when Haiku says compact the prompt is held, the conversation compacts on
@@ -265,7 +268,6 @@ export async function contextHoldsPrompt(
     return null
   }
   let held: string | null = null
-  const draft = { text: e.text }
   await act($, base, 'cold-cache', null, (compact) => {
     held = 'compacting first: the prompt cache is cold'
     $.clock.after(0, () => {
@@ -275,7 +277,7 @@ export async function contextHoldsPrompt(
         .then((sent) =>
           sent.drop === undefined ? undefined : Promise.reject(new Error(sent.drop))
         )
-        .catch(() => $.prompt.fill(draft).catch(() => undefined))
+        .catch(() => $.prompt.fill(draftOf(e.text)).catch(() => undefined))
     })
   })
   return held
