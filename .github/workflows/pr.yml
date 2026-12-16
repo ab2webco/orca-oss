@@ -263,6 +263,20 @@ jobs:
           done
           exit "$status"
 
+      - name: 'PROOF ORCA-1784 (temporary): build the Docker Hub bases with Docker Hub refused'
+        run: |
+          grep docker.io /etc/hosts
+          bash config/scripts/use-docker-registry-mirror.sh
+          dir="$RUNNER_TEMP/docker-hub-proof"
+          mkdir -p "$dir"
+          printf '%s\n' \
+            "FROM $(sed -n 's/^FROM //p' config/docker/headless-serve-shutdown/Dockerfile) AS shutdown" \
+            'RUN cat /etc/os-release' \
+            "FROM $(sed -n 's/^FROM //p' tests/e2e/fixtures/docker-ssh-relay/Dockerfile)" \
+            'RUN node --version' > "$dir/Dockerfile"
+          cat "$dir/Dockerfile"
+          docker build --progress=plain --no-cache -t orca-1784-proof "$dir"
+
   shell_contracts:
     name: shell contracts
     if: github.event_name == 'merge_group'
