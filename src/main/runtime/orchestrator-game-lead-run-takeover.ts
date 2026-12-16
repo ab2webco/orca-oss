@@ -44,8 +44,8 @@ export function bindGameLeadRun(
 
 /**
  * On `--fresh` (`outgoingPane` a pane key or null), the Run of the outgoing lead's pane moves to the caller's; `{ boundRun }` when it did.
- * When the roster's pane names no Run, the project's Run whose lead no longer runs and whose members
- * still work moves instead, or their reports keep going to a dead pane (ORCA-1766).
+ * When the pane holds no Run with unfinished work, the project's Run whose lead no longer runs and whose
+ * members still work moves instead, or their reports keep going to a dead pane (ORCA-1766).
  */
 export async function freshLeadRunOf(
   deps: Pick<GameLeadsDeps, 'takeOverRun' | 'takeOverOrphanRun'>,

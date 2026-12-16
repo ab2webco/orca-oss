@@ -612,6 +612,37 @@ describe("a lead's earlier-lead remote members stay in its project (ORCA-848)", 
       expect(db.getCurrentRunForPane(FRESH_PANE)).toBeUndefined()
     })
 
+    it('keeps the Run of a lead pane whose member waits on a decision gate', async () => {
+      const { db, internals } = orphanedRun()
+      const own = db.getCurrentRunForPane(LEAD_PANE)?.id as string
+      const task = db.createTask({ spec: 'gated', taskTitle: 'ORCA-gated', runId: own })
+      db.createDispatchContext(task.id, 'term_gated', LEAD_PANE)
+      db.createGate({ taskId: task.id, question: 'Which way?' })
+
+      await expect(
+        internals.takeOverOrphanGameLeadRun('repo:repo-orca', {
+          handle: 'term_lead',
+          paneKey: LEAD_PANE
+        })
+      ).resolves.toBeNull()
+      expect(db.getCurrentRunForPane(LEAD_PANE)?.id).toBe(own)
+    })
+
+    it('keeps the Run of a lead pane that has a ready task and no dispatch yet', async () => {
+      const { db, internals } = orphanedRun()
+      const own = db.getCurrentRunForPane(LEAD_PANE)?.id as string
+      const task = db.createTask({ spec: 'queued', taskTitle: 'ORCA-queued', runId: own })
+      sqliteOf(db).prepare(`UPDATE tasks SET status = 'ready' WHERE id = ?`).run(task.id)
+
+      await expect(
+        internals.takeOverOrphanGameLeadRun('repo:repo-orca', {
+          handle: 'term_lead',
+          paneKey: LEAD_PANE
+        })
+      ).resolves.toBeNull()
+      expect(db.getCurrentRunForPane(LEAD_PANE)?.id).toBe(own)
+    })
+
     it('keeps the Run a lead pane coordinates while a member of it works', async () => {
       const { db, internals } = orphanedRun()
       const own = db.getCurrentRunForPane(LEAD_PANE)?.id as string
