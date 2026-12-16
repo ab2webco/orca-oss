@@ -1,3 +1,4 @@
+import { structuredAgentSessionHostTabId } from '../../shared/agent-session/view/structured-agent-session-host-tab-id'
 import {
   AGENT_SESSION_HISTORY_DEFAULT_LIMIT,
   AGENT_SESSION_INITIAL_HISTORY_LIMIT,
@@ -103,7 +104,7 @@ export function agentSessionRpcMethods(
         )
         if (created) {
           tabs.add({
-            tabId: params.tabId ?? `chat-${sessionId}`,
+            tabId: params.tabId ?? structuredAgentSessionHostTabId(sessionId),
             sessionId,
             worktreeId: worktree.id,
             worktreePath: worktree.path,

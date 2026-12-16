@@ -135,7 +135,7 @@ describe('host-owned chat tabs', () => {
       repoId: 'r1',
       claudeAccountId: 'pane-account'
     })
-    expect(h.tabs.record('chat-0002')?.tabId).toBe('chat-chat-0002')
+    expect(h.tabs.record('chat-0002')?.tabId).toBe('agent-session:chat-0002')
 
     await expect(h.call('agentSession.close', { sessionId: 'chat-0001' })).resolves.toEqual({
       closed: true
