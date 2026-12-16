@@ -7,6 +7,13 @@ import { gameLeadWatchArgvOf } from './game-config'
 import { gameStrings } from './game-strings'
 import { isLeadStarted } from './lead-started'
 import {
+  answeredWithin,
+  noteLeadWatchHoldReason,
+  noteLeadWatchPending,
+  promptBoxHoldOf
+} from './lead-watch-hold'
+import { bumpLive } from './live-turn'
+import {
   deliveryTextOf,
   leadWatchFailedPromptOf,
   leadWatchDeliveryOf,
@@ -19,7 +26,8 @@ import {
 
 /**
  * The lead's watch, run by the mod: `game watch --lead` for the session's life, each `alert` and
- * `report` line submitted to the lead as a prompt, only while it is idle at an empty prompt (ORCA-1338).
+ * `report` line submitted to the lead as a prompt while it is idle at an empty prompt (ORCA-1338), or
+ * after a few minutes held behind a draft or an unanswered engine call (ORCA-1762).
  */
 
 const BURST_MS = 2000
@@ -79,6 +87,7 @@ export function noteLeadWatchCompacted(): void {
 
 export function noteLeadWatchTurnStart(): void {
   isTurnRunning = true
+  noteLeadWatchHoldReason('turn')
 }
 
 export function noteLeadWatchTurnEnd($: EngineInterface): void {
@@ -110,9 +119,10 @@ async function deliver($: EngineInterface): Promise<void> {
   if ((await pendingOf($)).length === 0 && failure === undefined && owedText === undefined) {
     return
   }
-  // Why: never start a turn over what the person is typing; turn.complete delivers after a turn.
-  const box = await $.prompt.read().catch(() => ({ text: '' }))
-  if (box.text.trim() !== '') {
+  // Why: never start a turn over what the person is typing, for a few minutes; turn.complete delivers after a turn.
+  const box = await promptBoxHoldOf($, async () => (await pendingOf($)).length)
+  if (box.isHeld) {
+    void bumpLive($)
     deliverSoon($, DRAFT_RECHECK_MS)
     return
   }
@@ -120,7 +130,7 @@ async function deliver($: EngineInterface): Promise<void> {
     return
   }
   isSubmitting = true
-  const isDone = await (owedText === undefined ? deliverLines($) : submitOwed($))
+  const isDone = await (owedText === undefined ? deliverLines($, box.overdue) : submitOwed($))
     .catch(() => false)
     .finally(() => {
       isSubmitting = false
@@ -135,7 +145,10 @@ async function deliver($: EngineInterface): Promise<void> {
 }
 
 async function submitOwed($: EngineInterface): Promise<boolean> {
-  const result = await $.prompt.submit({ text: owedText ?? '' }).catch(() => undefined)
+  const result = await answeredWithin(
+    $,
+    $.prompt.submit({ text: owedText ?? '' }).catch(() => undefined)
+  )
   if (result === undefined || result.drop !== undefined) {
     return false
   }
@@ -143,32 +156,48 @@ async function submitOwed($: EngineInterface): Promise<boolean> {
   return true
 }
 
-async function deliverLines($: EngineInterface): Promise<boolean> {
+async function deliverLines($: EngineInterface, overdue?: string): Promise<boolean> {
   const note = failure
   const take = note === undefined ? LINES_PER_PROMPT : Infinity
   let lines: string[] = []
+  let left = 0
   await update($, pendingLines, (all) => {
     lines = all.slice(0, take)
+    left = all.length - lines.length
     return all.slice(lines.length)
   })
+  noteLeadWatchPending(left, await $.clock.now())
+  void bumpLive($)
+  if (overdue !== undefined) {
+    lines = [overdue, ...lines]
+  }
   failure = undefined
   // Why a hidden row: the person sees one count line, as a tool call's row, while the model reads every line.
   const delivery =
     note === undefined
       ? leadWatchDeliveryOf(lines, !isPreambleTold, gameStrings().text.leadWatchNotices)
       : undefined
+  // Why a deadline: a row Claude Code never answers must not hold the lines; they go in the prompt instead.
   const appended =
     delivery === undefined
       ? undefined
-      : await $.session
-          .append({ message: { type: 'user', content: [{ type: 'text', text: delivery.hidden }] } })
-          .catch(() => undefined)
+      : await answeredWithin(
+          $,
+          $.session
+            .append({
+              message: { type: 'user', content: [{ type: 'text', text: delivery.hidden }] }
+            })
+            .catch(() => undefined)
+        )
   const isHidden = appended !== undefined && appended.deny === undefined
   const text =
     isHidden && delivery !== undefined
       ? delivery.text
       : deliveryTextOf(lines, note, !isPreambleTold)
-  const result = await $.prompt.submit({ text }).catch(() => undefined)
+  const result = await answeredWithin(
+    $,
+    $.prompt.submit({ text }).catch(() => undefined)
+  )
   if (result === undefined || result.drop !== undefined) {
     if (isHidden) {
       // Why not restore: the model already holds these lines; only the turn that acts on them is owed.
@@ -176,8 +205,9 @@ async function deliverLines($: EngineInterface): Promise<boolean> {
       isPreambleTold = true
       return false
     }
-    const kept = lines
+    const kept = overdue === undefined ? lines : lines.slice(1)
     await update($, pendingLines, (all) => [...kept, ...all]).catch(() => undefined)
+    noteLeadWatchPending(left + kept.length, await $.clock.now())
     failure ??= note
     return false
   }
@@ -228,7 +258,12 @@ async function runWatch($: EngineInterface, own: Watch): Promise<void> {
         }
         if (read.lines.length > 0) {
           const lines = read.lines
-          await update($, pendingLines, (all) => [...all, ...lines]).catch(() => undefined)
+          let count = 0
+          await update($, pendingLines, (all) => {
+            count = all.length + lines.length
+            return [...all, ...lines]
+          }).catch(() => undefined)
+          noteLeadWatchPending(count, own.heardAt)
           deliverSoon($, BURST_MS)
         }
       }
