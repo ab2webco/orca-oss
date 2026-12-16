@@ -149,6 +149,7 @@ import {
 import type { OrcaRuntimeService, RuntimeWorktreeLifecycleEvent } from '../runtime/orca-runtime'
 import { killAllProcessesForWorktree } from '../runtime/worktree-teardown'
 import { clearProviderPtyState, getLocalPtyProvider, getSshPtyProvider } from './pty'
+import { deleteHistoryOfRemovedWorkspace } from '../workspace-history-cleanup/run-after-workspace-removal'
 import { findExistingWorktreeSymlinkPaths, removeWorktreeLinkedPaths } from './worktree-symlinks'
 import { getWorktreeSharedLinkPaths } from '../git/worktree-shared-directories'
 import { track } from '../telemetry/client'
@@ -356,6 +357,7 @@ function removeWorktreeMetadataAndTransientState(
     store.removeWorktreeMeta(worktreeId)
   }
   advertisedUrlWatcher.forgetWorktree(worktreeId)
+  deleteHistoryOfRemovedWorkspace(store, worktreeId, hostId)
   // Why: drop this worktree's localhost label routes so they don't accumulate in the proxy's route maps all session.
   localhostWorktreeLabelProxy.unregisterWorktree(worktreeId)
   // Why: schedule async history tree removal — never recursive-rmSync on the delete critical path.

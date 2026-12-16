@@ -20203,6 +20203,22 @@
     },
     "wslHostMark": {
       "runsOn": "Runs on WSL: {{distro}} (Linux)"
+    },
+    "settings": {
+      "agents": {
+        "deleteHistoryWithWorkspace": {
+          "orcaTitle": "Delete Orca chats when a workspace is deleted",
+          "orcaDescription": "Orca's own chats of a deleted workspace are removed. This applies when the workspace's folder is deleted from disk. Workspaces on SSH or another computer keep theirs.",
+          "cliTitle": "Delete Claude Code and Codex history when a workspace is deleted",
+          "cliDescription": "Claude Code and Codex chats that ran in exactly that workspace folder are removed. Workspaces on SSH or another computer keep theirs.",
+          "cancel": "Cancel",
+          "turnOn": "Turn on",
+          "orcaConfirmTitle": "Delete Orca chats with deleted workspaces?",
+          "orcaConfirmDescription": "From now on, deleting a workspace also deletes Orca's chats from it. Chats of workspaces you delete before turning this on are kept. Deleted chats can't be recovered.",
+          "cliConfirmTitle": "Delete Claude Code and Codex history with deleted workspaces?",
+          "cliConfirmDescription": "From now on, deleting a workspace also deletes the Claude Code and Codex chats that ran in its folder. Chats of workspaces you delete before turning this on are kept. Deleted chats can't be recovered."
+        }
+      }
     }
   },
   "dashboardPopout": {

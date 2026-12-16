@@ -42,6 +42,7 @@ import { summarizeAgentPermissions } from './agents/agent-permissions-summary'
 import { AgentInstalledCatalog } from './agents/AgentInstalledCatalog'
 import { AgentWorkspaceTrustSetting } from './agents/AgentWorkspaceTrustSetting'
 import { CodexTerminalServerIsolationSetting } from './agents/CodexTerminalServerIsolationSetting'
+import { DeleteAgentHistoryWithWorkspaceSetting } from './agents/DeleteAgentHistoryWithWorkspaceSetting'
 import { AgentCliUpdateCheckSetting } from './agents/AgentCliUpdateCheckSetting'
 import { createAgentAvailabilityUpdateQueue } from './agents/AgentAvailabilityControl'
 
@@ -235,6 +236,12 @@ export function AgentsPane({
           </>
         ) : null}
         <AgentGeneratedTabTitlesSetting settings={settings} updateSettings={updateSettings} />
+        {!isPairedWebClientWindow() ? (
+          <DeleteAgentHistoryWithWorkspaceSetting
+            settings={settings}
+            updateSettings={updateSettings}
+          />
+        ) : null}
         {!isPairedWebClientWindow() ? (
           <AgentAwakeSetting settings={settings} updateSettings={updateSettings} />
         ) : null}

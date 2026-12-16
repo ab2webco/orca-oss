@@ -1533,6 +1533,7 @@ import {
   resolveWorktreeSharedDirectories
 } from '../git/worktree-shared-directories'
 import { deleteWorktreeHistoryDir } from '../terminal-history-deletion'
+import { deleteHistoryOfRemovedWorkspace } from '../workspace-history-cleanup/run-after-workspace-removal'
 import {
   cleanupUnusedWorktreePushTargetRemote,
   cleanupUnusedWorktreePushTargetRemoteSsh,
@@ -28281,6 +28282,7 @@ export class OrcaRuntimeService {
     } else {
       store.removeWorktreeMeta(worktreeId)
     }
+    deleteHistoryOfRemovedWorkspace(store, worktreeId, hostId)
     this.mobileSessionTabsByWorktree.delete(worktreeId)
     this.mobileSessionTabsAgentStatusHeartbeat.removeWorktree(worktreeId)
     this.acceptedRendererMobileSnapshotByWorktree.delete(worktreeId)

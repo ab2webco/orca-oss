@@ -20176,6 +20176,22 @@
     },
     "wslHostMark": {
       "runsOn": "Se ejecuta en WSL: {{distro}} (Linux)"
+    },
+    "settings": {
+      "agents": {
+        "deleteHistoryWithWorkspace": {
+          "orcaTitle": "Eliminar los chats de Orca al eliminar un espacio de trabajo",
+          "orcaDescription": "Los chats propios de Orca de un espacio de trabajo eliminado se borran. Se aplica cuando la carpeta del espacio de trabajo se elimina del disco. Los espacios de trabajo en SSH o en otro equipo conservan los suyos.",
+          "cliTitle": "Eliminar el historial de Claude Code y Codex al eliminar un espacio de trabajo",
+          "cliDescription": "Se borran los chats de Claude Code y Codex que se ejecutaron exactamente en la carpeta de ese espacio de trabajo. Los espacios de trabajo en SSH o en otro equipo conservan los suyos.",
+          "cancel": "Cancelar",
+          "turnOn": "Activar",
+          "orcaConfirmTitle": "¿Eliminar los chats de Orca con los espacios de trabajo eliminados?",
+          "orcaConfirmDescription": "A partir de ahora, eliminar un espacio de trabajo también elimina sus chats de Orca. Los chats de espacios que elimines antes de activar esto se conservan. Los chats eliminados no se pueden recuperar.",
+          "cliConfirmTitle": "¿Eliminar el historial de Claude Code y Codex con los espacios de trabajo eliminados?",
+          "cliConfirmDescription": "A partir de ahora, eliminar un espacio de trabajo también elimina los chats de Claude Code y Codex que se ejecutaron en su carpeta. Los chats de espacios que elimines antes de activar esto se conservan. Los chats eliminados no se pueden recuperar."
+        }
+      }
     }
   },
   "dashboardPopout": {
