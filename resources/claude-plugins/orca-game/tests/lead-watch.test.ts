@@ -4,6 +4,7 @@ import { test } from './test-budget'
 import type { Engine } from 'claude-code/testing'
 import type { On } from 'claude-code'
 import { LEAD_WATCH_HIDDEN_HEAD, LEAD_WATCH_RUN_BY_MOD } from '../hooks/lead-watch-lines'
+import { SCENE_TICK_MS } from '../hooks/scene'
 
 const STATE = {
   config: { mode: 'on', scene: 'quest', hud: true, rewards: true, render: 'classic' },
@@ -42,8 +43,23 @@ type World = {
   stdout?: string
 }
 
+type EveryHook = (s: unknown, e: { ms: number }, next: unknown) => unknown
+
+// Why: each fake watch is one hook call on the engine's 10 s real-time budget, and the scene's
+// 120 ms repaint made a mock minute cost ~2.5 s here and ~5 s on Windows, so a watch was cut (ORCA-1771).
+const withSceneRepaintPerMinute = (on: On): On => {
+  const register = on as unknown as (event: string, ...rest: unknown[]) => unknown
+  return ((event: string, ...rest: unknown[]) => {
+    const hook = rest.at(-1) as EveryHook
+    return event === 'clock.every'
+      ? register(event, ...rest.slice(0, -1), ((s, e, next) =>
+          hook(s, e.ms === SCENE_TICK_MS ? { ...e, ms: 60_000 } : e, next)) satisfies EveryHook)
+      : register(event, ...rest)
+  }) as unknown as On
+}
+
 const start = async ($: Engine, on: On, world: World) => {
-  const clock = mock.clock(on)
+  const clock = mock.clock(withSceneRepaintPerMinute(on))
   /** What the lead's model reads with each prompt: the hidden rows appended ahead of it, else its text. */
   const prompts: string[] = []
   /** What the lead's transcript shows of each prompt. */
@@ -193,9 +209,6 @@ const ABOVE_PROMPT = {
     view: {}
   }
 } as const
-
-// Why: 3 min on the mock clock costs ~10 s here, and the Windows runner is about twice as slow.
-const HOLD_TEST = { timeoutMs: 60_000 }
 
 /** Moves the mock clock in 15 s steps, as the mod's own rechecks do. */
 const wait = async (
@@ -498,55 +511,47 @@ describe("the lead's watch, run by the mod", () => {
     expect(lead.prompts[0]).toContain(QUESTION)
   })
   // Why (ORCA-1762): a draft held every report from 21:09 to 02:11, and nothing showed it.
-  test(
-    'shows lines held behind a draft on the band, then hands them over with an alert after 3 min',
-    HOLD_TEST,
-    async ($, on) => {
-      const lead = await start($, on, { state: STATE, isStarted: true, draft: 'merge #12 when' })
+  test('shows lines held behind a draft on the band, then hands them over with an alert after 3 min', async ($, on) => {
+    const lead = await start($, on, { state: STATE, isStarted: true, draft: 'merge #12 when' })
 
-      await lead.print(`${REPORT}\n`)
-      await wait(lead, 75_000)
-      expect(lead.prompts).toEqual([])
-      const band = await $.ui.mount(ABOVE_PROMPT)
-      expect(
-        await band.find({
-          type: 'Text',
-          text: /^Orca team: 1 watch line waiting 1:\d\d, held by text in the prompt box$/
-        })
-      ).toBeDefined()
-      await band.unmount()
-
-      await wait(lead, 120_000)
-      expect(lead.prompts).toHaveLength(1)
-      expect(lead.prompts[0]).toContain(
-        'alert the orca-game mod held 1 watch line for 3 min behind text in the prompt box'
-      )
-      expect(lead.prompts[0]).toContain(REPORT)
-      expect(lead.shown).toEqual(['Orca team: 1 report, 1 alert'])
-    }
-  )
-
-  test(
-    'hands lines over with an alert after 3 min when Claude Code never answers the read of the prompt box',
-    HOLD_TEST,
-    async ($, on) => {
-      const lead = await start($, on, {
-        state: STATE,
-        isStarted: true,
-        draft: '',
-        isReadHung: true
+    await lead.print(`${REPORT}\n`)
+    await wait(lead, 75_000)
+    expect(lead.prompts).toEqual([])
+    const band = await $.ui.mount(ABOVE_PROMPT)
+    expect(
+      await band.find({
+        type: 'Text',
+        text: /^Orca team: 1 watch line waiting 1:\d\d, held by text in the prompt box$/
       })
+    ).toBeDefined()
+    await band.unmount()
 
-      await lead.print(`${REPORT}\n`)
-      await wait(lead, 60_000)
-      expect(lead.prompts).toEqual([])
+    await wait(lead, 120_000)
+    expect(lead.prompts).toHaveLength(1)
+    expect(lead.prompts[0]).toContain(
+      'alert the orca-game mod held 1 watch line for 3 min behind text in the prompt box'
+    )
+    expect(lead.prompts[0]).toContain(REPORT)
+    expect(lead.shown).toEqual(['Orca team: 1 report, 1 alert'])
+  })
 
-      await wait(lead, 150_000)
-      expect(lead.prompts).toHaveLength(1)
-      expect(lead.prompts[0]).toContain('because Claude Code did not answer it')
-      expect(lead.prompts[0]).toContain(REPORT)
-    }
-  )
+  test('hands lines over with an alert after 3 min when Claude Code never answers the read of the prompt box', async ($, on) => {
+    const lead = await start($, on, {
+      state: STATE,
+      isStarted: true,
+      draft: '',
+      isReadHung: true
+    })
+
+    await lead.print(`${REPORT}\n`)
+    await wait(lead, 60_000)
+    expect(lead.prompts).toEqual([])
+
+    await wait(lead, 150_000)
+    expect(lead.prompts).toHaveLength(1)
+    expect(lead.prompts[0]).toContain('because Claude Code did not answer it')
+    expect(lead.prompts[0]).toContain(REPORT)
+  })
 
   test('keeps handing lines over after Claude Code never answers one of its prompts', async ($, on) => {
     const lead = await start($, on, { state: STATE, isStarted: true, draft: '', hungSubmits: 1 })
