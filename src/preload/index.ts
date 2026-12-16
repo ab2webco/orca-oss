@@ -1441,6 +1441,7 @@ const api = {
       killAll: () => ipcRenderer.invoke('pty:management:killAll'),
       killOne: (args: { sessionId: string }) => ipcRenderer.invoke('pty:management:killOne', args),
       restart: () => ipcRenderer.invoke('pty:management:restart'),
+      liveMembers: () => ipcRenderer.invoke('pty:management:liveMembers'),
       macTccAttribution: () => ipcRenderer.invoke('pty:management:macTccAttribution'),
       staleBundleNotice: () => ipcRenderer.invoke('pty:management:staleBundleNotice'),
       dismissStaleBundleNotice: (args: { pid: number; startedAtMs: number | null }) =>

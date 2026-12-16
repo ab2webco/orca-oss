@@ -1047,6 +1047,7 @@ import { relayFederatedControlMail } from './rpc/methods/orchestration-federated
 import { GameLeads, type GameLeadSession } from './orchestrator-game-leads'
 import { bindGameLeadRun, takeOverGameLeadRun } from './orchestrator-game-lead-run-takeover'
 import { orphanedLeadRunOf, runHasUnfinishedWork } from './orchestrator-game-orphan-lead-run'
+import { liveMemberTerminalsOf } from './orchestrator-game-live-members'
 import { GameLeadRoster } from './orchestrator-game-lead-roster'
 import {
   GameLeadSessions,
@@ -34586,6 +34587,19 @@ export class OrcaRuntimeService {
     db.settleGoneFederatedWorker(dispatchId)
     this.notifyMessageArrived(`dispatch:${dispatchId}`, 'status')
     return dispatchId
+  }
+
+  /** The daemon sessions of members that still work, named, for the restart confirmation (ORCA-1766). */
+  liveMemberSessions(): { sessionId: string; name: string }[] {
+    const db = this._orchestrationDb
+    if (!db) {
+      return []
+    }
+    const ptyIdByHandle = new Map([...this.handleByPtyId].map(([ptyId, handle]) => [handle, ptyId]))
+    return liveMemberTerminalsOf(db).flatMap(({ terminalHandle, name }) => {
+      const sessionId = ptyIdByHandle.get(terminalHandle)
+      return sessionId ? [{ sessionId, name }] : []
+    })
   }
 
   private async takeOverOrphanGameLeadRun(
