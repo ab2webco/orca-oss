@@ -25,6 +25,7 @@ import { MacosLoginSessionDeathWatch } from './macos-login-session-death-watch'
 import { readCurrentProcessMacSystemResolverHealth } from '../network/macos-system-resolver-health'
 import { readCurrentDaemonReadyIdentity } from './daemon-ready-identity'
 import { publishDaemonPidFile } from './daemon-spawner'
+import { bundleFingerprintField } from './daemon-bundle-fingerprint'
 
 export type ParsedDaemonArgs = {
   socketPath: string
@@ -279,6 +280,7 @@ async function main(): Promise<void> {
               ...readyIdentity,
               ...(entryPath ? { entryPath } : {}),
               ...(appVersion ? { appVersion } : {}),
+              ...bundleFingerprintField(),
               ...(spawnerExecPath ? { spawnerExecPath } : {}),
               launchNonce
             })

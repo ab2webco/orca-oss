@@ -202,6 +202,7 @@ describe('parseDaemonPidFile', () => {
       startedAtMs: 1_700_000_000_000,
       entryPath: null,
       appVersion: null,
+      bundleFingerprint: null,
       launchNonce: null,
       linuxStartTicks: null,
       bootId: null,
@@ -214,13 +215,15 @@ describe('parseDaemonPidFile', () => {
       pid: 12345,
       startedAtMs: 1_700_000_000_000,
       entryPath: '/repo/out/main/daemon-entry.js',
-      appVersion: '1.2.3'
+      appVersion: '1.2.3',
+      bundleFingerprint: 'c'.repeat(64)
     })
     expect(parseDaemonPidFile(serialized)).toEqual({
       pid: 12345,
       startedAtMs: 1_700_000_000_000,
       entryPath: '/repo/out/main/daemon-entry.js',
       appVersion: '1.2.3',
+      bundleFingerprint: 'c'.repeat(64),
       launchNonce: null,
       linuxStartTicks: null,
       bootId: null,
@@ -251,6 +254,7 @@ describe('parseDaemonPidFile', () => {
       startedAtMs: null,
       entryPath: null,
       appVersion: null,
+      bundleFingerprint: null,
       launchNonce: null,
       linuxStartTicks: null,
       bootId: null,
@@ -267,6 +271,7 @@ describe('parseDaemonPidFile', () => {
       startedAtMs: null,
       entryPath: null,
       appVersion: null,
+      bundleFingerprint: null,
       launchNonce: null,
       linuxStartTicks: null,
       bootId: null,
@@ -277,6 +282,7 @@ describe('parseDaemonPidFile', () => {
       startedAtMs: null,
       entryPath: null,
       appVersion: null,
+      bundleFingerprint: null,
       launchNonce: null,
       linuxStartTicks: null,
       bootId: null,

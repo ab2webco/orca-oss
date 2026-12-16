@@ -21,6 +21,8 @@ export type DaemonPidFile = {
   startedAtMs: number | null
   entryPath?: string
   appVersion?: string
+  /** Hash of the daemon code it runs; equal across updates that left that code alone (ORCA-1766). */
+  bundleFingerprint?: string
   launchNonce?: string
   linuxStartTicks?: string
   bootId?: string

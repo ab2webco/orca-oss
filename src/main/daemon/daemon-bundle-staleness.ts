@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs'
 import { getDaemonPidPath } from './daemon-spawner'
 import { readVerifiedDaemonPid } from './daemon-pid-identity'
 import { PROTOCOL_VERSION } from './types'
+import { currentDaemonBundleFingerprint } from './daemon-bundle-fingerprint'
 
 let cachedDaemonBundleStaleness: {
   key: string
@@ -13,7 +14,8 @@ export async function isDaemonStaleForCurrentBundle(
   socketPath: string,
   tokenPath: string,
   currentAppVersion: string,
-  protocolVersion = PROTOCOL_VERSION
+  protocolVersion = PROTOCOL_VERSION,
+  currentFingerprint = currentDaemonBundleFingerprint()
 ): Promise<boolean> {
   let cacheKey: string | null = null
   try {
@@ -23,6 +25,7 @@ export async function isDaemonStaleForCurrentBundle(
       tokenPath,
       currentAppVersion,
       protocolVersion,
+      currentFingerprint,
       readFileSync(getDaemonPidPath(runtimeDir, protocolVersion), 'utf8')
     ])
   } catch {
@@ -44,6 +47,11 @@ export async function isDaemonStaleForCurrentBundle(
       return null
     }
 
+    // Why: an update that left the daemon's code alone must not ask for a restart that closes
+    // every terminal (ORCA-1766); the version decides only when either side has no fingerprint.
+    if (parsedPid.bundleFingerprint !== null && currentFingerprint !== null) {
+      return parsedPid.bundleFingerprint !== currentFingerprint
+    }
     if (parsedPid.appVersion !== null) {
       return parsedPid.appVersion !== currentAppVersion
     }

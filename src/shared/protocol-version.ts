@@ -1,4 +1,5 @@
 import { REMOTE_SERVER_UPDATE_CAPABILITY } from './remote-server-update'
+import { AGENT_SESSION_HOST_AUTHORITY_RUNTIME_CAPABILITY } from './agent-session-host-authority-capability'
 
 // Why: declares the Orca runtime RPC compatibility contract. Desktop,
 // headless server, CLI, and mobile builds may drift in app version, but
@@ -189,8 +190,7 @@ export const SESSION_TAB_CLOSE_INTENT_RUNTIME_CAPABILITY = 'session-tabs.close-i
 export const AGENT_SESSION_BOUNDARY_RUNTIME_CAPABILITY =
   'agent-session.session-boundary.v1' as const
 export { REMOTE_SERVER_UPDATE_CAPABILITY } from './remote-server-update'
-export const AGENT_SESSION_HOST_AUTHORITY_RUNTIME_CAPABILITY =
-  'agent-session.host-authority.v1' as const
+export { AGENT_SESSION_HOST_AUTHORITY_RUNTIME_CAPABILITY } from './agent-session-host-authority-capability'
 export const AGENT_SESSION_OMP_RESUME_PATH_RUNTIME_CAPABILITY =
   'agent-session.omp-resume-path.v1' as const
 // Why: older runtimes strip mutation owner fields, so clients must fence writes before RPC.

@@ -3,6 +3,7 @@ export type ParsedDaemonPid = {
   startedAtMs: number | null
   entryPath: string | null
   appVersion: string | null
+  bundleFingerprint: string | null
   launchNonce: string | null
   linuxStartTicks: string | null
   bootId: string | null
@@ -24,6 +25,7 @@ export function parseDaemonPidFile(contents: string): ParsedDaemonPid | null {
       startedAtMs?: unknown
       entryPath?: unknown
       appVersion?: unknown
+      bundleFingerprint?: unknown
       launchNonce?: unknown
       linuxStartTicks?: unknown
       bootId?: unknown
@@ -38,6 +40,8 @@ export function parseDaemonPidFile(contents: string): ParsedDaemonPid | null {
             : null,
         entryPath: typeof parsed.entryPath === 'string' ? parsed.entryPath : null,
         appVersion: typeof parsed.appVersion === 'string' ? parsed.appVersion : null,
+        bundleFingerprint:
+          typeof parsed.bundleFingerprint === 'string' ? parsed.bundleFingerprint : null,
         launchNonce: typeof parsed.launchNonce === 'string' ? parsed.launchNonce : null,
         linuxStartTicks: typeof parsed.linuxStartTicks === 'string' ? parsed.linuxStartTicks : null,
         bootId: typeof parsed.bootId === 'string' ? parsed.bootId : null,
@@ -55,6 +59,7 @@ export function parseDaemonPidFile(contents: string): ParsedDaemonPid | null {
         startedAtMs: null,
         entryPath: null,
         appVersion: null,
+        bundleFingerprint: null,
         launchNonce: null,
         linuxStartTicks: null,
         bootId: null,

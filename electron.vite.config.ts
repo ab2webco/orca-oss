@@ -9,6 +9,7 @@ import {
   ORCA_GAME_MOD_TS
 } from './config/build-plugins/orca-game-mod-transform'
 import { createPlainNodeEntryGuardPlugin } from './config/build-plugins/plain-node-entry-guard'
+import { createDaemonBundleFingerprintPlugin } from './config/build-plugins/daemon-bundle-fingerprint'
 import packageJson from './package.json' with { type: 'json' }
 
 const BUNDLED_MAIN_DEPENDENCIES = new Set([
@@ -268,7 +269,11 @@ export const electronViteConfig: UserConfig = {
           entryFileNames: '[name].js',
           chunkFileNames: 'chunks/[name]-[hash].js'
         },
-        plugins: [createMainBootstrapPlugin(), createPlainNodeEntryGuardPlugin()]
+        plugins: [
+          createMainBootstrapPlugin(),
+          createDaemonBundleFingerprintPlugin(),
+          createPlainNodeEntryGuardPlugin()
+        ]
       }
     },
     // Why: compile-time substitution for the telemetry gate. See the block

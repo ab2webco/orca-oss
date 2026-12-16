@@ -291,6 +291,9 @@ async function readDaemonOwnerMetadata(
   if (identity.appVersion) {
     metadata.appVersion = identity.appVersion
   }
+  if (identity.bundleFingerprint) {
+    metadata.bundleFingerprint = identity.bundleFingerprint
+  }
   if (identity.spawnerExecPath) {
     metadata.spawnerExecPath = identity.spawnerExecPath
   }

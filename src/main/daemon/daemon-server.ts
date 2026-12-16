@@ -47,6 +47,7 @@ import {
   isAgentSessionSurfaceBinding
 } from '../../shared/agent-session-host-authority'
 import { TerminalHistorySeedTransferRegistry } from './terminal-history-seed-transfer-registry'
+import { bundleFingerprintField } from './daemon-bundle-fingerprint'
 
 export type DaemonServerOptions = {
   socketPath: string
@@ -741,6 +742,7 @@ export class DaemonServer {
                 launchNonce: this.launchNonce,
                 ...(this.entryPath ? { entryPath: this.entryPath } : {}),
                 ...(this.appVersion ? { appVersion: this.appVersion } : {}),
+                ...bundleFingerprintField(),
                 ...(this.spawnerExecPath ? { spawnerExecPath: this.spawnerExecPath } : {})
               }
             }

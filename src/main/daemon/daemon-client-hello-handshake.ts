@@ -110,6 +110,7 @@ function parseDaemonEndpointIdentity(value: unknown): DaemonEndpointIdentity | n
     launchNonce?: unknown
     entryPath?: unknown
     appVersion?: unknown
+    bundleFingerprint?: unknown
     spawnerExecPath?: unknown
   }
   if (
@@ -132,6 +133,9 @@ function parseDaemonEndpointIdentity(value: unknown): DaemonEndpointIdentity | n
       : {}),
     ...(typeof identity.appVersion === 'string' && identity.appVersion.length > 0
       ? { appVersion: identity.appVersion }
+      : {}),
+    ...(typeof identity.bundleFingerprint === 'string' && identity.bundleFingerprint.length > 0
+      ? { bundleFingerprint: identity.bundleFingerprint }
       : {}),
     ...(typeof identity.spawnerExecPath === 'string' && identity.spawnerExecPath.length > 0
       ? { spawnerExecPath: identity.spawnerExecPath }

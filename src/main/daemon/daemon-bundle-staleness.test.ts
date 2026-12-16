@@ -137,4 +137,60 @@ describe('daemon bundle staleness', () => {
       child.kill('SIGKILL')
     }
   })
+
+  describe('a daemon that records its code fingerprint (ORCA-1766)', () => {
+    const fingerprint = 'a'.repeat(64)
+
+    async function staleness(recorded: string, current: string | null): Promise<boolean | null> {
+      const child = spawnDaemonLikeProcess(socketPath, tokenPath)
+      try {
+        const startedAtMs = await getStartedAtMs(child.pid)
+        if (startedAtMs === null || !child.pid) {
+          return null
+        }
+        writeFileSync(
+          getDaemonPidPath(dir),
+          serializeDaemonPidFile({
+            pid: child.pid,
+            startedAtMs,
+            entryPath: join(dir, 'daemon-entry.js'),
+            appVersion: '1.2.2',
+            bundleFingerprint: recorded
+          }),
+          { mode: 0o600 }
+        )
+        return await isDaemonStaleForCurrentBundle(
+          dir,
+          socketPath,
+          tokenPath,
+          '1.2.3',
+          undefined,
+          current
+        )
+      } finally {
+        child.kill('SIGKILL')
+      }
+    }
+
+    it('keeps the daemon after an update that left its code alone', async () => {
+      if (process.platform === 'win32') {
+        return
+      }
+      expect(await staleness(fingerprint, fingerprint)).toBe(false)
+    })
+
+    it('replaces the daemon when the update changed its code', async () => {
+      if (process.platform === 'win32') {
+        return
+      }
+      expect(await staleness(fingerprint, 'b'.repeat(64))).toBe(true)
+    })
+
+    it('falls back to the app version in a build with no fingerprint', async () => {
+      if (process.platform === 'win32') {
+        return
+      }
+      expect(await staleness(fingerprint, null)).toBe(true)
+    })
+  })
 })
