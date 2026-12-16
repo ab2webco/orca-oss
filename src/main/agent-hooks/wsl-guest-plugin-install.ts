@@ -16,8 +16,8 @@ type GuestPluginInstallDeps = {
  *  with `unavailable` (no handler / teardown): only `none` means the previously
  *  recorded dir is now unusable and must stop being advertised to PTYs. */
 export type GuestOverlayResult =
-  | { kind: 'dir'; dir: string }
-  | { kind: 'none' }
+  | { kind: 'dir'; dir: string; claudeDir?: string; claudeConfigDir?: string }
+  | { kind: 'none'; claudeDir?: string; claudeConfigDir?: string }
   | { kind: 'unavailable' }
 
 export async function requestGuestOpenCodeOverlayDir(
@@ -27,10 +27,22 @@ export async function requestGuestOpenCodeOverlayDir(
 ): Promise<GuestOverlayResult> {
   try {
     const res = (await mux.request(AGENT_HOOK_INSTALL_PLUGINS_METHOD, deps.pluginSources())) as {
-      overlayDirs?: { opencode?: unknown }
+      overlayDirs?: { opencode?: unknown; claudeAgentView?: unknown; claudeConfig?: unknown }
     }
     const dir = res?.overlayDirs?.opencode
-    return typeof dir === 'string' && dir.length > 0 ? { kind: 'dir', dir } : { kind: 'none' }
+    const claude = res?.overlayDirs?.claudeAgentView
+    const claudeConfig = res?.overlayDirs?.claudeConfig
+    const claudeFields =
+      typeof claude === 'string' &&
+      claude.startsWith('/') &&
+      typeof claudeConfig === 'string' &&
+      claudeConfig.startsWith('/')
+        ? { claudeDir: claude, claudeConfigDir: claudeConfig }
+        : {}
+    // Why: the Claude mod can be ready while OpenCode has no plugin; the dir field stays what OpenCode alone proves.
+    return typeof dir === 'string' && dir.length > 0
+      ? { kind: 'dir', dir, ...claudeFields }
+      : { kind: 'none', ...claudeFields }
   } catch (err) {
     // Why: -32601 = older guest bundle without the handler; CONNECTION_LOST/DISPOSED = routine mid-flight teardown — swallow both.
     const code = (err as { code?: unknown })?.code

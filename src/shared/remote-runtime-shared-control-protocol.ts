@@ -89,6 +89,12 @@ export function getCleanupRequest(
         : subscription.params
     return { method: 'session.tabs.unsubscribe', params }
   }
+  if (subscription.method === 'terminal.subscribeClaudeAgentViews') {
+    return {
+      method: 'terminal.unsubscribeClaudeAgentViews',
+      params: { subscriptionId: subscription.requestId }
+    }
+  }
   if (subscription.method === 'session.tabs.subscribeAll') {
     return {
       method: 'session.tabs.unsubscribeAll',

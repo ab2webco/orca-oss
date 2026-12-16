@@ -1366,6 +1366,14 @@
         "localBrowserUnavailable": "Managed browser tabs in the web client must be created by a capable paired runtime.",
         "mobileEmulatorUnavailable": "Mobile Emulator is unavailable in the web client.",
         "sharedHostEmulatorUnavailable": "Mobile Emulator needs a newer Orca on this shared workspace's computer."
+      },
+      "claudeAgentRowView": {
+        "parentViewFailed": "Claude could not open the parent conversation. Try again in the Claude pane.",
+        "childViewFailed": "Claude could not open this agent. Try again in the Claude pane.",
+        "openParentConversation": "Open parent conversation",
+        "parentNavigationSetup": "Claude could not open the parent conversation. Enable subagent navigation in Settings → Agents, then restart Claude in this pane.",
+        "subagentNavigationSetup": "Enable Claude subagent navigation in Settings → Agents, then launch Claude 2.1.300+ in Orca. Check that keybindings.json still binds Ctrl+Alt+G, H, or V to command:orca-agent-view.",
+        "permissionPrompt": "Answer Claude’s permission prompt before switching agents."
       }
     },
     "hooks": {
@@ -12364,6 +12372,17 @@
         },
         "agent-workspace-trust-copy": {
           "title": "Trust the folder when Orca starts an agent"
+        },
+        "claudeSubagentNavigation": {
+          "title": "Claude subagent navigation",
+          "description": "Open Claude subagents from the sidebar. Adds a shortcut to Claude’s keybindings.json and loads an Orca mod in new Orca panes. Requires Claude 2.1.300+ and status hooks. Turning off removes Orca’s shortcut; shortcuts you delete stay deleted.",
+          "search": {
+            "subagent": "subagent",
+            "navigation": "navigation",
+            "plugin": "plugin",
+            "mod": "mod",
+            "shortcut": "shortcut"
+          }
         }
       },
       "right": {

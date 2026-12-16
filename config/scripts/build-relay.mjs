@@ -60,6 +60,8 @@ for (const platform of PLATFORMS) {
     // Native addons cannot be bundled — they must exist on the remote host.
     // The relay gracefully degrades when they are absent.
     external: ['node-pty', '@parcel/watcher', 'electron'],
+    // jsonc-parser's UMD main requires its parts dynamically; the ESM build bundles.
+    mainFields: ['module', 'main'],
     sourcemap: false,
     minify: true,
     define: {
@@ -158,6 +160,7 @@ for (const platform of PLATFORMS) {
     target: 'node18',
     format: 'cjs',
     outfile: join(outDir, 'wsl-agent-hook-relay.js'),
+    mainFields: ['module', 'main'],
     sourcemap: false,
     minify: true,
     define: {

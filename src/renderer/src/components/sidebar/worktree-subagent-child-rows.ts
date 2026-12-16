@@ -61,7 +61,8 @@ export function buildSubagentChildRows(args: {
       rowSource: 'subagent' as const,
       state,
       activationPaneKey: args.parentEntry.paneKey,
-      startedAt
+      startedAt,
+      childRow: { id: subagent.id, providerId: subagent.id, agentType: subagent.agentType }
     }
   })
 }

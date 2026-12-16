@@ -42,7 +42,10 @@ test('killing an agent PTY terminates its detached-pgid descendants', async ({ o
     ].join('\n')
   )
   const fakeAgentPath = join(stage, 'claude')
-  writeFileSync(fakeAgentPath, `#!/bin/sh\nexec "${process.execPath}" "${spawnerPath}" "$1"\n`)
+  writeFileSync(
+    fakeAgentPath,
+    `#!/bin/sh\n# Why: Orca inserts --plugin-dir flags right after the executable, so the marker path is the last argument.\nfor last; do :; done\nexec "${process.execPath}" "${spawnerPath}" "$last"\n`
+  )
   chmodSync(fakeAgentPath, 0o755)
 
   let detachedChildPid = 0

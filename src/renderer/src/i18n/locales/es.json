@@ -1339,6 +1339,14 @@
         "localBrowserUnavailable": "Las pestañas del navegador administrado en el cliente web deben ser creadas por un entorno de ejecución emparejado compatible.",
         "mobileEmulatorUnavailable": "El Emulador móvil no está disponible en el cliente web.",
         "sharedHostEmulatorUnavailable": "El Emulador móvil necesita una versión más reciente de Orca en el equipo de este espacio de trabajo compartido."
+      },
+      "claudeAgentRowView": {
+        "parentViewFailed": "Claude no pudo abrir la conversación principal. Vuelve a intentarlo en el panel de Claude.",
+        "childViewFailed": "Claude no pudo abrir este agente. Vuelve a intentarlo en el panel de Claude.",
+        "openParentConversation": "Abrir la conversación principal",
+        "subagentNavigationSetup": "Activa la navegación de subagentes de Claude en Configuración → Agentes y luego inicia Claude 2.1.300+ en Orca. Comprueba que keybindings.json siga asignando Ctrl+Alt+G, H o V a command:orca-agent-view.",
+        "permissionPrompt": "Responde a la solicitud de permiso de Claude antes de cambiar de agente.",
+        "parentNavigationSetup": "Claude no pudo abrir la conversación principal. Activa la navegación de subagentes en Ajustes → Agentes y reinicia Claude en este panel."
       }
     },
     "hooks": {
@@ -12333,6 +12341,17 @@
         },
         "agent-workspace-trust-copy": {
           "title": "Confiar en la carpeta cuando Orca inicia un agente"
+        },
+        "claudeSubagentNavigation": {
+          "title": "Navegación de subagentes de Claude",
+          "description": "Abre los subagentes de Claude desde la barra lateral. Añade un atajo al keybindings.json de Claude y carga un mod de Orca en los paneles nuevos de Orca. Requiere Claude 2.1.300+ y los hooks de estado. Al desactivarlo se quita el atajo de Orca; los atajos que borres siguen borrados.",
+          "search": {
+            "subagent": "subagente",
+            "navigation": "navegación",
+            "plugin": "complemento",
+            "mod": "mod",
+            "shortcut": "atajo"
+          }
         }
       },
       "right": {

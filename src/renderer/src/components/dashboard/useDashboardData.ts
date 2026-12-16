@@ -1,3 +1,4 @@
+import type { AgentChildRowModel } from '../../../../shared/agent-status/presentation/agent-child-row-model'
 import type {
   AgentStatusEntry,
   AgentStatusState,
@@ -21,6 +22,8 @@ export type DashboardAgentRow = {
    *  stateHistory entry, falling back to updatedAt when no history exists yet.
    *  Used to sort agents by when they started. */
   startedAt: number
+  /** Subagent rows: the child's own id, which names the Claude agent a click opens. */
+  childRow?: Pick<AgentChildRowModel, 'id' | 'providerId' | 'agentType'>
   lineage?: {
     depth: 0 | 1
     parentPaneKey?: string
