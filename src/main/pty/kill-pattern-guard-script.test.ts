@@ -127,19 +127,6 @@ for (const proc of procs) if (names.includes(proc.comm)) console.log('kill -term
 const roots: string[] = []
 afterEach(() => roots.splice(0).forEach((root) => rmSync(root, { recursive: true, force: true })))
 
-// The tree with Orca.app moved to a real Electron bundle on disk, which the guard requires of a host.
-function onDisk(tree: Proc[]): { tree: Proc[]; bundle: string } {
-  const root = mkdtempSync(join(tmpdir(), 'kill-guard-app-'))
-  roots.push(root)
-  const bundle = join(root, 'Orca.app')
-  mkdirSync(join(bundle, 'Contents/Frameworks/Electron Framework.framework'), { recursive: true })
-  const moved = tree.map((proc) => ({
-    ...proc,
-    args: proc.args.replaceAll('/Applications/Orca.app', bundle)
-  }))
-  return { tree: moved, bundle }
-}
-
 function setup(tree: Proc[], os = 'Darwin') {
   const root = mkdtempSync(join(tmpdir(), 'kill-guard-'))
   roots.push(root)
@@ -158,9 +145,13 @@ function setup(tree: Proc[], os = 'Darwin') {
     writeFileSync(path, body)
     chmodSync(path, 0o755)
   }
+  // Why a real bundle: the guard takes an app root only from an Electron bundle on disk.
+  const bundle = join(root, 'Orca.app')
+  mkdirSync(join(bundle, 'Contents/Frameworks/Electron Framework.framework'), { recursive: true })
   const procs = tree.map((proc) => ({
     ...proc,
-    pid: proc.pid === 'caller' ? process.pid : proc.pid
+    pid: proc.pid === 'caller' ? process.pid : proc.pid,
+    args: proc.args.replaceAll('/Applications/Orca.app', bundle)
   }))
   writeFileSync(join(root, 'procs.json'), JSON.stringify(procs))
   for (const [name, source] of [
@@ -207,19 +198,19 @@ function setup(tree: Proc[], os = 'Darwin') {
       pgrep: read('pgrep-log')
     }
   }
-  return { root, run }
+  return { root, bundle, run }
 }
 
 describe.skipIf(process.platform === 'win32')('the pkill/killall guard (ORCA-1785)', () => {
   it('refuses the 2026-12-16 command, and pkill never runs', () => {
-    const { run } = setup(MAC_TREE)
+    const { run, bundle } = setup(MAC_TREE)
     const result = run('pkill', '-f', 'next start', '-f', '3147')
     expect(result.log).toBe('')
     expect(result.status).toBe(1)
     expect(result.stderr).toContain('Orca refused this pkill')
     expect(result.stderr).toMatch(/^ {2}60 \/usr\/bin\/login -flpq/m)
-    expect(result.stderr).toMatch(/^ {2}42 \/Applications\/Orca\.app\//m)
-    expect(result.stderr).toMatch(/^ {2}43 \/Applications\/Orca\.app\//m)
+    expect(result.stderr).toContain(`  42 ${bundle}/`)
+    expect(result.stderr).toContain(`  43 ${bundle}/`)
     expect(result.stderr).toContain('1 terminal pane wrapper(s) and 2 Orca process(es)')
     expect(result.stderr).toContain('pgrep -fl <pattern>')
     expect(result.stderr).toContain('kill <pid>')
@@ -240,10 +231,10 @@ describe.skipIf(process.platform === 'win32')('the pkill/killall guard (ORCA-178
   })
 
   it('checks past a leading signal, and refuses a pattern naming the app', () => {
-    const { run } = setup(MAC_TREE)
+    const { run, bundle } = setup(MAC_TREE)
     const result = run('pkill', '-9', '-f', 'Orca Helper')
     expect(result.status).toBe(1)
-    expect(result.stderr).toMatch(/^ {2}43 \/Applications\/Orca\.app\//m)
+    expect(result.stderr).toContain(`  43 ${bundle}/`)
     expect(result.log).toBe('')
   })
 
@@ -277,15 +268,15 @@ describe.skipIf(process.platform === 'win32')('the pkill/killall guard (ORCA-178
   })
 
   it("matches killall's names literally, so parentheses in a helper's name still count", () => {
-    const { run } = setup(MAC_TREE)
+    const { run, bundle } = setup(MAC_TREE)
     const result = run('killall', 'Orca Helper (GPU)')
     expect(result.status).toBe(1)
-    expect(result.stderr).toMatch(/^ {2}42 \/Applications\/Orca\.app\//m)
+    expect(result.stderr).toContain(`  42 ${bundle}/`)
     expect(result.log).toBe('')
   })
 
   it('finds Orca through an app ancestor when no ancestor holds a tty', () => {
-    const headless = onDisk(MAC_TREE.filter((proc) => proc.pid !== 'caller')).tree.concat(
+    const headless = MAC_TREE.filter((proc) => proc.pid !== 'caller').concat(
       { pid: 57, ppid: 40, tty: '??', comm: 'claude', args: '/Users/me/.local/bin/claude' },
       { pid: 'caller', ppid: 57, tty: '??', comm: 'zsh', args: '/bin/zsh -c pkill' }
     )
@@ -296,14 +287,13 @@ describe.skipIf(process.platform === 'win32')('the pkill/killall guard (ORCA-178
   })
 
   it('never takes the caller for Orca because its own command line names Orca.app', () => {
-    const { tree, bundle } = onDisk(
-      MAC_TREE.map((proc) =>
-        proc.pid === 'caller'
-          ? { ...proc, args: `/bin/zsh -c eval 'pkill -f "Orca.app/Contents"'` }
-          : proc
-      )
+    const tree = MAC_TREE.map((proc) =>
+      proc.pid === 'caller'
+        ? { ...proc, args: `/bin/zsh -c eval 'pkill -f "Orca.app/Contents"'` }
+        : proc
     )
-    const result = setup(tree).run('pkill', '-f', 'Orca.app/Contents')
+    const { run, bundle } = setup(tree)
+    const result = run('pkill', '-f', 'Orca.app/Contents')
     expect(result.status).toBe(1)
     expect(result.stderr).toContain('2 Orca process(es)')
     expect(result.stderr).toContain(`  42 ${bundle}/`)
