@@ -610,9 +610,10 @@ export const ORCHESTRATION_METHODS: RpcMethod[] = [
                 }
               : undefined
         if (outcome && supportsLifecycleSettlement && !lifecycle) {
+          // Why (ORCA-1762): a member cannot verify its Run home's Task, so name the step it can take.
           throw new OrchestrationError(
             'operation_unknown',
-            'worker_done was queued, but the Run-home runtime did not confirm settlement. Verify the Task and Dispatch before retrying.'
+            `worker_done is queued on this host as ${relay.message_id}, but Run home did not confirm it within 30 s, so your lead may not have it yet. Do not send worker_done again: Run home collects the queued report once it reaches this host. Send the same text to your lead now with the escalation command in your brief (--type escalation --subject report).`
           )
         }
         return {

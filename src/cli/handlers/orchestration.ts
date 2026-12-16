@@ -145,6 +145,22 @@ function workerRelayLineOf(relay: WorkerRelay): string {
   return `Queued ${relay.messageId} for worker Dispatch ${relay.dispatchId}`
 }
 
+// Why (ORCA-1762): a bare 'Queued' after Run home settled a worker_done read as undelivered, so the member sent it again.
+function runHomeRelayLineOf(
+  relay: WorkerRelay,
+  lifecycle: LifecycleSendResult | undefined
+): string {
+  if (lifecycle && 'authority' in lifecycle) {
+    if (lifecycle.authority === 'run_home') {
+      return `Delivered ${relay.messageId} to Run home: it settled Dispatch ${relay.dispatchId} as ${lifecycle.action} and put this report in your lead's inbox. Do not send it again.`
+    }
+    if (lifecycle.authority === 'worker_server_legacy') {
+      return `Queued ${relay.messageId} for Run home (Dispatch ${relay.dispatchId}): this host settled it, but Run home runs an older Orca that does not confirm reports. It reaches your lead when Run home next collects this host's mail; do not send it again.`
+    }
+  }
+  return `Queued ${relay.messageId} for Run home (Dispatch ${relay.dispatchId}): Run home collects this host's mail every second while it can reach it.`
+}
+
 // Why (ORCA-1267): a reply to a remote member is relayed or kept at home; "Replied" alone hid both.
 function replyLineOf(r: {
   message: { id: string }
@@ -703,7 +719,7 @@ export const ORCHESTRATION_HANDLERS: Record<string, CommandHandler> = {
         if (r.relay.destination === 'worker') {
           return workerRelayLineOf(r.relay)
         }
-        return `Queued ${r.relay.messageId} for Run home (Dispatch ${r.relay.dispatchId})`
+        return runHomeRelayLineOf(r.relay, r.lifecycle)
       }
       return `Sent ${r.messages.length} messages to ${r.recipients} recipients`
     })
