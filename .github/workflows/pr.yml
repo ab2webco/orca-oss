@@ -223,19 +223,17 @@ jobs:
           ) &
           pids+=("$!")
 
+          # alpine/git:edge-2.38.1 and alpine/git:v2.49.1, pinned by digest so a mirror serves
+          # the same bytes; the suite still checks `git --version` against the version.
           for spec in \
-            "alpine/git:edge-2.38.1|2.38.1" \
-            "alpine/git:v2.49.1|2.49.1"; do
+            "sha256:37088a64dbc2b87bd6df18dd10949b3391f63dd04c215bfef4f61c5e2015fc50|2.38.1" \
+            "sha256:c0280cf9572316299b08544065d3bf35db65043d5e3963982ec50647d2746e26|2.49.1"; do
             (
-              image="${spec%%|*}"
+              digest="${spec%%|*}"
               version="${spec#*|}"
               # Why pull first: the suite's 10 s per-command deadline must time the run, not a
-              # Docker Hub pull (ORCA-1589).
-              for attempt in 1 2; do
-                docker pull --quiet "$image" && break
-                [ "$attempt" = 2 ] && exit 1
-                sleep 5
-              done
+              # registry pull (ORCA-1589).
+              image="$(bash config/scripts/pull-git-compat-image.sh alpine/git "$digest")" || exit 1
               ORCA_GIT_COMPAT_IMAGE="$image" ORCA_GIT_COMPAT_VERSION="$version" \
                 pnpm exec vitest run --config config/vitest.config.ts \
                 src/shared/git-binary-compatibility.test.ts
