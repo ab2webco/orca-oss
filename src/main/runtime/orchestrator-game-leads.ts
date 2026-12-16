@@ -108,7 +108,9 @@ export class GameLeads {
         resumeError = reopened.resumeError
       }
       // Why before remember: the roster's record is the outgoing lead's pane until this one replaces it.
-      const outgoing = args.fresh ? (this.records.kept.get(project.key)?.paneKey ?? null) : null
+      const outgoing = args.fresh
+        ? (this.records.kept.get(project.key)?.paneKey ?? null)
+        : undefined
       const entry = entryOf(caller)
       this.directory.register(entry)
       await this.records.remember(entry, callerPane, mine)
@@ -117,7 +119,7 @@ export class GameLeads {
       } else if (args.fresh) {
         await this.deps.sessions?.clear(project.key).catch(() => undefined)
       }
-      const bound = freshLeadRunOf(this.deps.takeOverRun, outgoing, caller, callerPane)
+      const bound = await freshLeadRunOf(this.deps, outgoing, project.key, caller, callerPane)
       return { registered: true, ...(resumeError === undefined ? {} : { resumeError }), ...bound }
     })
   }

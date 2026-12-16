@@ -37,6 +37,11 @@ export type GameLeadsDeps = {
   paneState?: (handle: string) => Promise<'running' | 'shell' | 'starting'>
   /** Binds the Run the outgoing lead's pane coordinates to a fresh lead's pane; its id, or null. */
   takeOverRun?: (fromPaneKey: string, to: { handle: string; paneKey: string }) => string | null
+  /** Binds the project's newest Run whose lead is gone and whose members still work; its id, or null. */
+  takeOverOrphanRun?: (
+    projectKey: string,
+    to: { handle: string; paneKey: string }
+  ) => Promise<string | null>
 }
 
 export type GameLeadListing = {

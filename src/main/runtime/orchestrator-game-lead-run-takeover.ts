@@ -14,12 +14,19 @@ export function takeOverGameLeadRun(
   to: { handle: string; paneKey: string }
 ): string | null {
   const run = db.getCurrentRunForPane(fromPaneKey)
-  if (!run) {
-    return null
-  }
+  return run ? bindGameLeadRun(db, cancelWaiters, run.id, to) : null
+}
+
+/** Binds a Run to the lead's pane; the Run's id, or null when the Run refused the new coordinator. */
+export function bindGameLeadRun(
+  db: Pick<OrchestrationDb, 'bindRun'>,
+  cancelWaiters: (key: string) => void,
+  runId: string,
+  to: { handle: string; paneKey: string }
+): string | null {
   try {
     const bound = db.bindRun({
-      runId: run.id,
+      runId,
       coordinatorHandle: to.handle,
       coordinatorPaneKey: to.paneKey
     })
@@ -31,20 +38,33 @@ export function takeOverGameLeadRun(
     return null
   }
   // Why: a wait the outgoing lead left on the Run would keep taking its members' mail.
-  cancelWaiters(`run:${run.id}`)
-  return run.id
+  cancelWaiters(`run:${runId}`)
+  return runId
 }
 
-/** On `--fresh`, the Run of the outgoing lead's pane moves to the caller's; `{ boundRun }` when it did. */
-export function freshLeadRunOf(
-  takeOverRun: GameLeadsDeps['takeOverRun'],
-  outgoingPane: string | null,
+/**
+ * On `--fresh` (a defined `outgoingPane`), the Run of the outgoing lead's pane moves to the caller's; `{ boundRun }` when it did.
+ * When the roster's pane names no Run, the project's Run whose lead no longer runs and whose members
+ * still work moves instead, or their reports keep going to a dead pane (ORCA-1766).
+ */
+export async function freshLeadRunOf(
+  deps: Pick<GameLeadsDeps, 'takeOverRun' | 'takeOverOrphanRun'>,
+  outgoingPane: string | null | undefined,
+  projectKey: string,
   handle: string,
   paneKey: string | null
-): { boundRun?: string } {
-  if (!takeOverRun || !outgoingPane || !paneKey || outgoingPane === paneKey) {
+): Promise<{ boundRun?: string }> {
+  // Why undefined: the caller is no fresh lead, so it takes no Run over.
+  if (!paneKey || outgoingPane === undefined) {
     return {}
   }
-  const boundRun = takeOverRun(outgoingPane, { handle, paneKey })
+  const fromOutgoing =
+    outgoingPane && outgoingPane !== paneKey && deps.takeOverRun
+      ? deps.takeOverRun(outgoingPane, { handle, paneKey })
+      : null
+  const boundRun =
+    fromOutgoing ??
+    (await deps.takeOverOrphanRun?.(projectKey, { handle, paneKey }).catch(() => null)) ??
+    null
   return boundRun ? { boundRun } : {}
 }

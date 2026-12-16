@@ -511,6 +511,95 @@ describe("a lead's earlier-lead remote members stay in its project (ORCA-848)", 
     expect(remoteNames(state.agents)).toEqual([])
   })
 
+  it("lists an earlier lead's member when the old lead's handle still names its pane but no terminal runs there (ORCA-1766)", async () => {
+    const { runtime, db } = leadInOrca()
+    const internals = runtime as unknown as {
+      getPaneKeyForTerminalHandle: (handle: string) => string | null
+    }
+    vi.spyOn(internals, 'getPaneKeyForTerminalHandle').mockImplementation((handle) =>
+      handle === 'term_before_restart' ? ORCA_PANE : null
+    )
+    const earlier = db.createRun({
+      objective: 'lead whose tab a restart left asleep',
+      coordinatorHandle: 'term_before_restart',
+      coordinatorPaneKey: ORCA_PANE
+    })
+    remoteMemberOf(db, earlier.id, 'ORCA-1765')
+
+    const state = await runtime.getOrchestratorGameState({ paneKey: LEAD_PANE })
+
+    expect(remoteNames(state.agents)).toEqual(['ORCA-1765'])
+  })
+
+  describe('a fresh lead takes the Run a restart orphaned (ORCA-1766)', () => {
+    const FRESH_PANE = 'tab-4:44444444-4444-4444-8444-444444444444'
+    type Takeover = {
+      takeOverOrphanGameLeadRun: (
+        projectKey: string,
+        to: { handle: string; paneKey: string }
+      ) => Promise<string | null>
+      getPaneKeyForTerminalHandle: (handle: string) => string | null
+    }
+
+    function orphanedRun(livePanes: readonly string[] = []) {
+      const { runtime, db } = leadInOrca(livePanes)
+      const internals = runtime as unknown as Takeover
+      vi.spyOn(internals, 'getPaneKeyForTerminalHandle').mockImplementation((handle) =>
+        handle === 'term_before_restart' ? ORCA_PANE : null
+      )
+      const earlier = db.createRun({
+        objective: 'lead whose tab a restart left asleep',
+        coordinatorHandle: 'term_before_restart',
+        coordinatorPaneKey: ORCA_PANE
+      })
+      remoteMemberOf(db, earlier.id, 'ORCA-1765')
+      const cineco = db.createRun({
+        objective: 'cineco lead',
+        coordinatorHandle: 'term_cineco_gone',
+        coordinatorPaneKey: CINECO_PANE
+      })
+      remoteMemberOf(db, cineco.id, 'CINE-12')
+      return { db, internals, earlierRunId: earlier.id }
+    }
+
+    it("binds this project's Run whose lead no longer runs, not another project's", async () => {
+      const { db, internals, earlierRunId } = orphanedRun()
+
+      await expect(
+        internals.takeOverOrphanGameLeadRun('repo:repo-orca', {
+          handle: 'term_fresh',
+          paneKey: FRESH_PANE
+        })
+      ).resolves.toBe(earlierRunId)
+      expect(db.getCurrentRunForPane(FRESH_PANE)?.coordinator_handle).toBe('term_fresh')
+    })
+
+    it('leaves a Run whose lead pane still runs', async () => {
+      const { db, internals } = orphanedRun([ORCA_PANE])
+
+      await expect(
+        internals.takeOverOrphanGameLeadRun('repo:repo-orca', {
+          handle: 'term_fresh',
+          paneKey: FRESH_PANE
+        })
+      ).resolves.toBeNull()
+      expect(db.getCurrentRunForPane(FRESH_PANE)).toBeUndefined()
+    })
+
+    it('keeps the Run a lead pane already coordinates', async () => {
+      const { db, internals } = orphanedRun()
+      const own = db.getCurrentRunForPane(LEAD_PANE)?.id
+
+      await expect(
+        internals.takeOverOrphanGameLeadRun('repo:repo-orca', {
+          handle: 'term_lead',
+          paneKey: LEAD_PANE
+        })
+      ).resolves.toBeNull()
+      expect(db.getCurrentRunForPane(LEAD_PANE)?.id).toBe(own)
+    })
+  })
+
   it("still lists this project's earlier lead's member once the lead is gone", async () => {
     const { runtime, db } = leadInOrca()
     const earlier = db.createRun({

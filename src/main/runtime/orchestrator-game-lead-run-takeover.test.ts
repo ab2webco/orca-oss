@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import { OrchestrationDb } from './orchestration/db'
-import { takeOverGameLeadRun } from './orchestrator-game-lead-run-takeover'
+import { freshLeadRunOf, takeOverGameLeadRun } from './orchestrator-game-lead-run-takeover'
 import { GameLeads } from './orchestrator-game-leads'
 import type { GameBoardProject } from './orchestrator-game-board'
 
@@ -120,5 +120,101 @@ describe('GameLeads: a fresh lead takes over the outgoing lead Run (ORCA-1338)',
       registered: true
     })
     expect(takeovers).toEqual([])
+  })
+})
+
+describe('GameLeads: a fresh lead whose roster pane names no Run takes the orphaned one (ORCA-1766)', () => {
+  function staleRoster(orphanRun: string | null) {
+    let lead = { handle: 'term_old', paneKey: 'pane-stale' }
+    const orphanTakeovers: unknown[][] = []
+    const game = new GameLeads({
+      projectOf: async (): Promise<GameBoardProject> => ({
+        key: 'repo:a',
+        isMember: false,
+        memberTicket: null,
+        lead
+      }),
+      isLive: (handle) => handle === lead.handle,
+      sessionOf: async () => null,
+      takeOverRun: () => null,
+      takeOverOrphanRun: async (...args) => {
+        orphanTakeovers.push(args)
+        return orphanRun
+      }
+    })
+    return {
+      game,
+      orphanTakeovers,
+      become: (handle: string, paneKey: string) => {
+        lead = { handle, paneKey }
+      }
+    }
+  }
+
+  it("binds the project's Run whose lead is gone when the kept pane coordinates none", async () => {
+    const { game, orphanTakeovers, become } = staleRoster('run_orphan')
+    await game.register({ project: 'orca', label: 'Alfred', claim: true })
+    become('term_new', 'pane-new')
+
+    await expect(
+      game.register({ project: 'orca', label: 'Alfred', claim: true, fresh: true })
+    ).resolves.toEqual({ registered: true, boundRun: 'run_orphan' })
+    expect(orphanTakeovers).toEqual([['repo:a', { handle: 'term_new', paneKey: 'pane-new' }]])
+  })
+
+  it('looks for no orphaned Run without --fresh', async () => {
+    const { game, orphanTakeovers, become } = staleRoster('run_orphan')
+    await game.register({ project: 'orca', label: 'Alfred', claim: true })
+    become('term_new', 'pane-new')
+
+    await expect(game.register({ project: 'orca', label: 'Alfred', claim: true })).resolves.toEqual(
+      { registered: true }
+    )
+    expect(orphanTakeovers).toEqual([])
+  })
+})
+
+describe('freshLeadRunOf (ORCA-1766)', () => {
+  it("looks for the orphaned Run when the roster's pane is the caller's own", async () => {
+    const orphanTakeovers: unknown[][] = []
+    const takeovers: unknown[][] = []
+
+    await expect(
+      freshLeadRunOf(
+        {
+          takeOverRun: (...args) => {
+            takeovers.push(args)
+            return 'run_wrong'
+          },
+          takeOverOrphanRun: async (...args) => {
+            orphanTakeovers.push(args)
+            return 'run_orphan'
+          }
+        },
+        'pane-new',
+        'repo:a',
+        'term_new',
+        'pane-new'
+      )
+    ).resolves.toEqual({ boundRun: 'run_orphan' })
+    expect(takeovers).toEqual([])
+    expect(orphanTakeovers).toEqual([['repo:a', { handle: 'term_new', paneKey: 'pane-new' }]])
+  })
+
+  it('keeps the outgoing pane Run first and binds nothing without a caller pane', async () => {
+    const orphan = async () => 'run_orphan'
+
+    await expect(
+      freshLeadRunOf(
+        { takeOverRun: () => 'run_kept', takeOverOrphanRun: orphan },
+        'pane-old',
+        'repo:a',
+        'term_new',
+        'pane-new'
+      )
+    ).resolves.toEqual({ boundRun: 'run_kept' })
+    await expect(
+      freshLeadRunOf({ takeOverOrphanRun: orphan }, null, 'repo:a', 'term_new', null)
+    ).resolves.toEqual({})
   })
 })
