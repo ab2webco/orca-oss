@@ -201,8 +201,8 @@ describe('freshLeadRunOf (ORCA-1766)', () => {
     expect(orphanTakeovers).toEqual([['repo:a', { handle: 'term_new', paneKey: 'pane-new' }]])
   })
 
-  it('keeps the outgoing pane Run first and binds nothing without a caller pane', async () => {
-    const orphan = async () => 'run_orphan'
+  it('keeps the outgoing pane Run when the orphan takeover declines, and binds nothing without a caller pane', async () => {
+    const orphan = async () => null
 
     await expect(
       freshLeadRunOf(
@@ -216,5 +216,28 @@ describe('freshLeadRunOf (ORCA-1766)', () => {
     await expect(
       freshLeadRunOf({ takeOverOrphanRun: orphan }, null, 'repo:a', 'term_new', null)
     ).resolves.toEqual({})
+  })
+})
+
+describe('freshLeadRunOf with an outgoing Run that has no member (ORCA-1766)', () => {
+  it("takes the orphaned Run when the outgoing pane's Run was empty, and says so", async () => {
+    const orphanTakeovers: unknown[][] = []
+
+    await expect(
+      freshLeadRunOf(
+        {
+          takeOverRun: () => 'run_empty',
+          takeOverOrphanRun: async (...args) => {
+            orphanTakeovers.push(args)
+            return 'run_orphan'
+          }
+        },
+        'pane-old',
+        'repo:a',
+        'term_new',
+        'pane-new'
+      )
+    ).resolves.toEqual({ boundRun: 'run_orphan' })
+    expect(orphanTakeovers).toEqual([['repo:a', { handle: 'term_new', paneKey: 'pane-new' }]])
   })
 })

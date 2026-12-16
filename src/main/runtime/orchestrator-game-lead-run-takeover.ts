@@ -62,9 +62,8 @@ export async function freshLeadRunOf(
     outgoingPane && outgoingPane !== paneKey && deps.takeOverRun
       ? deps.takeOverRun(outgoingPane, { handle, paneKey })
       : null
-  const boundRun =
-    fromOutgoing ??
-    (await deps.takeOverOrphanRun?.(projectKey, { handle, paneKey }).catch(() => null)) ??
-    null
+  // Why also after fromOutgoing: that Run may be empty while the project's members sit on another.
+  const orphan = await deps.takeOverOrphanRun?.(projectKey, { handle, paneKey }).catch(() => null)
+  const boundRun = orphan ?? fromOutgoing
   return boundRun ? { boundRun } : {}
 }

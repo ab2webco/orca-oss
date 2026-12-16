@@ -2,6 +2,7 @@ import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { OrcaRuntimeService } from './orca-runtime'
 import { OrchestrationDb } from './orchestration/db'
+import { sqliteOf } from './orchestrator-game-remote-members'
 import { OrchestrationError } from './orchestration/orchestration-error'
 import type { GameAgent } from '../../shared/orchestrator-game-state'
 import {
@@ -586,9 +587,35 @@ describe("a lead's earlier-lead remote members stay in its project (ORCA-848)", 
       expect(db.getCurrentRunForPane(FRESH_PANE)).toBeUndefined()
     })
 
-    it('keeps the Run a lead pane already coordinates', async () => {
+    it('takes the orphaned Run for a lead pane whose own Run has no member at work', async () => {
+      const { db, internals, earlierRunId } = orphanedRun()
+
+      await expect(
+        internals.takeOverOrphanGameLeadRun('repo:repo-orca', {
+          handle: 'term_lead',
+          paneKey: LEAD_PANE
+        })
+      ).resolves.toBe(earlierRunId)
+      expect(db.getCurrentRunForPane(LEAD_PANE)?.id).toBe(earlierRunId)
+    })
+
+    it("leaves a Run whose dispatches are no longer pending or dispatched, so its members' end is not undone", async () => {
       const { db, internals } = orphanedRun()
-      const own = db.getCurrentRunForPane(LEAD_PANE)?.id
+      sqliteOf(db).prepare(`UPDATE dispatch_contexts SET status = 'completed'`).run()
+
+      await expect(
+        internals.takeOverOrphanGameLeadRun('repo:repo-orca', {
+          handle: 'term_fresh',
+          paneKey: FRESH_PANE
+        })
+      ).resolves.toBeNull()
+      expect(db.getCurrentRunForPane(FRESH_PANE)).toBeUndefined()
+    })
+
+    it('keeps the Run a lead pane coordinates while a member of it works', async () => {
+      const { db, internals } = orphanedRun()
+      const own = db.getCurrentRunForPane(LEAD_PANE)?.id as string
+      remoteMemberOf(db, own, 'ORCA-own', LEAD_PANE)
 
       await expect(
         internals.takeOverOrphanGameLeadRun('repo:repo-orca', {

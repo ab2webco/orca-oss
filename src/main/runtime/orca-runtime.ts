@@ -1041,7 +1041,7 @@ import { replyToMemberAsLead } from './orchestrator-game-owner-member-reply'
 import { relayFederatedControlMail } from './rpc/methods/orchestration-federated-control-mail'
 import { GameLeads, type GameLeadSession } from './orchestrator-game-leads'
 import { bindGameLeadRun, takeOverGameLeadRun } from './orchestrator-game-lead-run-takeover'
-import { orphanedLeadRunOf } from './orchestrator-game-orphan-lead-run'
+import { orphanedLeadRunOf, runHasMemberAtWork } from './orchestrator-game-orphan-lead-run'
 import { GameLeadRoster } from './orchestrator-game-lead-roster'
 import {
   GameLeadSessions,
@@ -34561,8 +34561,9 @@ export class OrcaRuntimeService {
     to: { handle: string; paneKey: string }
   ): Promise<string | null> {
     const db = this._orchestrationDb
-    // Why: binding moves every other Run off the pane, so a lead that already coordinates one keeps it.
-    if (!db || db.getCurrentRunForPane(to.paneKey)) {
+    // Why: binding moves every other Run off the pane, so a lead whose Run has members at work keeps it.
+    const held = db?.getCurrentRunForPane(to.paneKey)
+    if (!db || (held && runHasMemberAtWork(db, held.id))) {
       return null
     }
     const worktreesById = await this.getResolvedWorktreeMap()
