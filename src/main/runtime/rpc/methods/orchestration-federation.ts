@@ -1,4 +1,5 @@
 import { workerTabTitleOf } from '../../../../shared/orchestration-worker-tab-title'
+import { closeFailedStartAgent } from './orchestration-failed-start-agent-close'
 import { DISPATCH_INPUT_WRITTEN_UNPROVEN } from '../../../../shared/dispatch-delivery-proof'
 import { describeAgentStartupBlocked } from '../../claude-startup-dialog-signal'
 import type { TuiAgent } from '../../../../shared/tui-agent'
@@ -289,6 +290,7 @@ export const ORCHESTRATION_FEDERATION_ATTACH_METHODS: RpcMethod[] = [
         if (setupSlot && !setupSlot.watching) {
           setupSlot.release()
         }
+        await closeFailedStartAgent(runtime, effects, failedStage)
         return failFederatedAttachmentWithReceipt({
           db,
           dispatchId: params.dispatchId,

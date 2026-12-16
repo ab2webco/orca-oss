@@ -1,4 +1,5 @@
 import type { TuiAgent } from '../../../../shared/types'
+import { closeFailedStartAgent } from './orchestration-failed-start-agent-close'
 import { describeAgentStartupBlocked } from '../../claude-startup-dialog-signal'
 import { DISPATCH_INPUT_WRITTEN_UNPROVEN } from '../../../../shared/dispatch-delivery-proof'
 import { recordTurnAcceptanceInBackground } from '../../orchestration/dispatch-turn-acceptance'
@@ -315,6 +316,7 @@ async function startWorker(
     if (setupSlot && !setupSlot.watching) {
       setupSlot.release()
     }
+    await closeFailedStartAgent(runtime, effects, failedStage)
     return failWorkerStartWithReceipt({
       db,
       runId: run.id,
