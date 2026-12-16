@@ -5,6 +5,7 @@ import { activateAndRevealWorktree } from '@/lib/worktree-activation'
 import { activateTabAndFocusPane } from '@/lib/activate-tab-and-focus-pane'
 import { deriveRunningAgentSendTargets } from '@/lib/running-agent-targets'
 import { parsePaneKey } from '../../../../shared/stable-pane-id'
+import type { ExecutionHostId } from '../../../../shared/execution-host'
 import { dismissStaleAgentRowByKey } from '../terminal-pane/stale-agent-row'
 import {
   selectSendTargetControlInputs,
@@ -16,8 +17,16 @@ export type AgentSendTarget = {
   disabledReason?: string
 }
 
-/** Focuses an agent row's pane in its worktree; a row whose pane is gone is dropped. */
-export function activateWorktreeAgentTab(worktreeId: string, tabId: string, paneKey: string): void {
+/**
+ * Focuses an agent row's pane in its worktree; a row whose pane is gone is dropped. `executionHostId`
+ * names the worktree's host, so a row from another host's project opens there, not here (ORCA-1757).
+ */
+export function activateWorktreeAgentTab(
+  worktreeId: string,
+  tabId: string,
+  paneKey: string,
+  executionHostId?: ExecutionHostId
+): void {
   const parsed = parsePaneKey(paneKey)
   if (!parsed) {
     // Why: malformed/legacy numeric keys can't be resolved after pane replay/remount, so drop the stale row instead of guessing.
@@ -34,7 +43,11 @@ export function activateWorktreeAgentTab(worktreeId: string, tabId: string, pane
     return
   }
   // Why: design-doc rule — every user-initiated worktree switch must route through activateAndRevealWorktree (cross-repo activation + nav history).
-  activateAndRevealWorktree(worktreeId)
+  if (executionHostId) {
+    activateAndRevealWorktree(worktreeId, { executionHostId })
+  } else {
+    activateAndRevealWorktree(worktreeId)
+  }
   const tabs = useAppStore.getState().tabsByWorktree[worktreeId] ?? []
   if (tabs.some((t) => t.id === tabId)) {
     activateTabAndFocusPane(tabId, parsed.leafId, {

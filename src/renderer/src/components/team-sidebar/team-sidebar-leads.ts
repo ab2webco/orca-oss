@@ -1,5 +1,6 @@
 import type { AgentStatusState } from '../../../../shared/agent-status-types'
 import type { TeamStatus } from '../../../../shared/team-panel-model-types'
+import type { GameLeadTeamCount } from '../../../../shared/orchestrator-game-lead-teams'
 import {
   LOCAL_EXECUTION_HOST_ID,
   parseExecutionHostId,
@@ -22,7 +23,11 @@ export type TeamSidebarLeadHost = {
   hostLabel: string
   local: boolean
   leads: readonly TeamSidebarLeadListing[]
+  /** `game.leadTeams`; absent or null from a host older than it. */
+  teams?: readonly GameLeadTeamCount[] | null
 }
+
+export type TeamSidebarLeadTeam = Pick<GameLeadTeamCount, 'members' | 'working' | 'waiting'>
 
 export type TeamSidebarLeadRow = {
   key: string
@@ -40,6 +45,8 @@ export type TeamSidebarLeadRow = {
   unproven: boolean
   /** The lead of the project open now. */
   current: boolean
+  /** Its members as its host counts them; null when the host does not count them (ORCA-1757). */
+  team: TeamSidebarLeadTeam | null
 }
 
 /**
@@ -64,6 +71,7 @@ export function teamSidebarLeads(
       const projectName =
         (lead.worktreeId ? projectOfWorktree(lead.worktreeId) : null) ?? lead.project ?? lead.handle
       const since = lead.since ? Date.parse(lead.since) : Number.NaN
+      const team = host.teams?.find((one) => one.handle === lead.handle) ?? null
       return {
         key: `${host.hostId}:${lead.handle}`,
         hostId: host.hostId,
@@ -75,7 +83,8 @@ export function teamSidebarLeads(
         hostLabel: host.local ? null : host.hostLabel,
         since: Number.isFinite(since) ? since : null,
         unproven: lead.unproven === true,
-        current: openProjectName !== null && projectName === openProjectName
+        current: openProjectName !== null && projectName === openProjectName,
+        team: team ? { members: team.members, working: team.working, waiting: team.waiting } : null
       }
     })
   )

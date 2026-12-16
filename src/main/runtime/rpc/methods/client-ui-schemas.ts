@@ -27,6 +27,7 @@ import { TaskResumeState } from './task-resume-state-schema'
 import { WorkspaceCleanup } from './workspace-cleanup-ui-schema'
 import { omitUndefinedValues, tolerateUnknownValues } from './ui-update-value-tolerance'
 import { WorktreeVisibilityDefaultsUpdate } from './worktree-visibility-defaults-schema'
+import { TeamSidebarProjectPrefsUpdate } from './team-sidebar-project-prefs-schema'
 
 const NullableString = z.string().nullable()
 const StringArray = z.array(z.string())
@@ -193,6 +194,7 @@ const UiUpdateFields = z
     manualRepoOrder: z
       .array(z.object({ hostId: z.string(), repoId: z.string() }).strict())
       .optional(),
+    teamSidebarProjects: TeamSidebarProjectPrefsUpdate.optional(),
     ...ClientUiWorkspaceFilterFields,
     // Why: rides App.tsx's debounced writer, so omitting it rejected that entire
     // payload (sidebar widths, filters, agent acks) for every paired client.

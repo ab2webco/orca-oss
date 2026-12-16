@@ -22,6 +22,7 @@ import type {
   WorktreeCardProperty
 } from './ui-chrome-types'
 import type { WorkspaceStatusDefinition } from './worktree/types'
+import type { TeamSidebarProjectPrefs } from './team-sidebar-project-prefs'
 
 export type PersistedUIState = {
   lastActiveRepoId: string | null
@@ -51,6 +52,8 @@ export type PersistedUIState = {
   workspaceHostOrder?: WorkspaceHostOrder
   /** Desktop-owned all-host repo order; host-qualified identities keep a manual cross-host interleaving while each host owns its local permutation. */
   manualRepoOrder?: ManualRepoOrderEntry[]
+  /** The Team sidebar's Projects chip, host filter, pins and Others fold (ORCA-1757). */
+  teamSidebarProjects?: TeamSidebarProjectPrefs
   /** Deprecated legacy positive-form setting. Ignored on hydration. */
   showSleepingWorkspaces?: boolean
   /** Deprecated legacy name used by a short-lived build. Ignored on hydration. */

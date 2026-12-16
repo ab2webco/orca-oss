@@ -14,6 +14,8 @@ import { useLeadStartPending } from '@/components/team-panel/lead-start-pending'
 import { leadCheckOf } from '@/components/onboarding/onboarding-checks'
 import { cn } from '@/lib/utils'
 import { localHostDisplayLabel } from '@/lib/local-host-display-label'
+import { StatusDot } from '@/components/StatusDot'
+import type { TeamSidebarProjectRow } from './use-team-sidebar-projects'
 
 /**
  * The Team view when this workspace's host runs no team: the project's lead on another host, which a
@@ -28,7 +30,8 @@ export function TeamSidebarNoLead({
   onStart,
   startControl = null,
   onSetUp,
-  onSelectLead
+  onSelectLead,
+  workingHere = 0
 }: {
   projectName: string | null
   /** The project's lead on any host; with one, Start is never offered. */
@@ -43,6 +46,8 @@ export function TeamSidebarNoLead({
   startControl?: React.ReactNode
   onSetUp: (() => void) | null
   onSelectLead: (row: TeamSidebarLeadRow) => void
+  /** Agents working in this project with no lead; the owner chose the count alone (ORCA-1757). */
+  workingHere?: number
 }): React.JSX.Element {
   if (projectLead) {
     const name = projectLead.label ?? translate('teamSidebar.noLead.unnamed', 'The lead')
@@ -109,6 +114,19 @@ export function TeamSidebarNoLead({
         <p className="text-xs text-muted-foreground">
           {translate('teamSidebar.noLead.line', 'A lead runs the team and reports to you.')}
         </p>
+        {workingHere > 0 ? (
+          <p
+            data-team-sidebar-no-lead-working={workingHere}
+            className="flex items-center gap-1.5 text-xs font-medium text-foreground"
+          >
+            <StatusDot tone="info" glyph="spinner" />
+            {workingHere === 1
+              ? translate('teamSidebar.noLead.workingOne', '1 agent working here')
+              : translate('teamSidebar.noLead.workingMany', '{{count}} agents working here', {
+                  count: workingHere
+                })}
+          </p>
+        ) : null}
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
           {startControl ?? (
             <Button type="button" size="xs" disabled={!onStart} onClick={() => onStart?.()}>
@@ -154,11 +172,14 @@ function useActiveProject(): { repoId: string | null; name: string | null } {
 
 /** The empty state wired to the active project, its setup and the leads every host reports. */
 export function TeamSidebarNoLeadConnected({
+  projectRows,
   projectLead,
   onStart,
   onSetUp,
   onSelectLead
 }: {
+  /** The Projects rows, whose live count says how many agents work here. */
+  projectRows: readonly TeamSidebarProjectRow[]
   projectLead: TeamSidebarLeadRow | null
   onStart: StartLead | null
   onSetUp: (() => void) | null
@@ -196,6 +217,7 @@ export function TeamSidebarNoLeadConnected({
       startControl={projectLead ? null : <TeamStartLeadButton onStart={onStart} />}
       onSetUp={onSetUp}
       onSelectLead={onSelectLead}
+      workingHere={projectRows.find((row) => row.name === project.name)?.working ?? 0}
     />
   )
 }

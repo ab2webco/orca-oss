@@ -1,21 +1,14 @@
 import React, { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
-import { useAppStore } from '@/store'
 import { translate } from '@/i18n/i18n'
 import { Button } from '@/components/ui/button'
 import { useNow } from '@/components/dashboard/useNow'
 import { useLocalHostName } from '@/lib/use-local-host-name'
-import { useTeamSidebarHostLabel } from './team-sidebar-host-label'
-import { getRepoExecutionHostId, LOCAL_EXECUTION_HOST_ID } from '../../../../shared/execution-host'
 import { useTeamPanelModel } from '@/components/team-panel/use-team-panel-model'
 import { useTeamPanelLook } from '@/components/team-panel/use-team-panel-look'
 import { teamQueueEntriesOf } from '@/components/team-panel/team-panel-queue-section'
 import type { TeamMachine, TeamPanelGameModel } from '../../../../shared/team-panel-model-types'
-import {
-  teamMemberSelectionOf,
-  teamSidebarHostGroups,
-  teamSidebarProjects
-} from './team-sidebar-model'
+import { teamMemberSelectionOf, teamSidebarHostGroups } from './team-sidebar-model'
 import { useTeamSidebarQuestions } from './use-team-sidebar-questions'
 import { useTeamSidebarStore } from './team-sidebar-store'
 import { selectTeamSidebarRow } from './team-sidebar-follow'
@@ -39,7 +32,20 @@ import { useTeamSceneStyle } from '@/components/team-scene/use-team-scene-style'
 import { TeamReadNoticeConnected } from '@/components/team-panel/team-panel-read-error'
 import { teamSidebarProjectLead, type TeamSidebarLeadRow } from './team-sidebar-leads'
 import { TeamSidebarNoLeadConnected } from './team-sidebar-no-lead'
-import { TeamSidebarAgents, TeamSidebarProjects } from './team-sidebar-sections'
+import { TeamSidebarAgents } from './team-sidebar-sections'
+import { TeamSidebarProjectsSection } from './team-sidebar-projects'
+import { TeamSidebarWorkingNow } from './team-sidebar-working-now'
+import { useTeamSidebarProjectRows, type TeamSidebarProjectRow } from './use-team-sidebar-projects'
+
+/** A project with a lead opens its team; one without opens its newest workspace (ORCA-1757). */
+function selectTeamSidebarProject(row: TeamSidebarProjectRow): void {
+  const lead = row.leads.find((one) => one.current) ?? row.leads[0]
+  if (lead) {
+    selectTeamSidebarLead(lead)
+    return
+  }
+  selectTeamSidebarRow({ kind: 'project', repoId: row.repoId, worktreeId: row.latestWorktreeId })
+}
 
 /** The rows' faces draw with the scene's painter in the Game look, as the lead's Home draws them. */
 function TeamViewFaces({
@@ -170,31 +176,21 @@ function Notice({
   )
 }
 
-/** The Team-first left sidebar body: needs you, the lead and its members by host, the queue, projects. */
+/** The Team-first left sidebar body: working now, needs you, the lead and its members by host, the queue, projects. */
 export function TeamSidebarBody(): React.JSX.Element {
   // Why: the left sidebar is a memo boundary; without its own subscription the Team view keeps its boot language.
   useTranslation()
   const source = useTeamPanelModel({ background: true })
-  const repos = useAppStore((s) => s.repos)
-  const worktreesByRepo = useAppStore((s) => s.worktreesByRepo)
   const startTeam = useStartTeam()
   const selection = useTeamSidebarStore((s) => s.selection)
-  const hostLabelOf = useTeamSidebarHostLabel()
   const leads = useTeamSidebarLeads()
   const now = useNow(30_000)
-  const projects = useMemo(() => {
-    const withHosts = repos.map((repo) => {
-      const hostId = getRepoExecutionHostId(repo)
-      return {
-        id: repo.id,
-        displayName: repo.displayName,
-        hostId,
-        hostLabel: hostLabelOf(hostId),
-        local: hostId === LOCAL_EXECUTION_HOST_ID
-      }
-    })
-    return teamSidebarProjects(withHosts, worktreesByRepo)
-  }, [hostLabelOf, repos, worktreesByRepo])
+  const { rows: projectRows, live } = useTeamSidebarProjectRows(leads)
+  const selectedRepoId = selection?.kind === 'project' ? selection.repoId : null
+  const currentProjectKey =
+    selectedRepoId === null
+      ? null
+      : (projectRows.find((row) => row.repoIds.includes(selectedRepoId))?.key ?? null)
   const { section } = source
   const team = section.kind === 'ready' && section.value.kind === 'team' ? section.value : null
   // Why: the workspace's host may run no team while the project's lead runs on another (ORCA-1652).
@@ -227,6 +223,7 @@ export function TeamSidebarBody(): React.JSX.Element {
       <>
         {solo ? <TeamSidebarSolo model={solo} /> : null}
         <TeamSidebarNoLeadConnected
+          projectRows={projectRows}
           projectLead={projectLead}
           onStart={startTeam ? (accountId) => startTeam('lead', accountId) : null}
           onSetUp={startTeam ? () => startTeam('setup') : null}
@@ -250,6 +247,12 @@ export function TeamSidebarBody(): React.JSX.Element {
         <TeamSidebarAddMenu leadWorktreeId={team?.lead.worktreeId ?? null} />
       </div>
       <div className="worktree-sidebar-scrollbar min-h-0 flex-1 overflow-y-auto pb-3">
+        <TeamSidebarWorkingNow
+          rows={projectRows}
+          live={live}
+          now={now}
+          onSelectLead={selectTeamSidebarLead}
+        />
         {/* Why first: the open project's own lead, on another host, leads the view as its team would. */}
         {projectLead ? body : null}
         {/* Why: a project with no lead still lists the other projects' leads, so it is no dead end. */}
@@ -263,16 +266,12 @@ export function TeamSidebarBody(): React.JSX.Element {
           />
         )}
         {projectLead ? null : body}
-        <TeamSidebarProjects
-          projects={projects}
-          selectedRepoId={selection?.kind === 'project' ? selection.repoId : null}
-          onSelect={(project) =>
-            selectTeamSidebarRow({
-              kind: 'project',
-              repoId: project.repoId,
-              worktreeId: project.latestWorktreeId
-            })
-          }
+        <TeamSidebarProjectsSection
+          rows={projectRows}
+          live={live}
+          currentKey={currentProjectKey}
+          now={now}
+          onSelect={selectTeamSidebarProject}
         />
       </div>
     </div>

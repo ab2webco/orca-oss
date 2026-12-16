@@ -1,7 +1,7 @@
 /**
  * ORCA-1652: what the owner does in the window, asserted as he sees it. Selecting the lead opens
- * its Home with its question, members and queue; a member opens its own Home; a project opens its
- * files; every rail icon opens its view. Then the window reloads over saved UI state (a right
+ * its Home with its question, members and queue; a member opens its own Home; the lead's project
+ * opens its team and a project with no lead its files (ORCA-1757); every rail icon opens its view. Then the window reloads over saved UI state (a right
  * sidebar tab and rail settings already on disk), which is how the dev window broke, and it all
  * runs again.
  */
@@ -10,6 +10,10 @@ import { test, expect } from './helpers/orca-app'
 import { writeSettings } from './helpers/settings-write'
 import { waitForSessionReady } from './helpers/store'
 import { startLead } from './helpers/team-sidebar-lead'
+import {
+  addProjectWithoutLead,
+  clickTeamSidebarProject
+} from './helpers/team-sidebar-project-without-lead'
 import {
   CAPTURE,
   QUEUE,
@@ -70,7 +74,14 @@ async function expectRailView(page: Page, id: string): Promise<void> {
   }
 }
 
-async function walk(page: Page, round: string, testInfo: TestInfo): Promise<void> {
+type Projects = { lead: string; plain: string }
+
+async function walk(
+  page: Page,
+  round: string,
+  projects: Projects,
+  testInfo: TestInfo
+): Promise<void> {
   const rail = page.locator('[data-team-sidebar-rail]')
   const body = page.locator('[data-team-sidebar]')
   await rail.locator('[data-team-rail="team"]').click()
@@ -113,10 +124,16 @@ async function walk(page: Page, round: string, testInfo: TestInfo): Promise<void
   await expectRightTab(page, 'agent', `${round}: member Home after the UI save`)
   await captureRightPanel(page, `${round}-member-home`, testInfo)
 
-  // (3) A project: its files.
-  await body.locator('[data-team-sidebar-project]').first().click()
+  // (3) The lead's project opens its team; a project with no lead, its files.
+  await clickTeamSidebarProject(body, projects.lead)
+  await expectRightTab(page, 'agent', `${round}: lead's project`)
+  await expect(home).toHaveAttribute('data-agent-home-role', 'lead')
+  await clickTeamSidebarProject(body, projects.plain)
   await expectRightTab(page, 'explorer', `${round}: project Files`)
   await expect(rightSidebar(page).getByText('package.json').first()).toBeVisible()
+  // Why back to the lead's project: the rail views below read the selected project's team.
+  await clickTeamSidebarProject(body, projects.lead)
+  await expectRightTab(page, 'agent', `${round}: back to the lead's project`)
 
   // (4) Every icon on the rail opens its view.
   const ids = await rail
@@ -140,8 +157,15 @@ test('the right sidebar and rail open what the owner selects, also after a reloa
   await writeSettings(orcaPage, { uiLanguage: 'en' })
   await startLead(electronApp, orcaPage)
   await setTeamSidebarSeed(electronApp, { agents: SMALL_TEAM, project: QUEUE })
+  const projects: Projects = {
+    lead: await orcaPage.evaluate(() => {
+      const state = window.__store!.getState()
+      return state.getKnownWorktreeById(state.activeWorktreeId!)!.repoId
+    }),
+    plain: await addProjectWithoutLead(orcaPage)
+  }
 
-  await walk(orcaPage, 'fresh', testInfo)
+  await walk(orcaPage, 'fresh', projects, testInfo)
 
   // (5) Saved UI state on disk, as a profile that has run before: Files open, Search and Mobile
   // off the rail.
@@ -161,5 +185,5 @@ test('the right sidebar and rail open what the owner selects, also after a reloa
     orcaPage.locator('[data-team-sidebar] [data-team-sidebar-agent]').first(),
     'after a reload the team draws once the panes are back, not at the next 20 s read'
   ).toBeVisible({ timeout: 10_000 })
-  await walk(orcaPage, 'reloaded', testInfo)
+  await walk(orcaPage, 'reloaded', projects, testInfo)
 })

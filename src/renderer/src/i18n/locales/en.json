@@ -22196,7 +22196,41 @@
       "openMachine": "Open {{name}} in Machines"
     },
     "projects": {
-      "title": "Projects"
+      "title": "Projects",
+      "of": "{{shown}} of {{total}}",
+      "search": "Search projects",
+      "clearSearch": "Clear search",
+      "noMatch": "No project matches “{{query}}”",
+      "none": "No project here",
+      "chips": "Show projects",
+      "chip": {
+        "all": "All",
+        "active": "Active",
+        "lead": "With lead",
+        "recent": "Recent"
+      },
+      "countOne": "1 project",
+      "countMany": "{{count}} projects",
+      "group": {
+        "pinned": "Pinned",
+        "active": "Active now",
+        "recent": "Recent",
+        "others": "Others"
+      },
+      "host": {
+        "all": "All hosts",
+        "label": "Host: {{host}}"
+      },
+      "pin": "Pin to top",
+      "unpin": "Unpin",
+      "working": "{{count}} working",
+      "workspacesOne": "1 workspace",
+      "workspacesMany": "{{count}} workspaces",
+      "hasLead": "Has a lead",
+      "showTabs": "Show agent tabs",
+      "hideTabs": "Hide agent tabs",
+      "tabsOne": "1 tab",
+      "tabsMany": "{{count}} tabs"
     },
     "leads": {
       "unproven": "Not shown running",
@@ -22303,7 +22337,9 @@
       "line": "A lead runs the team and reports to you.",
       "start": "Start lead",
       "setUp": "Set up project",
-      "projectLead": "Project lead"
+      "projectLead": "Project lead",
+      "workingOne": "1 agent working here",
+      "workingMany": "{{count}} agents working here"
     },
     "startLead": {
       "pickTitle": "Start the lead on",
@@ -22325,6 +22361,9 @@
     "noProject": {
       "title": "No projects yet",
       "add": "Add project"
+    },
+    "workingNow": {
+      "team": "{{count}} in {{lead}}'s team"
     }
   },
   "rightSidebar": {

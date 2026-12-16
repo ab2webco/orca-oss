@@ -55,7 +55,7 @@ const worktreeIdOfHostTab = (
 ): string | null => worktreeIdOfTab(tabId) ?? worktreeIdOfTab(toWebTerminalSurfaceTabId(tabId))
 
 /** A pane key as its host writes it; game.state finds the lead's members only by that one (ORCA-1694). */
-function hostPaneKeyOf(paneKey: string): string {
+export function hostPaneKeyOf(paneKey: string): string {
   const parsed = parsePaneKey(paneKey)
   if (!parsed || !isWebTerminalSurfaceTabId(parsed.tabId)) {
     return paneKey

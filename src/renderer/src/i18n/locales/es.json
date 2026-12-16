@@ -22207,7 +22207,41 @@
       "openMachine": "Abrir {{name}} en Máquinas"
     },
     "projects": {
-      "title": "Proyectos"
+      "title": "Proyectos",
+      "of": "{{shown}} de {{total}}",
+      "search": "Buscar proyectos",
+      "clearSearch": "Borrar búsqueda",
+      "noMatch": "Ningún proyecto coincide con “{{query}}”",
+      "none": "Ningún proyecto aquí",
+      "chips": "Mostrar proyectos",
+      "chip": {
+        "all": "Todos",
+        "active": "Activos",
+        "lead": "Con lead",
+        "recent": "Recientes"
+      },
+      "countOne": "1 proyecto",
+      "countMany": "{{count}} proyectos",
+      "group": {
+        "pinned": "Fijados",
+        "active": "Activos ahora",
+        "recent": "Recientes",
+        "others": "Otros"
+      },
+      "host": {
+        "all": "Todos los hosts",
+        "label": "Host: {{host}}"
+      },
+      "pin": "Fijar arriba",
+      "unpin": "Desfijar",
+      "working": "{{count}} trabajando",
+      "workspacesOne": "1 espacio de trabajo",
+      "workspacesMany": "{{count}} espacios de trabajo",
+      "hasLead": "Tiene lead",
+      "showTabs": "Mostrar pestañas de agentes",
+      "hideTabs": "Ocultar pestañas de agentes",
+      "tabsOne": "1 pestaña",
+      "tabsMany": "{{count}} pestañas"
     },
     "leads": {
       "unproven": "No se ve en ejecución",
@@ -22314,7 +22348,9 @@
       "line": "Un lead dirige al equipo y te reporta.",
       "start": "Iniciar lead",
       "setUp": "Configurar proyecto",
-      "projectLead": "Lead del proyecto"
+      "projectLead": "Lead del proyecto",
+      "workingOne": "1 agente trabajando aquí",
+      "workingMany": "{{count}} agentes trabajando aquí"
     },
     "startLead": {
       "pickTitle": "Iniciar el lead con",
@@ -22336,6 +22372,9 @@
     "noProject": {
       "title": "Aún no hay proyectos",
       "add": "Agregar proyecto"
+    },
+    "workingNow": {
+      "team": "{{count}} en el equipo de {{lead}}"
     }
   },
   "rightSidebar": {

@@ -1,0 +1,116 @@
+import { useMemo } from 'react'
+import { useAppStore } from '@/store'
+import { useNow } from '@/components/dashboard/useNow'
+import { useGameInboxAppState } from '@/components/game-inbox/game-inbox-app-state'
+import { getRepoExecutionHostId, LOCAL_EXECUTION_HOST_ID } from '../../../../shared/execution-host'
+import { teamSidebarProjects } from './team-sidebar-model'
+import { useTeamSidebarHostLabel } from './team-sidebar-host-label'
+import type { TeamSidebarLeadRow } from './team-sidebar-leads'
+import {
+  teamSidebarLiveOf,
+  teamSidebarProjectLive,
+  type TeamSidebarLive,
+  type TeamSidebarLiveCount
+} from './team-sidebar-live'
+import type { TeamSidebarProjectEntry } from './team-sidebar-project-list'
+
+/** A project row's entry and what its leads' hosts count that no row here shows. */
+export type TeamSidebarProjectRow = TeamSidebarProjectEntry & {
+  leads: TeamSidebarLeadRow[]
+  unseen: TeamSidebarLiveCount
+}
+
+const LIVE_REFRESH_MS = 30_000
+
+type LiveInputs = Pick<
+  ReturnType<typeof useAppStore.getState>,
+  'agentStatusByPaneKey' | 'tabsByWorktree'
+>
+
+/**
+ * Why a string: the status map changes on every agent ping; the sidebar redraws only when a count
+ * does. Why the cache: the store runs every selector on any change, so counting waits for its inputs.
+ */
+function liveSignatureSelector(now: number): (state: LiveInputs) => string {
+  let last: { statuses: unknown; tabs: unknown; signature: string } | null = null
+  return (state) => {
+    if (last?.statuses === state.agentStatusByPaneKey && last.tabs === state.tabsByWorktree) {
+      return last.signature
+    }
+    const live = teamSidebarLiveOf(state.agentStatusByPaneKey.values(), state.tabsByWorktree, now)
+    const signature = JSON.stringify([[...live.byWorktree], [...live.membersByLeadPane]])
+    last = { statuses: state.agentStatusByPaneKey, tabs: state.tabsByWorktree, signature }
+    return signature
+  }
+}
+
+function liveOfSignature(signature: string): TeamSidebarLive {
+  const [byWorktree, membersByLeadPane] = JSON.parse(signature) as [
+    [string, TeamSidebarLiveCount][],
+    [string, TeamSidebarLiveCount][]
+  ]
+  return { byWorktree: new Map(byWorktree), membersByLeadPane: new Map(membersByLeadPane) }
+}
+
+/** Open owner questions per project name, from every host's Inbox read. */
+function useQuestionsByProject(): ReadonlyMap<string, number> {
+  const hosts = useGameInboxAppState((s) => s.hosts)
+  return useMemo(() => {
+    const byName = new Map<string, number>()
+    for (const host of hosts) {
+      for (const project of host.projects) {
+        byName.set(project.repoName, (byName.get(project.repoName) ?? 0) + project.questions.length)
+      }
+    }
+    return byName
+  }, [hosts])
+}
+
+/** Every project with its hosts, its leads and its live counts, one row per name (ORCA-1757). */
+export function useTeamSidebarProjectRows(leads: readonly TeamSidebarLeadRow[]): {
+  rows: TeamSidebarProjectRow[]
+  live: TeamSidebarLive
+} {
+  const repos = useAppStore((s) => s.repos)
+  const worktreesByRepo = useAppStore((s) => s.worktreesByRepo)
+  const hostLabelOf = useTeamSidebarHostLabel()
+  const now = useNow(LIVE_REFRESH_MS)
+  const selectSignature = useMemo(() => liveSignatureSelector(now), [now])
+  const signature = useAppStore(selectSignature)
+  const live = useMemo(() => liveOfSignature(signature), [signature])
+  const questions = useQuestionsByProject()
+  const projects = useMemo(() => {
+    const withHosts = repos.map((repo) => {
+      const hostId = getRepoExecutionHostId(repo)
+      return {
+        id: repo.id,
+        displayName: repo.displayName,
+        hostId,
+        hostLabel: hostLabelOf(hostId),
+        local: hostId === LOCAL_EXECUTION_HOST_ID
+      }
+    })
+    return teamSidebarProjects(withHosts, worktreesByRepo)
+  }, [hostLabelOf, repos, worktreesByRepo])
+  const rows = useMemo(
+    () =>
+      projects.map((project): TeamSidebarProjectRow => {
+        const own = leads.filter((lead) => lead.projectName === project.name)
+        const count = teamSidebarProjectLive(
+          project.worktrees.map((one) => one.id),
+          own,
+          live
+        )
+        return {
+          ...project,
+          working: count.working,
+          needsYou: count.waiting + (questions.get(project.name) ?? 0),
+          hasLead: own.length > 0,
+          leads: own,
+          unseen: count.unseen
+        }
+      }),
+    [leads, live, projects, questions]
+  )
+  return { rows, live }
+}

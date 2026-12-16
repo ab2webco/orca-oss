@@ -18,6 +18,7 @@ const row = (overrides: Partial<TeamSidebarLeadRow> = {}): TeamSidebarLeadRow =>
   since: null,
   unproven: false,
   current: true,
+  team: null,
   ...overrides
 })
 
@@ -78,6 +79,31 @@ describe('TeamSidebarNoLead', () => {
     const ready = render(<TeamSidebarNoLead {...props} configured />)
     expect(ready.getAllByRole('button').map((one) => one.textContent)).toEqual(['Start lead'])
     expect(ready.queryByText(/ticket/i)).toBeNull()
+  })
+
+  // Why (ORCA-1757): a plain Claude working in a project with no lead showed nowhere in Team.
+  it('says how many agents work here, beside Start lead, and nothing while none works', () => {
+    const props = {
+      projectName: 'koombea-ci',
+      projectLead: null,
+      hasProject: true,
+      onAddProject: vi.fn(),
+      configured: true,
+      onStart: vi.fn(),
+      onSetUp: vi.fn(),
+      onSelectLead: vi.fn()
+    }
+    const busy = render(<TeamSidebarNoLead {...props} workingHere={2} />)
+    expect(busy.getByText('2 agents working here')).toBeTruthy()
+    expect(busy.getAllByRole('button').map((one) => one.textContent)).toEqual(['Start lead'])
+    cleanup()
+
+    const one = render(<TeamSidebarNoLead {...props} workingHere={1} />)
+    expect(one.getByText('1 agent working here')).toBeTruthy()
+    cleanup()
+
+    const idle = render(<TeamSidebarNoLead {...props} />)
+    expect(idle.queryByText(/working here/)).toBeNull()
   })
 
   // Why: with no project at all the owner saw 'No lead in this project' and a greyed Start lead.
