@@ -24,7 +24,7 @@ export function RestartMembersNotice(): React.JSX.Element | null {
     return null
   }
   return (
-    <div className="rounded-md border border-amber-500/40 p-2" data-testid="restart-live-members">
+    <div className="rounded-md border border-status-warning/40 p-2" data-testid="restart-live-members">
       <div className="font-medium">
         {translate(
           'auto.components.shared.RestartMembersNotice.title',
