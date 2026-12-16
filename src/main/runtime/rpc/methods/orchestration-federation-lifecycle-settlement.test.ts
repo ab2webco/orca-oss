@@ -693,9 +693,18 @@ describe('orchestration federation lifecycle settlement', () => {
 
     controller.abort()
 
+    // Why the message: a member cannot verify its Run home's Task, so it must read what to do (ORCA-1762).
+    const relayId = workerDb.listPendingFederationRelay(dispatch.id, 'to_home')[0]?.message_id
     await expect(sent).resolves.toMatchObject({
       ok: false,
-      error: { code: 'operation_unknown' }
+      error: {
+        code: 'operation_unknown',
+        message: expect.stringMatching(
+          new RegExp(
+            `queued on this host as ${relayId}.*Do not send worker_done again.*escalation command in your brief`
+          )
+        )
+      }
     })
   })
 
