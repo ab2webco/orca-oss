@@ -22,6 +22,8 @@ import { useNow } from '@/components/dashboard/useNow'
 import { useSidebarTeamRosterStore } from '@/components/sidebar/sidebar-team-roster'
 import { useTeamSidebarLeads } from './use-team-sidebar-leads'
 import { selectTeamSidebarRow } from './team-sidebar-follow'
+import { teamsHomeTeamLine } from './teams-home-text'
+import { teamsHomeWithOpenTeam } from './teams-home-model'
 
 export const selectTeamSidebarLead = (row: TeamSidebarLeadRow): void =>
   selectTeamSidebarRow({ kind: 'lead', paneKey: row.paneKey ?? '', worktreeId: row.worktreeId })
@@ -43,8 +45,10 @@ function LeadRow({
     row.paneKey ? (s.agentStatusByPaneKey[row.paneKey]?.state ?? null) : null
   )
   const status = teamSidebarLeadStatus(row, paneState, row.current ? openTeamStatus : null)
+  // Why the members: a lead row is its project's team, and its size says what it runs (ORCA-1783).
   const detail = [
     row.hostLabel,
+    teamsHomeTeamLine(row),
     row.unproven ? translate('teamSidebar.leads.unproven', 'Not shown running') : null
   ].filter((part): part is string => part !== null)
   const ageLabel = row.since !== null ? teamAgeLabel(row.since, now) : undefined
@@ -77,7 +81,7 @@ function LeadRow({
       </span>
       {detail.length > 0 ? (
         <span className="-mt-1 truncate pl-[42px] text-[11.5px] leading-4 text-muted-foreground">
-          {detail.join(' · ')}
+          {detail.join(', ')}
         </span>
       ) : null}
     </button>
@@ -87,20 +91,24 @@ function LeadRow({
 
 /** Every project's lead, above everything else, as upstream lists its Bots first (ORCA-1652). */
 export function TeamSidebarLeads({
-  rows,
+  rows: leadRows,
   openTeamStatus,
   openLeadName,
+  openMembers = null,
   now,
   onSelect
 }: {
   rows: readonly TeamSidebarLeadRow[]
   openTeamStatus: TeamStatus | null
+  /** The open team's member cards, which count it live where its host's registry lags. */
+  openMembers?: readonly { status: TeamStatus }[] | null
   /** The open team's lead name, as its card shows it; null when no team is open. */
   openLeadName: string | null
   now: number
   onSelect: (row: TeamSidebarLeadRow) => void
 }): React.JSX.Element | null {
   const goToLead = useGoToLeadShortcut()
+  const rows = useMemo(() => teamsHomeWithOpenTeam(leadRows, openMembers), [leadRows, openMembers])
   if (rows.length === 0) {
     return null
   }

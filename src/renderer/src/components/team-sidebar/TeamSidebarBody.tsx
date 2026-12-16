@@ -117,6 +117,7 @@ function TeamView({
           rows={leads}
           openTeamStatus={team.lead.status}
           openLeadName={team.lead.name}
+          openMembers={team.members}
           now={now}
           onSelect={selectTeamSidebarLead}
         />

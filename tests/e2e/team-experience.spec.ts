@@ -85,18 +85,42 @@ test.describe('ORCA-1783 team experience', () => {
   test.describe('first run', () => {
     test.use({ dismissOnboarding: false })
 
-    test('the first run opens on its first question', async ({ orcaPage }, testInfo) => {
+    test('the first run asks for one agent or a team, beside what this machine has', async ({
+      orcaPage
+    }, testInfo) => {
       test.setTimeout(240_000)
       await waitForSessionReady(orcaPage)
       await writeSettings(orcaPage, { uiLanguage: 'es' })
       await expectGuidedOnboarding(orcaPage)
       await orcaPage.setViewportSize({ width: 1440, height: 900 })
+      const guided = orcaPage.locator('[data-onboarding-guided]')
+      const counter = orcaPage.locator('[data-onboarding-counter]')
+      const next = orcaPage.locator('[data-onboarding-next]')
+      const state = (id: string) =>
+        orcaPage
+          .locator(`[data-onboarding-check="${id}"]`)
+          .getAttribute('data-onboarding-check-state')
+      await expect(guided).toHaveAttribute('data-onboarding-step', 'mode')
+      await expect.poll(() => state('agents'), { timeout: 30_000 }).toBe('ok')
+      await orcaPage.locator('[data-onboarding-mode="team"]').click()
+      await expect.poll(() => state('claude'), { timeout: 30_000 }).toBe('ok')
+      await shot(orcaPage, 'first-run-1', testInfo)
+      await next.click()
       await expect(orcaPage.locator('[data-onboarding-preview="project"] li').first()).toBeVisible({
         timeout: 30_000
       })
-      await shot(orcaPage, 'first-run-1', testInfo)
-      await orcaPage.locator('[data-onboarding-next]').click()
       await shot(orcaPage, 'first-run-2', testInfo)
+      // One agent: its project, then the agent opens where the person works.
+      await orcaPage.locator('[data-onboarding-back]').click()
+      await orcaPage.locator('[data-onboarding-mode="agent"]').click()
+      await expect(counter, 'One agent still counts the team steps').toHaveText('1 de 2')
+      await next.click()
+      await expect(guided).toHaveAttribute('data-onboarding-step', 'project')
+      await next.click()
+      const done = orcaPage.locator('[data-onboarding-done="agent"]')
+      await expect(done).toBeEnabled()
+      await expect(done).toHaveText(/^Abrir \S/)
+      await shot(orcaPage, 'first-run-agent', testInfo)
     })
   })
 

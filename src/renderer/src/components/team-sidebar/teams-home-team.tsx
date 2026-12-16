@@ -20,6 +20,7 @@ import {
   type TeamSidebarLeadRow
 } from './team-sidebar-leads'
 import { selectTeamSidebarLead } from './TeamSidebarLeads'
+import { teamsHomeTeamLine } from './teams-home-text'
 
 const NO_MEMBERS: readonly never[] = []
 // Why four: enough to read where the conversation stands; the whole thread is the lead's Bandeja.
@@ -27,29 +28,6 @@ const SHOWN_POSTS = 4
 
 function leadNameOf(lead: TeamSidebarLeadRow): string {
   return teamSidebarLeadName(lead, null) ?? translate('teamSidebar.noLead.unnamed', 'The lead')
-}
-
-/** `3 members, 2 working, 1 waiting`, from what the lead's host counts. */
-export function teamsHomeTeamLine(lead: TeamSidebarLeadRow): string | null {
-  if (!lead.team) {
-    return null
-  }
-  const parts = [
-    lead.team.members === 1
-      ? translate('teamsHome.counts.memberOne', '1 member')
-      : translate('teamsHome.counts.members', '{{count}} members', { count: lead.team.members })
-  ]
-  if (lead.team.working > 0) {
-    parts.push(
-      translate('teamsHome.counts.working', '{{count}} working', { count: lead.team.working })
-    )
-  }
-  if (lead.team.waiting > 0) {
-    parts.push(
-      translate('teamsHome.team.waiting', '{{count}} waiting', { count: lead.team.waiting })
-    )
-  }
-  return parts.join(', ')
 }
 
 /** The person's words with the lead and the lead's own: members' reports and system notes stay in Bandeja. */

@@ -22493,7 +22493,10 @@
         "limited": "Límite de uso alcanzado",
         "noUsableAccount": "Ninguna cuenta puede iniciar ahora",
         "trackerSignedOut": "Sin conectar",
-        "leadDidNotStart": "El lead no arrancó"
+        "leadDidNotStart": "El lead no arrancó",
+        "noGit": "Git no está instalado",
+        "noAgent": "No se encontró ningún agente CLI",
+        "noClaude": "Claude Code no está instalado"
       },
       "unknown": "No se pudo comprobar",
       "checking": "Comprobando…",
@@ -22530,7 +22533,9 @@
       "counter": "{{current}} de {{total}}",
       "counterDone": "Listo",
       "back": "Atrás",
-      "next": "Siguiente"
+      "next": "Siguiente",
+      "readySubtitleAgent": "Todo comprobado. {{agent}} se abre en este proyecto.",
+      "doneAgent": "Abrir {{agent}}"
     },
     "lead": {
       "label": "Lead",
@@ -22573,6 +22578,14 @@
       "lead": {
         "title": "Inicia tu lead",
         "text": "Se abre en el panel Equipo y espera lo que quieras hacer."
+      },
+      "projectAgent": {
+        "title": "¿En qué proyecto trabajará el agente?",
+        "text": "El agente se abre en el workspace de este proyecto."
+      },
+      "mode": {
+        "title": "¿Cómo quieres trabajar?",
+        "text": "Puedes abrir más agentes o iniciar un equipo en cualquier momento."
       }
     },
     "preview": {
@@ -22592,6 +22605,25 @@
       "leadIdle": "Sin iniciar",
       "team": "Equipo",
       "members": "Los miembros aparecen aquí a medida que el lead los lanza, uno por tarea."
+    },
+    "mode": {
+      "label": "Cómo trabajas",
+      "agent": {
+        "title": "Un agente",
+        "text": "Un agente trabaja contigo en este proyecto, una tarea a la vez."
+      },
+      "team": {
+        "title": "Un equipo",
+        "text": "Un lead recibe tus pedidos y asigna cada tarea a un miembro en su propio workspace, en cualquier host."
+      }
+    },
+    "readiness": {
+      "agentsFix": "Ajustes de agentes",
+      "title": "Listo para empezar",
+      "git": "Git",
+      "gitOk": "Instalado",
+      "agents": "Agente CLI",
+      "claude": "Claude Code para el lead"
     }
   },
   "mcpServers": {

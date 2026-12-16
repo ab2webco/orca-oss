@@ -31,7 +31,7 @@ describe('OnboardingFlow', () => {
     vi.unstubAllGlobals()
   })
 
-  it('opens on the guided first run at step 1 of 4, one question with its live preview', () => {
+  it('opens on the guided first run at step 1 of 5, one agent or a team, with what this machine has', () => {
     const html = renderToStaticMarkup(
       <TooltipProvider>
         <OnboardingFlow onboarding={getDefaultOnboardingState()} onOnboardingChange={vi.fn()} />
@@ -39,13 +39,17 @@ describe('OnboardingFlow', () => {
     )
 
     expect(html).toContain('data-onboarding-guided')
-    expect(html).toContain('data-onboarding-step="project"')
-    expect(html).toContain('1 of 4')
-    expect(html).toContain('data-onboarding-check="project"')
-    expect(html).toContain('data-onboarding-preview="project"')
+    expect(html).toContain('data-onboarding-step="mode"')
+    expect(html).toContain('1 of 5')
+    expect(html).toContain('data-onboarding-mode="agent"')
+    expect(html).toContain('data-onboarding-mode="team"')
+    expect(html).toContain('data-onboarding-preview="readiness"')
+    expect(html).toContain('data-onboarding-check="git"')
+    expect(html).toContain('data-onboarding-check="agents"')
     // One question per screen: the later steps wait behind Next.
+    expect(html).not.toContain('data-onboarding-check="project"')
     expect(html).not.toContain('data-onboarding-check="lead"')
-    // No project yet is a red required check, so Next stays shut.
+    // Nothing picked yet, so Next stays shut.
     expect(html).toMatch(/<button[^>]*data-onboarding-next=""[^>]*disabled=""/)
     expect(html).toContain('data-onboarding-customize')
     expect(html).not.toContain('Pick your default agent')

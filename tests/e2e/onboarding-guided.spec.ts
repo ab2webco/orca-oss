@@ -68,9 +68,25 @@ test.describe('Guided first run', () => {
       await expect(orcaPage.locator('[data-onboarding-counter]')).toHaveText(counter)
     }
 
-    // Step 1: the seeded project, green, with its real top-level files on the right.
-    await expect(step).toHaveAttribute('data-onboarding-step', 'project')
-    await expect(orcaPage.locator('[data-onboarding-counter]')).toHaveText('1 of 4')
+    // Step 1 (ORCA-1783): one agent or a team, beside what this machine has, read live.
+    const counter = orcaPage.locator('[data-onboarding-counter]')
+    await expect(step).toHaveAttribute('data-onboarding-step', 'mode')
+    await expect(counter).toHaveText('1 of 5')
+    await expect(next, 'Next opened before a choice').toBeDisabled()
+    await expectState(orcaPage, 'git', 'ok')
+    await expectState(orcaPage, 'agents', 'ok')
+    await orcaPage.locator('[data-onboarding-mode="agent"]').click()
+    await expect(counter, 'One agent still asks the team steps').toHaveText('1 of 2')
+    await expect(next).toBeEnabled()
+    await capture(orcaPage, testInfo, 'step-mode-agent')
+    await orcaPage.locator('[data-onboarding-mode="team"]').click()
+    await expect(counter).toHaveText('1 of 5')
+    await expectState(orcaPage, 'claude', 'ok')
+    await expect(next).toBeEnabled()
+    await capture(orcaPage, testInfo, 'step-mode-team')
+
+    // Step 2: the seeded project, green, with its real top-level files on the right.
+    await goTo('project', '2 of 5')
     await expectState(orcaPage, 'project', 'ok')
     await expect(row(orcaPage, 'lead')).toHaveCount(0)
     const tree = orcaPage.locator('[data-onboarding-preview="project"] li')
@@ -85,8 +101,8 @@ test.describe('Guided first run', () => {
     await expect(question.getByText(repoName, { exact: true })).toHaveCount(1)
     await capture(orcaPage, testInfo, 'step-project')
 
-    // Step 2: the account the lead starts on, with its quota preview.
-    await goTo('account', '2 of 4')
+    // Step 3: the account the lead starts on, with its quota preview.
+    await goTo('account', '3 of 5')
     await expect(orcaPage.locator('[data-onboarding-preview="account"]')).toBeVisible()
     await expect(row(orcaPage, 'account')).not.toHaveAttribute(
       'data-onboarding-check-state',
@@ -95,8 +111,8 @@ test.describe('Guided first run', () => {
     await expect(question.getByText('System login', { exact: true })).toHaveCount(1)
     await capture(orcaPage, testInfo, 'step-account')
 
-    // Step 3: no tracker is a pass; a signed-out one is red with its fix and Retry, yet optional.
-    await goTo('tracker', '3 of 4')
+    // Step 4: no tracker is a pass; a signed-out one is red with its fix and Retry, yet optional.
+    await goTo('tracker', '4 of 5')
     await expectState(orcaPage, 'tracker', 'ok')
     await capture(orcaPage, testInfo, 'step-tracker')
     await writeSettings(orcaPage, {
@@ -141,8 +157,8 @@ test.describe('Guided first run', () => {
     await capture(orcaPage, testInfo, 'step-tracker-unknown')
     await writeSettings(orcaPage, { orchestratorGameProjects: { [repoId]: {} } })
 
-    // Step 4: Next stays shut until the lead runs; the Team preview follows it live.
-    await goTo('lead', '4 of 4')
+    // Step 5: Next stays shut until the lead runs; the Team preview follows it live.
+    await goTo('lead', '5 of 5')
     await expectState(orcaPage, 'lead', 'todo')
     await expect(orcaPage.locator('[data-onboarding-start-lead]')).toBeVisible()
     await expect(next).toBeDisabled()
@@ -160,11 +176,11 @@ test.describe('Guided first run', () => {
     await expect(next).toBeEnabled()
     await capture(orcaPage, testInfo, 'step-lead-running')
 
-    // All set keeps the four rows, green, and offers Start working.
+    // All set keeps the five rows, green, and offers Start working.
     await next.click()
     await expect(orcaPage.locator('[data-onboarding-summary]')).toBeVisible()
     await expect(orcaPage.getByRole('heading', { name: 'All set' })).toBeVisible()
-    for (const id of ['project', 'account', 'tracker', 'lead']) {
+    for (const id of ['mode', 'project', 'account', 'tracker', 'lead']) {
       await expect(row(orcaPage, id)).toBeVisible()
     }
     await expectState(orcaPage, 'lead', 'ok')

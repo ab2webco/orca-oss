@@ -22,6 +22,12 @@ function reasonText(reason: OnboardingFailReason): string {
       return translate('onboarding.check.reason.trackerSignedOut', 'Not connected')
     case 'lead-did-not-start':
       return translate('onboarding.check.reason.leadDidNotStart', 'The lead did not start')
+    case 'no-git':
+      return translate('onboarding.check.reason.noGit', 'Git is not installed')
+    case 'no-agent':
+      return translate('onboarding.check.reason.noAgent', 'No agent CLI found')
+    case 'no-claude':
+      return translate('onboarding.check.reason.noClaude', 'Claude Code is not installed')
   }
 }
 

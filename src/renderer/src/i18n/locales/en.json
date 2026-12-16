@@ -22482,7 +22482,10 @@
         "limited": "Usage limit reached",
         "noUsableAccount": "No account can start now",
         "trackerSignedOut": "Not connected",
-        "leadDidNotStart": "The lead did not start"
+        "leadDidNotStart": "The lead did not start",
+        "noGit": "Git is not installed",
+        "noAgent": "No agent CLI found",
+        "noClaude": "Claude Code is not installed"
       },
       "unknown": "Couldn't check",
       "checking": "Checking…",
@@ -22519,7 +22522,9 @@
       "counter": "{{current}} of {{total}}",
       "counterDone": "Done",
       "back": "Back",
-      "next": "Next"
+      "next": "Next",
+      "readySubtitleAgent": "Every step checked. {{agent}} opens in this project.",
+      "doneAgent": "Open {{agent}}"
     },
     "lead": {
       "label": "Lead",
@@ -22562,6 +22567,14 @@
       "lead": {
         "title": "Start your lead",
         "text": "It opens in the Team panel and waits for what you want done."
+      },
+      "projectAgent": {
+        "title": "Which project will the agent work on?",
+        "text": "The agent opens in this project’s workspace."
+      },
+      "mode": {
+        "title": "How do you want to work?",
+        "text": "You can open more agents or start a team at any time."
       }
     },
     "preview": {
@@ -22581,6 +22594,25 @@
       "leadIdle": "Not started",
       "team": "Team",
       "members": "Members show here as the lead launches them, one per task."
+    },
+    "mode": {
+      "label": "How you work",
+      "agent": {
+        "title": "One agent",
+        "text": "An agent works in this project with you, one task at a time."
+      },
+      "team": {
+        "title": "A team",
+        "text": "A lead takes your requests and hands each task to a member in its own workspace, on any host."
+      }
+    },
+    "readiness": {
+      "agentsFix": "Agent settings",
+      "title": "Ready to start",
+      "git": "Git",
+      "gitOk": "Installed",
+      "agents": "Agent CLI",
+      "claude": "Claude Code for the lead"
     }
   },
   "mcpServers": {

@@ -8,6 +8,9 @@ export type OnboardingFailReason =
   | 'no-usable-account'
   | 'tracker-signed-out'
   | 'lead-did-not-start'
+  | 'no-git'
+  | 'no-agent'
+  | 'no-claude'
 
 /**
  * One live requirement of the first run (ORCA-1652). `unknown` is a read that failed: it is never
