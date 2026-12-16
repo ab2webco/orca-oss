@@ -146,38 +146,38 @@ export function TeamsHomeTeam({
         type="button"
         aria-expanded={open}
         onClick={() => setOpen((before) => !before)}
-        className="flex w-full min-w-0 items-start gap-2 rounded-lg px-3 py-2.5 text-left transition-colors hover:bg-accent/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        className="flex w-full min-w-0 flex-col gap-0.5 rounded-lg px-3 py-2.5 text-left transition-colors hover:bg-accent/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
-        <span className="mt-0.5 grid w-3.5 shrink-0 place-items-center">
-          {status ? <TeamStatusMark status={status} /> : null}
-        </span>
-        <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <span className="flex min-w-0 items-center gap-1.5 text-[13px]">
+        <span className="flex w-full min-w-0 items-center gap-2">
+          <span className="grid w-3.5 shrink-0 place-items-center">
+            {status ? <TeamStatusMark status={status} /> : null}
+          </span>
+          <span className="flex min-w-0 flex-1 items-center gap-1.5">
             <Crown className="size-3 shrink-0 text-foreground" aria-hidden="true" />
-            <b className="truncate font-medium text-foreground">{lead.projectName}</b>
+            <b className="truncate text-[13px] font-medium text-foreground">{lead.projectName}</b>
           </span>
-          {/* Why it wraps: the counts are the line's point, and a narrow sidebar cut them first. */}
-          <span className="break-words text-[11.5px] text-muted-foreground">{detail}</span>
-        </span>
-        {questions > 0 ? (
-          <span
-            data-teams-home-team-asks={questions}
-            className="mt-0.5 flex shrink-0 items-center gap-1 text-[11.5px] font-medium text-destructive"
-          >
-            <CircleHelp className="size-3.5" aria-hidden="true" />
-            {questions}
+          {questions > 0 ? (
+            <span
+              data-teams-home-team-asks={questions}
+              className="flex shrink-0 items-center gap-1 text-[11.5px] font-medium text-destructive"
+            >
+              <CircleHelp className="size-3.5" aria-hidden="true" />
+              {questions}
+            </span>
+          ) : null}
+          <span className="shrink-0 text-[11px] tabular-nums text-muted-foreground">
+            {lead.since !== null ? teamAgeText(lead.since, now) : null}
           </span>
-        ) : null}
-        <span className="mt-0.5 shrink-0 text-[11px] tabular-nums text-muted-foreground">
-          {lead.since !== null ? teamAgeText(lead.since, now) : null}
+          <ChevronRight
+            className={cn(
+              'size-3.5 shrink-0 text-muted-foreground transition-transform duration-150 motion-reduce:transition-none',
+              open && 'rotate-90'
+            )}
+            aria-hidden="true"
+          />
         </span>
-        <ChevronRight
-          className={cn(
-            'mt-0.5 size-3.5 shrink-0 text-muted-foreground transition-transform duration-150 motion-reduce:transition-none',
-            open && 'rotate-90'
-          )}
-          aria-hidden="true"
-        />
+        {/* Why its own full-width row: the counts are the line's point, and a narrow sidebar cut them first. */}
+        <span className="break-words pl-5.5 text-[11.5px] text-muted-foreground">{detail}</span>
       </button>
       {open ? (
         <>
