@@ -17773,7 +17773,7 @@ describe('OrcaRuntimeService', () => {
       'claude-bypass-permissions-prompt'
     ],
     [
-      // Why: Claude 2.1.349 on m1 (ORCA-1798); its "trust this" must not read as Codex's prompt.
+      // Why: Claude 2.1.348+, seen on m1 (ORCA-1798); its "trust this" must not read as Codex's prompt.
       'the repository trust dialog cut after its option row',
       ' Accessing workspace:\n\n /workspace/member\n\n This folder is part of the repository at:\n /workspace/main\n Saying yes trusts that whole repository, including anything added there later, and its settings can run commands.\n\n \u276f No, exit\n   Yes, I trust this folder and its repository\n',
       'claude-folder-trust-prompt'

@@ -3,6 +3,7 @@ import { mkdir, readFile, realpath, rename, rm, stat, writeFile } from 'node:fs/
 import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { getLinkedWorktreeMainRepoRoot } from '../git/repo'
+import { isTooBroadForRepositoryTrust } from '../../shared/claude-repository-trust-scope'
 
 // Why: Claude's own default project entry (2.1.310); a bare `{ hasTrustDialogAccepted }` entry leaves fields it reads undefined.
 export const DEFAULT_CLAUDE_PROJECT_CONFIG = {
@@ -24,10 +25,17 @@ export function claudeConfigFilePathOf(
   return configDir ? join(configDir, '.claude.json') : join(homeDir, '.claude.json')
 }
 
-/** The main checkout of a linked worktree: the repository Claude asks to trust with the worktree; null for any other folder. */
-export function claudeRepositoryTrustPathOf(folderPath: string): string | null {
+/** The main checkout of a linked worktree: the repository Claude asks to trust with the worktree; null for any other folder, or one as broad as a home or a root. */
+export function claudeRepositoryTrustPathOf(
+  folderPath: string,
+  home: string = homedir()
+): string | null {
   const mainCheckout = getLinkedWorktreeMainRepoRoot(folderPath)
-  return mainCheckout && mainCheckout !== folderPath ? mainCheckout : null
+  return mainCheckout &&
+    mainCheckout !== folderPath &&
+    !isTooBroadForRepositoryTrust(mainCheckout, home)
+    ? mainCheckout
+    : null
 }
 
 /** The folder itself, plus its main checkout when it is a linked worktree. */
@@ -36,11 +44,10 @@ export function claudeFolderTrustPathsOf(folderPath: string): string[] {
   return repository ? [folderPath, repository] : [folderPath]
 }
 
-/** Whether Claude starts in one of `folderPaths` without its trust prompt; a linked worktree's `repositoryPath` decides alone. */
+/** Whether Claude starts in `folderPaths[0]` (its cwd; the rest are fallbacks) without its trust prompt; for a linked worktree its repository decides alone. */
 export async function isClaudeFolderTrusted(args: {
   configFilePath: string
   folderPaths: readonly string[]
-  repositoryPath?: string | null
 }): Promise<boolean> {
   let config: unknown
   try {
@@ -56,8 +63,9 @@ export async function isClaudeFolderTrusted(args: {
     const project = projects[claudeProjectKeyOf(folderPath)]
     return isRecord(project) && project.hasTrustDialogAccepted === true
   }
-  // Why: since 2.1.349 Claude asks to trust the whole repository from a worktree whose main checkout has settings that run commands, whatever the worktree's own entry says (ORCA-1798).
-  return args.repositoryPath ? trusts(args.repositoryPath) : args.folderPaths.some(trusts)
+  // Why: since 2.1.348 Claude asks to trust the whole repository from a worktree whose main checkout's settings.local.json sets hooks, statusLine or env, whatever the worktree's own entry says (ORCA-1798).
+  const repository = args.folderPaths[0] ? claudeRepositoryTrustPathOf(args.folderPaths[0]) : null
+  return repository ? trusts(repository) : args.folderPaths.some(trusts)
 }
 
 /** Claude keys `projects` by the folder with forward slashes on Windows. */
@@ -104,12 +112,16 @@ export async function markClaudeFolderTrusted(args: {
   configFilePath: string
   folderPath: string
 }): Promise<void> {
-  const folderPaths = claudeFolderTrustPathsOf(args.folderPath)
-  // Why: Claude compares against its realpath'd cwd; an Orca path under a symlinked parent would miss.
-  const resolved = await Promise.all(
-    folderPaths.map((folderPath) => realpath(folderPath).catch(() => folderPath))
-  )
-  const keys = [...new Set([...folderPaths, ...resolved].map((path) => claudeProjectKeyOf(path)))]
+  // Why: Claude compares against its realpath'd cwd; an Orca path under a symlinked parent would miss. Git already gives the repository resolved.
+  const resolved = await realpath(args.folderPath).catch(() => args.folderPath)
+  const repository = claudeRepositoryTrustPathOf(args.folderPath)
+  const keys = [
+    ...new Set(
+      [args.folderPath, resolved, ...(repository ? [repository] : [])].map((path) =>
+        claudeProjectKeyOf(path)
+      )
+    )
+  ]
   await rewriteClaudeConfigFile(args.configFilePath, (existing) =>
     withClaudeFolderTrust(existing, keys)
   )

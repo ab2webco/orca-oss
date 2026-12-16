@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process'
-import { mkdtemp, mkdir, readFile, realpath, rm, writeFile } from 'node:fs/promises'
+import { chmod, mkdtemp, mkdir, readFile, realpath, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -287,6 +287,43 @@ describe('runtime PTY spawn Claude folder trust (ORCA-776, ORCA-792)', () => {
     expect(projects?.[main]?.hasTrustDialogAccepted).toBe(true)
     expect(projects?.[worktree]?.hasTrustDialogAccepted).toBe(true)
     expect(spawnMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('refuses a worker whose worktree is trusted but whose repository Claude would still ask about (ORCA-1798)', async () => {
+    spawnMock.mockClear()
+    const root = await realpath(await mkdtemp(join(tmpdir(), 'orca-1798-readback-')))
+    tempRoots.push(root)
+    const main = join(root, 'repo')
+    const worktree = join(root, 'repo-wt')
+    const configDir = join(root, 'account')
+    await mkdir(main)
+    await mkdir(configDir)
+    execFileSync('git', ['init', '-q'], { cwd: main })
+    execFileSync(
+      'git',
+      ['-c', 'user.email=t@t', '-c', 'user.name=t', 'commit', '-q', '--allow-empty', '-m', 'init'],
+      { cwd: main }
+    )
+    execFileSync('git', ['worktree', 'add', '-q', '-b', 'member', worktree], { cwd: main })
+    await writeFile(
+      join(configDir, '.claude.json'),
+      JSON.stringify({
+        projects: {
+          [worktree]: { hasTrustDialogAccepted: true },
+          [main]: { hasTrustDialogAccepted: false }
+        }
+      })
+    )
+    // Why: a config Orca cannot rewrite leaves the read-back to decide.
+    await chmod(configDir, 0o500)
+    try {
+      await expect(
+        spawnClaude({ cwd: worktree, configDir, requireClaudeFolderTrust: true })
+      ).rejects.toThrow(`Claude Code has not accepted the folder trust for ${worktree}`)
+    } finally {
+      await chmod(configDir, 0o700)
+    }
+    expect(spawnMock).not.toHaveBeenCalled()
   })
 
   it('leaves an interactive launch to Claude own prompt when the trust cannot be written', async () => {

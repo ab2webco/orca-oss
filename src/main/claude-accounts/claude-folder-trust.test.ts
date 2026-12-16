@@ -93,36 +93,30 @@ describe('isClaudeFolderTrusted', () => {
       isClaudeFolderTrusted({ configFilePath: file, folderPaths: ['/work/other', '/work/repo'] })
     ).resolves.toBe(true)
   })
-  it('is false for a trusted worktree whose repository Claude 2.1.349 would still ask about (ORCA-1798)', async () => {
+  it('is false for a trusted worktree whose repository Claude 2.1.348 would still ask about (ORCA-1798)', async () => {
+    const { main, worktree } = await linkedWorktreeFixture(roots)
     const file = await configFile(
       JSON.stringify({
         projects: {
-          '/work/repo-wt': { hasTrustDialogAccepted: true },
-          '/work/repo': { hasTrustDialogAccepted: false }
+          [worktree]: { hasTrustDialogAccepted: true },
+          [main]: { hasTrustDialogAccepted: false }
         }
       })
     )
 
     await expect(
-      isClaudeFolderTrusted({
-        configFilePath: file,
-        folderPaths: ['/work/repo-wt'],
-        repositoryPath: '/work/repo'
-      })
+      isClaudeFolderTrusted({ configFilePath: file, folderPaths: [worktree] })
     ).resolves.toBe(false)
   })
 
   it('is true for a worktree once its repository is trusted', async () => {
+    const { main, worktree } = await linkedWorktreeFixture(roots)
     const file = await configFile(
-      JSON.stringify({ projects: { '/work/repo': { hasTrustDialogAccepted: true } } })
+      JSON.stringify({ projects: { [main]: { hasTrustDialogAccepted: true } } })
     )
 
     await expect(
-      isClaudeFolderTrusted({
-        configFilePath: file,
-        folderPaths: ['/work/repo-wt'],
-        repositoryPath: '/work/repo'
-      })
+      isClaudeFolderTrusted({ configFilePath: file, folderPaths: [worktree] })
     ).resolves.toBe(true)
   })
 })
@@ -155,6 +149,14 @@ describe('claudeFolderTrustPathsOf', () => {
     expect(claudeFolderTrustPathsOf(worktree)).toEqual([worktree, main])
     expect(claudeRepositoryTrustPathOf(worktree)).toBe(main)
     expect(claudeRepositoryTrustPathOf(main)).toBeNull()
+  })
+
+  it('never names a home, or a folder above it, as the repository to trust (ORCA-1798)', async () => {
+    const { main, worktree } = await linkedWorktreeFixture(roots)
+
+    expect(claudeRepositoryTrustPathOf(worktree, main)).toBeNull()
+    expect(claudeRepositoryTrustPathOf(worktree, join(main, 'home'))).toBeNull()
+    expect(claudeFolderTrustPathsOf(worktree)).toEqual([worktree, main])
   })
 })
 

@@ -48,8 +48,8 @@ export async function markRemoteClaudeFolderTrusted(args: {
     : home
   const configPath = `${configDir}/.claude.json`
   const workspacePath = await canonicalizeRemoteWorkspacePath(fsProvider, args.workspacePath)
-  // Why: Claude 2.1.349+ asks to trust a linked worktree's whole repository, keyed by its main checkout (ORCA-1798).
-  const repositoryPath = await remoteLinkedWorktreeMainCheckoutOf(fsProvider, workspacePath)
+  // Why: Claude 2.1.348+ asks to trust a linked worktree's whole repository, keyed by its main checkout (ORCA-1798).
+  const repositoryPath = await remoteLinkedWorktreeMainCheckoutOf(fsProvider, workspacePath, home)
   // Why: the host's platform decides Claude's key shape, not this desktop's.
   const projectKeys = [workspacePath, ...(repositoryPath ? [repositoryPath] : [])].map((path) =>
     isWindowsAbsolutePathLike(path) ? normalizeRuntimePathSeparators(path) : path

@@ -4,14 +4,17 @@ import {
   isWindowsAbsolutePathLike,
   normalizeRuntimePathSeparators
 } from '../shared/cross-platform-path'
+import { isTooBroadForRepositoryTrust } from '../shared/claude-repository-trust-scope'
 
 /**
  * The main checkout of a linked worktree on a remote host, read from its `.git` file and the
- * `commondir` git keeps beside it; null for a main checkout, a bare or separate git dir, or any read failure.
+ * `commondir` git keeps beside it; null for a main checkout, a bare or separate git dir, any read failure,
+ * or a checkout as broad as `home` or a root, since Claude's trust would cover everything under it.
  */
 export async function remoteLinkedWorktreeMainCheckoutOf(
   fsProvider: IFilesystemProvider,
-  worktreePath: string
+  worktreePath: string,
+  home: string
 ): Promise<string | null> {
   try {
     const worktree = normalizeRuntimePathSeparators(worktreePath).replace(/\/$/, '')
@@ -30,7 +33,11 @@ export async function remoteLinkedWorktreeMainCheckoutOf(
       return null
     }
     const mainCheckout = posix.dirname(commonDir)
-    return await fsProvider.realpath(mainCheckout).catch(() => mainCheckout)
+    // Why: Claude keys the repository by its realpath, so a checkout under a symlinked parent would miss.
+    const resolved = await fsProvider.realpath(mainCheckout).catch(() => mainCheckout)
+    return [mainCheckout, resolved].some((path) => isTooBroadForRepositoryTrust(path, home))
+      ? null
+      : resolved
   } catch {
     return null
   }

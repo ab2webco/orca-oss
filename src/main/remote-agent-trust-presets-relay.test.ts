@@ -64,7 +64,7 @@ describe('markRemoteClaudeFolderTrusted against the relay fs handlers (ORCA-792)
     }
   )
 
-  it('trusts a linked worktree and its repository, as Claude 2.1.349 asks (ORCA-1798)', async () => {
+  it('trusts a linked worktree and its repository, as Claude 2.1.348+ asks (ORCA-1798)', async () => {
     const main = join(home, 'repo')
     const worktree = join(home, 'repo-wt')
     await mkdir(main)
