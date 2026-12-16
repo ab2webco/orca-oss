@@ -93,7 +93,13 @@ async function noteSteward(
     return
   }
   const verb =
-    row.decision === 'compact' ? 'compact now' : row.decision === 'wait' ? 'wait' : 'no verdict'
+    row.source === 'ceiling'
+      ? 'safety ceiling'
+      : row.decision === 'compact'
+        ? 'compact now'
+        : row.decision === 'wait'
+          ? 'wait'
+          : 'no verdict'
   const after = row.after === undefined ? '' : ` → ${Math.round(row.after / 1000)}k`
   const said = row.said ? `: ${row.said}` : ''
   const cost = contextCostOf({
