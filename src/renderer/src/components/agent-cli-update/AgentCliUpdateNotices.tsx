@@ -17,6 +17,14 @@ const AgentCliUpdateCard = lazy(() =>
 )
 
 // Upstream's gate: a first reminder on this computer invites the user to turn on auto-update.
+/** In E2E nothing probes this machine's CLIs until a spec picks a mode: a runner's real probes and notices are not what a spec tests. */
+export function agentCliQuietInE2E(
+  settings: AppState['settings'],
+  inE2E = e2eConfig.enabled
+): boolean {
+  return inE2E && settings?.agentCliUpdateMode === undefined
+}
+
 export function agentCliCardGate(
   {
     agentCliUpdates,
@@ -29,7 +37,7 @@ export function agentCliCardGate(
     return null
   }
   // A real check on the runner finds real updates; a spec sees the card only after choosing a mode.
-  if (inE2E && settings?.agentCliUpdateMode === undefined) {
+  if (agentCliQuietInE2E(settings, inE2E)) {
     return null
   }
   const policy = agentCliPolicy(orcaProfileAuthStatus)
@@ -53,16 +61,23 @@ export function agentCliCardGate(
   return 'standard'
 }
 
-export function AgentCliUpdateNotices(): JSX.Element | null {
+function AgentCliUpdateChecker(): null {
   useLocalAgentCliUpdateCheck()
+  return null
+}
+
+export function AgentCliUpdateNotices(): JSX.Element | null {
+  const quiet = useAppStore((state) => agentCliQuietInE2E(state.settings))
   // Keep the lazy card chunk unloaded until a host has CLI update state.
   const gate = useAppStore((state) => agentCliCardGate(state))
-  if (gate === null) {
-    return null
-  }
   return (
-    <Suspense fallback={null}>
-      <AgentCliUpdateCard gate={gate} />
-    </Suspense>
+    <>
+      {quiet ? null : <AgentCliUpdateChecker />}
+      {gate === null ? null : (
+        <Suspense fallback={null}>
+          <AgentCliUpdateCard gate={gate} />
+        </Suspense>
+      )}
+    </>
   )
 }
