@@ -75,3 +75,13 @@ describe('the guest plugin install reply', () => {
     expect(result).toEqual({ kind: 'none' })
   })
 })
+
+describe('WSL plugin sources', () => {
+  it('blank the Claude agent view source when subagent navigation is off', async () => {
+    const { wslPluginSources } = await import('./wsl-hook-relay-deps')
+    expect(wslPluginSources({ claudeSubagentNavigationEnabled: false }).claudeAgentViewSource).toBe(
+      ''
+    )
+    expect(wslPluginSources(null).claudeAgentViewSource).not.toBe('')
+  })
+})

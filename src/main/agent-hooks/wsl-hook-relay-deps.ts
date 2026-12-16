@@ -80,6 +80,15 @@ export function isWslHookRelayAllowed(deps: WslHookRelayManagerDeps): boolean {
   )
 }
 
+// Why: a blank source makes the guest remove Orca's binding, so the switch holds on WSL as locally.
+export function wslPluginSources(settings: ManagedHookDetectionSettings): PluginSources {
+  const navigationOn = settings?.claudeSubagentNavigationEnabled !== false
+  return {
+    claudeAgentViewSource: navigationOn ? CLAUDE_AGENT_VIEW_MOD_SOURCE : '',
+    opencodePluginSource: getOpenCodePluginSource()
+  }
+}
+
 export const defaultWslHookRelayDeps: WslHookRelayManagerDeps = {
   platform: () => process.platform,
   remoteHooksEnabled: () => isRemoteAgentHooksEnabled(),
@@ -107,10 +116,7 @@ export const defaultWslHookRelayDeps: WslHookRelayManagerDeps = {
   managedHookSettings: () => null,
   // Why: only OpenCode is in scope for WSL now; the payload shape stays identical to SSH so Pi/OMP are additive later.
   receiveClaudeAgentView: (body) => agentHookServer.claudeAgentViews.receive(body),
-  pluginSources: () => ({
-    claudeAgentViewSource: CLAUDE_AGENT_VIEW_MOD_SOURCE,
-    opencodePluginSource: getOpenCodePluginSource()
-  }),
+  pluginSources: () => wslPluginSources(defaultWslHookRelayDeps.managedHookSettings()),
   warn: (message) => console.warn(message),
   transientRetryDelayMs: WSL_RELAY_TRANSIENT_RETRY_DELAY_MS
 }

@@ -1,3 +1,4 @@
+import { z } from 'zod'
 import { defineMethod, defineStreamingMethod, type RpcAnyMethod } from '../core'
 import { TerminalViewClaudeAgent } from '../../../../shared/rpc-contract/terminal/terminal-handle-params'
 import { agentHookServer } from '../../../agent-hooks/server'
@@ -12,27 +13,52 @@ function claudeRowFor(paneKey: string, sessionId: string): boolean {
     .some((row) => row.agentType === 'claude' && row.providerSession?.id === sessionId)
 }
 
+const CLAUDE_VIEWS_CLEANUP_PREFIX = 'claude-agent-views'
+
+function claudeViewsSubscriptionId(connectionId?: string, requestId?: string): string {
+  return `${CLAUDE_VIEWS_CLEANUP_PREFIX}:${connectionId ?? 'local'}:${requestId ?? 'default'}`
+}
+
 export const TERMINAL_CLAUDE_AGENT_VIEW_METHODS: RpcAnyMethod[] = [
   defineStreamingMethod({
     name: 'terminal.subscribeClaudeAgentViews',
     params: null,
-    handler: (_params, ctx, emit) =>
+    handler: (_params, { runtime, signal, connectionId, requestId }, emit) =>
       new Promise<void>((resolve) => {
-        if (ctx.signal?.aborted) {
+        if (signal?.aborted) {
           emit({ type: 'end' })
           resolve()
           return
         }
         const dispose = agentHookServer.claudeAgentViews.subscribe(emit)
-        ctx.signal?.addEventListener(
-          'abort',
-          () => {
+        const id = claudeViewsSubscriptionId(connectionId, requestId)
+        let released = false
+        const release = (): void => {
+          if (!released) {
+            released = true
             dispose()
             resolve()
-          },
-          { once: true }
-        )
+          }
+        }
+        // Why: a paired host holds the stream until the socket closes; the client's release names this id.
+        runtime.registerSubscriptionCleanup(id, release, connectionId)
+        signal?.addEventListener('abort', release, { once: true })
       })
+  }),
+  defineMethod({
+    name: 'terminal.unsubscribeClaudeAgentViews',
+    params: z.object({ subscriptionId: z.string().min(1).optional() }),
+    handler: async (params, { runtime, connectionId }) => {
+      const connection = connectionId ?? 'local'
+      if (params.subscriptionId) {
+        runtime.cleanupSubscription(
+          `${CLAUDE_VIEWS_CLEANUP_PREFIX}:${connection}:${params.subscriptionId}`
+        )
+      } else {
+        runtime.cleanupSubscriptionsByPrefix(`${CLAUDE_VIEWS_CLEANUP_PREFIX}:${connection}:`)
+      }
+      return { unsubscribed: true }
+    }
   }),
   defineMethod({
     name: 'terminal.viewClaudeAgent',

@@ -70,13 +70,42 @@ describe('terminal.subscribeClaudeAgentViews', () => {
       })
     const done = method('terminal.subscribeClaudeAgentViews').handler(
       null,
-      { signal: controller.signal },
+      { signal: controller.signal, runtime: { registerSubscriptionCleanup: vi.fn() } },
       (event) => events.push(event)
     )
     await Promise.resolve()
     expect(events).toEqual([[]])
     expect(dispose).not.toHaveBeenCalled()
     controller.abort()
+    await done
+    expect(dispose).toHaveBeenCalledTimes(1)
+    subscribe.mockRestore()
+  })
+})
+
+describe('terminal.unsubscribeClaudeAgentViews', () => {
+  it('releases a paired host stream by the request id that opened it, without an abort signal', async () => {
+    const cleanups = new Map<string, () => void>()
+    const runtime = {
+      registerSubscriptionCleanup: (id: string, cleanup: () => void) => cleanups.set(id, cleanup),
+      cleanupSubscription: (id: string) => cleanups.get(id)?.(),
+      cleanupSubscriptionsByPrefix: vi.fn()
+    }
+    const dispose = vi.fn()
+    const subscribe = vi
+      .spyOn(agentHookServer.claudeAgentViews, 'subscribe')
+      .mockImplementation(() => dispose)
+    const done = method('terminal.subscribeClaudeAgentViews').handler(
+      null,
+      { runtime, connectionId: 'c1', requestId: 'r1' },
+      () => {}
+    )
+    await Promise.resolve()
+    expect(dispose).not.toHaveBeenCalled()
+    await method('terminal.unsubscribeClaudeAgentViews').handler(
+      { subscriptionId: 'r1' },
+      { runtime, connectionId: 'c1' }
+    )
     await done
     expect(dispose).toHaveBeenCalledTimes(1)
     subscribe.mockRestore()

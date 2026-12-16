@@ -488,6 +488,7 @@ const MOBILE_RPC_METHOD_ALLOWLIST = new Set([
   'terminal.ensureAgentSession',
   'terminal.focus',
   'terminal.subscribeClaudeAgentViews',
+  'terminal.unsubscribeClaudeAgentViews',
   'terminal.viewClaudeAgent',
   'terminal.agentSessionState',
   'terminal.agentStatus',
