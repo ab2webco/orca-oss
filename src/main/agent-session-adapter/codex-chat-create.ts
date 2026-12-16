@@ -1,3 +1,4 @@
+import { structuredAgentSessionHostTabId } from '../../shared/agent-session/view/structured-agent-session-host-tab-id'
 import {
   AGENT_SESSION_INITIAL_HISTORY_LIMIT,
   type AgentSessionAttachResult,
@@ -93,7 +94,7 @@ export async function createCodexChat(input: {
   }
   if (created) {
     tabs.add({
-      tabId: input.tabId ?? `chat-${sessionId}`,
+      tabId: input.tabId ?? structuredAgentSessionHostTabId(sessionId),
       sessionId,
       worktreeId: worktree.id,
       worktreePath: worktree.path,

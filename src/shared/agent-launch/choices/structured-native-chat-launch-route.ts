@@ -16,6 +16,7 @@ import type { WorkspaceLaunchKind } from '../contracts/workspace-launch-kind'
 export type NativeChatDefaultSettings = {
   agentDefaultSurface?: AgentDefaultSurface
   nativeChatProviders?: Readonly<Partial<Record<string, boolean>>>
+  experimentalNativeChat?: boolean
 }
 
 /** Why a launch that the user's default asked to be structured cannot be. */
@@ -59,6 +60,10 @@ export function nativeChatPreferenceFor(
   settings: NativeChatDefaultSettings | null | undefined,
   agent: string
 ): boolean {
+  // Our adaptation, off the verbatim list: Experimental > Chat UI off opens every agent as a terminal (ORCA-1775).
+  if (settings?.experimentalNativeChat !== true) {
+    return false
+  }
   const override = settings?.nativeChatProviders?.[agent]
   return typeof override === 'boolean' ? override : settings?.agentDefaultSurface === 'chat'
 }

@@ -13657,7 +13657,11 @@
             "delete": "Eliminar",
             "deleteReasonNonLocalHost": "Solo se pueden eliminar las sesiones de este dispositivo.",
             "deleteReasonSyntheticPath": "Esta sesión no se puede eliminar desde Orca Lab.",
-            "deleteReasonUnsupportedAgent": "Las sesiones de {{value0}} no se pueden eliminar desde Orca Lab."
+            "deleteReasonUnsupportedAgent": "Las sesiones de {{value0}} no se pueden eliminar desde Orca Lab.",
+            "resumeInNewNativeChat": "Reanudar en un chat nuevo",
+            "resumeInNewCli": "Reanudar en una terminal nueva",
+            "resumeInNewCliTooltipFork": "Inicia una sesión nueva del agente en una terminal con una copia de esta conversación.",
+            "resumeInNewCliTooltipChat": "Este chat no cambia."
           },
           "FileExplorerNameFilter": {
             "26fb73c6e3": "Buscar archivos",

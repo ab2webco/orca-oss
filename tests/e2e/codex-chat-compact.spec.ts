@@ -15,7 +15,11 @@ test('/compact in a Codex chat compacts the thread', async ({ orcaPage }, testIn
   test.setTimeout(180_000)
   await waitForSessionReady(orcaPage)
   await waitForActiveWorktree(orcaPage)
-  await writeSettings(orcaPage, { agentDefaultSurface: 'chat', theme: 'light' })
+  await writeSettings(orcaPage, {
+    agentDefaultSurface: 'chat',
+    experimentalNativeChat: true,
+    theme: 'light'
+  })
   await openCodexChat(orcaPage)
   await expect(orcaPage.getByText('Start a chat with Codex')).toBeVisible({ timeout: 20_000 })
 

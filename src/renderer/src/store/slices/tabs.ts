@@ -1140,6 +1140,12 @@ export const createTabsSlice: StateCreator<AppState, [], [], TabsSlice> = (set, 
       return { closedTabId: tabId, wasLastTab, worktreeId }
     }
 
+    if (tab.contentType === 'agent-session') {
+      // Lazy: the chat retirement path imports the store, which a static import here would cycle through.
+      void import('./tabs/closing/structured-chat-tab-close').then(
+        ({ retireClosedStructuredChatTab }) => retireClosedStructuredChatTab(state, tab, worktreeId)
+      )
+    }
     const dedupedGroupOrder = dedupeTabOrder(group.tabOrder)
     const remainingOrder = dedupeTabOrder(dedupedGroupOrder.filter((id) => id !== tabId))
     const wasLastTab = remainingOrder.length === 0

@@ -12,10 +12,12 @@ import {
   claudeStructuredSessions,
   type ClaudeStructuredSessionRegistry
 } from './claude-structured-session-registry'
+import { agentSessionTabs, type AgentSessionTabInventory } from './agent-session-tab-inventory'
 
 export type ClaudeChatTerminalResumeDeps = {
   hasClaudeManagedAccount: (accountId: string) => boolean
   registry?: ClaudeStructuredSessionRegistry
+  tabs?: Pick<AgentSessionTabInventory, 'record'>
   transcriptsRoot?: () => string
 }
 
@@ -51,12 +53,29 @@ export async function prepareClaudeChatTerminalResume(
     throw new Error(NOT_ON_HOST)
   }
   const session = registry.get(args.sourceChat.sessionId)
-  const worktree = registry.worktreeOf(args.sourceChat.sessionId)
+  // Why: a chat restored after a restart learns its Claude id only on its next turn; its saved
+  // record already holds that id and the worktree, as the restart resumes from them.
+  const record = (deps.tabs ?? agentSessionTabs).record(args.sourceChat.sessionId)
+  const saved = record?.agent === 'claude' ? record : undefined
+  const worktree =
+    registry.worktreeOf(args.sourceChat.sessionId) ??
+    (saved
+      ? {
+          id: saved.worktreeId,
+          path: saved.worktreePath,
+          repoId: saved.repoId,
+          claudeAccountId: saved.claudeAccountId
+        }
+      : undefined)
   // A slow click must not open a chat that has since left this workspace.
-  if (!session || !worktree || (worktree.id && worktree.id !== args.sourceChat.workspaceId)) {
+  if (
+    (!session && !saved) ||
+    !worktree ||
+    (worktree.id && worktree.id !== args.sourceChat.workspaceId)
+  ) {
     throw new Error(NOT_ON_HOST)
   }
-  const claudeSessionId = claudeSessionIdOf(session) ?? null
+  const claudeSessionId = claudeSessionIdOf(session) ?? saved?.providerSessionId ?? null
   const filePath = claudeSessionId
     ? await findSharedTranscript(
         (deps.transcriptsRoot ?? getSharedClaudeTranscriptsRoot)(),

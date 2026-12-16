@@ -61,7 +61,11 @@ describe('structured chat on our host', () => {
 
   it('opens Codex as a chat like Claude when chat is the default surface', () => {
     const defaults = getDefaultSettings('/home/me')
-    const chatByDefault = { ...defaults, agentDefaultSurface: 'chat' as const }
+    const chatByDefault = {
+      ...defaults,
+      agentDefaultSurface: 'chat' as const,
+      experimentalNativeChat: true
+    }
     expect(nativeChatPreferenceFor(chatByDefault, 'codex')).toBe(true)
     expect(nativeChatPreferenceFor(chatByDefault, 'claude')).toBe(true)
     expect(withTerminalOnlyAgents({ codex: true, claude: true, gemini: 'yes' })).toEqual({
