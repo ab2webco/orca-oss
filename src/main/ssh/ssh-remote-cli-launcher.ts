@@ -1,4 +1,8 @@
 import { POSIX_GH_PR_CAP_WRAPPER } from '../pty/gh-pr-cap-shim'
+import {
+  KILL_PATTERN_GUARD_TOOLS,
+  POSIX_KILL_PATTERN_GUARD
+} from '../pty/kill-pattern-guard-script'
 import type { RemoteHostPlatform } from './ssh-remote-platform'
 import { isWindowsRemoteHost, joinRemotePath } from './ssh-remote-platform'
 import { powerShellCommand, powerShellLiteral, powerShellNativeArg } from './ssh-remote-powershell'
@@ -222,6 +226,9 @@ export function createRemoteCliInstallPlan(env: RemoteCliInstallEnv): RemoteCliI
 
   const launcherPath = joinRemotePath(env.hostPlatform, env.binDir, 'orca')
   const ghPath = joinRemotePath(env.hostPlatform, env.binDir, 'gh')
+  const killGuardPaths = KILL_PATTERN_GUARD_TOOLS.map((tool) =>
+    joinRemotePath(env.hostPlatform, env.binDir, tool)
+  )
   return {
     launcherPath,
     files: [
@@ -243,9 +250,13 @@ export function createRemoteCliInstallPlan(env: RemoteCliInstallEnv): RemoteCliI
         ].join('\n')
       },
       // Why beside orca: an SSH member's gh pr create asks its home for the open-PR cap (ORCA-1301).
-      { path: ghPath, contents: POSIX_GH_PR_CAP_WRAPPER }
+      { path: ghPath, contents: POSIX_GH_PR_CAP_WRAPPER },
+      // Why beside orca: an SSH pane's pkill or killall must not close the relay or its panes (ORCA-1785).
+      ...killGuardPaths.map((path) => ({ path, contents: POSIX_KILL_PATTERN_GUARD }))
     ],
     // Surface chmod failures: a non-executable launcher must fail install loudly, not silently.
-    postWriteCommands: [`chmod +x ${quoteSh(launcherPath)} ${quoteSh(ghPath)}`]
+    postWriteCommands: [
+      `chmod +x ${[launcherPath, ghPath, ...killGuardPaths].map((path) => quoteSh(path)).join(' ')}`
+    ]
   }
 }
