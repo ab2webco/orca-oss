@@ -4,6 +4,7 @@ import { translate } from '@/i18n/i18n'
 import { useAppStore } from '@/store'
 import { Button } from '@/components/ui/button'
 import { useNow } from '@/components/dashboard/useNow'
+import { useTeamPanelModel } from '@/components/team-panel/use-team-panel-model'
 import { localHostDisplayLabel } from '@/lib/local-host-display-label'
 import { useGameInboxAppState } from '@/components/game-inbox/game-inbox-app-state'
 import { answerGameOwnerQuestion } from '@/components/game-inbox/game-owner-questions-client'
@@ -24,6 +25,7 @@ import {
   teamsHomeQuestionsByProject,
   teamsHomeTeams,
   teamsHomeUnreadQuestionHosts,
+  teamsHomeWithOpenTeam,
   type TeamsHomeQuestionGroup
 } from './teams-home-model'
 import { TeamsHomeTeam } from './teams-home-team'
@@ -144,7 +146,11 @@ function TeamsHomeNeedsYou({
  */
 export function TeamsHome(): React.JSX.Element {
   const now = useNow(30_000)
-  const rows = useTeamSidebarLeads()
+  const { section } = useTeamPanelModel({ background: true })
+  const openMembers =
+    section.kind === 'ready' && section.value.kind === 'team' ? section.value.members : null
+  const leadRows = useTeamSidebarLeads()
+  const rows = useMemo(() => teamsHomeWithOpenTeam(leadRows, openMembers), [leadRows, openMembers])
   const reads = useTeamLeadReads()
   const hostLabelOf = useTeamSidebarHostLabel()
   const questionHosts = useGameInboxAppState((s) => s.hosts)

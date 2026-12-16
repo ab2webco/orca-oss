@@ -33,7 +33,11 @@ type EnvCall = (
   event: unknown,
   args: { selector: string; method: string; params?: unknown }
 ) => Promise<unknown>
-type FakeBox = { __fakePairedHost?: FakeHostState; __fakePairedHostPosts?: unknown[] }
+type FakeBox = {
+  __fakePairedHost?: FakeHostState
+  __fakePairedHostPosts?: unknown[]
+  __fakePairedHostAnswers?: unknown[]
+}
 
 /** Answers the fake host's calls in main; every other environment still reaches its real handler. */
 export async function installFakePairedLeadHost(
@@ -44,6 +48,7 @@ export async function installFakePairedLeadHost(
     const box = globalThis as unknown as FakeBox
     box.__fakePairedHost = initial
     box.__fakePairedHostPosts = []
+    box.__fakePairedHostAnswers = []
     const handlers = (ipcMain as unknown as { _invokeHandlers: Map<string, unknown> })
       ._invokeHandlers
     const runtimeCall = handlers.get('runtime:call') as (
@@ -79,9 +84,37 @@ export async function installFakePairedLeadHost(
           const worktreeId = (args.params as { worktreeId?: string } | undefined)?.worktreeId ?? ''
           return ok({ threads: [], team: { posts: host.posts[worktreeId] ?? [] } })
         }
-        case 'game.ownerPost':
-          box.__fakePairedHostPosts!.push(args.params)
+        case 'game.ownerPost': {
+          const params = args.params as { worktreeId: string; text: string }
+          box.__fakePairedHostPosts!.push(params)
+          // Why kept: the host's thread then holds the person's words, as a real host's does.
+          host.posts[params.worktreeId] = [
+            ...(host.posts[params.worktreeId] ?? []),
+            {
+              id: `owner-${box.__fakePairedHostPosts!.length}`,
+              at: new Date().toISOString(),
+              author: { kind: 'owner' },
+              ticket: null,
+              kind: 'note',
+              subject: params.text,
+              body: '',
+              waiting: false,
+              replyTo: null,
+              failure: null,
+              prs: []
+            }
+          ]
           return ok({ posted: true })
+        }
+        case 'game.ownerAnswer': {
+          const params = args.params as { worktreeId: string; id: string }
+          box.__fakePairedHostAnswers!.push(params)
+          host.questions = host.questions.map((project) => ({
+            ...project,
+            questions: project.questions.filter((one) => one.id !== params.id)
+          }))
+          return ok({ answered: true })
+        }
         default:
           return fail(`The fake host does not answer ${args.method}.`)
       }
@@ -96,8 +129,20 @@ export async function setFakePairedLeadHost(
   await app.evaluate(({ BrowserWindow }, next) => {
     const box = globalThis as unknown as FakeBox
     box.__fakePairedHost = { ...box.__fakePairedHost!, ...next }
-    BrowserWindow.getAllWindows().forEach((w) => w.webContents.send('runtime:gameAdvisorChanged'))
+    // Why the local channels: a real host's pushes reach the same rereads through its event stream.
+    for (const channel of [
+      'runtime:gameAdvisorChanged',
+      'runtime:gameInboxChanged',
+      'runtime:gameOwnerQuestionsChanged'
+    ]) {
+      BrowserWindow.getAllWindows().forEach((w) => w.webContents.send(channel))
+    }
   }, patch)
+}
+
+/** The answers the window sent to the fake host's open questions. */
+export async function fakePairedHostAnswers(app: ElectronApplication): Promise<unknown[]> {
+  return app.evaluate(() => (globalThis as unknown as FakeBox).__fakePairedHostAnswers ?? [])
 }
 
 /** What the window posted to the fake host's Team thread. */
@@ -167,4 +212,15 @@ export async function seedFakePairedHostProject(
       }
     })
   }, host)
+}
+
+/** The fake host's Team thread for one worktree, as it holds it now. */
+export async function fakeHostThread(
+  app: ElectronApplication,
+  worktreeId: string
+): Promise<Record<string, unknown>[]> {
+  return app.evaluate(
+    (_electron, id) => (globalThis as unknown as FakeBox).__fakePairedHost?.posts[id] ?? [],
+    worktreeId
+  )
 }

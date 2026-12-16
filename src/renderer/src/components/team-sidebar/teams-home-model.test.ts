@@ -6,7 +6,8 @@ import {
   teamsHomeCounts,
   teamsHomeQuestionGroups,
   teamsHomeQuestionsByProject,
-  teamsHomeTeams
+  teamsHomeTeams,
+  teamsHomeWithOpenTeam
 } from './teams-home-model'
 
 function question(id: string, askedAt: string): GameOwnerQuestion {
@@ -113,5 +114,20 @@ describe('All teams: the teams', () => {
   it('counts teams, members, who works now and on how many hosts', () => {
     expect(teamsHomeCounts(rows)).toEqual({ teams: 3, members: 6, working: 2, hosts: 2 })
     expect(teamsHomeCounts([])).toEqual({ teams: 0, members: 0, working: 0, hosts: 0 })
+  })
+})
+
+describe('All teams: the open team', () => {
+  it('takes its counts from the open team’s cards and leaves the other teams as their hosts count', () => {
+    const rows = [
+      { ...lead('a', 'alpha', 'local', { members: 0, working: 0, waiting: 0 }), current: true },
+      lead('b', 'beta', 'runtime:env-mini', { members: 2, working: 2, waiting: 0 })
+    ]
+    const next = teamsHomeWithOpenTeam(rows, [{ status: 'working' }, { status: 'idle' }])
+    expect(next.map((row) => row.team)).toEqual([
+      { members: 2, working: 1, waiting: 0 },
+      { members: 2, working: 2, waiting: 0 }
+    ])
+    expect(teamsHomeWithOpenTeam(rows, null)).toEqual(rows)
   })
 })

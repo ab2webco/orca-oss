@@ -1,5 +1,6 @@
 import type { GameOwnerQuestion } from '../../../../shared/orchestrator-game-owner-questions'
 import type { GameOwnerQuestionHost } from '@/components/game-inbox/game-owner-questions-across-hosts'
+import type { TeamStatus } from '../../../../shared/team-panel-model-types'
 import type { TeamSidebarLeadRow } from './team-sidebar-leads'
 
 /** One project's open questions for the person, on the host that asked them. */
@@ -84,4 +85,23 @@ export function teamsHomeUnreadQuestionHosts(
   hosts: readonly GameOwnerQuestionHost[]
 ): (string | null)[] {
   return hosts.filter((host) => host.status === 'unavailable').map((host) => host.environmentId)
+}
+
+/**
+ * The open project's team counted from its own cards, which this window reads live; its host's
+ * registry count can lag them or leave out members on other hosts.
+ */
+export function teamsHomeWithOpenTeam(
+  rows: readonly TeamSidebarLeadRow[],
+  openMembers: readonly { status: TeamStatus }[] | null
+): TeamSidebarLeadRow[] {
+  if (!openMembers) {
+    return [...rows]
+  }
+  const team = {
+    members: openMembers.length,
+    working: openMembers.filter((one) => one.status === 'working').length,
+    waiting: openMembers.filter((one) => one.status === 'attention').length
+  }
+  return rows.map((row) => (row.current ? { ...row, team } : row))
 }

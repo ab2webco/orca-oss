@@ -18,6 +18,14 @@ vi.mock('@/store', () => ({
 vi.mock('@/components/dashboard/useNow', () => ({
   useNow: () => Date.parse('2026-12-16T12:00:00Z')
 }))
+const OPEN_TEAM: { members: { status: string }[] | null } = { members: null }
+vi.mock('@/components/team-panel/use-team-panel-model', () => ({
+  useTeamPanelModel: () => ({
+    section: OPEN_TEAM.members
+      ? { kind: 'ready', value: { kind: 'team', members: OPEN_TEAM.members } }
+      : { kind: 'loading' }
+  })
+}))
 vi.mock('@/lib/local-host-display-label', () => ({ localHostDisplayLabel: () => 'This Mac' }))
 
 const QUESTION_HOSTS: { hosts: GameOwnerQuestionHost[] } = { hosts: [] }
@@ -168,6 +176,7 @@ beforeEach(() => {
     }
   ]
   threadScopes.length = 0
+  OPEN_TEAM.members = null
   for (const mock of [
     answerGameOwnerQuestion,
     post,
@@ -184,6 +193,14 @@ describe('All teams', () => {
     show()
     const counts = document.querySelector('[data-teams-home-counts]') as HTMLElement
     expect(counts.textContent).toBe('2 teams4 members1 workingon 2 hosts')
+  })
+
+  it('counts the open project’s team from its own cards, not its host’s lagging registry', () => {
+    LEADS.rows = [{ ...ORCA, current: true, team: { members: 0, working: 0, waiting: 0 } }, CINECO]
+    OPEN_TEAM.members = [{ status: 'working' }, { status: 'attention' }, { status: 'idle' }]
+    show()
+    const card = document.querySelector('[data-teams-home-team="orca"]') as HTMLElement
+    expect(card.textContent).toContain('3 members, 1 working, 1 waiting')
   })
 
   it('answers another host’s question here, through that host and that project', async () => {

@@ -15,12 +15,16 @@ import {
   QUEUE,
   SMALL_TEAM,
   capturePanel,
+  captureRightPanel,
   captureWindow,
   installTeamSidebarSeed,
   setTeamSidebarSeed
 } from './helpers/team-sidebar-seed'
 import { seedPairedHostSidebar } from './helpers/paired-host-sidebar-fixture'
 import {
+  fakeHostThread,
+  fakePairedHostAnswers,
+  fakePairedHostPosts,
   installFakePairedLeadHost,
   seedFakePairedHostProject,
   setFakePairedLeadHost,
@@ -72,7 +76,8 @@ async function closeMenu(page: Page): Promise<void> {
 }
 
 async function shot(page: Page, name: string, testInfo: TestInfo): Promise<void> {
-  await page.mouse.move(1200, 880)
+  // Why mid-window: the status bar's tooltips sit under the bottom edge.
+  await page.mouse.move(700, 500)
   await captureWindow(page, name, testInfo)
 }
 
@@ -162,7 +167,16 @@ test.describe('ORCA-1783 team experience', () => {
     ).toBeVisible({ timeout: 60_000 })
     await capturePanel(orcaPage, 'lead-elsewhere', testInfo)
     await view.locator('[data-team-sidebar-add]').click()
-    await expect(orcaPage.getByRole('menu')).toBeVisible()
+    const addMenu = orcaPage.getByRole('menu')
+    await expect(addMenu).toBeVisible()
+    await expect(
+      addMenu.locator('[data-team-project-lead-go]'),
+      "the + menu offers no way to this project's lead on mac-mini"
+    ).toContainText('mac-mini')
+    await expect(
+      addMenu.locator('[data-team-sidebar-start-lead]'),
+      'the + menu offers a second lead for a project whose lead runs on mac-mini'
+    ).toHaveCount(0)
     await shot(orcaPage, 'lead-elsewhere-add-menu', testInfo)
     await closeMenu(orcaPage)
 
@@ -189,6 +203,101 @@ test.describe('ORCA-1783 team experience', () => {
     await expect(view.locator('[data-team-sidebar-lead]')).toHaveCount(2, { timeout: 60_000 })
     await capturePanel(orcaPage, 'team', testInfo)
     await shot(orcaPage, 'team-window', testInfo)
+
+    // (2b) All teams: both teams, the paired host's question answered here, a word to its lead.
+    await expect(
+      orcaPage.locator('[data-team-sidebar-rail] [data-team-rail="team"] [data-team-rail-badge]'),
+      "the Team badge leaves out the paired host's question"
+    ).toHaveText(/[1-9]/)
+    await view.locator('[data-team-sidebar-overview]').click()
+    const teamsHome = orcaPage.locator('[data-teams-home]')
+    await expect(teamsHome, 'All teams never opened in the right sidebar').toBeVisible()
+    await expect(teamsHome.locator('[data-teams-home-team]')).toHaveCount(2)
+    const cineco = teamsHome.locator('[data-teams-home-team]', { hasText: HOST.repoName })
+    // Why: the host's repoName and this window's project name meet only by string.
+    await expect(
+      cineco.locator('[data-teams-home-team-asks="1"]'),
+      'the cineco team is not marked as waiting on the person'
+    ).toBeVisible()
+    await expect(teamsHome.locator('[data-teams-home-team]').first()).toContainText(HOST.repoName)
+    const asks = teamsHome.locator(`[data-teams-home-asks="${HOST.repoName}"]`)
+    await expect(asks).toContainText(HOST_QUESTION.question)
+    await expect(asks).toContainText('mac-mini')
+    await captureRightPanel(orcaPage, 'all-teams', testInfo)
+    await shot(orcaPage, 'all-teams-window', testInfo)
+    await asks.getByRole('button', { name: 'Wait for QA' }).click()
+    await expect
+      .poll(() => fakePairedHostAnswers(electronApp), {
+        message: "the answer never reached the question's own host"
+      })
+      .toEqual([
+        expect.objectContaining({ worktreeId: HOST.worktreeId, id: HOST_QUESTION.id, option: 2 })
+      ])
+    await expect(asks, 'the answered question is still listed').toHaveCount(0)
+    await cineco.locator('button[aria-expanded]').click()
+    const thread = cineco.locator('[data-teams-home-thread]')
+    // Why the element: the window runs in Spanish, so the field's English name is not on it.
+    const composer = thread.locator('textarea')
+    await composer.fill('Hold the deploy until QA signs off.')
+    await composer.press('Enter')
+    await expect(composer).toHaveValue('')
+    await expect
+      .poll(() => fakePairedHostPosts(electronApp), {
+        message: "the message never reached the lead's host"
+      })
+      .toEqual([
+        expect.objectContaining({
+          worktreeId: HOST.worktreeId,
+          text: 'Hold the deploy until QA signs off.'
+        })
+      ])
+    await expect(thread.locator('[data-teams-home-post="owner"]')).toContainText('Hold the deploy')
+    // The lead answers on its host; the open card shows it without being reopened.
+    await setFakePairedLeadHost(electronApp, {
+      posts: {
+        [HOST.worktreeId]: [
+          ...(await fakeHostThread(electronApp, HOST.worktreeId)),
+          {
+            id: 'lead-reply-1',
+            at: new Date().toISOString(),
+            author: { kind: 'lead' },
+            ticket: null,
+            kind: 'note',
+            subject: 'Holding it. QA signs off tomorrow at 10.',
+            body: '',
+            waiting: false,
+            replyTo: null,
+            failure: null,
+            prs: []
+          }
+        ]
+      }
+    })
+    await expect(
+      thread.locator('[data-teams-home-post="lead"]').last(),
+      "the lead's reply never showed in All teams"
+    ).toContainText('QA signs off tomorrow')
+    await captureRightPanel(orcaPage, 'all-teams-thread', testInfo)
+    await teamsHome.locator('[data-teams-home-close]').click()
+    await expect(teamsHome).toHaveCount(0)
+    // A new question on the paired host, for the screens below to show one from another project.
+    await setFakePairedLeadHost(electronApp, {
+      questions: [
+        {
+          repoId: HOST.repoId,
+          repoName: HOST.repoName,
+          worktreeId: HOST.worktreeId,
+          questions: [
+            {
+              ...HOST_QUESTION,
+              id: 'oq_mini_2',
+              question: 'Rename the staging bucket to cineco-staging?',
+              askedAt: minutesAgo(3)
+            }
+          ]
+        }
+      ]
+    })
 
     // (3) What needs the person: the lead's Bandeja, with the other project's question below.
     await view.locator('[data-team-sidebar-agent]').first().click()
