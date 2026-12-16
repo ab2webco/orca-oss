@@ -52,6 +52,13 @@ export function teamsHomeTeamLine(lead: TeamSidebarLeadRow): string | null {
   return parts.join(', ')
 }
 
+/** The person's words with the lead and the lead's own: members' reports and system notes stay in Bandeja. */
+export function teamsHomeConversationOf(posts: readonly GameTeamPost[]): GameTeamPost[] {
+  return posts
+    .filter((post) => post.author.kind === 'lead' || post.author.kind === 'owner')
+    .slice(-SHOWN_POSTS)
+}
+
 function authorOf(post: GameTeamPost, leadName: string): string {
   switch (post.author.kind) {
     case 'lead':
@@ -74,7 +81,7 @@ function TeamsHomeConversation({ lead, now }: { lead: TeamSidebarLeadRow; now: n
   )
   const threads = useGameInboxThreads(scope, true)
   const leadName = leadNameOf(lead)
-  const posts = threads.team.posts.slice(-SHOWN_POSTS)
+  const posts = teamsHomeConversationOf(threads.team.posts)
   if (!scope) {
     return (
       <p className="px-3 pb-3 text-xs text-muted-foreground">

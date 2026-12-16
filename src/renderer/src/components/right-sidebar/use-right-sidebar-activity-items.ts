@@ -185,21 +185,21 @@ export function useRightSidebarActivityItems({
   )
 
   // Why: with a lead or member selected the strip becomes that agent's, as upstream's bot view does (ORCA-1652).
-  // Why Home alone with All teams: no one agent is selected, so its Inbox and PRs have no owner (ORCA-1783).
+  // Why All teams first: it is about no one agent, so a selected agent's Inbox and PRs must not sit beside it (ORCA-1783).
   const stripItems = useMemo(
     () =>
-      agentSelected
-        ? agentActivityItems(activityItems)
-        : overview
-          ? [
-              {
-                id: 'agent' as const,
-                icon: House,
-                title: translate('teamsHome.title', 'All teams'),
-                shortcut: ''
-              },
-              ...activityItems
-            ]
+      overview
+        ? [
+            {
+              id: 'agent' as const,
+              icon: House,
+              title: translate('teamsHome.title', 'All teams'),
+              shortcut: ''
+            },
+            ...activityItems
+          ]
+        : agentSelected
+          ? agentActivityItems(activityItems)
           : activityItems,
     [activityItems, agentSelected, overview]
   )

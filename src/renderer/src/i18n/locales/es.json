@@ -22405,7 +22405,9 @@
       "noHelpers": "Ningún ayudante en marcha",
       "noSteward": "El steward aún no ha cambiado el modelo",
       "teamResting": "Nadie trabaja ahora; {{count}} miembros están en pausa o en espera",
-      "teamRestingOne": "Nadie trabaja ahora; 1 miembro está en pausa o en espera"
+      "teamRestingOne": "Nadie trabaja ahora; 1 miembro está en pausa o en espera",
+      "needsYouElsewhereOne": "1 te necesita en otro proyecto",
+      "needsYouElsewhereMany": "{{count}} te necesitan en otros proyectos"
     },
     "gear": {
       "account": "Cuenta de Orca"
@@ -22463,6 +22465,20 @@
     },
     "workingNow": {
       "team": "{{count}} en el equipo de {{lead}}"
+    },
+    "projectLead": {
+      "refused": "{{project}} ya tiene un lead en {{host}}",
+      "goTo": "Ir al lead",
+      "unreadRefused": "No se pudo comprobar si otro host ejecuta un lead para {{project}}",
+      "where": "{{name}} en {{host}}",
+      "checking": "Revisando los otros hosts…",
+      "checkAgain": "Volver a revisar los hosts",
+      "unread": "Sin respuesta de {{hosts}}",
+      "unreadTitle": "Sin respuesta de {{hosts}}",
+      "unreadLine": "Puede que ejecute el lead de {{project}}. Iniciar uno aquí podría crear un segundo lead.",
+      "unreadLineNoProject": "Puede que ejecute el lead de este proyecto. Iniciar uno aquí podría crear un segundo lead.",
+      "checkAgainShort": "Volver a revisar",
+      "startAnyway": "Iniciar aquí de todas formas"
     }
   },
   "rightSidebar": {
@@ -22520,7 +22536,8 @@
       "label": "Lead",
       "ok": "En marcha",
       "on": "Con {{account}}",
-      "start": "Iniciar lead"
+      "start": "Iniciar lead",
+      "okOn": "En marcha en {{host}}"
     },
     "customize": {
       "finish": "Listo",
@@ -22585,5 +22602,37 @@
       "none": "Orca no encontró ningún servidor que pueda agregar. No se admiten servidores SSE, servidores con su propio cliente OAuth o filtros de herramientas, ni valores leídos del entorno (${VAR}).",
       "unsupported": "Orca no puede agregar este servidor tal como está escrito: usa SSE, su propio cliente OAuth o un valor leído del entorno."
     }
+  },
+  "teamsHome": {
+    "title": "Todos los equipos",
+    "counts": {
+      "memberOne": "1 miembro",
+      "members": "{{count}} miembros",
+      "working": "{{count}} trabajando",
+      "teamOne": "1 equipo",
+      "teams": "{{count}} equipos",
+      "hostOne": "en 1 host",
+      "hosts": "en {{count}} hosts"
+    },
+    "team": {
+      "waiting": "{{count}} esperando",
+      "open": "Abrir el equipo"
+    },
+    "thread": {
+      "you": "Tú",
+      "noWorktree": "El host de este lead no dice dónde se ejecuta, así que no puede recibir mensajes desde aquí.",
+      "empty": "Aún no hay mensajes con {{name}}."
+    },
+    "needsYou": "Te necesita",
+    "needsYouEmptyPartial": "Ningún equipo de los hosts que respondieron te está esperando.",
+    "needsYouEmpty": "Ningún equipo te está esperando.",
+    "askedBy": "{{project}} en {{host}}",
+    "answerPlaceholder": "Responde al lead",
+    "close": "Cerrar Todos los equipos",
+    "unread": "Sin respuesta de {{hosts}}: aquí faltan sus equipos y preguntas.",
+    "teams": "Equipos",
+    "reading": "Leyendo cada host…",
+    "emptyPartial": "Ningún equipo se ejecuta en los hosts que respondieron.",
+    "empty": "Ningún proyecto tiene un equipo en ningún host todavía."
   }
 }

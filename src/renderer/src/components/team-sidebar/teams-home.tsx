@@ -23,6 +23,7 @@ import {
   teamsHomeQuestionGroups,
   teamsHomeQuestionsByProject,
   teamsHomeTeams,
+  teamsHomeUnreadQuestionHosts,
   type TeamsHomeQuestionGroup
 } from './teams-home-model'
 import { TeamsHomeTeam } from './teams-home-team'
@@ -46,6 +47,11 @@ function hostsText(count: number): string {
     : translate('teamsHome.counts.hosts', 'on {{count}} hosts', { count })
 }
 
+function checkAgain(): void {
+  refreshTeamSidebarLeads()
+  signalGameOwnerQuestionsChanged()
+}
+
 async function answerIn(
   group: TeamsHomeQuestionGroup,
   id: string,
@@ -67,7 +73,14 @@ async function answerIn(
 }
 
 /** Every project's open questions, on every host, answered here without opening the project. */
-function TeamsHomeNeedsYou({ groups }: { groups: readonly TeamsHomeQuestionGroup[] }) {
+function TeamsHomeNeedsYou({
+  groups,
+  partial
+}: {
+  groups: readonly TeamsHomeQuestionGroup[]
+  /** A host did not answer, so an empty list may still hide a question. */
+  partial: boolean
+}) {
   const environments = useAppStore((s) => s.runtimeEnvironments)
   const total = groups.reduce((sum, group) => sum + group.questions.length, 0)
   return (
@@ -81,7 +94,12 @@ function TeamsHomeNeedsYou({ groups }: { groups: readonly TeamsHomeQuestionGroup
       />
       {groups.length === 0 ? (
         <p data-teams-home-needs-you-empty="" className="px-3 text-xs text-muted-foreground">
-          {translate('teamsHome.needsYouEmpty', 'No team is waiting on you.')}
+          {partial
+            ? translate(
+                'teamsHome.needsYouEmptyPartial',
+                'No team on the hosts that answered is waiting on you.'
+              )
+            : translate('teamsHome.needsYouEmpty', 'No team is waiting on you.')}
         </p>
       ) : (
         <div className="flex flex-col gap-3 px-3">
@@ -134,21 +152,34 @@ export function TeamsHome(): React.JSX.Element {
   const asksByProject = useMemo(() => teamsHomeQuestionsByProject(groups), [groups])
   const teams = useMemo(() => teamsHomeTeams(rows, asksByProject), [rows, asksByProject])
   const counts = teamsHomeCounts(rows)
-  const unread = reads.filter((one) => one.state === 'failed').map((one) => hostLabelOf(one.hostId))
+  const environments = useAppStore((s) => s.runtimeEnvironments)
+  const unread = useMemo(() => {
+    const labels = reads
+      .filter((one) => one.state === 'failed')
+      .map((one) => hostLabelOf(one.hostId))
+    for (const environmentId of teamsHomeUnreadQuestionHosts(questionHosts)) {
+      labels.push(
+        environmentId
+          ? (environments.find((one) => one.id === environmentId)?.name ?? environmentId)
+          : localHostDisplayLabel()
+      )
+    }
+    return [...new Set(labels)]
+  }, [reads, hostLabelOf, questionHosts, environments])
   const reading = rows.length === 0 && reads.some((one) => one.state === 'pending')
   return (
     <div data-teams-home="" className="flex flex-col pb-3">
       <header className="flex items-start gap-2.5 px-3 pb-1 pt-3">
-        <span className="grid size-10 shrink-0 place-items-center rounded-lg border border-border bg-muted/40 text-foreground">
+        <span className="grid size-10 shrink-0 place-items-center rounded-full border border-border bg-muted text-foreground">
           <Network className="size-5" aria-hidden="true" />
         </span>
         <div className="flex min-w-0 flex-1 flex-col gap-0.5 pt-0.5">
-          <h2 className="truncate text-sm font-semibold text-foreground">
+          <h2 className="truncate text-[13px] font-semibold text-foreground">
             {translate('teamsHome.title', 'All teams')}
           </h2>
           <p
             data-teams-home-counts=""
-            className="flex flex-wrap gap-x-2.5 text-xs tabular-nums text-muted-foreground"
+            className="flex flex-wrap gap-x-2.5 text-[11px] tabular-nums text-muted-foreground"
           >
             <span>{teamsText(counts.teams)}</span>
             {counts.members > 0 ? <span>{membersText(counts.members)}</span> : null}
@@ -173,7 +204,26 @@ export function TeamsHome(): React.JSX.Element {
           <X className="size-3.5" aria-hidden="true" />
         </Button>
       </header>
-      <TeamsHomeNeedsYou groups={groups} />
+      {unread.length > 0 ? (
+        <div
+          data-teams-home-unread=""
+          role="status"
+          className="mx-3 mt-2 flex items-center gap-2 rounded-md border border-border px-2.5 py-1.5 text-xs text-muted-foreground"
+        >
+          <span className="min-w-0 flex-1">
+            {translate(
+              'teamsHome.unread',
+              '{{hosts}} did not answer, so its teams and questions are missing here.',
+              { hosts: unread.join(', ') }
+            )}
+          </span>
+          <Button type="button" variant="ghost" size="xs" onClick={checkAgain}>
+            <RotateCw aria-hidden="true" />
+            {translate('teamSidebar.projectLead.checkAgainShort', 'Check again')}
+          </Button>
+        </div>
+      ) : null}
+      <TeamsHomeNeedsYou groups={groups} partial={unread.length > 0} />
       <section aria-label={translate('teamsHome.teams', 'Teams')}>
         <TeamSidebarSectionLabel
           title={translate('teamsHome.teams', 'Teams')}
@@ -186,7 +236,9 @@ export function TeamsHome(): React.JSX.Element {
           />
         ) : teams.length === 0 ? (
           <p data-teams-home-empty="" className="px-3 text-xs text-muted-foreground">
-            {translate('teamsHome.empty', 'No project runs a team on any host yet.')}
+            {unread.length > 0
+              ? translate('teamsHome.emptyPartial', 'No team runs on the hosts that answered.')
+              : translate('teamsHome.empty', 'No project runs a team on any host yet.')}
           </p>
         ) : (
           <div className="flex flex-col gap-2 px-3">
@@ -201,26 +253,6 @@ export function TeamsHome(): React.JSX.Element {
             ))}
           </div>
         )}
-        {unread.length > 0 ? (
-          <div
-            data-teams-home-unread=""
-            className="mx-3 mt-2 flex items-center gap-2 rounded-md border border-border px-2.5 py-1.5 text-xs text-muted-foreground"
-          >
-            <span className="min-w-0 flex-1">
-              {translate(
-                'teamsHome.unread',
-                '{{hosts}} did not answer, so its teams are missing here.',
-                {
-                  hosts: unread.join(', ')
-                }
-              )}
-            </span>
-            <Button type="button" variant="ghost" size="xs" onClick={refreshTeamSidebarLeads}>
-              <RotateCw aria-hidden="true" />
-              {translate('teamSidebar.projectLead.checkAgainShort', 'Check again')}
-            </Button>
-          </div>
-        ) : null}
       </section>
     </div>
   )

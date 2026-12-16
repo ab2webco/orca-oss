@@ -1,15 +1,26 @@
-import React from 'react'
+import React, { useMemo } from 'react'
 import { CircleHelp, Network } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { translate } from '@/i18n/i18n'
 import {
-  openQuestionCountOf,
   useOpenGameOwnerQuestionCount,
   useOtherGameInboxGroups
 } from '@/components/game-inbox/use-other-game-inbox-groups'
+import type { GameOwnerQuestion } from '../../../../shared/orchestrator-game-owner-questions'
 import { ROW_BUTTON, ROW_CURRENT } from './team-sidebar-sections'
 import { useTeamSidebarStore } from './team-sidebar-store'
 import { closeTeamsOverview, openTeamsOverview } from './teams-home-open'
+
+const askedAt = (question: GameOwnerQuestion): number => Date.parse(question.askedAt) || 0
+
+/** Other projects' open questions on every host, the one waiting longest first. */
+export function useOtherProjectQuestions(): GameOwnerQuestion[] {
+  const groups = useOtherGameInboxGroups()
+  return useMemo(
+    () => groups.flatMap((group) => group.questions).sort((a, b) => askedAt(a) - askedAt(b)),
+    [groups]
+  )
+}
 
 /**
  * The way into All teams: shown once there is more than one team, or another project waits on the
@@ -18,7 +29,7 @@ import { closeTeamsOverview, openTeamsOverview } from './teams-home-open'
 export function TeamSidebarOverviewRow({ teams }: { teams: number }): React.JSX.Element | null {
   const open = useTeamSidebarStore((s) => s.overview)
   const asks = useOpenGameOwnerQuestionCount()
-  const othersAsk = openQuestionCountOf(useOtherGameInboxGroups()) > 0
+  const othersAsk = useOtherProjectQuestions().length > 0
   if (teams < 2 && !othersAsk && !open) {
     return null
   }

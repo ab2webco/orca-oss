@@ -12,8 +12,18 @@ vi.mock('./team-sidebar-store', () => ({
 }))
 vi.mock('@/components/game-inbox/use-other-game-inbox-groups', () => ({
   useOpenGameOwnerQuestionCount: () => STATE.total,
-  useOtherGameInboxGroups: () => [],
-  openQuestionCountOf: () => STATE.others
+  useOtherGameInboxGroups: () =>
+    STATE.others > 0
+      ? [
+          {
+            key: 'cin',
+            questions: Array.from({ length: STATE.others }, (_, at) => ({
+              id: `oq_${at}`,
+              askedAt: '2026-12-16T10:00:00Z'
+            }))
+          }
+        ]
+      : []
 }))
 const openTeamsOverview = vi.fn()
 const closeTeamsOverview = vi.fn()

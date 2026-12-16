@@ -56,6 +56,19 @@ vi.mock('@/components/game-inbox/useGameInboxThreads', () => ({
             replyTo: null,
             failure: null,
             prs: []
+          },
+          {
+            id: 'p2',
+            at: '2026-12-16T11:55:00Z',
+            author: { kind: 'member', ticket: 'CIN-9' },
+            ticket: 'CIN-9',
+            kind: 'report',
+            subject: 'Tests pass on CIN-9',
+            body: '',
+            waiting: false,
+            replyTo: null,
+            failure: null,
+            prs: []
           }
         ]
       },
@@ -199,6 +212,8 @@ describe('All teams', () => {
     const card = document.querySelector('[data-teams-home-team="cin"]') as HTMLElement
     fireEvent.click(within(card).getAllByRole('button')[0]!)
     expect(within(card).getByText('Deploy is ready')).toBeTruthy()
+    // A member's report belongs to Bandeja; here only the person and the lead talk.
+    expect(within(card).queryByText('Tests pass on CIN-9')).toBeNull()
     expect(threadScopes).toContainEqual({
       target: { kind: 'environment', environmentId: 'env-mini' },
       worktreeId: 'wt-cineco'
@@ -211,6 +226,16 @@ describe('All teams', () => {
     await waitFor(() => expect(post).toHaveBeenCalledWith({ text: 'Hold the deploy' }))
     fireEvent.click(within(card).getByRole('button', { name: /Open the team/ }))
     expect(selectTeamSidebarLead).toHaveBeenCalledWith(CINECO)
+  })
+
+  it('says a host whose questions could not be read did not answer, never that nothing waits', () => {
+    QUESTION_HOSTS.hosts = [{ environmentId: 'env-mini', status: 'unavailable', projects: [] }]
+    show()
+    expect(document.querySelector('[data-teams-home-unread]')!.textContent).toContain(
+      'mac-mini did not answer'
+    )
+    expect(screen.getByText('No team on the hosts that answered is waiting on you.')).toBeTruthy()
+    expect(screen.queryByText('No team is waiting on you.')).toBeNull()
   })
 
   it('says which host did not answer and checks it again', () => {

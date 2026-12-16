@@ -25,7 +25,9 @@ export function useRestoreTeamSelection(lead: Pick<TeamLeadCard, 'paneKey' | 'wo
       return
     }
     restored = true
-    if (useTeamSidebarStore.getState().selection === null) {
+    // Why not over All teams: the person opened it, and a restored lead would close it under them.
+    const { selection, overview } = useTeamSidebarStore.getState()
+    if (selection === null && !overview) {
       selectTeamSidebarRow({ kind: 'lead', paneKey, worktreeId })
     }
   }, [paneKey, worktreeId])

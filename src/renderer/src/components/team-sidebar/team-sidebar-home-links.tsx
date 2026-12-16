@@ -40,16 +40,28 @@ function HomeLink({
  */
 export function TeamSidebarNeedsYouLine({
   questions,
+  elsewhere = false,
   onOpen
 }: {
   questions: readonly { question: string }[]
+  /** The questions are other projects', so the line says so and opens All teams (ORCA-1783). */
+  elsewhere?: boolean
   onOpen: () => void
 }): React.JSX.Element | null {
   if (questions.length === 0) {
     return null
   }
-  const count =
-    questions.length === 1
+  const count = elsewhere
+    ? questions.length === 1
+      ? translate('teamSidebar.agent.needsYouElsewhereOne', '1 needs you in another project')
+      : translate(
+          'teamSidebar.agent.needsYouElsewhereMany',
+          '{{count}} need you in other projects',
+          {
+            count: questions.length
+          }
+        )
+    : questions.length === 1
       ? translate('teamSidebar.agent.needsYouOne', '1 needs you')
       : translate('teamSidebar.agent.needsYouMany', '{{count}} need you', {
           count: questions.length
@@ -59,7 +71,7 @@ export function TeamSidebarNeedsYouLine({
       {/* Why w-full: a button sizes to its text, and the question must truncate inside the panel. */}
       <button
         type="button"
-        data-team-sidebar-needs-you-line=""
+        data-team-sidebar-needs-you-line={elsewhere ? 'elsewhere' : ''}
         onClick={onOpen}
         title={questions[0].question}
         className={cn(LINK, 'mx-0 w-full')}

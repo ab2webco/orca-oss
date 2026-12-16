@@ -36,7 +36,8 @@ import { TeamSidebarNoLeadConnected } from './team-sidebar-no-lead'
 import { TeamSidebarAgents } from './team-sidebar-sections'
 import { TeamSidebarProjectsSection } from './team-sidebar-projects'
 import { TeamSidebarWorkingNow } from './team-sidebar-working-now'
-import { TeamSidebarOverviewRow } from './team-sidebar-overview-row'
+import { TeamSidebarOverviewRow, useOtherProjectQuestions } from './team-sidebar-overview-row'
+import { openTeamsOverview } from './teams-home-open'
 import { useTeamSidebarProjectRows, type TeamSidebarProjectRow } from './use-team-sidebar-projects'
 import { useTeamProjectLead, useWorktreeProjectName } from './team-project-lead'
 
@@ -84,6 +85,7 @@ function TeamView({
   const leadWorktreeId = team.lead.worktreeId
   const read = useTeamSidebarQuestions(leadWorktreeId)
   const questions = read.questions
+  const otherQuestions = useOtherProjectQuestions()
   const homeVisible = useLeadHomeVisible()
   const inboxVisible = useTeamInboxVisible()
   const queue = teamQueueEntriesOf(team)
@@ -98,12 +100,16 @@ function TeamView({
     <TeamViewFaces team={team} game={look === 'game'}>
       {/* Why the same notice as the lead's Home: a failed read reads alike in both (ORCA-1652). */}
       {homeVisible ? null : <TeamReadNoticeConnected />}
-      {/* Why one line: Bandeja is the questions' one home; while it shows them, the left says nothing. */}
-      {inboxVisible ? null : (
-        <TeamSidebarNeedsYouLine
-          questions={questions}
-          onOpen={() => openLeadInbox(leadRef, 'pending')}
-        />
+      {/* Why one line: Bandeja is the project's questions' home, All teams every other project's. */}
+      {questions.length > 0 ? (
+        inboxVisible ? null : (
+          <TeamSidebarNeedsYouLine
+            questions={questions}
+            onOpen={() => openLeadInbox(leadRef, 'pending')}
+          />
+        )
+      ) : (
+        <TeamSidebarNeedsYouLine questions={otherQuestions} elsewhere onOpen={openTeamsOverview} />
       )}
       {/* Why two or more: with one lead the Team section already opens on it. */}
       {leads.length > 1 ? (

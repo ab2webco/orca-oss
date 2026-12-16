@@ -14,13 +14,21 @@ import { TeamSidebarRailTasks } from './TeamSidebarRailTasks'
 import { RailBadge, RailButton } from './team-sidebar-rail-button'
 import { useTeamSidebarQuestions } from './use-team-sidebar-questions'
 import { useTeamSidebarRailEntries } from './use-team-sidebar-rail-entries'
+import { useOtherProjectQuestions } from './team-sidebar-overview-row'
+import { useOpenGameOwnerQuestionCount } from '@/components/game-inbox/use-other-game-inbox-groups'
 
-/** The open owner questions on the Team icon; mounted only while a lead runs, so no read starts without one. */
+/** The open owner questions on the Team icon, this project's and every other's; mounted only while a lead runs, so no read starts without one. */
 function TeamNeedsYouBadge(): React.JSX.Element | null {
   const { section } = useTeamPanelModel({ background: true })
   const team = section.kind === 'ready' && section.value.kind === 'team' ? section.value : null
   const { questions } = useTeamSidebarQuestions(team?.lead.worktreeId ?? null)
-  return <RailBadge count={questions.length} tone="attention" />
+  const others = useOtherProjectQuestions().length
+  return <RailBadge count={questions.length + others} tone="attention" />
+}
+
+/** With no lead here, the questions other projects' leads ask, read from the window's shared list (ORCA-1783). */
+function OtherProjectsNeedYouBadge(): React.JSX.Element | null {
+  return <RailBadge count={useOpenGameOwnerQuestionCount()} tone="attention" />
 }
 
 /** A rail entry the person can hide from its right-click menu, as the old nav rows could. */
@@ -54,7 +62,7 @@ export function TeamSidebarRail(): React.JSX.Element {
   }
   const badgeOf = (id: string): React.ReactNode => {
     if (id === 'team') {
-      return hasLead ? <TeamNeedsYouBadge /> : null
+      return hasLead ? <TeamNeedsYouBadge /> : <OtherProjectsNeedYouBadge />
     }
     if (id === 'activity') {
       return <RailBadge count={activityUnread} tone="neutral" />

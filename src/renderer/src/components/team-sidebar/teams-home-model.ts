@@ -78,3 +78,10 @@ export function teamsHomeCounts(rows: readonly TeamSidebarLeadRow[]): {
     hosts: new Set(rows.map((row) => row.hostId)).size
   }
 }
+
+/** The hosts whose questions could not be read, by environment (null is this computer). */
+export function teamsHomeUnreadQuestionHosts(
+  hosts: readonly GameOwnerQuestionHost[]
+): (string | null)[] {
+  return hosts.filter((host) => host.status === 'unavailable').map((host) => host.environmentId)
+}

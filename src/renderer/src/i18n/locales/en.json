@@ -22394,7 +22394,9 @@
       "noHelpers": "No helpers running",
       "noSteward": "The steward has not changed the model yet",
       "teamResting": "No one is working now; {{count}} members are paused or waiting",
-      "teamRestingOne": "No one is working now; 1 member is paused or waiting"
+      "teamRestingOne": "No one is working now; 1 member is paused or waiting",
+      "needsYouElsewhereOne": "1 needs you in another project",
+      "needsYouElsewhereMany": "{{count}} need you in other projects"
     },
     "gear": {
       "account": "Orca account"
@@ -22452,6 +22454,20 @@
     },
     "workingNow": {
       "team": "{{count}} in {{lead}}'s team"
+    },
+    "projectLead": {
+      "refused": "{{project}} already has a lead on {{host}}",
+      "goTo": "Go to the lead",
+      "unreadRefused": "Could not check whether another host runs a lead for {{project}}",
+      "where": "{{name}} on {{host}}",
+      "checking": "Checking the other hosts…",
+      "checkAgain": "Check the hosts again",
+      "unread": "{{hosts}} did not answer",
+      "unreadTitle": "{{hosts}} did not answer",
+      "unreadLine": "It may run the lead of {{project}}. Starting one here could make a second lead.",
+      "unreadLineNoProject": "It may run this project’s lead. Starting one here could make a second lead.",
+      "checkAgainShort": "Check again",
+      "startAnyway": "Start here anyway"
     }
   },
   "rightSidebar": {
@@ -22509,7 +22525,8 @@
       "label": "Lead",
       "ok": "Running",
       "on": "On {{account}}",
-      "start": "Start lead"
+      "start": "Start lead",
+      "okOn": "Running on {{host}}"
     },
     "customize": {
       "finish": "Done",
@@ -22574,5 +22591,37 @@
       "none": "Orca found no server it can add. SSE servers, servers with their own OAuth client or tool filters, and values read from the environment (${VAR}) aren’t supported.",
       "unsupported": "Orca can’t add this server as written: it uses SSE, its own OAuth client, or a value read from the environment."
     }
+  },
+  "teamsHome": {
+    "title": "All teams",
+    "counts": {
+      "memberOne": "1 member",
+      "members": "{{count}} members",
+      "working": "{{count}} working",
+      "teamOne": "1 team",
+      "teams": "{{count}} teams",
+      "hostOne": "on 1 host",
+      "hosts": "on {{count}} hosts"
+    },
+    "team": {
+      "waiting": "{{count}} waiting",
+      "open": "Open the team"
+    },
+    "thread": {
+      "you": "You",
+      "noWorktree": "This lead’s host does not say where it runs, so it cannot take messages from here.",
+      "empty": "No messages with {{name}} yet."
+    },
+    "needsYou": "Needs you",
+    "needsYouEmptyPartial": "No team on the hosts that answered is waiting on you.",
+    "needsYouEmpty": "No team is waiting on you.",
+    "askedBy": "{{project}} on {{host}}",
+    "answerPlaceholder": "Answer the lead",
+    "close": "Close All teams",
+    "unread": "{{hosts}} did not answer, so its teams and questions are missing here.",
+    "teams": "Teams",
+    "reading": "Reading every host…",
+    "emptyPartial": "No team runs on the hosts that answered.",
+    "empty": "No project runs a team on any host yet."
   }
 }
