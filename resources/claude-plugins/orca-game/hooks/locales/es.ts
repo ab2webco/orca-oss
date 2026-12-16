@@ -24,6 +24,14 @@ export const ES: GameCatalog = {
         ...(reports > 0 ? [plural(reports, 'informe', 'informes')] : []),
         ...(alerts > 0 ? [plural(alerts, 'aviso', 'avisos')] : [])
       ].join(', ')}`,
+    leadWatchHeld: (count, time, reason) =>
+      `Equipo Orca: ${plural(count, 'línea', 'líneas')} del watch en espera ${time}, ${
+        reason === 'turn'
+          ? 'hasta que termine este turno'
+          : reason === 'draft'
+            ? 'retenidas por texto en la caja del prompt'
+            : 'Claude Code no le responde al mod'
+      }`,
     teammates: (count) => `Equipo: ${plural(count, 'compañero', 'compañeros')}`,
     working: (count) => `${count} trabajando`,
     idle: (count) => plural(count, 'inactivo', 'inactivos'),

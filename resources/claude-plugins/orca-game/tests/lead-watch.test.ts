@@ -34,6 +34,10 @@ type World = {
   isAppendDenied?: boolean
   /** How many of the mod's next prompts the engine drops. */
   drops?: number
+  /** Claude Code never answers the mod's read of the prompt box (ORCA-1762). */
+  isReadHung?: boolean
+  /** How many of the mod's next prompts Claude Code never answers (ORCA-1762). */
+  hungSubmits?: number
   /** What a Bash call prints, as `game lead` prints the rules. */
   stdout?: string
 }
@@ -70,9 +74,17 @@ const start = async ($: Engine, on: On, world: World) => {
   on('turn.start', (_$, e) => ({ turnId: e.turnId }))
   on('turn.complete', () => ({ text: '' }))
   on('classic.SessionStart', () => ({}))
-  on('prompt.read', () => ({ value: { text: world.draft, cursor: world.draft.length } }))
+  on('prompt.read', () =>
+    world.isReadHung === true
+      ? new Promise<never>(() => {})
+      : { value: { text: world.draft, cursor: world.draft.length } }
+  )
   const appended: string[] = []
   on('prompt.submit', ($s, e) => {
+    if ((world.hungSubmits ?? 0) > 0) {
+      world.hungSubmits = (world.hungSubmits ?? 0) - 1
+      return new Promise<never>(() => {})
+    }
     if ((world.drops ?? 0) > 0) {
       world.drops = (world.drops ?? 0) - 1
       return { drop: 'busy' }
@@ -165,6 +177,36 @@ const start = async ($: Engine, on: On, world: World) => {
 }
 
 const TURN_END = { turnId: 't1', answer: 'Done.', reason: 'completed', isAborted: false } as never
+
+const ABOVE_PROMPT = {
+  plugin: 'orca-game',
+  surface: 'terminal',
+  component: 'AbovePrompt',
+  viewport: { columns: 124, rows: 40, isFullscreen: true },
+  props: {
+    hasSurvey: false,
+    isCollapsed: false,
+    isWorking: false,
+    maxRows: 8,
+    bodyColumns: 120,
+    scroll: { offset: 0, bodyRows: 7 },
+    view: {}
+  }
+} as const
+
+// Why: 3 min on the mock clock costs ~10 s here, and the Windows runner is about twice as slow.
+const HOLD_TEST = { timeoutMs: 60_000 }
+
+/** Moves the mock clock in 15 s steps, as the mod's own rechecks do. */
+const wait = async (
+  lead: { clock: { advance: (ms: number) => Promise<void>; settle: () => Promise<void> } },
+  ms: number
+) => {
+  for (let left = ms; left > 0; left -= 15_000) {
+    await lead.clock.advance(Math.min(15_000, left))
+    await lead.clock.settle()
+  }
+}
 
 describe("the lead's watch, run by the mod", () => {
   test('hands a report and an alert to an idle lead as one prompt', async ($, on) => {
@@ -454,5 +496,68 @@ describe("the lead's watch, run by the mod", () => {
     await lead.clock.settle()
     expect(lead.prompts).toHaveLength(1)
     expect(lead.prompts[0]).toContain(QUESTION)
+  })
+  // Why (ORCA-1762): a draft held every report from 21:09 to 02:11, and nothing showed it.
+  test(
+    'shows lines held behind a draft on the band, then hands them over with an alert after 3 min',
+    HOLD_TEST,
+    async ($, on) => {
+      const lead = await start($, on, { state: STATE, isStarted: true, draft: 'merge #12 when' })
+
+      await lead.print(`${REPORT}\n`)
+      await wait(lead, 75_000)
+      expect(lead.prompts).toEqual([])
+      const band = await $.ui.mount(ABOVE_PROMPT)
+      expect(
+        await band.find({
+          type: 'Text',
+          text: /^Orca team: 1 watch line waiting 1:\d\d, held by text in the prompt box$/
+        })
+      ).toBeDefined()
+      await band.unmount()
+
+      await wait(lead, 120_000)
+      expect(lead.prompts).toHaveLength(1)
+      expect(lead.prompts[0]).toContain(
+        'alert the orca-game mod held 1 watch line for 3 min behind text in the prompt box'
+      )
+      expect(lead.prompts[0]).toContain(REPORT)
+      expect(lead.shown).toEqual(['Orca team: 1 report, 1 alert'])
+    }
+  )
+
+  test(
+    'hands lines over with an alert after 3 min when Claude Code never answers the read of the prompt box',
+    HOLD_TEST,
+    async ($, on) => {
+      const lead = await start($, on, {
+        state: STATE,
+        isStarted: true,
+        draft: '',
+        isReadHung: true
+      })
+
+      await lead.print(`${REPORT}\n`)
+      await wait(lead, 60_000)
+      expect(lead.prompts).toEqual([])
+
+      await wait(lead, 150_000)
+      expect(lead.prompts).toHaveLength(1)
+      expect(lead.prompts[0]).toContain('because Claude Code did not answer it')
+      expect(lead.prompts[0]).toContain(REPORT)
+    }
+  )
+
+  test('keeps handing lines over after Claude Code never answers one of its prompts', async ($, on) => {
+    const lead = await start($, on, { state: STATE, isStarted: true, draft: '', hungSubmits: 1 })
+
+    await lead.print(`${REPORT}\n`)
+    await wait(lead, 45_000)
+    expect(lead.shown).toEqual(['Orca team: 1 report'])
+
+    await lead.print(`${QUESTION}\n`)
+    await wait(lead, 15_000)
+    expect(lead.prompts.filter((one) => one.includes(QUESTION))).toHaveLength(1)
+    expect(lead.appended.filter((row) => row.includes(REPORT))).toHaveLength(1)
   })
 })

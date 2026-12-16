@@ -2,9 +2,10 @@ import type { EngineInterface, On, RenderElement, RenderInput } from 'claude-cod
 
 import { readJevAdvisor } from './advisor-state'
 import { cellWidthOf, fitCells } from './cell-width'
-import { localizedNameOf } from './game-strings'
+import { gameStrings, localizedNameOf } from './game-strings'
 import { jevAlertsOf } from './jev-alerts'
-import { liveLineOf, liveStatusOf, type LiveState } from './live-line'
+import { leadWatchHoldOf } from './lead-watch-hold'
+import { liveLineOf, liveStatusOf, liveTimerOf, type LiveState } from './live-line'
 import { LIVE_EVERY_TICKS, readLiveBeat } from './live-turn'
 import { headingNameOf } from './message-heading'
 import { messageHeadingWords } from './message-heading-words'
@@ -69,6 +70,25 @@ async function liveRow(
   ]
 }
 
+// Why a row: watch lines the mod holds were invisible, so a 5 h hold went unseen (ORCA-1762).
+async function heldRow(
+  $: EngineInterface,
+  e: RenderInput<'AbovePrompt'>
+): Promise<RenderElement[]> {
+  await readLiveBeat($)
+  const hold = leadWatchHoldOf(await $.clock.now())
+  if (hold === undefined || e.props.view.agentId !== undefined) {
+    return []
+  }
+  const { Text } = $.ui.resolve(e)
+  const text = gameStrings().text.leadWatchHeld(hold.count, liveTimerOf(hold.heldMs), hold.reason)
+  return [
+    <Text key="lead-watch-held" color={terminalPalette().waiting} wrap="truncate-end">
+      {text}
+    </Text>
+  ]
+}
+
 /** Above the prompt the live line, then Jev's failures, stops and escalations; the team lives in the Team panel. */
 export const registerTextLayer = (on: On): void => {
   on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
@@ -80,10 +100,11 @@ export const registerTextLayer = (on: On): void => {
     if (config.mode === 'off') {
       return next(e)
     }
-    const [beneath, advisor, live] = await Promise.all([
+    const [beneath, advisor, live, held] = await Promise.all([
       config.hud ? next(e).then(beneathOf) : next(e).then((drawn) => [drawn]),
       config.hud ? readJevAdvisor($) : Promise.resolve(null),
-      liveRow($, e)
+      liveRow($, e),
+      heldRow($, e)
     ])
     const alerts = jevAlertsOf(advisor)
     const palette = terminalPalette()
@@ -91,6 +112,7 @@ export const registerTextLayer = (on: On): void => {
     return (
       <Box flexDirection="column">
         {live}
+        {held}
         {alerts.map((alert) => (
           <Text key={alert.key} color={palette[alert.tone]} wrap="truncate-end">
             {`Jev · ${alert.text}`}

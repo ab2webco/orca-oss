@@ -1,5 +1,6 @@
 import type { GameAgentState, GameCi, GameLocale, GameReview, LocalizedName } from '../types'
 import type { CardState } from './lead-state'
+import type { LeadWatchHoldReason } from './lead-watch-hold'
 import { ES } from './locales/es'
 
 // Orca hands the session its UI language as ORCA_GAME_LOCALE; the mod ships the same two.
@@ -26,6 +27,8 @@ export type TextStrings = {
   briefReceived: string
   /** The one line the lead's transcript shows per watch delivery; the lines go as hidden context (ORCA-1696). */
   leadWatchNotices: (reports: number, alerts: number) => string
+  /** The band's row while watch lines wait for the lead, and why (ORCA-1762). */
+  leadWatchHeld: (count: number, time: string, reason: LeadWatchHoldReason) => string
   teammates: (count: number) => string
   working: (count: number) => string
   idle: (count: number) => string
@@ -114,6 +117,14 @@ const EN: GameStrings = {
         ...(reports > 0 ? [`${reports} report${reports === 1 ? '' : 's'}`] : []),
         ...(alerts > 0 ? [`${alerts} alert${alerts === 1 ? '' : 's'}`] : [])
       ].join(', ')}`,
+    leadWatchHeld: (count, time, reason) =>
+      `Orca team: ${count} watch line${count === 1 ? '' : 's'} waiting ${time}, ${
+        reason === 'turn'
+          ? 'until this turn ends'
+          : reason === 'draft'
+            ? 'held by text in the prompt box'
+            : 'Claude Code has not answered the mod'
+      }`,
     teammates: (count) => `Team ${count} teammate${count === 1 ? '' : 's'}`,
     working: (count) => `${count} working`,
     idle: (count) => `${count} idle`,
