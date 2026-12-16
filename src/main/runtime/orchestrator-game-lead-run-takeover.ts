@@ -43,19 +43,19 @@ export function bindGameLeadRun(
 }
 
 /**
- * On `--fresh` (a defined `outgoingPane`), the Run of the outgoing lead's pane moves to the caller's; `{ boundRun }` when it did.
+ * On `--fresh` (`outgoingPane` a pane key or null), the Run of the outgoing lead's pane moves to the caller's; `{ boundRun }` when it did.
  * When the roster's pane names no Run, the project's Run whose lead no longer runs and whose members
  * still work moves instead, or their reports keep going to a dead pane (ORCA-1766).
  */
 export async function freshLeadRunOf(
   deps: Pick<GameLeadsDeps, 'takeOverRun' | 'takeOverOrphanRun'>,
-  outgoingPane: string | null | undefined,
+  outgoingPane: string | null | false | undefined,
   projectKey: string,
   handle: string,
   paneKey: string | null
 ): Promise<{ boundRun?: string }> {
-  // Why undefined: the caller is no fresh lead, so it takes no Run over.
-  if (!paneKey || outgoingPane === undefined) {
+  // Why false or undefined: the caller is no fresh lead, so it takes no Run over.
+  if (!paneKey || outgoingPane === false || outgoingPane === undefined) {
     return {}
   }
   const fromOutgoing =
