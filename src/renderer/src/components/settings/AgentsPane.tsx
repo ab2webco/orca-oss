@@ -234,7 +234,7 @@ export function AgentsPane({
       <ClaudeStatusLineItemsSetting settings={settings} updateSettings={updateSettings} />
 
       {/* Why Panel first: V30 opens the game settings with the Team panel's rows (ORCA-1112). */}
-      <KeepControlInPlace className="space-y-8">
+      <KeepControlInPlace className="space-y-10">
         <GamePanelSetting settings={settings} updateSettings={updateSettings} />
         <OrchestratorGameSetting settings={settings} updateSettings={updateSettings} />
       </KeepControlInPlace>
