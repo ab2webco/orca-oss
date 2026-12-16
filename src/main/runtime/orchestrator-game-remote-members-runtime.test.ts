@@ -2,6 +2,7 @@ import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { OrcaRuntimeService } from './orca-runtime'
 import { OrchestrationDb } from './orchestration/db'
+import { sqliteOf } from './orchestrator-game-remote-members'
 import { OrchestrationError } from './orchestration/orchestration-error'
 import type { GameAgent } from '../../shared/orchestrator-game-state'
 import {
@@ -541,6 +542,9 @@ describe("a lead's earlier-lead remote members stay in its project (ORCA-848)", 
       getPaneKeyForTerminalHandle: (handle: string) => string | null
     }
 
+    const takeOver = (internals: Takeover, handle: string, paneKey: string) =>
+      internals.takeOverOrphanGameLeadRun('repo:repo-orca', { handle, paneKey })
+
     function orphanedRun(livePanes: readonly string[] = []) {
       const { runtime, db } = leadInOrca(livePanes)
       const internals = runtime as unknown as Takeover
@@ -565,37 +569,87 @@ describe("a lead's earlier-lead remote members stay in its project (ORCA-848)", 
     it("binds this project's Run whose lead no longer runs, not another project's", async () => {
       const { db, internals, earlierRunId } = orphanedRun()
 
-      await expect(
-        internals.takeOverOrphanGameLeadRun('repo:repo-orca', {
-          handle: 'term_fresh',
-          paneKey: FRESH_PANE
-        })
-      ).resolves.toBe(earlierRunId)
+      await expect(takeOver(internals, 'term_fresh', FRESH_PANE)).resolves.toBe(earlierRunId)
       expect(db.getCurrentRunForPane(FRESH_PANE)?.coordinator_handle).toBe('term_fresh')
     })
 
     it('leaves a Run whose lead pane still runs', async () => {
       const { db, internals } = orphanedRun([ORCA_PANE])
 
-      await expect(
-        internals.takeOverOrphanGameLeadRun('repo:repo-orca', {
-          handle: 'term_fresh',
-          paneKey: FRESH_PANE
-        })
-      ).resolves.toBeNull()
+      await expect(takeOver(internals, 'term_fresh', FRESH_PANE)).resolves.toBeNull()
       expect(db.getCurrentRunForPane(FRESH_PANE)).toBeUndefined()
     })
 
-    it('keeps the Run a lead pane already coordinates', async () => {
-      const { db, internals } = orphanedRun()
-      const own = db.getCurrentRunForPane(LEAD_PANE)?.id
+    it('takes the orphaned Run for a lead pane whose own Run has no member at work', async () => {
+      const { db, internals, earlierRunId } = orphanedRun()
 
-      await expect(
-        internals.takeOverOrphanGameLeadRun('repo:repo-orca', {
-          handle: 'term_lead',
-          paneKey: LEAD_PANE
-        })
-      ).resolves.toBeNull()
+      await expect(takeOver(internals, 'term_lead', LEAD_PANE)).resolves.toBe(earlierRunId)
+      expect(db.getCurrentRunForPane(LEAD_PANE)?.id).toBe(earlierRunId)
+    })
+
+    it("leaves a Run whose dispatches are no longer pending or dispatched, so its members' end is not undone", async () => {
+      const { db, internals } = orphanedRun()
+      sqliteOf(db).prepare(`UPDATE dispatch_contexts SET status = 'completed'`).run()
+
+      await expect(takeOver(internals, 'term_fresh', FRESH_PANE)).resolves.toBeNull()
+      expect(db.getCurrentRunForPane(FRESH_PANE)).toBeUndefined()
+    })
+
+    it('keeps the Run of a lead pane whose member waits on a decision gate', async () => {
+      const { db, internals } = orphanedRun()
+      const own = db.getCurrentRunForPane(LEAD_PANE)?.id as string
+      const task = db.createTask({ spec: 'gated', taskTitle: 'ORCA-gated', runId: own })
+      db.createDispatchContext(task.id, 'term_gated', LEAD_PANE)
+      db.createGate({ taskId: task.id, question: 'Which way?' })
+
+      await expect(takeOver(internals, 'term_lead', LEAD_PANE)).resolves.toBeNull()
+      expect(db.getCurrentRunForPane(LEAD_PANE)?.id).toBe(own)
+    })
+
+    it('keeps the Run of a lead pane that has a ready task and no dispatch yet', async () => {
+      const { db, internals } = orphanedRun()
+      const own = db.getCurrentRunForPane(LEAD_PANE)?.id as string
+      const task = db.createTask({ spec: 'queued', taskTitle: 'ORCA-queued', runId: own })
+      sqliteOf(db).prepare(`UPDATE tasks SET status = 'ready' WHERE id = ?`).run(task.id)
+
+      await expect(takeOver(internals, 'term_lead', LEAD_PANE)).resolves.toBeNull()
+      expect(db.getCurrentRunForPane(LEAD_PANE)?.id).toBe(own)
+    })
+
+    const endMembers = (db: OrchestrationDb, state: string, runId?: string) =>
+      sqliteOf(db)
+        .prepare(
+          `UPDATE worker_dispatches SET state = ? WHERE dispatch_id IN
+           (SELECT id FROM dispatch_contexts WHERE ? IS NULL OR run_id = ?)`
+        )
+        .run(state, runId ?? null, runId ?? null)
+
+    it('yields a held Run whose only member was stopped, its task left blocked, to the orphan', async () => {
+      const { db, internals, earlierRunId } = orphanedRun()
+      const own = db.getCurrentRunForPane(LEAD_PANE)?.id as string
+      remoteMemberOf(db, own, 'ORCA-stopped', LEAD_PANE)
+      sqliteOf(db).prepare(`UPDATE tasks SET status = 'blocked' WHERE run_id = ?`).run(own)
+      endMembers(db, 'stopped', own)
+
+      await expect(takeOver(internals, 'term_lead', LEAD_PANE)).resolves.toBe(earlierRunId)
+    })
+
+    it.each(['stopped', 'abandoned', 'failed'])(
+      'leaves a Run whose member is %s',
+      async (state) => {
+        const { db, internals } = orphanedRun()
+        endMembers(db, state)
+
+        await expect(takeOver(internals, 'term_fresh', FRESH_PANE)).resolves.toBeNull()
+      }
+    )
+
+    it('keeps the Run a lead pane coordinates while a member of it works', async () => {
+      const { db, internals } = orphanedRun()
+      const own = db.getCurrentRunForPane(LEAD_PANE)?.id as string
+      remoteMemberOf(db, own, 'ORCA-own', LEAD_PANE)
+
+      await expect(takeOver(internals, 'term_lead', LEAD_PANE)).resolves.toBeNull()
       expect(db.getCurrentRunForPane(LEAD_PANE)?.id).toBe(own)
     })
   })
