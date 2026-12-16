@@ -6370,6 +6370,10 @@
           "d9657ac204": "Terminal session shutdown requested.",
           "e8f25bd903": "Couldn’t finish terminal cleanup.",
           "a702d4196e": "This closes every terminal tab across all workspaces and requests shutdown for its current terminal sessions. Any unsaved terminal work is lost. The daemon itself keeps running, and new terminals can be opened immediately. This can't be undone."
+        },
+        "RestartMembersNotice": {
+          "title": "Members still working would stop: {{value0}}",
+          "keep": "Cancel keeps them running; restart only when they are done."
         }
       },
       "setup": {

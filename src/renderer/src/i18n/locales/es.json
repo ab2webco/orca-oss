@@ -6311,6 +6311,10 @@
         }
       },
       "shared": {
+        "RestartMembersNotice": {
+          "title": "Se detendrían miembros que siguen trabajando: {{value0}}",
+          "keep": "Cancelar los mantiene en marcha; reinicia solo cuando terminen."
+        },
         "useDaemonActions": {
           "01af244097": "Cancelar",
           "28c8e53176": "Esto fuerza el cierre de todos los paneles de terminal en ejecución en todos los espacios de trabajo. Cualquier trabajo sin guardar en esas sesiones se perderá. El servicio sigue ejecutándose y se pueden abrir nuevos terminales inmediatamente. Esto no se puede deshacer.",
