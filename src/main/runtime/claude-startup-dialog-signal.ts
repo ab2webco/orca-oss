@@ -66,7 +66,7 @@ function findClaudeFirstRunSignal(
     : null
 }
 
-// Why: the latest candidate wins, so anchor at the dialog's last row to outrank the generic "trust this" match inside it.
+// Why: the latest candidate wins, so anchor past the dialog's last row to outrank the generic "trust this" match inside it (ORCA-1798).
 function dialogEndIndex(
   normalized: string,
   headingIndex: number,
@@ -78,7 +78,13 @@ function dialogEndIndex(
   )
   return (
     headingIndex +
-    Math.max(0, ...CLAUDE_DIALOG_TAIL_MARKERS.map((marker) => segment.lastIndexOf(marker)))
+    Math.max(
+      0,
+      ...CLAUDE_DIALOG_TAIL_MARKERS.map((marker) => {
+        const index = segment.lastIndexOf(marker)
+        return index === -1 ? 0 : index + marker.length
+      })
+    )
   )
 }
 

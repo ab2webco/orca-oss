@@ -1,7 +1,7 @@
 import {
   claudeConfigFilePathOf,
-  claudeFolderTrustPathsOf,
   claudeFolderTrustRequiredMessage,
+  claudeRepositoryTrustPathOf,
   isClaudeFolderTrusted,
   markClaudeFolderTrusted
 } from '../claude-accounts/claude-folder-trust'
@@ -66,10 +66,8 @@ export async function ensureClaudeFolderTrustForSpawn(args: {
   }
   const trusted = await isClaudeFolderTrusted({
     configFilePath,
-    folderPaths: [
-      ...claudeFolderTrustPathsOf(args.cwd),
-      ...(args.workspaceRoot ? [args.workspaceRoot] : [])
-    ]
+    folderPaths: [args.cwd, ...(args.workspaceRoot ? [args.workspaceRoot] : [])],
+    repositoryPath: claudeRepositoryTrustPathOf(args.cwd)
   })
   if (!trusted) {
     throw new Error(claudeFolderTrustRequiredMessage(args.cwd, configFilePath))

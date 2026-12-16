@@ -1,4 +1,5 @@
-import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises'
+import { execFileSync } from 'node:child_process'
+import { mkdtemp, mkdir, readFile, realpath, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -250,6 +251,41 @@ describe('runtime PTY spawn Claude folder trust (ORCA-776, ORCA-792)', () => {
 
     await spawnClaude({ cwd: worktree, configDir, requireClaudeFolderTrust: true })
 
+    expect(spawnMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('trusts the repository of a worktree whose main checkout Claude saved untrusted (ORCA-1798)', async () => {
+    spawnMock.mockClear()
+    const root = await realpath(await mkdtemp(join(tmpdir(), 'orca-1798-trust-')))
+    tempRoots.push(root)
+    const main = join(root, 'repo')
+    const worktree = join(root, 'repo-wt')
+    const configDir = join(root, 'account')
+    await mkdir(main)
+    await mkdir(configDir)
+    execFileSync('git', ['init', '-q'], { cwd: main })
+    execFileSync(
+      'git',
+      ['-c', 'user.email=t@t', '-c', 'user.name=t', 'commit', '-q', '--allow-empty', '-m', 'init'],
+      { cwd: main }
+    )
+    execFileSync('git', ['worktree', 'add', '-q', '-b', 'member', worktree], { cwd: main })
+    // Why: the m1 vaults on 2026-12-16: the worktree trusted, its main checkout saved untrusted by Claude's own session stats.
+    await writeFile(
+      join(configDir, '.claude.json'),
+      JSON.stringify({
+        projects: {
+          [worktree]: { hasTrustDialogAccepted: true },
+          [main]: { lastCost: 1, hasTrustDialogAccepted: false }
+        }
+      })
+    )
+
+    await spawnClaude({ cwd: worktree, configDir, requireClaudeFolderTrust: true })
+
+    const projects = (await readConfig(configDir)).projects
+    expect(projects?.[main]?.hasTrustDialogAccepted).toBe(true)
+    expect(projects?.[worktree]?.hasTrustDialogAccepted).toBe(true)
     expect(spawnMock).toHaveBeenCalledTimes(1)
   })
 

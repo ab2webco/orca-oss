@@ -26,7 +26,7 @@ import {
 import { claudeUniverseReportsResumedSession } from '../claude-accounts/claude-resume-observability'
 import {
   claudeConfigFilePathOf,
-  claudeFolderTrustPathsOf,
+  claudeRepositoryTrustPathOf,
   isClaudeFolderTrusted,
   markClaudeFolderTrusted
 } from '../claude-accounts/claude-folder-trust'
@@ -174,7 +174,8 @@ export function buildClaudeTerminalAccountSwitchPorts(
       }
       return isClaudeFolderTrusted({
         configFilePath,
-        folderPaths: claudeFolderTrustPathsOf(capture.cwd)
+        folderPaths: [capture.cwd],
+        repositoryPath: claudeRepositoryTrustPathOf(capture.cwd)
       })
     },
     awaitSourceForeground: () => awaitClaudeTerminalSourceForeground(runtime, capture),

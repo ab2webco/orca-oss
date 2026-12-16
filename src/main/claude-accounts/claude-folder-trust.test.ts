@@ -8,6 +8,7 @@ import {
   claudeFolderTrustPathsOf,
   claudeLaunchRequiresFolderTrust,
   claudeProjectKeyOf,
+  claudeRepositoryTrustPathOf,
   isClaudeFolderTrusted,
   markClaudeFolderTrusted,
   withClaudeFolderTrust
@@ -24,6 +25,23 @@ describe('claudeConfigFilePathOf', () => {
     expect(claudeConfigFilePathOf({}, '/home/me')).toBe(join('/home/me', '.claude.json'))
   })
 })
+
+/** A main checkout with one commit and a linked worktree beside it, both realpath'd. */
+async function linkedWorktreeFixture(roots: string[]): Promise<{ main: string; worktree: string }> {
+  const root = await realpath(await mkdtemp(join(tmpdir(), 'orca-1798-linked-')))
+  roots.push(root)
+  const main = join(root, 'repo')
+  const worktree = join(root, 'repo-wt')
+  await mkdir(main)
+  execFileSync('git', ['init', '-q'], { cwd: main })
+  execFileSync(
+    'git',
+    ['-c', 'user.email=t@t', '-c', 'user.name=t', 'commit', '-q', '--allow-empty', '-m', 'init'],
+    { cwd: main }
+  )
+  execFileSync('git', ['worktree', 'add', '-q', '-b', 'feature', worktree], { cwd: main })
+  return { main, worktree }
+}
 
 describe('isClaudeFolderTrusted', () => {
   const roots: string[] = []
@@ -75,6 +93,38 @@ describe('isClaudeFolderTrusted', () => {
       isClaudeFolderTrusted({ configFilePath: file, folderPaths: ['/work/other', '/work/repo'] })
     ).resolves.toBe(true)
   })
+  it('is false for a trusted worktree whose repository Claude 2.1.349 would still ask about (ORCA-1798)', async () => {
+    const file = await configFile(
+      JSON.stringify({
+        projects: {
+          '/work/repo-wt': { hasTrustDialogAccepted: true },
+          '/work/repo': { hasTrustDialogAccepted: false }
+        }
+      })
+    )
+
+    await expect(
+      isClaudeFolderTrusted({
+        configFilePath: file,
+        folderPaths: ['/work/repo-wt'],
+        repositoryPath: '/work/repo'
+      })
+    ).resolves.toBe(false)
+  })
+
+  it('is true for a worktree once its repository is trusted', async () => {
+    const file = await configFile(
+      JSON.stringify({ projects: { '/work/repo': { hasTrustDialogAccepted: true } } })
+    )
+
+    await expect(
+      isClaudeFolderTrusted({
+        configFilePath: file,
+        folderPaths: ['/work/repo-wt'],
+        repositoryPath: '/work/repo'
+      })
+    ).resolves.toBe(true)
+  })
 })
 
 describe('claudeFolderTrustPathsOf', () => {
@@ -100,20 +150,11 @@ describe('claudeFolderTrustPathsOf', () => {
   })
 
   it('lists the linked worktree and its main checkout', async () => {
-    const root = await realpath(await mkdtemp(join(tmpdir(), 'orca-776-linked-')))
-    roots.push(root)
-    const main = join(root, 'repo')
-    const worktree = join(root, 'repo-wt')
-    await mkdir(main)
-    execFileSync('git', ['init', '-q'], { cwd: main })
-    execFileSync(
-      'git',
-      ['-c', 'user.email=t@t', '-c', 'user.name=t', 'commit', '-q', '--allow-empty', '-m', 'init'],
-      { cwd: main }
-    )
-    execFileSync('git', ['worktree', 'add', '-q', '-b', 'feature', worktree], { cwd: main })
+    const { main, worktree } = await linkedWorktreeFixture(roots)
 
     expect(claudeFolderTrustPathsOf(worktree)).toEqual([worktree, main])
+    expect(claudeRepositoryTrustPathOf(worktree)).toBe(main)
+    expect(claudeRepositoryTrustPathOf(main)).toBeNull()
   })
 })
 
@@ -211,6 +252,24 @@ describe('markClaudeFolderTrusted', () => {
     const config = JSON.parse(await readFile(configFilePath, 'utf8'))
     expect(config.numStartups).toBe(7)
     expect(config.projects[folder].hasTrustDialogAccepted).toBe(true)
+  })
+
+  it('trusts a linked worktree and the repository Claude asks about with it (ORCA-1798)', async () => {
+    const { configDir } = await fixture()
+    const { main, worktree } = await linkedWorktreeFixture(roots)
+    const configFilePath = join(configDir, '.claude.json')
+    await mkdir(configDir)
+    // Why: the m1 vaults held this shape: a Claude session in a worktree saves its stats under the main checkout, untrusted.
+    await writeFile(
+      configFilePath,
+      JSON.stringify({ projects: { [main]: { lastCost: 1, hasTrustDialogAccepted: false } } })
+    )
+
+    await markClaudeFolderTrusted({ configFilePath, folderPath: worktree })
+
+    const config = JSON.parse(await readFile(configFilePath, 'utf8'))
+    expect(config.projects[worktree].hasTrustDialogAccepted).toBe(true)
+    expect(config.projects[main]).toEqual({ lastCost: 1, hasTrustDialogAccepted: true })
   })
 
   it('leaves a config it cannot parse untouched', async () => {

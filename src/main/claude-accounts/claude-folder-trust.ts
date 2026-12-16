@@ -24,15 +24,23 @@ export function claudeConfigFilePathOf(
   return configDir ? join(configDir, '.claude.json') : join(homeDir, '.claude.json')
 }
 
-/** The folder itself, plus its main checkout when it is a linked worktree: Claude trusts worktrees through the main checkout. */
-export function claudeFolderTrustPathsOf(folderPath: string): string[] {
+/** The main checkout of a linked worktree: the repository Claude asks to trust with the worktree; null for any other folder. */
+export function claudeRepositoryTrustPathOf(folderPath: string): string | null {
   const mainCheckout = getLinkedWorktreeMainRepoRoot(folderPath)
-  return mainCheckout && mainCheckout !== folderPath ? [folderPath, mainCheckout] : [folderPath]
+  return mainCheckout && mainCheckout !== folderPath ? mainCheckout : null
 }
 
+/** The folder itself, plus its main checkout when it is a linked worktree. */
+export function claudeFolderTrustPathsOf(folderPath: string): string[] {
+  const repository = claudeRepositoryTrustPathOf(folderPath)
+  return repository ? [folderPath, repository] : [folderPath]
+}
+
+/** Whether Claude starts in one of `folderPaths` without its trust prompt; a linked worktree's `repositoryPath` decides alone. */
 export async function isClaudeFolderTrusted(args: {
   configFilePath: string
   folderPaths: readonly string[]
+  repositoryPath?: string | null
 }): Promise<boolean> {
   let config: unknown
   try {
@@ -44,10 +52,12 @@ export async function isClaudeFolderTrusted(args: {
     return false
   }
   const projects = config.projects
-  return args.folderPaths.some((folderPath) => {
+  const trusts = (folderPath: string): boolean => {
     const project = projects[claudeProjectKeyOf(folderPath)]
     return isRecord(project) && project.hasTrustDialogAccepted === true
-  })
+  }
+  // Why: since 2.1.349 Claude asks to trust the whole repository from a worktree whose main checkout has settings that run commands, whatever the worktree's own entry says (ORCA-1798).
+  return args.repositoryPath ? trusts(args.repositoryPath) : args.folderPaths.some(trusts)
 }
 
 /** Claude keys `projects` by the folder with forward slashes on Windows. */
@@ -89,14 +99,17 @@ export function withClaudeFolderTrust(
   return changed ? `${JSON.stringify({ ...config, projects }, null, 2)}\n` : content
 }
 
-/** Pre-accepts Claude's folder trust dialog for an Orca workspace in the config file that launch will read. */
+/** Pre-accepts Claude's trust dialog for an Orca workspace, and for a linked worktree its repository, in the config that launch will read. */
 export async function markClaudeFolderTrusted(args: {
   configFilePath: string
   folderPath: string
 }): Promise<void> {
+  const folderPaths = claudeFolderTrustPathsOf(args.folderPath)
   // Why: Claude compares against its realpath'd cwd; an Orca path under a symlinked parent would miss.
-  const resolved = await realpath(args.folderPath).catch(() => args.folderPath)
-  const keys = [...new Set([args.folderPath, resolved].map((path) => claudeProjectKeyOf(path)))]
+  const resolved = await Promise.all(
+    folderPaths.map((folderPath) => realpath(folderPath).catch(() => folderPath))
+  )
+  const keys = [...new Set([...folderPaths, ...resolved].map((path) => claudeProjectKeyOf(path)))]
   await rewriteClaudeConfigFile(args.configFilePath, (existing) =>
     withClaudeFolderTrust(existing, keys)
   )
