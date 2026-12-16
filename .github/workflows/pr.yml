@@ -640,6 +640,10 @@ jobs:
           ORCA_REUSE_PREPARED_NATIVE_RUNTIME: '1'
         run: pnpm exec electron-builder --config config/electron-builder.config.cjs --linux AppImage --x64 --publish never
 
+      # Why: the check builds FROM a Docker Hub base, which Docker Hub can refuse (ORCA-1784).
+      - name: Use a Docker Hub registry mirror
+        run: bash config/scripts/use-docker-registry-mirror.sh
+
       - name: Verify headless serve signal shutdown
         run: node config/scripts/run-headless-serve-shutdown-docker.mjs --appimage dist/orca-linux.AppImage
 
