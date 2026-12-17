@@ -132,9 +132,17 @@ export function teamSidebarLeadStatus(
 /** The Workspaces Leads block's rows: every lead but the one the workspace list draws as a team row. */
 export function workspacesLeadRows(
   rows: readonly TeamSidebarLeadRow[],
-  listedLeadPaneKey: string | null
+  listed: { paneKey: string; worktreeId: string | null; hostId: string } | null
 ): TeamSidebarLeadRow[] {
-  return listedLeadPaneKey === null
-    ? [...rows]
-    : rows.filter((row) => row.paneKey !== listedLeadPaneKey)
+  if (!listed) {
+    return [...rows]
+  }
+  // Why the workspace too: a lead registered by its terminal carries no paneKey (ORCA-1783).
+  const isListed = (row: TeamSidebarLeadRow): boolean =>
+    row.paneKey === listed.paneKey ||
+    (row.paneKey === null &&
+      listed.worktreeId !== null &&
+      row.hostId === listed.hostId &&
+      row.worktreeId === listed.worktreeId)
+  return rows.filter((row) => !isListed(row))
 }

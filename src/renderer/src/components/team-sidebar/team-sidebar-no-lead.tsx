@@ -18,6 +18,7 @@ import { StatusDot } from '@/components/StatusDot'
 import type { TeamSidebarProjectRow } from './use-team-sidebar-projects'
 import { teamProjectLeadBlocksStart, type TeamProjectLead } from './team-project-lead'
 import { refreshTeamSidebarLeads } from './use-team-sidebar-leads'
+import { TeamSidebarProjectSettings } from './team-sidebar-project-settings'
 
 const NO_HOSTS: readonly string[] = []
 
@@ -76,6 +77,8 @@ function CompactNoLead({
               })
             : translate('teamSidebar.empty.title', 'No lead in this project')}
         </p>
+        {/* Why here: with no lead there is no lead Home header to carry the project's game settings. */}
+        <TeamSidebarProjectSettings />
         {startControl ?? (
           <Button
             type="button"

@@ -4,7 +4,11 @@ import { useAppStore } from '@/store'
 import { useTeamPanelModel } from '@/components/team-panel/use-team-panel-model'
 import { useHasGameLeadHandle } from '@/components/team-panel/game-lead-handles'
 import { useStartTeam } from '@/components/team-panel/use-start-team'
-import type { TeamPanelGameModel } from '../../../../shared/team-panel-model-types'
+import { useTeamPanelSoloModel } from '@/components/team-panel/use-team-panel-solo-model'
+import type {
+  TeamPanelGameModel,
+  TeamPanelSoloModel
+} from '../../../../shared/team-panel-model-types'
 import { useTeamSidebarLeads } from './use-team-sidebar-leads'
 import { useTeamSidebarQuestions } from './use-team-sidebar-questions'
 import { useOtherProjectQuestions } from './use-other-project-questions'
@@ -15,26 +19,30 @@ import { TeamSidebarNoLeadConnected } from './team-sidebar-no-lead'
 import { selectTeamSidebarLead, WorkspacesLeads } from './TeamSidebarLeads'
 import { useTeamProjectLead, useWorktreeProject } from './team-project-lead'
 import { TeamLeadMembers } from './team-lead-members'
+import { TeamSidebarSolo } from './team-sidebar-solo'
 import type { TeamSidebarProjectRow } from './use-team-sidebar-projects'
 
 const NO_PROJECT_ROWS: readonly TeamSidebarProjectRow[] = []
 
+type OpenTeam = {
+  team: TeamPanelGameModel | null
+  /** This window's own sessions when the project has no team: their questions stay here. */
+  solo: TeamPanelSoloModel | null
+  reading: boolean
+}
+
 /** The open project's team read only while a lead runs, so no game.state read starts without one. */
-function useOpenTeam(): { team: TeamPanelGameModel | null; reading: boolean } {
+function useOpenTeam(): OpenTeam {
   const { section } = useTeamPanelModel({ background: true })
+  const value = section.kind === 'ready' ? section.value : null
   return {
-    team: section.kind === 'ready' && section.value.kind === 'team' ? section.value : null,
+    team: value?.kind === 'team' ? value : null,
+    solo: value?.kind === 'solo' ? value : null,
     reading: section.kind === 'loading'
   }
 }
 
-function TeamBlock({
-  team,
-  reading
-}: {
-  team: TeamPanelGameModel | null
-  reading: boolean
-}): React.JSX.Element {
+function TeamBlock({ team, solo, reading }: OpenTeam): React.JSX.Element {
   const leads = useTeamSidebarLeads()
   const leadWorktreeId = team?.lead.worktreeId ?? null
   const { questions } = useTeamSidebarQuestions(leadWorktreeId)
@@ -63,6 +71,7 @@ function TeamBlock({
         />
       ) : null}
       {team && !leadListed ? <TeamLeadMembers team={team} showLead /> : null}
+      {solo ? <TeamSidebarSolo model={solo} /> : null}
       {team || reading ? null : (
         <TeamSidebarNoLeadConnected
           compact
@@ -80,8 +89,11 @@ function TeamBlock({
 }
 
 function OpenTeamBlock(): React.JSX.Element {
-  const { team, reading } = useOpenTeam()
-  return <TeamBlock team={team} reading={reading} />
+  return <TeamBlock {...useOpenTeam()} />
+}
+
+function NoLeadBlock(): React.JSX.Element {
+  return <TeamBlock team={null} solo={useTeamPanelSoloModel(true)} reading={false} />
 }
 
 /**
@@ -97,7 +109,7 @@ export function WorkspacesTeamBlock(): React.JSX.Element {
       data-workspaces-team=""
       className="flex shrink-0 flex-col border-b border-worktree-sidebar-border pb-1 empty:hidden"
     >
-      {hasLead ? <OpenTeamBlock /> : <TeamBlock team={null} reading={false} />}
+      {hasLead ? <OpenTeamBlock /> : <NoLeadBlock />}
     </div>
   )
 }

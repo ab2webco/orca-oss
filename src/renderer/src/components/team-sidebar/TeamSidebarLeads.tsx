@@ -6,6 +6,7 @@ import { useAppStore } from '@/store'
 import { TeamStatusMark } from '@/components/team-panel/TeamStatusMark'
 import { teamAgeLabel, teamAgeText } from '@/components/team-panel/team-card-text'
 import type { TeamStatus } from '../../../../shared/team-panel-model-types'
+import { LOCAL_EXECUTION_HOST_ID } from '../../../../shared/execution-host'
 import {
   teamSidebarLeadName,
   teamSidebarLeadStatus,
@@ -153,10 +154,18 @@ export function WorkspacesLeads({
   const openTeamStatus = useSidebarTeamRosterStore((s) => s.model?.lead.status ?? null)
   const openLeadName = useSidebarTeamRosterStore((s) => s.model?.lead.name ?? null)
   // Why: the open project's lead already draws as its worktree's team row below (ORCA-1652).
-  const listedLead = useSidebarTeamRosterStore((s) => s.model?.lead.paneKey ?? null)
+  const listedPaneKey = useSidebarTeamRosterStore((s) => s.model?.lead.paneKey ?? null)
+  const listedWorktreeId = useSidebarTeamRosterStore((s) => s.model?.lead.worktreeId ?? null)
+  const hostId = useAppStore((s) => s.activeWorkspaceExecutionHostId ?? LOCAL_EXECUTION_HOST_ID)
   const rows = useMemo(
-    () => workspacesLeadRows(all, listedLead).filter((row) => row.key !== excludeKey),
-    [all, excludeKey, listedLead]
+    () =>
+      workspacesLeadRows(
+        all,
+        listedPaneKey === null
+          ? null
+          : { paneKey: listedPaneKey, worktreeId: listedWorktreeId, hostId }
+      ).filter((row) => row.key !== excludeKey),
+    [all, excludeKey, hostId, listedPaneKey, listedWorktreeId]
   )
   if (rows.length === 0) {
     return null
