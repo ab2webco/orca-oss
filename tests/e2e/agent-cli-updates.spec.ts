@@ -186,14 +186,27 @@ async function expectToastInCorner(page: Page, label: string, hasClose: boolean)
     return {
       viewport: { width: window.innerWidth, height: window.innerHeight },
       card: { left: box.left, right: box.right, bottom: box.bottom, width: box.width },
-      close: close && { left: close.left, top: close.top, right: close.right, bottom: close.bottom }
+      close: close && {
+        left: close.left,
+        top: close.top,
+        right: close.right,
+        bottom: close.bottom
+      },
+      paneActions: [...document.querySelectorAll('.pane-title-actions')]
+        .map((actions) => actions.getBoundingClientRect())
+        .filter((rect) => rect.width > 0 && rect.left < box.right && rect.right > box.left)
+        .map((rect) => rect.top)
     }
   })
   const { viewport, card: box, close } = geometry
   const expectedWidth = viewport.width < 480 ? viewport.width - 32 : 360
   expect.soft(Math.round(box.width), `${label}: width`).toBe(expectedWidth)
   expect.soft(Math.round(viewport.width - box.right), `${label}: right inset`).toBe(16)
-  expect.soft(Math.round(viewport.height - box.bottom), `${label}: above the status bar`).toBe(40)
+  expect.soft(Math.round(viewport.height - box.bottom), `${label}: bottom gap`).toBe(56)
+  // The terminal pane's bottom-right actions sit on the status bar; the card must clear them.
+  for (const top of geometry.paneActions) {
+    expect.soft(top, `${label}: card covers the pane actions`).toBeGreaterThanOrEqual(box.bottom)
+  }
   if (hasClose) {
     expect(close, `${label}: close button`).not.toBeNull()
     expect.soft(close!.left, `${label}: close clipped on the left`).toBeGreaterThanOrEqual(0)
@@ -265,5 +278,60 @@ test('the CLI update toast sits in the bottom-right corner while updating, faile
       // Done leaves on its own after 3 s.
       await expect(card).toHaveCount(0, { timeout: 10_000 })
     }
+  }
+})
+
+test('the CLI update toast stacks under the app update card without covering it', async ({
+  orcaPage,
+  electronApp
+}) => {
+  await waitForSessionReady(orcaPage)
+  await waitForActiveWorktree(orcaPage)
+  await writeSettings(orcaPage, { agentCliUpdateMode: 'remind', checkAgentCliUpdates: true })
+  await orcaPage.evaluate(() =>
+    window.__store!.setState({
+      checkAgentCliUpdates: async () => undefined,
+      runAgentCliUpdate: async () => true
+    } as never)
+  )
+  const card = orcaPage.getByRole('complementary', { name: 'Agent CLI updates' })
+  const appCard = orcaPage.getByRole('complementary', { name: 'Update available' })
+  for (const width of [420, 1440]) {
+    await setWindowWidth(electronApp, orcaPage, width)
+    await orcaPage.evaluate(() => {
+      window.localStorage.removeItem('orca.agentCliUpdateCard.v1')
+      window.__store!.setState({
+        agentCliUpdates: new Map(),
+        updateStatus: { state: 'idle' }
+      } as never)
+    })
+    await expect(card).toHaveCount(0)
+    await seedToastRows(orcaPage, { codex: null, claude: null, grok: null })
+    await card.getByRole('button', { name: 'Update 3' }).click()
+    await seedToastRows(orcaPage, {
+      codex: { phase: 'running' },
+      claude: { phase: 'queued' },
+      grok: { phase: 'queued' }
+    })
+    await orcaPage.evaluate(() =>
+      window.__store!.setState({
+        updateStatus: { state: 'available', version: '9.9.9', changelog: null }
+      } as never)
+    )
+    await expect(appCard).toBeVisible()
+    await expectToastInCorner(orcaPage, `stacked-${width}`, true)
+    // The update card's root holds its reassurance tip and the card; the whole group clears the toast by the stack's 12px gap.
+    const gap = await card.evaluate((toast) => {
+      const updateCard = document.querySelector(
+        '[role="complementary"][aria-label="Update available"]'
+      )
+      const group = updateCard?.parentElement?.getBoundingClientRect()
+      return group ? Math.round(toast.getBoundingClientRect().top - group.bottom) : null
+    })
+    expect(gap, `${width}: gap between the toast and the update card above it`).toBe(12)
+    await orcaPage.evaluate(() =>
+      window.__store!.setState({ updateStatus: { state: 'idle' } } as never)
+    )
+    await expect(appCard).toHaveCount(0)
   }
 })
