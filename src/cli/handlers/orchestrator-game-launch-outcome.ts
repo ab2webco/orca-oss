@@ -1,6 +1,8 @@
 import type { CommandHandler } from '../dispatch'
 import { postGameEvents } from './orchestrator-game-board-call'
 import type { GameLaunchResult } from './orchestrator-game-launch-result'
+import { launchStartHostOf } from './orchestrator-game-launch-gates'
+import { gameFleetReportOf, type GameFleetInput } from '../../shared/orchestrator-game-fleet-verbs'
 
 type Client = Parameters<CommandHandler>[0]['client']
 
@@ -44,13 +46,22 @@ async function releaseFailedRemoteStart(
 export async function recordGameStartOutcome(
   client: Client,
   launched: GameLaunchResult,
-  host: string | null
+  on: string | null,
+  state?: GameFleetInput
 ): Promise<GameLaunchResult> {
+  // Why the fleet's name: placement reads the block by the host name it picks, not the id --on may give.
+  const host = launchStartHostOf(state ? gameFleetReportOf(state).hosts : [], on)
   const member = launched.dispatchId ? `member ${launched.dispatchId} ` : ''
   if (launched.state !== 'failed') {
     const who = [launched.agent, launched.account].filter(Boolean).join(' · ')
     await postGameEvents(client, [
-      { kind: 'claimed', ticket: launched.ticket, text: `${member}[${launched.state}] ${who}` }
+      {
+        kind: 'claimed',
+        ticket: launched.ticket,
+        text: `${member}[${launched.state}] ${who}`,
+        // Why ready only: a queued or unknown start has not reached the agent, so it must not clear a host's block.
+        ...(host && launched.state === 'ready' ? { host } : {})
+      }
     ])
     return launched
   }
@@ -63,7 +74,8 @@ export async function recordGameStartOutcome(
     {
       kind: 'failed',
       ticket: launched.ticket,
-      text: `${member}start failed${lastError ? `: ${lastError}` : ''}`
+      text: `${member}start failed${lastError ? `: ${lastError}` : ''}`,
+      ...(host ? { host } : {})
     }
   ])
   return lastError ? { ...launched, lastError } : launched

@@ -1,4 +1,5 @@
 import type { RuntimeTerminalWaitBlockedReason } from '../../shared/runtime-types'
+import { AGENT_STARTUP_BLOCKED_PREFIX } from '../../shared/orchestrator-game-host-start-block'
 
 export type ClaudeStartupDialogReason = Extract<
   RuntimeTerminalWaitBlockedReason,
@@ -117,6 +118,6 @@ export function describeAgentStartupBlocked(reason: RuntimeTerminalWaitBlockedRe
     (CLAUDE_STARTUP_DIALOG_NEXT_STEPS as Partial<Record<string, string>>)[reason] ??
     CODEX_STARTUP_DIALOG_NEXT_STEPS[reason]
   return nextStep
-    ? `Agent startup blocked: ${reason}. ${nextStep}.`
-    : `Agent startup blocked: ${reason}`
+    ? `${AGENT_STARTUP_BLOCKED_PREFIX}: ${reason}. ${nextStep}.`
+    : `${AGENT_STARTUP_BLOCKED_PREFIX}: ${reason}`
 }

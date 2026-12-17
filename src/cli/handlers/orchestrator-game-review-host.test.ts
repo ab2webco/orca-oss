@@ -122,6 +122,9 @@ const workerStartOf = (calls: [string, unknown][]) =>
     | Record<string, unknown>
     | undefined
 
+// Why recent: a start block expires 30 minutes after the stall.
+const MINUTES_AGO = new Date(Date.now() - 5 * 60_000).toISOString()
+
 describe('orca game review placement (ORCA-1516)', () => {
   const saved = { ...process.env }
   let output: string[] = []
@@ -184,6 +187,60 @@ describe('orca game review placement (ORCA-1516)', () => {
       /old-mac does not take a reviewer's verdict/
     )
     expect(workerStartOf(calls)).toBeUndefined()
+  })
+
+  // Why: on 2026-12-16 game review kept placing ORCA-1773-REVIEW on m1 after every m1 start stalled on a trust prompt.
+  const stalledOnM2 = {
+    'game.events': {
+      events: [
+        {
+          at: MINUTES_AGO,
+          kind: 'failed',
+          ticket: 'CIN-9',
+          text: 'member ctx_9 start failed: Agent startup blocked: claude-folder-trust-prompt. Claude Code is asking whether to trust this folder.',
+          by: 'lead',
+          host: 'm2'
+        }
+      ]
+    }
+  }
+
+  it('passes over a paired host whose last member start stopped at agent startup, and says why (ORCA-1798)', async () => {
+    const { client, calls } = fakeClient(
+      leadState(),
+      { id: 'run_1' },
+      { ...STARTS, ...stalledOnM2 }
+    )
+
+    await review(client)
+
+    expect(workerStartOf(calls)).not.toHaveProperty('on')
+    expect(output.join('\n')).toMatch(
+      /m2's last member start \(CIN-9\) stopped at agent startup at .+, skipped until .+ or a start on m2 reaches ready/
+    )
+  })
+
+  it('refuses --on that host until --past-start-block says why (ORCA-1798)', async () => {
+    const refused = fakeClient(leadState(), { id: 'run_1' }, { ...STARTS, ...stalledOnM2 })
+    await expect(review(refused.client, [['on', 'm2']])).rejects.toThrow(
+      /^m2's last member start \(CIN-9\) stopped at agent startup at .*--past-start-block "<why>", or on another host\.$/
+    )
+    expect(workerStartOf(refused.calls)).toBeUndefined()
+
+    const warn = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const { client, calls } = fakeClient(
+      leadState(),
+      { id: 'run_1' },
+      { ...STARTS, ...stalledOnM2 }
+    )
+    await review(client, [
+      ['on', 'm2'],
+      ['past-start-block', 'trust accepted on m2']
+    ])
+    expect(warn).toHaveBeenCalledWith(
+      'Starting on a host that stalled its last start: trust accepted on m2'
+    )
+    expect(workerStartOf(calls)).toMatchObject({ on: 'm2' })
   })
 
   it("refuses --on the author's host unless another account is named there", async () => {

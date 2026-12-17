@@ -48,6 +48,7 @@ import { recordGameStartOutcome } from './orchestrator-game-launch-outcome'
 import {
   launchBusyRefusalOf,
   launchLowDiskWarningOf,
+  refuseStartBlockedHost,
   refuseUnlessPast
 } from './orchestrator-game-launch-gates'
 import { readCallerGameState, recordGameMember } from './orchestrator-game-board-call'
@@ -253,7 +254,7 @@ async function startGameMember(
     ...(mcp ? { mcp } : {}),
     ...started
   }
-  return recordGameStartOutcome(client, launched, args.remote?.on ?? null)
+  return recordGameStartOutcome(client, launched, args.remote?.on ?? null, state)
 }
 
 export const ORCHESTRATOR_GAME_LAUNCH_HANDLERS: Record<string, CommandHandler> = {
@@ -290,6 +291,7 @@ export const ORCHESTRATOR_GAME_LAUNCH_HANDLERS: Record<string, CommandHandler> =
       launchBusyRefusalOf(response.result, fleet.hosts, remote?.on ?? null, ticket),
       { flag: 'past-busy', label: 'Launching on a busy host' }
     )
+    await refuseStartBlockedHost(flags, client, fleet.hosts, remote?.on ?? null, ticket)
     const lowDisk = launchLowDiskWarningOf(response.result, fleet.hosts, remote?.on ?? null, ticket)
     if (lowDisk) {
       console.error(lowDisk)

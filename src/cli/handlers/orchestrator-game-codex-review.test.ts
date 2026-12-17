@@ -288,6 +288,35 @@ describe('orca game review --codex (ORCA-1600)', () => {
     )
   })
 
+  it('passes over a paired host whose last member start stalled at agent startup, saying which, why and until when (ORCA-1798)', async () => {
+    const stalledOnContabo = {
+      'game.events': {
+        events: [
+          {
+            at: new Date(Date.now() - 5 * 60_000).toISOString(),
+            kind: 'failed',
+            ticket: 'CIN-9',
+            text: 'member ctx_9 start failed: Agent startup blocked: codex-trust-workspace',
+            by: 'lead',
+            host: 'contabo'
+          }
+        ]
+      }
+    }
+    const { client, calls } = fakeClient(
+      leadState([author()]),
+      { id: 'run_1' },
+      { ...STARTS, ...stalledOnContabo }
+    )
+
+    await codexReview(client)
+
+    expect(paramsOf(calls, 'orchestration.workerStart')?.name).toBe('cin-12-review')
+    expect(JSON.parse(output.join('\n')).result.review.single).toMatch(
+      /^m2 has no Codex account; contabo's last member start \(CIN-9\) stopped at agent startup at .+ \(Agent startup blocked: codex-trust-workspace\.\), skipped until .+ or a start on contabo reaches ready$/
+    )
+  })
+
   it('refuses the fallback while the default reviewer is live, and says when the note was not recorded', async () => {
     const busy = leadState(undefined, 'plane', false)
     const first = fakeClient(busy, { id: 'run_1' }, STARTS)

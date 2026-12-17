@@ -1,5 +1,9 @@
 import { gameHostBusyRefusalOf } from '../../shared/orchestrator-game-host-capacity'
 import type { GameHostLoad } from '../../shared/orchestrator-game-host-load'
+import {
+  gameHostStartBlockSkipOf,
+  type GameHostStartBlock
+} from '../../shared/orchestrator-game-host-start-block'
 import type { GameAgent, OrchestratorGameState } from '../../shared/orchestrator-game-state'
 import { pickGameMemberAccount } from '../../shared/orchestrator-game-account-pick'
 import {
@@ -32,6 +36,8 @@ type Args = {
   capabilitiesOf: HostCapabilitiesReader
   accountsOf: HostAccountsReader
   now: number
+  /** Hosts whose last member start stopped at agent startup, which the reviewer skips (ORCA-1798). */
+  startBlocks?: ReadonlyMap<string, GameHostStartBlock>
 }
 
 const repoOn = (state: OrchestratorGameState, host: string): string | null => {
@@ -102,6 +108,11 @@ export async function gameCodexReviewerPlacementOf(
     .sort((a, b) => b.free - a.free)
   const skipped: string[] = []
   for (const one of candidates) {
+    const startBlock = args.startBlocks?.get(one.host)
+    if (startBlock) {
+      skipped.push(gameHostStartBlockSkipOf(startBlock))
+      continue
+    }
     if (!(await takesVerdict(args, one.host))) {
       skipped.push(`${one.host} does not take a reviewer's verdict`)
       continue

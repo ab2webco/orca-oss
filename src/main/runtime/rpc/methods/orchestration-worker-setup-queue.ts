@@ -2,6 +2,10 @@ import type { OrcaRuntimeService } from '../../orca-runtime'
 import type { OrchestrationDb } from '../../orchestration/db'
 import { LOCAL_SETUP_HOST } from '../../orchestration/worker-setup-admission'
 import type { WorkerEffect, WorkerSetupReceipt } from './orchestration-worker-topology'
+import {
+  postQueuedStartHostEvent,
+  type QueuedStartHost
+} from './orchestration-queued-start-host-event'
 
 /** The host's one setup slot, held by a start whose new worktree runs setup (ORCA-746). */
 export type WorkerSetupSlot = { release: () => void; watching: boolean }
@@ -78,19 +82,27 @@ export async function runQueuedStart(args: {
   label: string
   slot: WorkerSetupSlot
   start: () => Promise<unknown>
+  /** A start on a paired host, whose outcome sets or clears that host's start block. */
+  onHost?: QueuedStartHost
 }): Promise<void> {
-  const fail = (reason: string): void =>
+  const fail = async (reason: string): Promise<void> => {
     postQueuedStartFailure({ ...args, db: args.runtime.getOrchestrationDb(), reason })
+    if (args.onHost) {
+      await postQueuedStartHostEvent(args.runtime, args.onHost, args.label, { reason })
+    }
+  }
   try {
     const result = (await args.start()) as { state?: string; lastError?: string }
     if (result.state === 'failed' || result.state === 'outcome_unknown') {
-      fail(result.lastError ?? result.state)
+      await fail(result.lastError ?? result.state)
+    } else if (args.onHost) {
+      await postQueuedStartHostEvent(args.runtime, args.onHost, args.label, result)
     }
   } catch (error) {
     if (!args.slot.watching) {
       args.slot.release()
     }
-    fail(error instanceof Error ? error.message : String(error))
+    await fail(error instanceof Error ? error.message : String(error))
   }
 }
 

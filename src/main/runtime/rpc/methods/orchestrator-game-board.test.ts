@@ -67,6 +67,20 @@ describe('game board RPC', () => {
     ])
   })
 
+  it('keeps the paired host a start event names, for placement to read (ORCA-1798)', async () => {
+    const { send, calls } = dispatcherWith({ postEvent: async () => ({ posted: true }) })
+
+    await send('game.eventPost', {
+      terminalHandle: 'h1',
+      kind: 'failed',
+      ticket: 'CIN-1',
+      text: 'start failed: Agent startup blocked: claude-folder-trust-prompt',
+      host: 'm1'
+    })
+
+    expect(calls[0]?.[1]).toMatchObject({ kind: 'failed', host: 'm1' })
+  })
+
   it("lists the caller project's events with its filters", async () => {
     const { send, calls } = dispatcherWith({ events: async () => ({ events: [] }) })
 

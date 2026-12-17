@@ -2,6 +2,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ORCHESTRATION_WORKER_LAUNCH_PREFERENCES_RUNTIME_CAPABILITY } from '../../shared/protocol-version'
 import { fakeClient, launch, stateWith } from './orchestrator-game-launch-test-fixtures'
 
+// Why recent: a start block expires 30 minutes after the stall.
+const MINUTES_AGO = new Date(Date.now() - 5 * 60_000).toISOString()
+
 describe('orca game launch on a paired host', () => {
   const saved = { ...process.env }
   let output: string[] = []
@@ -49,6 +52,150 @@ describe('orca game launch on a paired host', () => {
     expect(JSON.parse(output.join('')).result).toEqual(
       expect.objectContaining({ ticket: 'CIN-12', name: 'Arthur' })
     )
+  })
+
+  it('records the paired host on the start event, for placement to read (ORCA-1798)', async () => {
+    const { client, calls } = fakeClient(stateWith())
+
+    await launch(client, 'CIN-12', [
+      ['on', 'imac'],
+      ['repo', 'name:cineco']
+    ])
+
+    expect(calls.find(([method]) => method === 'game.eventPost')?.[1]).toEqual(
+      expect.objectContaining({ kind: 'claimed', ticket: 'CIN-12', host: 'imac' })
+    )
+  })
+
+  it('leaves the host off the claim of a start that has not reached ready, so it clears no block (ORCA-1798)', async () => {
+    const { client, calls } = fakeClient(stateWith(), undefined, {
+      'orchestration.workerStart': {
+        runId: 'run_1',
+        taskId: 'task_1',
+        state: 'queued',
+        setupQueue: { position: 1, waitingOn: 'imac, busy with CIN-9' },
+        effects: [],
+        residualResources: []
+      }
+    })
+
+    await launch(client, 'CIN-12', [
+      ['on', 'imac'],
+      ['repo', 'name:cineco']
+    ])
+
+    const claim = calls.find(([method]) => method === 'game.eventPost')?.[1]
+    expect(claim).toMatchObject({ kind: 'claimed' })
+    expect(claim).not.toHaveProperty('host')
+  })
+
+  it('names the host on a paired start that stalled at agent startup, which then refuses the next --on there (ORCA-1798)', async () => {
+    const stalledStart = {
+      'orchestration.workerStart': {
+        runId: 'run_1',
+        taskId: 'task_1',
+        dispatchId: 'dispatch_1',
+        state: 'failed',
+        lastError: 'Agent startup blocked: claude-folder-trust-prompt.',
+        effects: [],
+        residualResources: []
+      },
+      'orchestration.workerRelease': { state: 'released' }
+    }
+    const remote: [string, string][] = [
+      ['on', 'imac'],
+      ['repo', 'name:cineco']
+    ]
+    const first = fakeClient(stateWith(), undefined, stalledStart)
+    await launch(first.client, 'CIN-12', remote).catch(() => undefined)
+
+    const posted = first.calls.find(([method]) => method === 'game.eventPost')?.[1] as {
+      events?: unknown[]
+    } & Record<string, unknown>
+    const event = (posted.events?.[0] ?? posted) as Record<string, unknown>
+    expect(event).toMatchObject({ kind: 'failed', ticket: 'CIN-12', host: 'imac' })
+
+    const second = fakeClient(stateWith(), undefined, {
+      'game.events': { events: [{ ...event, at: MINUTES_AGO, by: 'lead' }] }
+    })
+    await expect(launch(second.client, 'CIN-13', remote)).rejects.toThrow(
+      /^imac's last member start \(CIN-12\) stopped at agent startup/
+    )
+    expect(second.calls.map(([method]) => method)).not.toContain('orchestration.workerStart')
+  })
+
+  it('reads and records the block under the fleet name when --on gives the host id (ORCA-1798)', async () => {
+    const fleet = stateWith({
+      hosts: [
+        { host: 'local', cap: 4, status: 'ok' },
+        { host: 'imac', id: 'env_imac', cap: 4, status: 'ok' }
+      ],
+      hostCapacity: [
+        { host: 'local', running: 0, status: 'ok' },
+        { host: 'imac', running: 0, status: 'ok' }
+      ]
+    })
+    const byId: [string, string][] = [
+      ['on', 'env_imac'],
+      ['repo', 'name:cineco']
+    ]
+    const started = fakeClient(fleet)
+    await launch(started.client, 'CIN-12', byId)
+    expect(started.calls.find(([method]) => method === 'game.eventPost')?.[1]).toEqual(
+      expect.objectContaining({ kind: 'claimed', host: 'imac' })
+    )
+
+    const refused = fakeClient(fleet, undefined, {
+      'game.events': {
+        events: [
+          {
+            at: MINUTES_AGO,
+            kind: 'failed',
+            ticket: 'CIN-9',
+            text: 'start failed: Agent startup blocked: claude-folder-trust-prompt',
+            by: 'lead',
+            host: 'imac'
+          }
+        ]
+      }
+    })
+    await expect(launch(refused.client, 'CIN-13', byId)).rejects.toThrow(
+      /^imac's last member start \(CIN-9\)/
+    )
+  })
+
+  it('refuses --on a host whose last member start stopped at agent startup, until --past-start-block says why (ORCA-1798)', async () => {
+    const stalled = {
+      'game.events': {
+        events: [
+          {
+            at: MINUTES_AGO,
+            kind: 'failed',
+            ticket: 'CIN-9',
+            text: 'member ctx_9 start failed: Agent startup blocked: codex-trust-workspace',
+            by: 'lead',
+            host: 'imac'
+          }
+        ]
+      }
+    }
+    const remote: [string, string][] = [
+      ['on', 'imac'],
+      ['repo', 'name:cineco']
+    ]
+    const refused = fakeClient(stateWith(), undefined, stalled)
+    await expect(launch(refused.client, 'CIN-12', remote)).rejects.toThrow(
+      /^imac's last member start \(CIN-9\) stopped at agent startup at [^:]+:[^:]+:[^:]+: Agent startup blocked: codex-trust-workspace\. /
+    )
+    expect(refused.calls.map(([method]) => method)).not.toContain('orchestration.workerStart')
+
+    const warn = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const { client, calls } = fakeClient(stateWith(), undefined, stalled)
+    await launch(client, 'CIN-12', [...remote, ['past-start-block', 'trust accepted on imac']])
+    expect(warn).toHaveBeenCalledWith(
+      'Starting on a host that stalled its last start: trust accepted on imac'
+    )
+    expect(calls.map(([method]) => method)).toContain('orchestration.workerStart')
   })
 
   it('refuses --on without the host repo before any call (ORCA-794)', async () => {
