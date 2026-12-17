@@ -21827,6 +21827,10 @@
     "teamCount": {
       "one": "1 miembro · Equipo",
       "other": "{{count}} miembros · Equipo"
+    },
+    "row": {
+      "noNews": "Sin noticias · {{age}}",
+      "noNewsLabel": "Sin noticias desde hace {{age}}"
     }
   },
   "accounts": {

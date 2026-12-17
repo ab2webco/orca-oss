@@ -79,6 +79,14 @@ describe('SidebarSoloRow', () => {
     expect(part(el, 'extra')?.textContent).toBe('orca-oss')
   })
 
+  it('replaces the age with how long a silent working agent has said nothing', () => {
+    const el = render({ agent: agentOf({ updatedAt: NOW - 50 * 60_000 }) })
+    const age = part(el, 'age')
+    expect(age?.textContent).toBe('No news · 50 min')
+    expect(age?.hasAttribute('data-no-news')).toBe(true)
+    expect(el.querySelector('[aria-label="Dismiss agent"]')).not.toBeNull()
+  })
+
   it('marks a waiting agent with the question glyph and its line with the question tone', () => {
     const el = render({
       agent: agentOf({ state: 'waiting' }),

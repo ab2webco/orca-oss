@@ -21840,6 +21840,10 @@
     "teamCount": {
       "one": "1 member · Team",
       "other": "{{count}} members · Team"
+    },
+    "row": {
+      "noNews": "No news · {{age}}",
+      "noNewsLabel": "No news for {{age}}"
     }
   },
   "accounts": {

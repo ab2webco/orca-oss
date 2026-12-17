@@ -4,6 +4,8 @@ import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, describe, expect, it } from 'vitest'
 import { i18n } from '@/i18n/i18n'
+import { useAppStore } from '@/store'
+import { agentStatusesFrom } from '@/store/slices/agent-statuses-by-pane-key'
 import type {
   TeamLeadCard,
   TeamMemberCard,
@@ -70,6 +72,7 @@ const model = (members: TeamMemberCard[]): Pick<TeamPanelGameModel, 'lead' | 'me
 
 const roots: ReturnType<typeof createRoot>[] = []
 afterEach(async () => {
+  useAppStore.setState({ agentStatusByPaneKey: agentStatusesFrom(null) })
   await i18n.changeLanguage('en')
   await act(async () => {
     for (const root of roots.splice(0)) {
@@ -133,6 +136,33 @@ describe('SidebarTeamAgentRow (V30 row)', () => {
     expect(name.querySelector('b')!.textContent).toBe('Squire')
     expect(name.querySelector('[data-team-row-ticket]')!.textContent).toBe('ORCA-1034')
     expect(row.querySelector('[data-team-row-part="age"]')!.textContent).toBe('4 min')
+  })
+
+  it('says how long a working member has been silent once its last news passes the stale window', async () => {
+    useAppStore.setState({
+      agentStatusByPaneKey: agentStatusesFrom({
+        'pane-m': {
+          state: 'working',
+          prompt: '',
+          paneKey: 'pane-m',
+          updatedAt: NOW - 40 * 60_000,
+          stateStartedAt: NOW - 3 * 3_600_000,
+          stateHistory: []
+        }
+      })
+    })
+    const host = await render(
+      <SidebarTeamAgentRow
+        row={{ role: 'member', card: member() }}
+        look="game"
+        showPr
+        now={NOW}
+        since={NOW - 3 * 3_600_000}
+      />
+    )
+    const age = host.querySelector('[data-team-row-part="age"]')!
+    expect(age.textContent).toBe('No news · 40 min')
+    expect(age.hasAttribute('data-no-news')).toBe(true)
   })
 
   it('shows the PR icon coloured by CI when the member has a PR', async () => {
