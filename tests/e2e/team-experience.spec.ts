@@ -294,8 +294,9 @@ test.describe('ORCA-1783 team experience', () => {
       leadCard.locator('[data-team-sidebar-host]'),
       "the lead's members are not grouped by their hosts"
     ).toHaveCount(3)
-    // The open project's lead is its card; the Leads rows above name only the other projects'.
+    // The open project's lead is its card; the rows above name only the other projects', and say so.
     await expect(view.locator('[data-team-sidebar-lead]')).toHaveCount(1, { timeout: 60_000 })
+    await expect(view.locator('[data-workspaces-leads] h3')).toContainText('Otros leads')
     // Why measured at 220 px once the age shows: the narrowest panel leaves any project name short of
     // room, and there the lead's label read 'Lea…' while the name kept its own.
     await expect(

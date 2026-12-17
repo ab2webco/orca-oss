@@ -122,7 +122,8 @@ export function TeamSidebarLeads({
   return (
     <section data-team-sidebar-section="leads">
       <TeamSidebarSectionLabel
-        title={translate('teamSidebar.leads.title', 'Leads')}
+        // Why "Other": the open project's lead is its workspace's own row in the list (ORCA-1783).
+        title={translate('teamSidebar.leads.title', 'Other leads')}
         count={rows.length}
         shortcuts={goToLead}
       />
