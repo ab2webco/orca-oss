@@ -25,7 +25,7 @@ import type { GamePanelLook } from '../../../../shared/orchestrator-game-panel'
 import { isTicketTitle } from '../../../../shared/team-panel-member-names'
 import { useAppStore } from '@/store'
 import type { SidebarTeamRow } from './sidebar-team-roster'
-import { agentNoNewsSince, SidebarRowAge } from './sidebar-row-age'
+import { agentNoNewsSince, quietRowStatus, SidebarRowAge } from './sidebar-row-age'
 import type { SidebarTeamRowLines } from './sidebar-team-row-lines'
 import { teamRowPrGlyph, type TeamRowPrGlyph } from './team-row-pr-glyph'
 
@@ -104,7 +104,7 @@ export const SidebarTeamAgentRow = React.memo(function SidebarTeamAgentRow({
     >
       <div
         className={cn(
-          'relative flex h-6.5 w-full min-w-0 items-center gap-[7px] text-[12.5px]',
+          '@container/team-row relative flex h-6.5 w-full min-w-0 items-center gap-[7px] text-[12.5px]',
           child && TEAM_CHILD_CONNECTOR_CLASS
         )}
       >
@@ -115,7 +115,7 @@ export const SidebarTeamAgentRow = React.memo(function SidebarTeamAgentRow({
             characterKey: row.card.characterKey,
             name: row.card.name
           }}
-          status={teamAgentToneOf(row)}
+          status={quietRowStatus(teamAgentToneOf(row), noNewsSince)}
           size={20}
         />
         <span
@@ -163,7 +163,10 @@ export const SidebarTeamAgentRow = React.memo(function SidebarTeamAgentRow({
             )}
           >
             {PrGlyphIcon ? <PrGlyphIcon className="size-3" aria-hidden="true" /> : null}
-            {teamPrNumberText(pr)}
+            {/* Why: nested under its lead at 220 px, the number cut the name to one letter; the title keeps it. */}
+            <span data-team-row-pr-number="" className="@max-[176px]/team-row:hidden">
+              {teamPrNumberText(pr)}
+            </span>
           </span>
         ) : null}
         <SidebarRowAge since={since} noNewsSince={noNewsSince} now={now} />

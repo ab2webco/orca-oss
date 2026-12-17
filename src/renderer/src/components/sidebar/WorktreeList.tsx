@@ -34,6 +34,7 @@ import { useSidebarProjectActivityInputs } from './worktree-list/listing/use-pro
 import { useSidebarWorktreeFilters } from './worktree-list/listing/use-filters'
 import { useSidebarWorktreeSelection } from './worktree-list/navigation/use-selection'
 import { usePublishListedWorktrees } from './sidebar-listed-worktrees'
+import { useWithoutNestedTeamMembers } from './sidebar-team-nesting'
 import { useSidebarWorktreeSortOrder } from './worktree-list/listing/use-sort-order'
 import { useAgentStatusGroupByWorktree } from './worktree-list/listing/agent-status-group-source'
 import { useVisibleSidebarWorktrees } from './worktree-list/listing/use-visible-worktrees'
@@ -127,7 +128,7 @@ const WorktreeList = React.memo(function WorktreeList({
   // Why component state: revealing hidden rows is a glance for this session, never persisted or synced.
   const [revealHiddenByFilters, setRevealHiddenByFilters] = useState(false)
   const {
-    visibleWorktrees,
+    visibleWorktrees: filteredWorktrees,
     hiddenByFilters,
     revealedHiddenWorktreeIds,
     pairedDeviceIdsByEnvironment
@@ -151,6 +152,7 @@ const WorktreeList = React.memo(function WorktreeList({
     () => setRevealHiddenByFilters((revealed) => !revealed),
     []
   )
+  const visibleWorktrees = useWithoutNestedTeamMembers(filteredWorktrees)
   const agentStatusByWorktree = useAgentStatusGroupByWorktree(groupBy, visibleWorktrees)
   const effectiveCollapsedGroups = useEffectiveCollapsedGroups({
     collapsedGroups,

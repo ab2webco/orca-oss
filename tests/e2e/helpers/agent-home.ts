@@ -63,9 +63,10 @@ export async function openAnswered(page: Page): Promise<Locator> {
 }
 /**
  * A team's rows in the one list: its members, and its lead, whose row is its workspace card's or,
- * when that workspace is not listed here, one atop the list (ORCA-1783).
+ * when that workspace is not listed here, one atop the list (ORCA-1783). Why the wrapper only: the
+ * lead's card wraps its row, so matching the row too counted the lead twice.
  */
-export const TEAM_ROW = '[data-team-sidebar-agent], [data-sidebar-team-row="lead"]'
+export const TEAM_ROW = '[data-team-sidebar-agent]'
 /** Every agent row on the left, lead and members, optionally narrowed to the ones with `text`. */
 export const teamRows = (page: Page, text?: string | RegExp): Locator => {
   const rows = teamView(page).locator(TEAM_ROW)

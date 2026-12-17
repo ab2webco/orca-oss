@@ -6,6 +6,7 @@ import {
   AGENT_STATUS_STALE_AFTER_MS,
   type AgentStatusEntry
 } from '../../../../shared/agent-status-types'
+import type { TeamStatus } from '../../../../shared/team-panel-model-types'
 
 /**
  * When a working agent last sent news, once that is older than the stale window; null otherwise.
@@ -19,6 +20,11 @@ export function agentNoNewsSince(
     return null
   }
   return now - entry.updatedAt > AGENT_STATUS_STALE_AFTER_MS ? entry.updatedAt : null
+}
+
+/** A working mark beside "No news" would contradict it, so the row's mark reads idle until news comes. */
+export function quietRowStatus(status: TeamStatus, noNewsSince: number | null): TeamStatus {
+  return noNewsSince !== null && status === 'working' ? 'idle' : status
 }
 
 export function noNewsText(noNewsSince: number, now: number): string {

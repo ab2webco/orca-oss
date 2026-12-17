@@ -294,14 +294,18 @@ test.describe('ORCA-1783 team experience', () => {
       leadCard.locator('[data-team-sidebar-host]'),
       "the lead's members are not grouped by their hosts"
     ).toHaveCount(3)
-    // The open project's lead is its card; the rows above name only the other projects', and say so.
-    await expect(view.locator('[data-team-sidebar-lead]')).toHaveCount(1, { timeout: 60_000 })
-    await expect(view.locator('[data-workspaces-leads] h3')).toContainText('Otros leads')
-    // Why measured at 220 px once the age shows: the narrowest panel leaves any project name short of
-    // room, and there the lead's label read 'Lea…' while the name kept its own.
+    // Another project's lead reads as its own workspace's row, under its project and host; with every
+    // lead drawn in its card, no block above names one apart.
+    const hostLeadCard = view.locator('[data-worktree-card-lead]')
     await expect(
-      view.locator('[data-team-sidebar-lead] [data-team-sidebar-lead-age]')
-    ).not.toBeEmpty()
+      hostLeadCard,
+      "the paired host's new lead never drew in its own workspace"
+    ).toHaveCount(1, { timeout: 60_000 })
+    await expect(hostLeadCard).toContainText('Mochi')
+    await expect(view.locator('[data-workspaces-leads]')).toHaveCount(0)
+    // Why measured at 220 px once the age shows: the narrowest panel leaves a lead row short of room,
+    // and there the lead's label read 'Lea…' while the name kept its own.
+    await expect(hostLeadCard.locator('[data-team-sidebar-lead-age]')).not.toBeEmpty()
     await orcaPage.evaluate(() => window.__store!.getState().setSidebarWidth(220))
     await expect
       .poll(() =>

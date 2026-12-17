@@ -29,6 +29,8 @@ import {
   type SidebarHidingFilterInputs
 } from './sidebar-hiding-filters'
 import { scopedFilterRepoIds, useSidebarListScopeStore } from './sidebar-list-scope-store'
+import { withoutNestedTeamMembers } from './sidebar-team-nesting'
+import { useSidebarTeamRosterStore } from './sidebar-team-roster'
 
 /**
  * Whether turning the exemption off is currently narrowing the list. It only
@@ -325,6 +327,9 @@ export function getVisibleWorktreeIds(): string[] {
   // Why the row pipeline: grouping, pinning and main-worktree hoisting reorder cards, so a flat sort numbers the wrong workspace.
   return computeRenderedSidebarWorktreeOrder(
     state,
-    visibleIds.map((id) => worktreeMap.get(id)).filter((w): w is Worktree => w != null)
+    withoutNestedTeamMembers(
+      visibleIds.map((id) => worktreeMap.get(id)).filter((w): w is Worktree => w != null),
+      useSidebarTeamRosterStore.getState().team
+    )
   )
 }

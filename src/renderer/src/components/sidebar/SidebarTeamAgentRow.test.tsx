@@ -163,6 +163,9 @@ describe('SidebarTeamAgentRow (V30 row)', () => {
     const age = host.querySelector('[data-team-row-part="age"]')!
     expect(age.textContent).toBe('No news · 40 min')
     expect(age.hasAttribute('data-no-news')).toBe(true)
+    expect(
+      host.querySelector('[data-team-row-part="state"] [data-status-glyph="spinner"]')
+    ).toBeNull()
   })
 
   it('shows the PR icon coloured by CI when the member has a PR', async () => {

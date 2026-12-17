@@ -84,6 +84,7 @@ describe('SidebarSoloRow', () => {
     const age = part(el, 'age')
     expect(age?.textContent).toBe('No news · 50 min')
     expect(age?.hasAttribute('data-no-news')).toBe(true)
+    expect(part(el, 'state')?.querySelector('[data-status-glyph="spinner"]')).toBeNull()
     expect(el.querySelector('[aria-label="Dismiss agent"]')).not.toBeNull()
   })
 

@@ -2,10 +2,9 @@ import { useEffect } from 'react'
 import { isAgentRightSidebarTab } from '@/store/agent-right-sidebar-tab'
 import { useAppStore } from '@/store'
 import { useTeamPanelKind } from '@/components/team-panel/use-team-panel-model'
-import { refreshGameLeadHandles } from '@/components/team-panel/game-lead-handles'
 import {
   markTeamTabDefaulted,
-  openLeadHomeOnLeadStart,
+  noteLeadStarted,
   readTeamTabDefaulted,
   showLeadHome
 } from './lead-home-auto-open'
@@ -16,11 +15,7 @@ export function LeadHomeAutoOpen(): null {
   const ready = useAppStore((s) => s.persistedUIReady)
 
   useEffect(
-    () =>
-      window.api.runtime.onGameLeadStarted?.((worktreeId) => {
-        refreshGameLeadHandles()
-        openLeadHomeOnLeadStart(worktreeId)
-      }),
+    () => window.api.runtime.onGameLeadStarted?.((worktreeId) => noteLeadStarted(worktreeId)),
     []
   )
 

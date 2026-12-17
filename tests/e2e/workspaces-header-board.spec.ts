@@ -1,6 +1,7 @@
 /**
  * ORCA-1652: the Workspace board has one home, an icon in the Workspaces header beside Reveal. The
- * left panel has no footer strip left, and the Team view offers no board button of its own.
+ * left panel has no footer strip left; since ORCA-1783 the team lives in that same list, so the
+ * one header's button is the only one.
  */
 
 import { test, expect } from './helpers/orca-app'
@@ -16,9 +17,6 @@ test('the Workspace board opens from the Workspaces header at every panel width,
   await waitForSessionReady(orcaPage)
   await waitForActiveWorktree(orcaPage)
   await orcaPage.setViewportSize({ width: 1440, height: 900 })
-
-  await orcaPage.locator('[data-team-sidebar-rail] [data-team-rail="workspaces"]').click()
-  await expect(orcaPage.locator(board)).toHaveCount(0)
 
   await orcaPage.locator('[data-team-sidebar-rail] [data-team-rail="workspaces"]').click()
   const title = orcaPage.locator(`${sidebar} [data-sidebar-section-title]`)
