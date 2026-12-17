@@ -80,7 +80,8 @@ function LeadRow({
         </span>
       </span>
       {detail.length > 0 ? (
-        <span className="-mt-1 truncate pl-[42px] text-[11.5px] leading-4 text-muted-foreground">
+        // Why two lines: at 280 px one line cut the waiting count, the part that asks for the person.
+        <span className="-mt-1 line-clamp-2 break-words pl-[42px] text-[11.5px] leading-4 text-muted-foreground">
           {detail.join(', ')}
         </span>
       ) : null}
