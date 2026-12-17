@@ -336,7 +336,7 @@ test('the sidebar draws the lead and its members as V30 agent rows', async ({
     await expect(knightRow.locator('[data-team-row-part="name"] b')).toHaveText('ORCA-1142', {
       timeout: 60_000
     })
-    await expect(leadRow.locator('[data-team-row-part="name"] b')).toHaveText('Líder')
+    await expect(leadRow.locator('[data-team-row-part="name"] b')).toHaveText('Lead')
     await orcaPage.screenshot({
       animations: 'disabled',
       path: testInfo.outputPath('rows-plain-1440-dark.png')

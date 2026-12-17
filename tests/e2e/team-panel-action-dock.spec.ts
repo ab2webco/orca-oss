@@ -301,7 +301,7 @@ test("the lead header's actions menu shows what applies now, runs it on the lead
     await orcaPage.setViewportSize({ width: 1440, height: 900 })
     await clickPastAppCards(orcaPage, trigger)
     const menu = orcaPage.getByRole('menu', { name: 'Todas las acciones' })
-    await expect(menu.locator('h4')).toHaveText(['Líder', 'Ahora', 'De este proyecto', 'De Orca'])
+    await expect(menu.locator('h4')).toHaveText(['Lead', 'Ahora', 'De este proyecto', 'De Orca'])
     await expect(menu.getByRole('menuitem')).toHaveText([
       /^Pon nombre al lead$/,
       /^Reactivar.*2 detenidos$/,
