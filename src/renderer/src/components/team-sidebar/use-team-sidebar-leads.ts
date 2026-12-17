@@ -5,6 +5,7 @@ import { useAppStore } from '@/store'
 import { gameInboxTargetOf } from '@/components/game-inbox/game-owner-questions-client'
 import { readTeamLeadRoster } from '@/components/team-panel/team-panel-lead-read'
 import { hasRuntimeRpcErrorCode } from '@/runtime/runtime-rpc-result'
+import { onRuntimeGraphFirstPublished } from '@/runtime/runtime-graph-published'
 import type { GameLeadTeamCount } from '../../../../shared/orchestrator-game-lead-teams'
 import { readTeamLeadTeams } from './team-sidebar-lead-teams-read'
 import { useTeamSidebarHostLabel } from './team-sidebar-host-label'
@@ -109,6 +110,8 @@ function usePollLeads(hostIds: readonly ExecutionHostId[]): void {
       }
     }
   }, [hostIds])
+  // Why: after a reload a host lists its lead only once it has this window's panes again.
+  useEffect(() => onRuntimeGraphFirstPublished(() => refreshTeamSidebarLeads()), [])
 }
 
 /** Reads every host's leads now, as a + menu opening or Check again asks, instead of at the next poll. */

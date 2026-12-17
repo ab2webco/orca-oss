@@ -10,13 +10,23 @@ const leadOn = (hostId: string) => ({
 describe('workspacesTeamBlockPart', () => {
   it('draws the team once the crowns name a lead', () => {
     expect(
-      workspacesTeamBlockPart({ crowned: true, projectLead: { kind: 'none' }, leadHostId: 'local' })
+      workspacesTeamBlockPart({
+        crowned: true,
+        projectLead: { kind: 'none' },
+        leadHostId: 'local',
+        ownRead: 'ok'
+      })
     ).toBe('team')
   })
 
   it('draws the team from the registry while the crowns are unread, as after a restart', () => {
     expect(
-      workspacesTeamBlockPart({ crowned: false, projectLead: leadOn('local'), leadHostId: 'local' })
+      workspacesTeamBlockPart({
+        crowned: false,
+        projectLead: leadOn('local'),
+        leadHostId: 'local',
+        ownRead: 'ok'
+      })
     ).toBe('team')
   })
 
@@ -25,24 +35,36 @@ describe('workspacesTeamBlockPart', () => {
       workspacesTeamBlockPart({
         crowned: false,
         projectLead: leadOn('runtime:env-mini'),
-        leadHostId: 'local'
+        leadHostId: 'local',
+        ownRead: 'ok'
       })
     ).toBe('none')
   })
 
-  it('reads, not the no-lead form, while the lead registry has not answered', () => {
+  it("reads, not the no-lead form, while the project's own registry has not answered", () => {
     expect(
       workspacesTeamBlockPart({
         crowned: false,
         projectLead: { kind: 'checking' },
-        leadHostId: 'local'
+        leadHostId: 'local',
+        ownRead: 'pending'
       })
     ).toBe('checking')
+    // Another host's slow read leaves Start, the solo rows and the gear where they are.
+    expect(
+      workspacesTeamBlockPart({
+        crowned: false,
+        projectLead: { kind: 'checking' },
+        leadHostId: 'local',
+        ownRead: 'ok'
+      })
+    ).toBe('none')
     expect(
       workspacesTeamBlockPart({
         crowned: false,
         projectLead: { kind: 'none' },
-        leadHostId: 'local'
+        leadHostId: 'local',
+        ownRead: 'ok'
       })
     ).toBe('none')
   })

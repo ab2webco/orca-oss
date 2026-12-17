@@ -12,7 +12,7 @@ import type {
   TeamPanelGameModel,
   TeamPanelSoloModel
 } from '../../../../shared/team-panel-model-types'
-import { useTeamSidebarLeads } from './use-team-sidebar-leads'
+import { useTeamLeadReads, useTeamSidebarLeads } from './use-team-sidebar-leads'
 import { useTeamSidebarQuestions } from './use-team-sidebar-questions'
 import { useOtherProjectQuestions } from './use-other-project-questions'
 import { openLeadInbox, useLeadHomeVisible, useTeamInboxVisible } from './team-sidebar-lead-home'
@@ -193,10 +193,12 @@ export function WorkspacesTeamBlock(): React.JSX.Element {
   const crowned = useHasGameLeadHandle()
   const project = useWorktreeProject(useAppStore((s) => s.activeWorktreeId))
   const projectLead = useTeamProjectLead(project)
+  const reads = useTeamLeadReads()
   const part = workspacesTeamBlockPart({
     crowned,
     projectLead,
-    leadHostId: project?.leadHostId ?? null
+    leadHostId: project?.leadHostId ?? null,
+    ownRead: reads.find((read) => read.hostId === project?.leadHostId)?.state ?? null
   })
   return (
     // Why its own scroll: many questions or a team drawn here must never push the list out of the panel.

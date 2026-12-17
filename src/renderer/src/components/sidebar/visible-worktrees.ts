@@ -30,6 +30,7 @@ import {
 } from './sidebar-hiding-filters'
 import { scopedFilterRepoIds, useSidebarListScopeStore } from './sidebar-list-scope-store'
 import { withoutNestedTeamMembers } from './sidebar-team-nesting'
+import { useSidebarListedWorktreesStore } from './sidebar-listed-worktrees'
 import { useSidebarTeamRosterStore } from './sidebar-team-roster'
 
 /**
@@ -329,7 +330,8 @@ export function getVisibleWorktreeIds(): string[] {
     state,
     withoutNestedTeamMembers(
       visibleIds.map((id) => worktreeMap.get(id)).filter((w): w is Worktree => w != null),
-      useSidebarTeamRosterStore.getState().team
+      useSidebarTeamRosterStore.getState().team,
+      useSidebarListedWorktreesStore.getState().sources
     )
   )
 }
