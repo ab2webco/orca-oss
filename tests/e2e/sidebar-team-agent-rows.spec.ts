@@ -185,9 +185,12 @@ test('the sidebar draws the lead and its members as V30 agent rows', async ({
 
     // The Team panel stays closed: the rows read the roster on their own.
     expect(await orcaPage.evaluate(() => window.__store!.getState().rightSidebarOpen)).toBe(false)
-    // With a lead running the sidebar opens on the Team view, the roster's one home (ORCA-1652).
+    // With a lead running the one list holds the team, the roster's one home (ORCA-1783).
     const rail = orcaPage.locator('[data-team-sidebar-rail]')
-    await expect(rail.locator('[data-team-rail="team"]')).toHaveAttribute('aria-current', 'page')
+    await expect(rail.locator('[data-team-rail="workspaces"]')).toHaveAttribute(
+      'aria-current',
+      'page'
+    )
     const teamRow = (paneKey: string) =>
       orcaPage.locator(`[data-team-sidebar-agent="${paneKey}"] [data-sidebar-team-row]`)
     const leadRow = teamRow(pane.paneKey)
@@ -283,7 +286,7 @@ test('the sidebar draws the lead and its members as V30 agent rows', async ({
       'true'
     )
 
-    // Workspaces keeps the lead's row and folds its members into one count that opens the Team view.
+    // The one list keeps the lead's row and nests its members in its card, with no fold (ORCA-1783).
     await orcaPage.evaluate(
       (id) => window.__store!.getState().setActiveWorktree(id),
       leadWorktreeId
@@ -295,8 +298,12 @@ test('the sidebar draws the lead and its members as V30 agent rows', async ({
     await expect(
       orcaPage.locator(`[data-worktree-sidebar] [data-worktree-id="${knight.worktreeId}"]`)
     ).toHaveCount(0)
-    const count = orcaPage.locator('[data-sidebar-team-count]')
-    await expect(count).toHaveText('2 miembros · Equipo')
+    await expect(
+      worktreeRow(orcaPage, leadWorktreeId).locator(
+        '[data-sidebar-team-members] [data-team-sidebar-agent]'
+      )
+    ).toHaveCount(2)
+    await expect(orcaPage.locator('[data-sidebar-team-count]')).toHaveCount(0)
     // The lead's own hover card still opens from its list row.
     const hoverCards = orcaPage.locator('[data-slot="hover-card-content"]')
     await orcaPage.mouse.move(0, 0)
@@ -310,11 +317,13 @@ test('the sidebar draws the lead and its members as V30 agent rows', async ({
       await setTheme(orcaPage, theme)
       await orcaPage.screenshot({
         animations: 'disabled',
-        path: testInfo.outputPath(`rows-workspaces-count-1440-${theme}.png`)
+        path: testInfo.outputPath(`rows-workspaces-nested-1440-${theme}.png`)
       })
     }
-    await count.click()
-    await expect(rail.locator('[data-team-rail="team"]')).toHaveAttribute('aria-current', 'page')
+    await expect(rail.locator('[data-team-rail="workspaces"]')).toHaveAttribute(
+      'aria-current',
+      'page'
+    )
 
     // Plain mode names a member by its ticket only and the lead by its role.
     await setTheme(orcaPage, 'dark')

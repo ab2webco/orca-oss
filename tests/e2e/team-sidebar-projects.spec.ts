@@ -1,6 +1,6 @@
 /**
- * ORCA-1757, owner-approved: Projects sorted by activity with filters, and agents working without a
- * lead shown live. 55 projects, a lead whose host counts its members (game.leadTeams), plain agents
+ * ORCA-1757, owner-approved: projects filtered by activity, and agents working without a lead
+ * counted live; since ORCA-1783 the chips, search and host filter narrow the one list itself. 55 projects, a lead whose host counts its members (game.leadTeams), plain agents
  * in a project with no lead (one only by its worktree, as an SSH host's replayed agent arrives).
  * ORCA_E2E_CAPTURE=1 saves the panel at 220 and 280 px in light and dark.
  */
@@ -199,7 +199,7 @@ async function capture(page: Page, name: string, testInfo: TestInfo): Promise<vo
   await page.evaluate(() => window.__store!.getState().setSidebarWidth(280))
 }
 
-test('Projects group by activity with filters, and agents with no lead show live', async ({
+test('the one list narrows 55 projects by chip, search and host, and agents with no lead count as active', async ({
   electronApp,
   orcaPage
 }, testInfo) => {
@@ -226,71 +226,43 @@ test('Projects group by activity with filters, and agents with no lead show live
 
   const rail = orcaPage.locator('[data-team-sidebar-rail]')
   const team = orcaPage.locator('[data-team-sidebar]')
-  await rail.locator('[data-team-rail="team"]').click()
-  const projects = team.locator('[data-team-sidebar-section="projects"]')
-  await expect(projects.locator('h3')).toHaveText('Projects55')
+  await rail.locator('[data-team-rail="workspaces"]').click()
+  const chip = (name: string) => team.locator(`[data-team-sidebar-project-chip="${name}"]`)
+  const card = (worktreeId: string) => team.locator(`[data-worktree-id="${worktreeId}"]`)
 
-  // The lead's host counts 3 members working that no row here shows; the leads poll is 30 s.
-  const workingNow = team.locator('[data-team-sidebar-working-now]')
-  await expect(workingNow).toHaveAttribute('data-team-sidebar-working-now', '5', {
-    timeout: 45_000
-  })
-  await expect(workingNow).toContainText('5 working')
-  await expect(team.locator('[data-team-sidebar-no-lead-working]')).toHaveText(
-    '1 agent working here'
-  )
-
-  const group = (name: string) => projects.locator(`[data-team-sidebar-project-group="${name}"]`)
-  await expect(group('active')).toContainText('Active now3')
-  await expect(group('recent')).toContainText('Recent4')
-  await expect(group('others')).toContainText('Others48')
-  await expect(group('others')).toHaveAttribute('aria-expanded', 'false')
-  const row = (name: string) => projects.locator(`[data-team-sidebar-project-row="${name}"]`)
-  await expect(row('orca-oss').locator('[data-team-sidebar-project-working]')).toHaveText('3')
-  await expect(row('orca-oss').locator('[data-team-sidebar-project-needs-you]')).toHaveAttribute(
-    'data-team-sidebar-project-needs-you',
-    '1'
-  )
-  await expect(row('koombea-ci').locator('[data-team-sidebar-project-hosts]')).toContainText(
-    '2 tabs'
-  )
-  await expect(row('orca-oss').locator('[data-team-sidebar-project-toggle]')).toHaveCount(0)
+  // The lead's project and the two whose agents work with no lead are active; the leads poll is 30 s.
+  await expect(chip('active')).toHaveAttribute('title', 'Active: 3 projects', { timeout: 45_000 })
+  await expect(chip('lead')).toHaveAttribute('title', 'With lead: 1 project')
+  await expect(chip('all')).toHaveAttribute('title', 'All: 55 projects')
   await capture(orcaPage, 'projects', testInfo)
 
-  // Working now opens to each busy tab, and the lead's team for the members only its host sees.
-  await workingNow.locator('button').first().click()
-  await expect(team.locator('[data-team-sidebar-working-team]')).toHaveText("3 in Run home's team")
-  await expect(
-    team.locator('[data-team-sidebar-working-now-list] [data-team-sidebar-agent-tab]')
-  ).toHaveCount(2)
-  // A project with no lead opens to its live agent tabs, the one known only by its worktree too.
-  await row('koombea-ci').locator('[data-team-sidebar-project-toggle]').click()
-  await expect(row('koombea-ci').locator('[data-team-sidebar-agent-tab]')).toHaveCount(2)
-  await capture(orcaPage, 'working-open', testInfo)
-
-  // A chip is a filter: one flat list, and the heading reads N of 55.
-  await projects.locator('[data-team-sidebar-project-chip="active"]').click()
-  await expect(projects.locator('h3')).toHaveText('Projects3 of 55')
-  await expect(projects.locator('[data-team-sidebar-project-group]')).toHaveCount(0)
-  await projects.locator('[data-team-sidebar-project-chip="lead"]').click()
-  await expect(projects.locator('[data-team-sidebar-project-row]')).toHaveCount(1)
-  await expect(row('orca-oss')).toBeVisible()
-  await projects.locator('[data-team-sidebar-project-search]').fill('koom')
-  await expect(projects.locator('h3')).toHaveText('Projects1 of 55')
-  await capture(orcaPage, 'search', testInfo)
-  await projects.locator('[data-team-sidebar-project-search]').fill('')
-  await projects.locator('[data-team-sidebar-project-chip="all"]').click()
-
-  // Pin from the row's hover action; the pin and the chip are saved in the UI state.
-  await row('orca-sonar').hover()
-  await row('orca-sonar').locator('[data-team-sidebar-project-pin]').click()
-  await expect(group('pinned')).toContainText('Pinned1')
+  // A chip narrows the one list itself: its workspaces, never a second list of projects.
+  await chip('active').click()
+  await expect(card(seeded.tamboraWorktree)).toBeVisible()
+  await expect(card(seeded.koombea).first()).toBeVisible()
+  await expect(card('wt-orca-sonar')).toHaveCount(0)
+  await chip('lead').click()
+  await expect(card('wt-orca-oss')).toBeVisible()
+  await expect(card(seeded.tamboraWorktree)).toHaveCount(0)
+  // The chip is saved in the UI state.
   await expect
     .poll(() => orcaPage.evaluate(async () => (await window.api.ui.get()).teamSidebarProjects))
-    .toEqual({ chip: 'all', hostId: null, pinned: ['orca-sonar'], othersOpen: false })
+    .toMatchObject({ chip: 'lead', hostId: null })
+  await chip('all').click()
+
+  // Search is an icon that opens its field; Esc clears it and folds it back.
+  await team.locator('[data-sidebar-list-search-open]').click()
+  const search = team.locator('[data-sidebar-list-search]')
+  await search.fill('koom')
+  await expect(card(seeded.koombea).first()).toBeVisible()
+  await expect(card('wt-orca-oss')).toHaveCount(0)
+  await capture(orcaPage, 'search', testInfo)
+  await search.press('Escape')
+  await expect(search).toHaveCount(0)
+  await expect(team.locator('[data-sidebar-list-search-open]')).toBeVisible()
 
   // The host filter lists every host that holds a project.
-  await projects.locator('[data-team-sidebar-host-filter]').click()
+  await team.locator('[data-team-sidebar-host-filter]').click()
   await expect(orcaPage.locator('[data-team-sidebar-host-option]')).toHaveCount(2)
   await orcaPage.keyboard.press('Escape')
 })

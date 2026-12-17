@@ -76,7 +76,7 @@ test('the Machines rail page holds every host, with this one first and an offlin
 
     // A host's heading in the Team view opens Machines at that host's card.
     const rail = orcaPage.locator('[data-team-sidebar-rail]')
-    await rail.locator('[data-team-rail="team"]').click()
+    await rail.locator('[data-team-rail="workspaces"]').click()
     await expect(page).toHaveCount(0)
     await orcaPage
       .locator('[data-team-sidebar] [data-team-sidebar-host-open]', { hasText: 'studio' })

@@ -34,7 +34,7 @@ export function teamSidebarHostOptions(
 }
 
 /**
- * The Projects heading's host filter: an icon that names its host in a tooltip, so no host name is
+ * The one list's host filter: an icon that names its host in a tooltip, so no host name is
  * ever cut beside the search; the chosen host reads in full on its own chip (ORCA-1783).
  */
 export function TeamSidebarHostFilter({

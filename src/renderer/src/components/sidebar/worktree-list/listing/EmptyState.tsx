@@ -5,10 +5,13 @@ import { translate } from '@/i18n/i18n'
 
 export function SidebarWorktreeListEmptyState({
   hasFilters,
-  onClearFilters
+  onClearFilters,
+  noProjects = false
 }: {
   hasFilters: boolean
   onClearFilters: () => void
+  /** No project at all: the notice above the list already says so and offers Add project. */
+  noProjects?: boolean
 }): React.JSX.Element {
   return (
     <div
@@ -18,9 +21,11 @@ export function SidebarWorktreeListEmptyState({
     >
       <div className="worktree-sidebar-scrollbar flex h-full flex-col overflow-y-auto overflow-x-hidden pl-1 scrollbar-sleek pt-px">
         <div className="flex flex-col items-center gap-2 px-4 py-6 text-center text-[11px] text-muted-foreground">
-          <span>
-            {translate('auto.components.sidebar.WorktreeList.b7acbf038b', 'No workspaces found')}
-          </span>
+          {noProjects ? null : (
+            <span>
+              {translate('auto.components.sidebar.WorktreeList.b7acbf038b', 'No workspaces found')}
+            </span>
+          )}
           {hasFilters && (
             <Button
               variant="secondary"

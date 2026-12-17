@@ -43,7 +43,7 @@ const CHIP_ON =
 
 const setQuery = (query: string): void => useSidebarListScopeStore.setState({ query })
 
-function ChipTitle(chip: TeamSidebarProjectChip, amount: number): string {
+function chipTitle(chip: TeamSidebarProjectChip, amount: number): string {
   return translate('teamSidebar.projects.chipTitle', '{{chip}}: {{amount}}', {
     chip: translate(CHIP_LABEL[chip][0], CHIP_LABEL[chip][1]),
     amount:
@@ -168,7 +168,7 @@ export function SidebarListFilters(): React.JSX.Element | null {
                 role="radio"
                 aria-checked={prefs.chip === chip}
                 data-team-sidebar-project-chip={chip}
-                title={ChipTitle(chip, chipCounts[chip])}
+                title={chipTitle(chip, chipCounts[chip])}
                 onClick={() => updateTeamSidebarProjectPrefs((before) => ({ ...before, chip }))}
                 className={cn(CHIP, prefs.chip === chip && CHIP_ON)}
               >

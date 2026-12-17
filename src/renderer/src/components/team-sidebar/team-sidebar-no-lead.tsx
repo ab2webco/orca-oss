@@ -50,21 +50,47 @@ function TeamSidebarUnreadNote({ hosts }: { hosts: readonly string[] }): React.J
   )
 }
 
+/** No project at all: the one thing to do is add one, never a lead for a project that is not there. */
+function NoProjectNotice({ onAddProject }: { onAddProject: () => void }): React.JSX.Element {
+  return (
+    <div className="px-3 py-2">
+      <div
+        data-team-sidebar-no-project=""
+        data-team-sidebar-notice=""
+        className="flex flex-col items-start gap-2 rounded-lg border border-border bg-muted/30 p-3"
+      >
+        <p className="text-[13px] font-medium text-foreground">
+          {translate('teamSidebar.noProject.title', 'No projects yet')}
+        </p>
+        <Button type="button" size="xs" onClick={onAddProject}>
+          <FolderPlus className="size-3.5" aria-hidden="true" />
+          {translate('teamSidebar.noProject.add', 'Add project')}
+        </Button>
+      </div>
+    </div>
+  )
+}
+
 /** No lead in the open project: its name and Start on one line, the unanswered hosts under it. */
 function CompactNoLead({
   projectName,
   startControl,
   onStart,
+  configured,
+  onSetUp,
   unreadHosts
 }: {
   projectName: string | null
   startControl: React.ReactNode
   onStart: (() => void) | null
+  configured: boolean
+  onSetUp: (() => void) | null
   unreadHosts: readonly string[]
 }): React.JSX.Element {
   return (
     <div
       data-team-sidebar-no-lead="compact"
+      data-team-sidebar-notice=""
       className="flex min-w-0 flex-col gap-1 px-4 pb-1.5 pt-1"
     >
       <div className="flex min-w-0 items-center gap-2">
@@ -91,6 +117,18 @@ function CompactNoLead({
           </Button>
         )}
       </div>
+      {configured ? null : (
+        <Button
+          type="button"
+          variant="link"
+          size="xs"
+          className="h-auto self-start px-0 pl-5.5 text-muted-foreground"
+          disabled={!onSetUp}
+          onClick={() => onSetUp?.()}
+        >
+          {translate('teamSidebar.noLead.setUp', 'Set up project')}
+        </Button>
+      )}
       {unreadHosts.length > 0 ? <TeamSidebarUnreadNote hosts={unreadHosts} /> : null}
     </div>
   )
@@ -160,33 +198,20 @@ export function TeamSidebarNoLead({
       </section>
     )
   }
+  if (!hasProject) {
+    // Why in the one list too: with no project the list below it has nothing to say (ORCA-1783).
+    return <NoProjectNotice onAddProject={onAddProject} />
+  }
   if (compact) {
-    return hasProject ? (
+    return (
       <CompactNoLead
         projectName={projectName}
         startControl={startControl}
         onStart={onStart}
+        configured={configured}
+        onSetUp={onSetUp}
         unreadHosts={unreadHosts}
       />
-    ) : null
-  }
-  if (!hasProject) {
-    return (
-      <div className="px-3 py-2">
-        <div
-          data-team-sidebar-no-project=""
-          data-team-sidebar-notice=""
-          className="flex flex-col items-start gap-2 rounded-lg border border-border bg-muted/30 p-3"
-        >
-          <p className="text-[13px] font-medium text-foreground">
-            {translate('teamSidebar.noProject.title', 'No projects yet')}
-          </p>
-          <Button type="button" size="xs" onClick={onAddProject}>
-            <FolderPlus className="size-3.5" aria-hidden="true" />
-            {translate('teamSidebar.noProject.add', 'Add project')}
-          </Button>
-        </div>
-      </div>
     )
   }
   return (
@@ -289,6 +314,7 @@ export function TeamSidebarNoLeadConnected({
 }): React.JSX.Element | null {
   const project = useActiveProject()
   const hasProject = useAppStore((s) => s.repos.length > 0)
+  const hasFolderWorkspace = useAppStore((s) => s.folderWorkspaces.length > 0)
   const openModal = useAppStore((s) => s.openModal)
   const { layers, read } = useProjectSettingLayers(project.repoId, { background: true })
   // Why unread counts as set up: offering Set up for a beat, then hiding it, reads as a glitch.
@@ -302,6 +328,10 @@ export function TeamSidebarNoLeadConnected({
   const start = leadCheckOf({ hasLead: false, hasWorkspace: true, startedAt, now })
   // Why not Start while a read is out: the host may run this project's lead (ORCA-1783).
   const startable = teamProjectLeadBlocksStart(projectLeadState) ? null : onStart
+  if (compact && !hasProject && hasFolderWorkspace) {
+    // Why nothing: folder workspaces fill the list below, and its header keeps Add project.
+    return null
+  }
   if (!projectLead && (start.kind === 'checking' || start.kind === 'fail')) {
     return (
       <TeamSidebarLeadStarting

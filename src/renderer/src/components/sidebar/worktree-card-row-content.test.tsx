@@ -22,6 +22,10 @@ vi.mock('@/components/team-sidebar/team-lead-members', () => ({
     <div data-sidebar-team-members={team.members.map((one) => one.paneKey).join(',')} />
   )
 }))
+const openedHomes: unknown[] = []
+vi.mock('@/components/team-sidebar/team-sidebar-follow', () => ({
+  openTeamSidebarHome: (selection: unknown) => openedHomes.push(selection)
+}))
 const appState: {
   worktreeCardProperties: string[]
   agentStatusByPaneKey: ReadonlyMap<string, { stateStartedAt: number }>
@@ -44,6 +48,7 @@ afterEach(async () => {
   })
   useSidebarTeamRosterStore.setState({ model: null, look: 'game', team: null })
   appState.agentStatusByPaneKey = agentStatusesFrom({})
+  openedHomes.length = 0
 })
 
 function cardOf(
@@ -148,6 +153,8 @@ describe('WorktreeCardRowContent', () => {
     const host = await render(cardOf('wt-main', { lineageChildren: <div data-member-child="" /> }))
 
     expect(host.querySelector('[data-sidebar-team-row="lead"]')).not.toBeNull()
+    // The card's lead row is the team's lead row, so it carries the Team view's agent mark.
+    expect(host.querySelector('[data-team-sidebar-agent="p-lead"]')).not.toBeNull()
     expect(host.querySelector('[data-classic-card-content]')).toBeNull()
     // Why the roster: the one list holds the whole team in its lead's card (ORCA-1783).
     expect(host.querySelector('[data-member-child]')).toBeNull()
@@ -176,6 +183,22 @@ describe('WorktreeCardRowContent', () => {
     const host = await render(cardOf('wt-main'))
 
     expect(host.querySelector('[data-team-row-part="age"]')!.textContent).toBe('2 h')
+  })
+
+  // Why: with no Team view, the lead's row in its card is the one place that opens its Home (ORCA-1783).
+  it("opens the lead's Home on a plain click of its row, and leaves Cmd-click to card selection", async () => {
+    useSidebarTeamRosterStore.setState({ model: { lead, members: [] } })
+    const host = await render(cardOf('wt-main'))
+    const row = host.querySelector('[data-sidebar-team-row="lead"]')!
+
+    await act(async () => {
+      row.dispatchEvent(new MouseEvent('click', { bubbles: true, metaKey: true }))
+    })
+    expect(openedHomes).toEqual([])
+    await act(async () => {
+      row.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    })
+    expect(openedHomes).toEqual([{ kind: 'lead', paneKey: 'p-lead', worktreeId: 'wt-main' }])
   })
 
   it("nests no team in a lead card while the roster's team is another lead's", async () => {

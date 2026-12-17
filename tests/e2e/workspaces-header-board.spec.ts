@@ -17,7 +17,7 @@ test('the Workspace board opens from the Workspaces header at every panel width,
   await waitForActiveWorktree(orcaPage)
   await orcaPage.setViewportSize({ width: 1440, height: 900 })
 
-  await orcaPage.locator('[data-team-sidebar-rail] [data-team-rail="team"]').click()
+  await orcaPage.locator('[data-team-sidebar-rail] [data-team-rail="workspaces"]').click()
   await expect(orcaPage.locator(board)).toHaveCount(0)
 
   await orcaPage.locator('[data-team-sidebar-rail] [data-team-rail="workspaces"]').click()

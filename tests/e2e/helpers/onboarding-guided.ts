@@ -40,8 +40,26 @@ export async function chooseOnboardingAgent(page: Page, name: RegExp = /^Codex\s
   await backToGuidedOnboarding(page)
 }
 
+/**
+ * Step 1 asks for one agent or a team (ORCA-1783); a team keeps every step these flows walk.
+ * No-op past that step, so a flow that already chose goes on where it is.
+ */
+export async function chooseOnboardingMode(
+  page: Page,
+  mode: 'agent' | 'team' = 'team'
+): Promise<void> {
+  const step = page.locator('[data-onboarding-guided]')
+  if ((await step.getAttribute('data-onboarding-step')) !== 'mode') {
+    return
+  }
+  await page.locator(`[data-onboarding-mode="${mode}"]`).click()
+  await page.locator('[data-onboarding-next]').click()
+  await expect(step).toHaveAttribute('data-onboarding-step', 'project')
+}
+
 /** The project row's fix: Add a project opens over the guided run, which waits behind it. */
 export async function addProjectFromOnboarding(page: Page): Promise<void> {
+  await chooseOnboardingMode(page)
   await page.locator('[data-onboarding-check="project"] [data-onboarding-check-fix]').click()
   await expect(
     page.getByRole('dialog', { name: /Add (?:a server project|a project)/i })

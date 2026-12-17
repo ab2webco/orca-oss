@@ -61,7 +61,7 @@ async function openTeam(app: ElectronApplication, page: Page): Promise<string> {
   })
   await startLead(app, page)
   await setTeamSidebarSeed(app, { agents: SMALL_TEAM, project: QUEUE })
-  await page.locator('[data-team-sidebar-rail] [data-team-rail="team"]').click()
+  await page.locator('[data-team-sidebar-rail] [data-team-rail="workspaces"]').click()
   const agents = left(page).locator('[data-team-sidebar-agent]')
   await expect.poll(() => agents.count(), { timeout: 120_000 }).toBe(4)
   const lead = await agents
@@ -259,7 +259,7 @@ test.describe('Team data has one home (ORCA-1652)', () => {
 
     await orcaPage.reload()
     await waitForSessionReady(orcaPage)
-    await orcaPage.locator('[data-team-sidebar-rail] [data-team-rail="team"]').click()
+    await orcaPage.locator('[data-team-sidebar-rail] [data-team-rail="workspaces"]').click()
     await left(orcaPage).locator('[data-team-sidebar-agent]').first().click()
     await expect(home(orcaPage)).toHaveAttribute('data-agent-home-role', 'lead')
     await expect.poll(heightOf, { timeout: 30_000 }).toBe(dragged)

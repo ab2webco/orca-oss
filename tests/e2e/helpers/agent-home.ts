@@ -61,9 +61,14 @@ export async function openTeamPrs(page: Page): Promise<Locator> {
 export async function openAnswered(page: Page): Promise<Locator> {
   return openTeamInbox(page, 'answered')
 }
+/**
+ * A team's rows in the one list: its members, and its lead, whose row is its workspace card's or,
+ * when that workspace is not listed here, one atop the list (ORCA-1783).
+ */
+export const TEAM_ROW = '[data-team-sidebar-agent], [data-sidebar-team-row="lead"]'
 /** Every agent row on the left, lead and members, optionally narrowed to the ones with `text`. */
 export const teamRows = (page: Page, text?: string | RegExp): Locator => {
-  const rows = teamView(page).locator('[data-team-sidebar-agent]')
+  const rows = teamView(page).locator(TEAM_ROW)
   return text === undefined ? rows : rows.filter({ hasText: text })
 }
 /** The member rows on the left, never the lead's (its row carries the crown), optionally by text. */

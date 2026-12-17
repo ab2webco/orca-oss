@@ -25,6 +25,7 @@ import {
   setTeamSidebarSeed
 } from './helpers/team-sidebar-seed'
 import { railMoreEntry } from './helpers/team-rail-more'
+import { clickTeamSidebarProject } from './helpers/team-sidebar-project-without-lead'
 import { createTerminalTabFromMenu } from './helpers/terminal-tab-menu'
 import { waitForActivePaneHookDescriptor, waitForActivePanePtyId } from './helpers/terminal'
 import { RuntimeClient } from '../../src/cli/runtime-client'
@@ -219,9 +220,13 @@ test('a first run reaches every new view with no old screen, dead end or console
       state: 'working',
       prompt: 'Lead the team'
     })
-    await expect(rail.locator('[data-team-rail="team"]')).toHaveAttribute('aria-current', 'page', {
-      timeout: 30_000
-    })
+    await expect(rail.locator('[data-team-rail="workspaces"]')).toHaveAttribute(
+      'aria-current',
+      'page',
+      {
+        timeout: 30_000
+      }
+    )
     await expect(body).toBeVisible()
     const run = await client.call<{ run: { id: string } }>('orchestration.runCreate', {
       objective: 'First run',
@@ -280,7 +285,9 @@ test('a first run reaches every new view with no old screen, dead end or console
     })
     const needsYou = body.locator('[data-team-sidebar-needs-you-line]')
     await expect(needsYou).toContainText('Merge ORCA-1700 now?', { timeout: 30_000 })
-    await expect(rail.locator('[data-team-rail="team"] [data-team-rail-badge]')).toHaveText('1')
+    await expect(rail.locator('[data-team-rail="workspaces"] [data-team-rail-badge]')).toHaveText(
+      '1'
+    )
     await capturePanel(orcaPage, 'flow-4-owner-question', testInfo)
     // The answer shortcut opens Bandeja and only moves focus to the first answer; Enter sends it.
     await orcaPage.keyboard.press(`${MOD}+Shift+Y`)
@@ -289,7 +296,9 @@ test('a first run reaches every new view with no old screen, dead end or console
     await orcaPage.keyboard.press('Enter')
     await expect(pending.getByText('Merge ORCA-1700 now?')).toHaveCount(0, { timeout: 30_000 })
     await expect(needsYou).toHaveCount(0)
-    await expect(rail.locator('[data-team-rail="team"] [data-team-rail-badge]')).toHaveCount(0)
+    await expect(rail.locator('[data-team-rail="workspaces"] [data-team-rail-badge]')).toHaveCount(
+      0
+    )
 
     // 5. The member's PR, from green CI to merged; its row opens its card in the right sidebar.
     await setTeamSidebarSeed(electronApp, {
@@ -391,13 +400,6 @@ test('a first run reaches every new view with no old screen, dead end or console
     await orcaPage.getByRole('button', { name: 'Cancel', exact: true }).click()
     await expect(stopConfirm).toHaveCount(0)
 
-    // "Go to the lead" cycles every lead, so its keys sit on the Team heading, not on one row.
-    const leadKeys = body.locator('[data-team-sidebar-section="team"] [data-team-sidebar-shortcut]')
-    await expect(leadKeys).toHaveCount(1)
-    await leadKeys.hover()
-    await expect(orcaPage.getByRole('tooltip').filter({ hasText: 'Go to the lead' })).toBeVisible()
-    await orcaPage.mouse.move(1200, 600)
-
     // 6. A plugin page opens from the rail's More menu and closes back to the workspace.
     await installPluginPage(orcaPage, root)
     await orcaPage.evaluate(() => window.__store!.getState().closeSettingsPage())
@@ -427,11 +429,11 @@ test('a first run reaches every new view with no old screen, dead end or console
       .poll(() => orcaPage.evaluate(() => window.__store!.getState().activeView))
       .toBe('terminal')
     await expect(rail).toBeVisible()
-    await rail.locator('[data-team-rail="team"]').click()
+    await rail.locator('[data-team-rail="workspaces"]').click()
     await expect(body).toBeVisible()
 
-    // 8. A second project joins Projects and opens from it; back on the lead's project, a member
-    // host that went offline says so.
+    // 8. A second project joins the one list and opens from its workspace; back on the lead's
+    // project, a member host that went offline says so.
     const secondRepo = createGitRepo(root, 'second-app')
     await stubFolderPicker(electronApp, secondRepo)
     await rail.locator('[data-team-rail="workspaces"]').click()
@@ -447,10 +449,10 @@ test('a first run reaches every new view with no old screen, dead end or console
       .first()
       .click()
     await expect(workspaces).toContainText('second-app', { timeout: 30_000 })
-    await rail.locator('[data-team-rail="team"]').click()
-    const projects = body.locator('[data-team-sidebar-project]')
-    await expect(projects).toHaveCount(2)
-    await projects.filter({ hasText: 'second-app' }).click()
+    const secondRepoId = await orcaPage.evaluate(
+      () => window.__store!.getState().repos.find((repo) => repo.displayName === 'second-app')!.id
+    )
+    await clickTeamSidebarProject(body, secondRepoId)
     await expect
       .poll(() =>
         orcaPage.evaluate(() => {
@@ -463,11 +465,11 @@ test('a first run reaches every new view with no old screen, dead end or console
     // The team follows the open project: second-app has no lead yet, so it says how to start one,
     // and the other project's lead stays one click away.
     await expect(body).toContainText('No lead in second-app')
-    const leadRows = body.locator('[data-team-sidebar-section="leads"] [data-team-sidebar-lead]')
+    const leadRows = body.locator('[data-workspaces-leads] [data-team-sidebar-lead]')
     await expect(leadRows).toHaveCount(1, { timeout: 45_000 })
     await expect(leadRows.first()).toContainText('demo-app')
 
-    // A second lead starts in second-app: Leads lists both, the open project's first.
+    // A second lead starts in second-app: its workspace's own row names it, the other stays above.
     await ensureTerminalVisible(orcaPage)
     await createTerminalTabFromMenu(orcaPage)
     await waitForActivePanePtyId(orcaPage)
@@ -492,25 +494,16 @@ test('a first run reaches every new view with no old screen, dead end or console
         return registered.result.registered
       })
       .toBe(true)
-    await expect(leadRows).toHaveCount(2, { timeout: 45_000 })
-    await expect(leadRows.first()).toContainText('second-app')
-    await expect(leadRows.first()).toHaveAttribute('data-current', 'true')
-    await expect(body.locator('[data-team-sidebar-section="team"]')).toBeVisible()
-    await capturePanel(orcaPage, 'flow-8-two-leads', testInfo)
-
-    // Workspaces lists the other project's lead above the workspaces; the open project's lead is its
-    // worktree's own row there, never twice. The rail's shortcuts swap the views.
-    await orcaPage.keyboard.press(`${MOD}+Shift+K`)
-    await expect(rail.locator('[data-team-rail="workspaces"]')).toHaveAttribute(
-      'aria-current',
-      'page'
+    const secondWorktreeId = await orcaPage.evaluate(
+      () => window.__store!.getState().activeWorktreeId
     )
-    const workspacesLeads = orcaPage.locator('[data-workspaces-leads] [data-team-sidebar-lead]')
-    await expect(workspacesLeads).toHaveCount(1)
-    await expect(workspacesLeads).toContainText('demo-app')
-    await capturePanel(orcaPage, 'flow-8-workspaces-leads', testInfo)
-    await orcaPage.keyboard.press(`${MOD}+Shift+H`)
-    await expect(rail.locator('[data-team-rail="team"]')).toHaveAttribute('aria-current', 'page')
+    await expect(
+      body.locator(`[data-worktree-id="${secondWorktreeId}"] [data-sidebar-team-row="lead"]`)
+    ).toBeVisible({ timeout: 45_000 })
+    // The open project's lead is its workspace's own row, never twice; the other lead stays above.
+    await expect(leadRows).toHaveCount(1)
+    await expect(leadRows).toContainText('demo-app')
+    await capturePanel(orcaPage, 'flow-8-two-leads', testInfo)
 
     // Back on the first project from its lead row; a member host that went offline says so.
     await leadRows.filter({ hasText: 'demo-app' }).click()

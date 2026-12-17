@@ -276,7 +276,13 @@ const WorktreeList = React.memo(function WorktreeList({
     externalWorktreeCards.importedWorktreesByRepo.size === 0
   // Why: when active filters hide every row, the Clear Filters empty state must win over Project Group headers.
   if (rowModel.rows.length === 0 || filtersHideAllRows) {
-    return <SidebarWorktreeListEmptyState hasFilters={hasFilters} onClearFilters={clearFilters} />
+    return (
+      <SidebarWorktreeListEmptyState
+        hasFilters={hasFilters}
+        onClearFilters={clearFilters}
+        noProjects={repos.length === 0 && folderWorkspaces.length === 0}
+      />
+    )
   }
 
   return (

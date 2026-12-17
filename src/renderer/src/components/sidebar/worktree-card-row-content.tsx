@@ -22,6 +22,8 @@ import type { DeliveredView } from './use-sidebar-delivered-view'
 import type { SidebarSoloAgent } from './sidebar-solo-row'
 import { WorktreeCardSoloContent } from './worktree-card-solo-content'
 import { useLeadHomeVisible } from '@/components/team-sidebar/team-sidebar-lead-home'
+import { openTeamSidebarHome } from '@/components/team-sidebar/team-sidebar-follow'
+import { useTeamSidebarStore } from '@/components/team-sidebar/team-sidebar-store'
 
 /** The lead's or a member's card reads as V30's agent row, a freed member's as its delivery. */
 export function WorktreeCardRowContent({
@@ -90,8 +92,35 @@ function WorktreeCardTeamContent({
       }),
     [row, leadHomeOpen, properties, flat, ports, localHostName]
   )
+  const isLead = row.role === 'lead'
+  const selected = useTeamSidebarStore(
+    (s) =>
+      isLead &&
+      s.selection !== null &&
+      s.selection.kind !== 'project' &&
+      s.selection.paneKey === row.card.paneKey
+  )
+  // Why only a plain click: Cmd, Ctrl and Shift keep selecting cards, as on any other card.
+  const openHome = isLead
+    ? (event: React.MouseEvent): void => {
+        if (!event.metaKey && !event.ctrlKey && !event.shiftKey) {
+          openTeamSidebarHome({
+            kind: 'lead',
+            paneKey: row.card.paneKey,
+            worktreeId: row.card.worktreeId
+          })
+        }
+      }
+    : undefined
   return (
-    <div className="flex w-full min-w-0 flex-col" data-worktree-card-team-content="">
+    <div
+      className="flex w-full min-w-0 flex-col"
+      data-worktree-card-team-content=""
+      // Why the Team view's marks: the lead's card row is the team's lead row in the one list.
+      data-team-sidebar-agent={isLead ? row.card.paneKey : undefined}
+      data-current={selected ? 'true' : undefined}
+      onClick={openHome}
+    >
       <SidebarTeamAgentRow
         row={row}
         look={look}
