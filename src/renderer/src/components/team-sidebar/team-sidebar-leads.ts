@@ -146,3 +146,11 @@ export function workspacesLeadRows(
       row.worktreeId === listed.worktreeId)
   return rows.filter((row) => !isListed(row))
 }
+
+/** Whether the one list draws this lead's workspace, read from the registry its lead registers in. */
+export function isLeadWorkspaceListed(
+  row: Pick<TeamSidebarLeadRow, 'worktreeId' | 'hostId'>,
+  listed: ReadonlyMap<string, ReadonlySet<string>> | null
+): boolean {
+  return row.worktreeId !== null && listed?.get(row.worktreeId)?.has(row.hostId) === true
+}

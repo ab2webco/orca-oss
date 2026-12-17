@@ -21,6 +21,8 @@ import { useSidebarDeliveredStore } from './sidebar-delivered-store'
 import type { DeliveredView } from './use-sidebar-delivered-view'
 import type { SidebarSoloAgent } from './sidebar-solo-row'
 import { WorktreeCardSoloContent } from './worktree-card-solo-content'
+import { WorktreeCardLeadContent } from './worktree-card-lead-content'
+import type { TeamSidebarLeadRow } from '@/components/team-sidebar/team-sidebar-leads'
 import { useLeadHomeVisible } from '@/components/team-sidebar/team-sidebar-lead-home'
 import { openTeamSidebarHome } from '@/components/team-sidebar/team-sidebar-follow'
 import { useTeamSidebarStore } from '@/components/team-sidebar/team-sidebar-store'
@@ -32,6 +34,7 @@ export function WorktreeCardRowContent({
   child = false,
   delivered = null,
   solo = null,
+  lead = null,
   presentation
 }: {
   card: WorktreeCardController
@@ -40,10 +43,15 @@ export function WorktreeCardRowContent({
   delivered?: DeliveredView | null
   /** The worktree's one live agent, drawn as V30's soloRow. */
   solo?: SidebarSoloAgent | null
+  /** Another project's lead registered in this worktree. */
+  lead?: TeamSidebarLeadRow | null
   presentation: WorktreeCardPresentation
 }): React.JSX.Element {
   if (row) {
     return <WorktreeCardTeamContent row={row} child={child} ports={card.workspacePorts} />
+  }
+  if (lead) {
+    return <WorktreeCardLeadContent row={lead} />
   }
   if (solo) {
     return <WorktreeCardSoloContent card={card} solo={solo} />

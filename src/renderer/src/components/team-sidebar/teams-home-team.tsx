@@ -129,7 +129,7 @@ export function TeamsHomeTeam({
 }): React.JSX.Element {
   const [open, setOpen] = useState(defaultOpen)
   const paneState = useAppStore((s) =>
-    lead.paneKey ? (s.agentStatusByPaneKey[lead.paneKey]?.state ?? null) : null
+    lead.paneKey ? (s.agentStatusByPaneKey.get(lead.paneKey)?.state ?? null) : null
   )
   const status = teamSidebarLeadStatus(lead, paneState, null)
   const localHostName = useLocalHostName()

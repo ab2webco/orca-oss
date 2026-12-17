@@ -33,6 +33,7 @@ import { useSidebarSectionRows } from './worktree-list/listing/use-section-rows'
 import { useSidebarProjectActivityInputs } from './worktree-list/listing/use-project-urgency-inputs'
 import { useSidebarWorktreeFilters } from './worktree-list/listing/use-filters'
 import { useSidebarWorktreeSelection } from './worktree-list/navigation/use-selection'
+import { usePublishListedWorktrees } from './sidebar-listed-worktrees'
 import { useSidebarWorktreeSortOrder } from './worktree-list/listing/use-sort-order'
 import { useAgentStatusGroupByWorktree } from './worktree-list/listing/agent-status-group-source'
 import { useVisibleSidebarWorktrees } from './worktree-list/listing/use-visible-worktrees'
@@ -258,6 +259,7 @@ const WorktreeList = React.memo(function WorktreeList({
     [openModal]
   )
 
+  usePublishListedWorktrees(selection.renderedWorktreeIds)
   useSidebarRevealRequests({
     groupBy,
     renderedSidebarRowKeys: rowModel.renderedSidebarRowKeys,
