@@ -67,11 +67,16 @@ function LeadRow({
         <Crown className="size-3 shrink-0 text-foreground" aria-hidden="true" />
         <span className="flex min-w-0 flex-1 items-center truncate">
           <b className="truncate font-medium text-foreground">{row.projectName}</b>
-          <span className="ml-1.5 truncate text-[11.5px] text-muted-foreground">
+          {/* Why shrink-0: at 280 px the project name gives way first; the label read as 'Lea…'. */}
+          <span
+            data-team-sidebar-lead-role=""
+            className="ml-1.5 max-w-[45%] shrink-0 truncate text-[11.5px] text-muted-foreground"
+          >
             {teamSidebarLeadName(row, openLeadName) ?? translate('teamPanel.lead.badge', 'Lead')}
           </span>
         </span>
         <span
+          data-team-sidebar-lead-age=""
           title={ageLabel}
           aria-label={ageLabel}
           className="shrink-0 text-[11px] tabular-nums text-muted-foreground"

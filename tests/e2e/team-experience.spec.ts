@@ -8,7 +8,8 @@
 import type { Page, TestInfo } from '@stablyai/playwright-test'
 import { test, expect } from './helpers/orca-app'
 import { writeSettings } from './helpers/settings-write'
-import { waitForActiveWorktree, waitForSessionReady } from './helpers/store'
+import { ensureTerminalVisible, waitForActiveWorktree, waitForSessionReady } from './helpers/store'
+import { sendToTerminal, waitForActivePanePtyId } from './helpers/terminal'
 import { startLead } from './helpers/team-sidebar-lead'
 import {
   CAPTURE,
@@ -73,6 +74,36 @@ async function closeMenu(page: Page): Promise<void> {
     }
     await expect(page.getByRole('menu')).toHaveCount(0, { timeout: 1_000 })
   }).toPass({ timeout: 10_000 })
+}
+
+/** The active terminal's top visible row, as a person reads it. */
+async function topTerminalRow(page: Page, ptyId: string): Promise<string> {
+  return page.evaluate((ptyId) => {
+    for (const manager of window.__paneManagers?.values() ?? []) {
+      for (const pane of manager.getPanes()) {
+        if (pane.container.dataset.ptyId === ptyId) {
+          const buffer = pane.terminal.buffer.active
+          return buffer.getLine(buffer.viewportY)?.translateToString(true) ?? ''
+        }
+      }
+    }
+    return ''
+  }, ptyId)
+}
+
+/**
+ * Why redraw: zsh can draw its first prompt before the window takes its capture size, which leaves
+ * PROMPT_SP's mark alone on line 1 on some runs, on the base too; Ctrl+L starts every capture alike.
+ */
+async function redrawShellPrompt(page: Page): Promise<void> {
+  await ensureTerminalVisible(page)
+  const ptyId = await waitForActivePanePtyId(page)
+  await sendToTerminal(page, ptyId, '\x0c')
+  await expect
+    .poll(() => topTerminalRow(page, ptyId), {
+      message: "the shell's prompt never came back to the terminal's first line"
+    })
+    .toMatch(/\S{2,}/)
 }
 
 async function shot(page: Page, name: string, testInfo: TestInfo): Promise<void> {
@@ -182,6 +213,7 @@ test.describe('ORCA-1783 team experience', () => {
       sidebarWidth: 280
     })
     await seedFakePairedHostProject(orcaPage, HOST)
+    await redrawShellPrompt(orcaPage)
 
     // (1) The open project's lead runs on the paired host; this window runs none.
     const view = await showTeamView(orcaPage)
@@ -225,6 +257,30 @@ test.describe('ORCA-1783 team experience', () => {
       })
       .toBe(4)
     await expect(view.locator('[data-team-sidebar-lead]')).toHaveCount(2, { timeout: 60_000 })
+    // Why measured at 220 px once the age shows: the narrowest panel leaves any project name short of
+    // room, and there the lead's label read 'Lea…' while the name kept its own.
+    await expect(
+      view.locator('[data-team-sidebar-lead][data-current="true"] [data-team-sidebar-lead-age]')
+    ).not.toBeEmpty()
+    await orcaPage.evaluate(() => window.__store!.getState().setSidebarWidth(220))
+    await expect
+      .poll(() =>
+        orcaPage
+          .locator('[data-worktree-sidebar-root]')
+          .evaluate((panel) => panel.getBoundingClientRect().width)
+      )
+      .toBeLessThan(230)
+    expect(
+      await view
+        .locator('[data-team-sidebar-lead-role]')
+        .evaluateAll((labels) =>
+          labels
+            .filter((label) => label.scrollWidth > label.clientWidth)
+            .map((label) => label.textContent)
+        ),
+      "a lead row cuts its lead's label at 220 px"
+    ).toEqual([])
+    await orcaPage.evaluate(() => window.__store!.getState().setSidebarWidth(280))
     await capturePanel(orcaPage, 'team', testInfo)
     await shot(orcaPage, 'team-window', testInfo)
 
