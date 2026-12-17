@@ -22,6 +22,13 @@ vi.mock('@/components/team-sidebar/team-lead-members', () => ({
     <div data-sidebar-team-members={team.members.map((one) => one.paneKey).join(',')} />
   )
 }))
+// Why a painter: without one the lead's avatar is its initial, which its status mark covers.
+vi.mock('@/components/team-scene/use-team-scene-painter', () => ({
+  useTeamScenePainter: () => ({ painter: { portrait: () => undefined } })
+}))
+vi.mock('@/components/team-scene/use-team-scene-style', () => ({
+  useTeamSceneStyle: () => 'pixel'
+}))
 const openedHomes: unknown[] = []
 vi.mock('@/components/team-sidebar/team-sidebar-follow', () => ({
   openTeamSidebarHome: (selection: unknown) => openedHomes.push(selection)
@@ -131,7 +138,8 @@ const teamOf = (members: (typeof squire)[], leadWorktreeId = lead.worktreeId): T
   ({
     kind: 'team',
     lead: { ...lead, worktreeId: leadWorktreeId },
-    members
+    members,
+    scene: {}
   }) as unknown as TeamPanelGameModel
 
 describe('WorktreeCardRowContent', () => {
@@ -199,6 +207,18 @@ describe('WorktreeCardRowContent', () => {
       row.dispatchEvent(new MouseEvent('click', { bubbles: true }))
     })
     expect(openedHomes).toEqual([{ kind: 'lead', paneKey: 'p-lead', worktreeId: 'wt-main' }])
+  })
+
+  it("draws the lead's face in its card row, with the painter its members' rows use", async () => {
+    useSidebarTeamRosterStore.setState({
+      model: { lead, members: [squire] },
+      look: 'game',
+      team: teamOf([squire])
+    })
+    const host = await render(cardOf('wt-main'))
+    const avatar = host.querySelector('[data-sidebar-team-row="lead"] [data-agent-avatar]')!
+
+    expect(avatar.querySelector('canvas')).not.toBeNull()
   })
 
   it("nests no team in a lead card while the roster's team is another lead's", async () => {

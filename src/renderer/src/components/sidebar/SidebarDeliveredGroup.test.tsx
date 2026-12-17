@@ -28,6 +28,13 @@ vi.mock('@/components/team-sidebar/team-lead-members', () => ({
   )
 }))
 const appState = { worktreeCardProperties: ['pr'], agentStatusByPaneKey: agentStatusesFrom({}) }
+// Why stubs: the lead's card row draws its face with the scene's painter, which reads Settings.
+vi.mock('@/components/team-scene/use-team-scene-painter', () => ({
+  useTeamScenePainter: () => ({ painter: { portrait: () => undefined } })
+}))
+vi.mock('@/components/team-scene/use-team-scene-style', () => ({
+  useTeamSceneStyle: () => 'pixel'
+}))
 vi.mock('@/store', () => ({
   useAppStore: (selector: (state: typeof appState) => unknown) => selector(appState)
 }))
@@ -91,7 +98,7 @@ const luigi: TeamMemberCard = {
 }
 
 const teamOf = (members: TeamMemberCard[]): TeamPanelGameModel =>
-  ({ kind: 'team', lead, members }) as unknown as TeamPanelGameModel
+  ({ kind: 'team', lead, members, scene: {} }) as unknown as TeamPanelGameModel
 
 function delivered(worktreeId: string, hoursAgo: number, pr: string | null): DeliveredMember {
   const match = pr?.match(/^#(\d+) (\w+)$/)

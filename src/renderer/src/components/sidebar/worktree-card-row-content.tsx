@@ -2,6 +2,7 @@ import React, { useMemo } from 'react'
 import { useAppStore } from '@/store'
 import { useNow } from '@/components/dashboard/useNow'
 import { WorktreeCardTeamMembers } from '@/components/team-sidebar/team-lead-members'
+import { SidebarTeamFaces } from '@/components/team-sidebar/agent-face-painter'
 import { useLocalHostName } from '@/lib/use-local-host-name'
 import { WorktreeCardParentContent } from './worktree-card-parent-content'
 import type { WorktreeCardPresentation } from './worktree-card-presentation'
@@ -129,15 +130,17 @@ function WorktreeCardTeamContent({
       data-current={selected ? 'true' : undefined}
       onClick={openHome}
     >
-      <SidebarTeamAgentRow
-        row={row}
-        look={look}
-        showPr={showPr}
-        now={now}
-        since={since}
-        child={child}
-        lines={lines}
-      />
+      <SidebarTeamFaces>
+        <SidebarTeamAgentRow
+          row={row}
+          look={look}
+          showPr={showPr}
+          now={now}
+          since={since}
+          child={child}
+          lines={lines}
+        />
+      </SidebarTeamFaces>
     </div>
   )
 }
