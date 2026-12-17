@@ -1805,8 +1805,6 @@ src/renderer/src/lib/agent-session/launch/prompt/launch-agent-startup-prompt-pla
 src/renderer/src/lib/agent-session/launch/prompt/launch-agent-tab-prompt-paste.ts
 src/renderer/src/lib/agent-session/launch/prompt/native-chat-launch-prompt-delivery.ts
 src/renderer/src/lib/agent-session/launch/routing/agent-launch-route-input.ts
-src/renderer/src/lib/agent-session/launch/routing/agent-launch-routing.ts
-src/renderer/src/lib/agent-session/launch/routing/agent-menu-selection.ts
 src/renderer/src/lib/agent-session/launch/routing/agent-session-launch-plan.ts
 src/renderer/src/lib/agent-session/launch/routing/new-tab-agent-menu-rows.ts
 src/renderer/src/lib/agent-session/launch/routing/paired-agent-launch-inputs.ts
@@ -2350,7 +2348,6 @@ src/renderer/src/runtime/native-chat/host-capabilities/structured-agent-session-
 src/renderer/src/runtime/native-chat/host-capabilities/structured-agent-session-host-support.ts
 src/renderer/src/runtime/native-chat/host-capabilities/structured-chat-host-permission.ts
 src/renderer/src/runtime/native-chat/journal/structured-agent-session-journal-reads.ts
-src/renderer/src/runtime/native-chat/local-sessions/local-structured-chats.ts
 src/renderer/src/runtime/native-chat/local-sessions/local-structured-session-owner.ts
 src/renderer/src/runtime/native-chat/local-sessions/local-structured-session-tab-retirement.ts
 src/renderer/src/runtime/native-chat/model-catalogs/host-model-catalog-snapshots.ts
@@ -2794,7 +2791,6 @@ src/shared/agent-launch/choices/agent-launch-profile.ts
 src/shared/agent-launch/choices/agent-launch-settings.ts
 src/shared/agent-launch/choices/default-agent-settings.ts
 src/shared/agent-launch/choices/resume-launch-recipe.ts
-src/shared/agent-launch/choices/structured-native-chat-launch-route.ts
 src/shared/agent-launch/choices/tui-agent-launch-defaults.ts
 src/shared/agent-launch/contracts/agent-launch-intent.ts
 src/shared/agent-launch/contracts/agent-launch-pane-verdict.ts
@@ -2830,7 +2826,6 @@ src/shared/agent-launch/picker/agent-launch-picker-effective-choices.ts
 src/shared/agent-launch/picker/agent-launch-picker-listing.ts
 src/shared/agent-launch/picker/agent-launch-picker-permission.ts
 src/shared/agent-launch/picker/agent-launch-picker-receipt.ts
-src/shared/agent-launch/picker/agent-launch-picker-rows.ts
 src/shared/agent-launch/picker/agent-launch-picker-search-share.ts
 src/shared/agent-launch/picker/agent-launch-picker-search.ts
 src/shared/agent-launch/picker/agent-launch-picker-speed.ts
@@ -5330,3 +5325,5 @@ src/shared/shell/command-resolution/windows-append-only-seed-dirs.ts
 src/shared/shell/launch/cli-runtime-pairing-inputs.ts
 src/shared/shell/launch/windows-environment-expansion.ts
 src/shared/text/byte-order-mark.ts
+src/renderer/src/components/right-sidebar/ai-vault/session-actions/ai-vault-session-cli-fork-copy.tsx
+src/renderer/src/components/right-sidebar/ai-vault/session-list/AiVaultSessionSurfaceSwitchMenuItems.tsx

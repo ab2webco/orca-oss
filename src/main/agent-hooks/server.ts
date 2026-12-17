@@ -1,5 +1,7 @@
 /* eslint-disable max-lines -- Why: this file owns the loopback HTTP adapter, the on-disk last-status persistence layer (hydrate, sanitize, TTL, atomic write, drop), and the relay ingest path in one place so the cache lifecycle (set → schedule → drain) lives next to the surfaces that mutate it. Splitting would force mutual `private` accessor scaffolding for a single class. */
 // Why: this main-process adapter keeps listener internals in shared/ (`src/shared/agent-hook-listener.ts`) so the relay can host the same pipeline without Electron; parsing that drifts back into this file stops applying to SSH panes.
+import { ClaudeAgentViewBridge } from '../claude/agent-view/agent-view-bridge'
+import { CLAUDE_AGENT_VIEW_PATH } from '../../shared/agent-hook-listener/providers/claude/view/claude-agent-view'
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
 import { createHash, randomBytes, randomUUID } from 'node:crypto'
 import { chmodSync, mkdirSync, readFileSync, renameSync, unlinkSync, writeFileSync } from 'node:fs'
@@ -645,6 +647,8 @@ export class AgentHookServer {
   private readonly gameMcpCalls = new GameMcpCallLog()
   // Why: set via start()'s userDataPath so the class has no direct Electron dependency (mockable in vitest node env).
   private endpointDir: string | null = null
+  /** Claude's own agent-view mod checks in here, so the sidebar can open a subagent of a live pane. */
+  readonly claudeAgentViews = this.createClaudeAgentViews()
   private endpointFilePathCache: string | null = null
   private endpointFileWritten = false
   // Why: per-instance (not module-level) so tests can spin up multiple servers without state cross-contamination.
@@ -803,6 +807,27 @@ export class AgentHookServer {
   /** Provider-session identities, including Pi's metadata-only rows. */
   getProviderSessionIdentities(): AgentHookProviderSessionIdentity[] {
     return this.buildStatusChangeNotification().providerSessions
+  }
+
+  /** A mod in a pane whose hooks arrived locally shares this machine's files, so a click may read its config. */
+  private claudeViewIsLocal(body: unknown): boolean {
+    const paneKey =
+      body && typeof body === 'object' && 'paneKey' in body && typeof body.paneKey === 'string'
+        ? body.paneKey
+        : undefined
+    const row = paneKey && this.state.lastStatusByPaneKey.get(this.resolvePaneKeyAlias(paneKey))
+    return Boolean(row && !row.connectionId)
+  }
+
+  private createClaudeAgentViews(): ClaudeAgentViewBridge {
+    const bridge = new ClaudeAgentViewBridge()
+    bridge.isLive = (paneKey, sessionId) =>
+      this.getStatusSnapshotForPane(this.resolvePaneKeyAlias(paneKey)).some(
+        (row) =>
+          row.agentType === 'claude' &&
+          (!row.providerSession?.id || row.providerSession.id === sessionId)
+      )
+    return bridge
   }
 
   getStatusSnapshotForPane(paneKey: string): AgentStatusIpcPayload[] {
@@ -2238,6 +2263,13 @@ export class AgentHookServer {
         : join(options.userDataPath, 'agent-hooks')
       this.endpointFilePathCache = join(this.endpointDir, getEndpointFileName())
       this.lastStatusFilePath = join(this.endpointDir, LAST_STATUS_FILE_NAME)
+      void this.claudeAgentViews.restore(
+        join(this.endpointDir, 'claude-agent-views.json'),
+        (view) =>
+          this.getStatusSnapshotForPane(this.resolvePaneKeyAlias(view.paneKey)).some(
+            (row) => row.agentType === 'claude'
+          )
+      )
     }
     this.token = randomUUID()
     this.endpointFileWritten = false
@@ -2268,6 +2300,16 @@ export class AgentHookServer {
       try {
         const body = await readRequestBody(req)
         const pathname = new URL(req.url ?? '/', 'http://127.0.0.1').pathname
+        if (pathname === CLAUDE_AGENT_VIEW_PATH) {
+          const { durable, observed, ...reply } = this.claudeAgentViews.receive(body, {
+            sameMachine: this.claudeViewIsLocal(body)
+          })
+          // Acknowledged only once saved, so a quit before the save cannot strand an idle Claude.
+          const saved = (durable || observed) && (await this.claudeAgentViews.saved())
+          res.writeHead(200, { 'content-type': 'application/json' })
+          res.end(JSON.stringify(saved ? { ...reply, durable, observed } : reply))
+          return
+        }
         if (pathname === CLAUDE_STATUSLINE_PATHNAME) {
           const statusLineEvent = parseClaudeStatusLineBody(body)
           if (statusLineEvent) {
@@ -2331,6 +2373,7 @@ export class AgentHookServer {
     // Why: flush the pending debounced write before clearing the map, else a hook <250ms before quit is lost on relaunch.
     this.flushStatusPersistSync()
     this.server?.close()
+    this.claudeAgentViews.close()
     this.server = null
     this.port = 0
     this.token = ''
@@ -2452,6 +2495,7 @@ export class AgentHookServer {
       return null
     }
     this.state.lastStatusByPaneKey.delete(resolvedPaneKey)
+    this.claudeAgentViews.forget(resolvedPaneKey, existing.providerSession?.id)
     if (!options?.preserveAuthority) {
       this.hydratedLaunchTokenHashByPaneKey.delete(resolvedPaneKey)
       this.persistedAuthorityCommitmentsByPaneKey.delete(resolvedPaneKey)

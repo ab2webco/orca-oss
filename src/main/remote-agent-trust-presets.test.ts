@@ -281,7 +281,11 @@ describe('markRemoteClaudeFolderTrusted', () => {
   it('re-reads and merges again when a running Claude saved the config in between', async () => {
     const reads = ['{"numStartups":4}', '{"numStartups":5,"tipsHistory":{"a":1}}']
     const fsProvider = claudeHost({
-      readFile: vi.fn(async () => ({ content: reads.shift() ?? '', isBinary: false })),
+      // Why: only the config reads take the next saved version; the worktree's .git read is not one.
+      readFile: vi.fn(async (filePath: string) => ({
+        content: filePath.endsWith('.claude.json') ? (reads.shift() ?? '') : '',
+        isBinary: false
+      })),
       writeTerminalArtifact: vi
         .fn()
         .mockRejectedValueOnce(new Error('terminal_file_grant_stale'))

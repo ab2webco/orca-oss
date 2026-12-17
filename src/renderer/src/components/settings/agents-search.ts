@@ -1,3 +1,8 @@
+import {
+  getClaudeSubagentNavigationTitle,
+  getClaudeSubagentNavigationDescription,
+  getClaudeSubagentNavigationSearchKeywords
+} from './agents/behavior/claude-subagent-navigation-copy'
 import { getAgentCatalog } from '@/lib/agent-catalog'
 import {
   getAgentAwakeDescription,
@@ -182,6 +187,12 @@ const getAllAgentsPaneSearchEntries = createLocalizedCatalog(() => [
       ...translateSearchKeyword('auto.components.settings.agents.search.96ba2373b6', 'agent'),
       ...translateSearchKeyword('settings.agents.search.blank', 'blank')
     ]
+  },
+  {
+    id: 'claude-subagent-navigation',
+    title: getClaudeSubagentNavigationTitle(),
+    description: getClaudeSubagentNavigationDescription(),
+    keywords: getClaudeSubagentNavigationSearchKeywords()
   },
   {
     title: getAgentWorkspaceTrustTitle(),

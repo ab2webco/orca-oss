@@ -4,6 +4,13 @@ import type { DashboardAgentRow } from '@/components/dashboard/useDashboardData'
 import type { AgentStatusEntry } from '../../../../shared/agent-status-types'
 import { CompactAgentRow } from './worktree-card-compact-agent-row'
 
+vi.mock('@/components/dashboard/rows/use-claude-agent-row-view', () => ({
+  useClaudeAgentRowView: () => null
+}))
+vi.mock('@/lib/agent-session/navigation/claude-agent-row-view', () => ({
+  opensClaudeParentConversation: () => false,
+  viewClaudeAgentFromRow: vi.fn()
+}))
 vi.mock('@/store', () => ({
   useAppStore: (select: (s: unknown) => unknown) => select({ settings: {}, cacheTimerByKey: {} })
 }))

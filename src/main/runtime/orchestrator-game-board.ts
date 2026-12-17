@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { ticketInText } from '../../shared/orchestrator-game-ticket-id'
 import type { GameHistoryStore } from './orchestrator-game-history-store'
+import { gameBoardEventOf, type GameEventPost } from './orchestrator-game-board-event'
 import type { GameStopSwitch } from './orchestrator-game-stop-switch'
 import type { GameStop } from '../../shared/orchestrator-game-stop-state'
 import {
@@ -28,8 +29,6 @@ import {
   filterGameEvents,
   gameMergesOf,
   type GameEvent,
-  type GameEventKind,
-  type GameEventMerge,
   type GameMerge
 } from '../../shared/orchestrator-game-events'
 import {
@@ -67,15 +66,6 @@ export type GameLeadNote = { subject: string; body: string; payload: Record<stri
 const INBOX_SUMMARY_MAX = 20
 // Why 20: more merges than a project lands between two of the lead's polls.
 const MERGES_MAX = 20
-
-export type GameEventPost = GameBoardCaller & {
-  kind: GameEventKind
-  ticket?: string
-  text?: string
-  /** Kept once per project: what sweep and fleet observe on every run. */
-  key?: string
-  merge?: GameEventMerge
-}
 
 /** A project's shared board on the Orca host: its events, read and written by lead and members. */
 export class GameBoard {
@@ -331,20 +321,7 @@ export class GameBoard {
 
   async postEvent(args: GameEventPost): Promise<{ posted: boolean; event: GameEvent }> {
     const project = await this.deps.projectOf(args)
-    // Why: a member always posts under its own ticket, so one cannot write another's line.
-    const ticket = project.isMember
-      ? project.memberTicket
-      : (args.ticket?.trim().toUpperCase() ?? null)
-    const event: GameEvent = {
-      at: this.now().toISOString(),
-      kind: args.kind,
-      ticket: ticket || null,
-      text: args.text?.trim() || null,
-      by: project.isMember ? (project.memberTicket ?? 'member') : 'lead',
-      ...(args.key ? { key: args.key } : {}),
-      // Why not over RPC: only the host's own read of the review may call a merge perfect.
-      ...(args.merge && args.kind === 'merged' ? { merge: args.merge } : {})
-    }
+    const event = gameBoardEventOf(args, project, this.now().toISOString())
     const { added } = await this.deps.store.appendEvent(project.key, event)
     return { posted: added, event }
   }

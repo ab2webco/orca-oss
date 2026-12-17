@@ -2,6 +2,7 @@ import { chmodSync, mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { resolveWindowsExecutable } from '../attribution/terminal-attribution'
 import { resolvePathEnvKey } from './windows-path-segment-merge'
+import { KILL_PATTERN_GUARD_TOOLS, POSIX_KILL_PATTERN_GUARD } from './kill-pattern-guard-script'
 
 const ROOT_DIR = 'orca-gh-pr-cap'
 
@@ -91,6 +92,11 @@ function ensureGhPrCapShims(userDataPath: string): { posixDir: string; win32Dir:
     mkdirSync(win32Dir, { recursive: true })
     writeFileSync(join(posixDir, 'gh'), POSIX_GH_PR_CAP_WRAPPER, 'utf8')
     chmodSync(join(posixDir, 'gh'), 0o755)
+    // Why this dir: it is already first on every POSIX pane's PATH, so the kill guard reaches any agent (ORCA-1785).
+    for (const tool of KILL_PATTERN_GUARD_TOOLS) {
+      writeFileSync(join(posixDir, tool), POSIX_KILL_PATTERN_GUARD, 'utf8')
+      chmodSync(join(posixDir, tool), 0o755)
+    }
     writeFileSync(
       join(win32Dir, 'gh.cmd'),
       WIN32_GH_PR_CAP_WRAPPER.replaceAll('\n', '\r\n'),

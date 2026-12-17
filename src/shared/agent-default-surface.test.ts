@@ -3,7 +3,8 @@ import {
   agentDefaultSurfaceUpdates,
   agentOpensAsChat,
   migratedAgentDefaultSurface,
-  resolveAgentDefaultSurface
+  resolveAgentDefaultSurface,
+  savedAgentDefaultSurface
 } from './agent-default-surface'
 
 describe('resolveAgentDefaultSurface', () => {
@@ -16,13 +17,20 @@ describe('resolveAgentDefaultSurface', () => {
     ).toBe('chat')
   })
 
-  it('keeps Chat when the old default view was on with the chat view off, as Claude chats did', () => {
+  it('keeps the saved Chat from the old default view while the chat view is off', () => {
     expect(
-      resolveAgentDefaultSurface({
+      savedAgentDefaultSurface({
         experimentalNativeChat: false,
         openAgentTabsInChatByDefault: true
       })
     ).toBe('chat')
+  })
+
+  it('reads Terminal with Experimental > Chat UI off, and the saved Chat again once it is on', () => {
+    const saved = { agentDefaultSurface: 'chat' as const, nativeChatProviders: { claude: true } }
+    expect(resolveAgentDefaultSurface({ ...saved, experimentalNativeChat: false })).toBe('terminal')
+    expect(resolveAgentDefaultSurface(saved)).toBe('terminal')
+    expect(resolveAgentDefaultSurface({ ...saved, experimentalNativeChat: true })).toBe('chat')
   })
 
   it('reads Terminal for a new profile', () => {
@@ -43,14 +51,31 @@ describe('resolveAgentDefaultSurface', () => {
 
 describe('agentOpensAsChat', () => {
   it("uses an agent's own choice before the default", () => {
-    const settings = { agentDefaultSurface: 'chat' as const, nativeChatProviders: { codex: false } }
+    const settings = {
+      experimentalNativeChat: true,
+      agentDefaultSurface: 'chat' as const,
+      nativeChatProviders: { codex: false }
+    }
     expect(agentOpensAsChat(settings, 'codex')).toBe(false)
     expect(agentOpensAsChat(settings, 'claude')).toBe(true)
   })
 
   it('follows the default for an agent with no choice of its own', () => {
-    expect(agentOpensAsChat({ agentDefaultSurface: 'terminal' }, 'gemini')).toBe(false)
-    expect(agentOpensAsChat({ nativeChatProviders: { gemini: true } }, 'gemini')).toBe(true)
+    expect(
+      agentOpensAsChat({ experimentalNativeChat: true, agentDefaultSurface: 'terminal' }, 'gemini')
+    ).toBe(false)
+    expect(
+      agentOpensAsChat(
+        { experimentalNativeChat: true, nativeChatProviders: { gemini: true } },
+        'gemini'
+      )
+    ).toBe(true)
+  })
+
+  it('never opens a chat with Experimental > Chat UI off, whatever Open agents as or the agent says', () => {
+    const chat = { agentDefaultSurface: 'chat' as const, nativeChatProviders: { claude: true } }
+    expect(agentOpensAsChat({ ...chat, experimentalNativeChat: false }, 'claude')).toBe(false)
+    expect(agentOpensAsChat(chat, 'codex')).toBe(false)
   })
 })
 

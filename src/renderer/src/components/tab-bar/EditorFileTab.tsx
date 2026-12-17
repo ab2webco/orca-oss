@@ -51,7 +51,8 @@ export default function EditorFileTab({
   dragData,
   dropIndicator,
   includeTopTabBorder = true,
-  leadingIcon
+  leadingIcon,
+  sessionMenuItems
 }: {
   file: OpenFile & { tabId?: string }
   isActive: boolean
@@ -72,6 +73,8 @@ export default function EditorFileTab({
   dropIndicator?: DropIndicator
   includeTopTabBorder?: boolean
   leadingIcon?: React.ReactNode
+  /** A chat tab's session actions, shown after Rename in the context menu. */
+  sessionMenuItems?: React.ReactNode
 }): React.JSX.Element {
   const worktree = useWorktreeById(file.worktreeId)
   const repo = useRepoById(worktree?.repoId ?? null)
@@ -413,6 +416,7 @@ export default function EditorFileTab({
         onCloseToRight={onCloseToRight}
         onCloseToLeft={onCloseToLeft}
         onOpenMarkdownPreview={openMarkdownPreview}
+        sessionMenuItems={sessionMenuItems}
       />
     </>
   )

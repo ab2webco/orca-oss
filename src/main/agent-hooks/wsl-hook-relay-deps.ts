@@ -1,6 +1,7 @@
 // DI seam for WslHookRelayManager: the full dependency contract plus the
 // production wiring. Tests construct the manager with fakes for everything
 // that spawns wsl.exe or touches the live agentHookServer.
+import { CLAUDE_AGENT_VIEW_MOD_SOURCE } from '../claude/agent-view/agent-view-mod-source'
 import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 
@@ -60,6 +61,7 @@ export type WslHookRelayManagerDeps = {
   runInstall: typeof runWslInstallProcess
   waitForSentinel: typeof waitForWslRelaySentinel
   ingest: (envelope: Record<string, unknown>, connectionId: string) => void
+  receiveClaudeAgentView?: (body: unknown) => unknown
   installHooks: typeof installRemoteManagedAgentHooks
   managedHookSettings: () => ManagedHookDetectionSettings
   /** Plugin source strings shipped to the guest relay so an Orca update needn't redeploy the relay bundle. */
@@ -76,6 +78,15 @@ export function isWslHookRelayAllowed(deps: WslHookRelayManagerDeps): boolean {
     deps.remoteHooksEnabled() &&
     isAgentStatusHooksEnabled(deps.managedHookSettings())
   )
+}
+
+// Why: a blank source makes the guest remove Orca's binding, so the switch holds on WSL as locally.
+export function wslPluginSources(settings: ManagedHookDetectionSettings): PluginSources {
+  const navigationOn = settings?.claudeSubagentNavigationEnabled !== false
+  return {
+    claudeAgentViewSource: navigationOn ? CLAUDE_AGENT_VIEW_MOD_SOURCE : '',
+    opencodePluginSource: getOpenCodePluginSource()
+  }
 }
 
 export const defaultWslHookRelayDeps: WslHookRelayManagerDeps = {
@@ -104,7 +115,8 @@ export const defaultWslHookRelayDeps: WslHookRelayManagerDeps = {
   installHooks: installRemoteManagedAgentHooks,
   managedHookSettings: () => null,
   // Why: only OpenCode is in scope for WSL now; the payload shape stays identical to SSH so Pi/OMP are additive later.
-  pluginSources: () => ({ opencodePluginSource: getOpenCodePluginSource() }),
+  receiveClaudeAgentView: (body) => agentHookServer.claudeAgentViews.receive(body),
+  pluginSources: () => wslPluginSources(defaultWslHookRelayDeps.managedHookSettings()),
   warn: (message) => console.warn(message),
   transientRetryDelayMs: WSL_RELAY_TRANSIENT_RETRY_DELAY_MS
 }

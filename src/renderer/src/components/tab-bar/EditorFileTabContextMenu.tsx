@@ -73,6 +73,7 @@ type EditorFileTabContextMenuProps = {
     },
     options: { sourceFileId: string }
   ) => void
+  sessionMenuItems?: React.ReactNode
 }
 
 export function EditorFileTabContextMenu({
@@ -100,7 +101,8 @@ export function EditorFileTabContextMenu({
   onCloseAll,
   onCloseToRight,
   onCloseToLeft,
-  onOpenMarkdownPreview
+  onOpenMarkdownPreview,
+  sessionMenuItems
 }: EditorFileTabContextMenuProps): React.JSX.Element {
   const renameShortcut = useOptionalShortcutLabel('tab.rename')
   const closeShortcut = useOptionalShortcutLabel('tab.close')
@@ -145,6 +147,7 @@ export function EditorFileTabContextMenu({
           {translate('auto.components.tab.bar.EditorFileTabContextMenu.68cc610e7f', 'Rename')}
           {renameShortcut ? <DropdownMenuShortcut>{renameShortcut}</DropdownMenuShortcut> : null}
         </DropdownMenuItem>
+        {sessionMenuItems}
         <DropdownMenuSeparator />
         <DropdownMenuItem onSelect={onTogglePin}>
           {isPinned ? <PinOff className="size-3.5" /> : <Pin className="size-3.5" />}

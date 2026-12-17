@@ -34,6 +34,8 @@ beforeAll(async () => {
     format: 'cjs',
     outfile: relayEntry,
     external: ['node-pty', '@parcel/watcher', 'electron'],
+    // jsonc-parser's UMD main requires its parts dynamically; the ESM build bundles.
+    mainFields: ['module', 'main'],
     sourcemap: false
   })
   await build({

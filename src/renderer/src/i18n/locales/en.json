@@ -1366,6 +1366,14 @@
         "localBrowserUnavailable": "Managed browser tabs in the web client must be created by a capable paired runtime.",
         "mobileEmulatorUnavailable": "Mobile Emulator is unavailable in the web client.",
         "sharedHostEmulatorUnavailable": "Mobile Emulator needs a newer Orca on this shared workspace's computer."
+      },
+      "claudeAgentRowView": {
+        "parentViewFailed": "Claude could not open the parent conversation. Try again in the Claude pane.",
+        "childViewFailed": "Claude could not open this agent. Try again in the Claude pane.",
+        "openParentConversation": "Open parent conversation",
+        "parentNavigationSetup": "Claude could not open the parent conversation. Enable subagent navigation in Settings → Agents, then restart Claude in this pane.",
+        "subagentNavigationSetup": "Enable Claude subagent navigation in Settings → Agents, then launch Claude 2.1.300+ in Orca. Check that keybindings.json still binds Ctrl+Alt+G, H, or V to command:orca-agent-view.",
+        "permissionPrompt": "Answer Claude’s permission prompt before switching agents."
       }
     },
     "hooks": {
@@ -6370,6 +6378,10 @@
           "d9657ac204": "Terminal session shutdown requested.",
           "e8f25bd903": "Couldn’t finish terminal cleanup.",
           "a702d4196e": "This closes every terminal tab across all workspaces and requests shutdown for its current terminal sessions. Any unsaved terminal work is lost. The daemon itself keeps running, and new terminals can be opened immediately. This can't be undone."
+        },
+        "RestartMembersNotice": {
+          "title": "Members still working would stop: {{value0}}",
+          "keep": "Cancel keeps them running; restart only when they are done."
         }
       },
       "setup": {
@@ -12360,6 +12372,17 @@
         },
         "agent-workspace-trust-copy": {
           "title": "Trust the folder when Orca starts an agent"
+        },
+        "claudeSubagentNavigation": {
+          "title": "Claude subagent navigation",
+          "description": "Open Claude subagents from the sidebar. Adds a shortcut to Claude’s keybindings.json and loads an Orca mod in new Orca panes. Requires Claude 2.1.300+ and status hooks. Turning off removes Orca’s shortcut; shortcuts you delete stay deleted.",
+          "search": {
+            "subagent": "subagent",
+            "navigation": "navigation",
+            "plugin": "plugin",
+            "mod": "mod",
+            "shortcut": "shortcut"
+          }
         }
       },
       "right": {
@@ -13688,7 +13711,11 @@
             "delete": "Delete",
             "deleteReasonNonLocalHost": "Only sessions on this device can be deleted.",
             "deleteReasonSyntheticPath": "This session can't be deleted from Orca Lab.",
-            "deleteReasonUnsupportedAgent": "{{value0}} sessions can't be deleted from Orca Lab."
+            "deleteReasonUnsupportedAgent": "{{value0}} sessions can't be deleted from Orca Lab.",
+            "resumeInNewNativeChat": "Resume in New Chat",
+            "resumeInNewCli": "Resume in New Terminal",
+            "resumeInNewCliTooltipFork": "Start a new terminal agent session with a copy of this conversation.",
+            "resumeInNewCliTooltipChat": "This chat stays unchanged."
           },
           "FileExplorerNameFilter": {
             "26fb73c6e3": "Find files",

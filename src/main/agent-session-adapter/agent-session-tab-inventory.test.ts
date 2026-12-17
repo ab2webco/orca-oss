@@ -4,6 +4,7 @@ import {
   type AgentSessionTabPersistence,
   type AgentSessionTabRecord
 } from './agent-session-tab-inventory'
+import { structuredAgentSessionHostTabId } from '../../shared/agent-session/view/structured-agent-session-host-tab-id'
 
 function chat(sessionId: string, worktreeId = 'r1::/wt'): AgentSessionTabRecord {
   return {
@@ -32,6 +33,16 @@ function disk(
 }
 
 describe('AgentSessionTabInventory', () => {
+  it("lists a chat saved under the old chat-<id> default by the id the window's close is keyed by", () => {
+    const inventory = new AgentSessionTabInventory()
+    inventory.add({ ...chat('s1'), tabId: 'chat-s1' })
+    inventory.add({ ...chat('s2'), tabId: structuredAgentSessionHostTabId('s2') })
+    expect(inventory.snapshot('r1::/wt').tabs.map((tab) => tab.id)).toEqual([
+      'agent-session:s1',
+      'agent-session:s2'
+    ])
+  })
+
   it("publishes a worktree's chats as upstream agent-session tabs, a newer version per change", () => {
     const inventory = new AgentSessionTabInventory()
     inventory.add(chat('s1'))

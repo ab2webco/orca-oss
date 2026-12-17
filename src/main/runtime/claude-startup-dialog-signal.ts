@@ -1,4 +1,5 @@
 import type { RuntimeTerminalWaitBlockedReason } from '../../shared/runtime-types'
+import { AGENT_STARTUP_BLOCKED_PREFIX } from '../../shared/orchestrator-game-host-start-block'
 
 export type ClaudeStartupDialogReason = Extract<
   RuntimeTerminalWaitBlockedReason,
@@ -66,7 +67,7 @@ function findClaudeFirstRunSignal(
     : null
 }
 
-// Why: the latest candidate wins, so anchor at the dialog's last row to outrank the generic "trust this" match inside it.
+// Why: the latest candidate wins, so anchor past the dialog's last row to outrank the generic "trust this" match inside it (ORCA-1798).
 function dialogEndIndex(
   normalized: string,
   headingIndex: number,
@@ -78,7 +79,13 @@ function dialogEndIndex(
   )
   return (
     headingIndex +
-    Math.max(0, ...CLAUDE_DIALOG_TAIL_MARKERS.map((marker) => segment.lastIndexOf(marker)))
+    Math.max(
+      0,
+      ...CLAUDE_DIALOG_TAIL_MARKERS.map((marker) => {
+        const index = segment.lastIndexOf(marker)
+        return index === -1 ? 0 : index + marker.length
+      })
+    )
   )
 }
 
@@ -111,6 +118,6 @@ export function describeAgentStartupBlocked(reason: RuntimeTerminalWaitBlockedRe
     (CLAUDE_STARTUP_DIALOG_NEXT_STEPS as Partial<Record<string, string>>)[reason] ??
     CODEX_STARTUP_DIALOG_NEXT_STEPS[reason]
   return nextStep
-    ? `Agent startup blocked: ${reason}. ${nextStep}.`
-    : `Agent startup blocked: ${reason}`
+    ? `${AGENT_STARTUP_BLOCKED_PREFIX}: ${reason}. ${nextStep}.`
+    : `${AGENT_STARTUP_BLOCKED_PREFIX}: ${reason}`
 }

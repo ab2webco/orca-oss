@@ -25,5 +25,6 @@ export function closeMobileSessionTabInStore(
     return true
   }
 
-  return store.closeUnifiedTab(tabId) !== null
+  // Why the unified id: a chat tab is addressed by its session (entity) id, which no unified tab is keyed by.
+  return store.closeUnifiedTab(unifiedTab?.id ?? tabId) !== null
 }

@@ -1,6 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-const upstream = vi.hoisted(() => ({ launch: vi.fn(), route: vi.fn() }))
+const upstream = vi.hoisted(() => ({
+  launch: vi.fn(),
+  route: vi.fn(),
+  settings: { experimentalNativeChat: true } as { experimentalNativeChat?: boolean }
+}))
 vi.mock('@/lib/agent-session/launch/new-tab/launch-agent-in-new-tab', () => ({
   launchAgentInNewTabWithOutcome: upstream.launch
 }))
@@ -10,7 +14,7 @@ vi.mock('@/lib/agent-session/launch/routing/agent-launch-routing', () => ({
 vi.mock('@/lib/agent-session/launch/routing/agent-launch-route-input', () => ({
   buildAgentLaunchRouteInput: () => ({})
 }))
-vi.mock('@/store', () => ({ useAppStore: { getState: () => ({}) } }))
+vi.mock('@/store', () => ({ useAppStore: { getState: () => ({ settings: upstream.settings }) } }))
 
 import {
   launchAgentAsStructuredChat,
@@ -24,6 +28,7 @@ describe('structured launch route accounts', () => {
     arm.mockReset()
     upstream.launch.mockReset()
     upstream.route.mockReset().mockReturnValue('structured-native-chat')
+    upstream.settings = { experimentalNativeChat: true }
     vi.stubGlobal('window', { api: { runtime: { armStructuredCreateAccount: arm } } })
   })
 
@@ -48,5 +53,12 @@ describe('structured launch route accounts', () => {
       launchesAsStructuredChat({ agent: 'claude', worktreeId: 'w1', claudeAccountId: 'acc' })
     ).toBe(false)
     expect(launchesAsStructuredChat({ agent: 'claude', worktreeId: 'w1' })).toBe(true)
+  })
+
+  it('opens a terminal with Experimental > Chat UI off, whatever Open agents as says', () => {
+    upstream.settings = { experimentalNativeChat: false }
+    expect(launchesAsStructuredChat({ agent: 'claude', worktreeId: 'w1' })).toBe(false)
+    upstream.settings = {}
+    expect(launchesAsStructuredChat({ agent: 'claude', worktreeId: 'w1' })).toBe(false)
   })
 })

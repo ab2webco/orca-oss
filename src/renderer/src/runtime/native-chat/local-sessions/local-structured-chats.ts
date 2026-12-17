@@ -72,6 +72,10 @@ type StructuredChatSettings = NativeChatDefaultSettings | null
 export function newAgentLaunchesMayOpenChats(
   settings: StructuredChatSettings | undefined
 ): boolean {
+  // Our adaptation, off the verbatim list: Experimental > Chat UI off opens no new chats (ORCA-1775).
+  if (settings?.experimentalNativeChat !== true) {
+    return false
+  }
   return (
     settings?.agentDefaultSurface === 'chat' ||
     Object.values(settings?.nativeChatProviders ?? {}).some((on) => on === true)

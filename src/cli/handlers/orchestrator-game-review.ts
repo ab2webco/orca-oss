@@ -8,7 +8,12 @@ import {
   type GameRemotePlacement
 } from './orchestrator-game-launch-options'
 import { assertLaunchUnderway, formatGameLaunch } from './orchestrator-game-launch-result'
-import { launchBusyRefusalOf, refuseUnlessPast } from './orchestrator-game-launch-gates'
+import {
+  launchBusyRefusalOf,
+  refuseStartBlockedHost,
+  refuseUnlessPast
+} from './orchestrator-game-launch-gates'
+import { readGameHostStartBlocks } from './orchestrator-game-board-call'
 import { refuseWhileStopped } from './orchestrator-game-hold'
 import { gamePausedRefusalOf } from './orchestrator-game-paused-refusal'
 import { formatSetupQueue, runtimeCapabilitiesOf } from './orchestrator-game-setup-queue'
@@ -200,7 +205,8 @@ export async function startGameReview(
     on: flagText(ctx.flags, 'on'),
     repo: flagText(ctx.flags, 'repo') ?? null,
     account: typed.account,
-    capabilitiesOf
+    capabilitiesOf,
+    startBlocks: await readGameHostStartBlocks(ctx.client)
   })
   return launchGameReviewer({
     ctx,
@@ -235,6 +241,7 @@ export async function launchGameReviewer(args: {
     flag: 'past-busy',
     label: 'Starting a reviewer on a busy host'
   })
+  await refuseStartBlockedHost(flags, client, fleet.hosts, on, key)
   const branch = branchOf(author)
   const item = state.project?.todo?.items.find((one) => one.id.toUpperCase() === ticket)
   const launched = await launchGameMember({

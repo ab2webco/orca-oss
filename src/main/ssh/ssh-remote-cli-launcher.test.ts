@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { createRemoteCliInstallPlan } from './ssh-remote-cli-launcher'
+import { POSIX_KILL_PATTERN_GUARD } from '../pty/kill-pattern-guard-script'
 import { getRemoteHostPlatform } from './ssh-remote-platform'
 
 // Why: cold csc.exe startup exceeds Vitest's 5s unit budget on hosted Windows;
@@ -236,7 +237,9 @@ describe('SSH remote Orca Lab CLI launcher', () => {
         path: '/home/me/.orca-relay/bin/orca',
         contents: expect.stringContaining('--orca-cli "$@"')
       }),
-      expect.objectContaining({ path: '/home/me/.orca-relay/bin/gh' })
+      expect.objectContaining({ path: '/home/me/.orca-relay/bin/gh' }),
+      expect.objectContaining({ path: '/home/me/.orca-relay/bin/pkill' }),
+      expect.objectContaining({ path: '/home/me/.orca-relay/bin/killall' })
     ])
   })
 
@@ -253,7 +256,22 @@ describe('SSH remote Orca Lab CLI launcher', () => {
     expect(gh?.contents).toContain('orca_cli="${ORCA_CLI_COMMAND:-orca}"')
     expect(gh?.contents).toContain('"$orca_cli" game pr-cap-check')
     expect(plan.postWriteCommands).toEqual([
-      "chmod +x '/home/me/.orca-relay/bin/orca' '/home/me/.orca-relay/bin/gh'"
+      "chmod +x '/home/me/.orca-relay/bin/orca' '/home/me/.orca-relay/bin/gh' '/home/me/.orca-relay/bin/pkill' '/home/me/.orca-relay/bin/killall'"
     ])
+  })
+
+  it("ships the pkill/killall guard beside orca, so an SSH pane cannot close the relay's panes (ORCA-1785)", () => {
+    const plan = createRemoteCliInstallPlan({
+      binDir: '/home/me/.orca-relay/bin',
+      relayDir: '/home/me/.orca-remote/relay-v1',
+      nodePath: '/usr/bin/node',
+      sockPath: '/home/me/.orca-remote/relay-v1/relay.sock',
+      hostPlatform: getRemoteHostPlatform('linux-x64')
+    })
+
+    for (const tool of ['pkill', 'killall']) {
+      const guard = plan.files.find((file) => file.path === `/home/me/.orca-relay/bin/${tool}`)
+      expect(guard?.contents).toBe(POSIX_KILL_PATTERN_GUARD)
+    }
   })
 })

@@ -15,7 +15,7 @@ import {
 
 export type InstallPluginsResult = {
   installed: { opencode: boolean; pi: boolean; omp: boolean; primeAgent: boolean }
-  overlayDirs: { opencode?: string }
+  overlayDirs: { claudeAgentView?: string; claudeConfig?: string; opencode?: string }
 }
 
 export type InstallPluginsHandler = (params: Record<string, unknown>) => InstallPluginsResult
@@ -47,7 +47,10 @@ export function createInstallPluginsHandler(
     assertPluginSourceUnderByteCap('piExtensionSource', pi)
     assertPluginSourceUnderByteCap('ompExtensionSource', omp)
     assertPluginSourceUnderByteCap('primeAgentExtensionSource', primeAgent)
+    const claudeAgentView = params.claudeAgentViewSource
+    assertPluginSourceUnderByteCap('claudeAgentViewSource', claudeAgentView)
     pluginOverlay.setSources({
+      claudeAgentViewSource: typeof claudeAgentView === 'string' ? claudeAgentView : undefined,
       opencodePluginSource: typeof opencode === 'string' ? opencode : undefined,
       piExtensionSource: typeof pi === 'string' ? pi : undefined,
       ompExtensionSource: typeof omp === 'string' ? omp : undefined,
@@ -80,6 +83,10 @@ export function createInstallPluginsHandler(
             : null
       }
     }
+    const claude = pluginOverlay.claudeAgentView.materialize(
+      env[WSL_HOOK_RELAY_INSTANCE_ENV] ?? 'wsl-claude',
+      env.CLAUDE_CONFIG_DIR
+    )
     return {
       installed: {
         opencode: pluginOverlay.hasOpenCodeSource(),
@@ -87,7 +94,10 @@ export function createInstallPluginsHandler(
         omp: pluginOverlay.hasPiSource('omp'),
         primeAgent: pluginOverlay.hasPiSource('prime-agent')
       },
-      overlayDirs: opencodeDir ? { opencode: opencodeDir } : {}
+      overlayDirs: {
+        ...(claude ? { claudeAgentView: claude.pluginDir, claudeConfig: claude.configDir } : {}),
+        ...(opencodeDir ? { opencode: opencodeDir } : {})
+      }
     }
   }
 }

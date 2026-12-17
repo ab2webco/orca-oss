@@ -62,6 +62,11 @@ PR checks run the capability contract against real Git 2.25.5, 2.38.1, and
 2.49.1 binaries. This spans the core-workflow baseline, the transitional
 `merge-tree --write-tree` behavior before `--merge-base`, and current Git.
 
+The 2.38.1 and 2.49.1 legs run `alpine/git` images pinned by digest, pulled by
+`config/scripts/pull-git-compat-image.sh` from mirror.gcr.io first and Docker
+Hub second, so a Docker Hub refusal alone cannot fail the job (ORCA-1784). A
+new image leg pins its digest the same way.
+
 When adopting a newer Git feature, add its version boundary to the matrix so
 the preferred command and its fallback both run against a real binary.
 

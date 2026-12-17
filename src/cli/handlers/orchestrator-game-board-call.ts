@@ -1,7 +1,11 @@
 import type { CommandHandler } from '../dispatch'
 import { RuntimeClientError } from '../runtime-client'
 import type { RuntimeRpcSuccess } from '../../shared/runtime-rpc-envelope'
-import type { GameEventKind } from '../../shared/orchestrator-game-events'
+import type { GameEvent, GameEventKind } from '../../shared/orchestrator-game-events'
+import {
+  gameHostStartBlocksOf,
+  type GameHostStartBlock
+} from '../../shared/orchestrator-game-host-start-block'
 import type { GameEffortPlan } from '../../shared/orchestrator-game-effort-plan'
 import type { GameAgent, OrchestratorGameState } from '../../shared/orchestrator-game-state'
 import type { GameDropTarget } from '../../shared/orchestrator-game-dropped-agents'
@@ -77,6 +81,8 @@ export type GameEventDraft = {
   ticket?: string
   text?: string
   key?: string
+  /** The paired host a member start ran on, for placement to skip one that stalls at startup. */
+  host?: string
 }
 
 /** Posts what a command did or saw; never fails it, since an older Orca keeps no events. */
@@ -87,6 +93,17 @@ export async function postGameEvents(
   for (const draft of drafts) {
     await client.call('game.eventPost', { ...gameBoardCaller(), ...draft }).catch(() => undefined)
   }
+}
+
+/** Each paired host whose last member start stopped at agent startup; none when the board cannot be read. */
+export async function readGameHostStartBlocks(
+  client: Client
+): Promise<Map<string, GameHostStartBlock>> {
+  const events = await client
+    .call<{ events?: GameEvent[] }>('game.events', gameBoardCaller())
+    .then(({ result }) => (Array.isArray(result?.events) ? result.events : []))
+    .catch(() => [])
+  return gameHostStartBlocksOf(events)
 }
 
 /** Saves what the lead needs to resume a member after a restart; never fails the launch it rides on. */

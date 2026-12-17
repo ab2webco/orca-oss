@@ -3,6 +3,7 @@
 // JSON-RPC notification over the SSH channel. Replay cache is bounded one-entry-per-paneKey: a
 // reattaching Orca only needs each pane's current status, never its history, and the bound keeps a
 // long-lived relay from growing with every event.
+import { CLAUDE_AGENT_VIEW_PATH } from '../shared/agent-hook-listener/providers/claude/view/claude-agent-view'
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
 import { randomUUID } from 'node:crypto'
 import { join } from 'node:path'
@@ -48,6 +49,8 @@ export type RelayHookServerOptions = {
   preferredPort?: number
   /** Called once per parsed payload; the relay wires this to `dispatcher.notify('agent.hook', envelope)`. */
   forward: RelayHookForward
+  /** Hands a Claude agent-view mod check-in to the desktop, which owns the registry; its reply goes back to the mod. */
+  forwardClaudeAgentView?: (body: unknown) => Promise<unknown>
 }
 
 export type RelayHookServerStartOptions = {
@@ -70,6 +73,7 @@ export class RelayAgentHookServer {
     { source: AgentHookSource; env?: string; version?: string }
   >()
   private forward: RelayHookForward
+  private forwardClaudeAgentView: RelayHookServerOptions['forwardClaudeAgentView']
   private fixedToken: string | undefined
   private preferredPort: number
   private portFallbackApplied = false
@@ -83,6 +87,7 @@ export class RelayAgentHookServer {
     this.fixedToken = options.token
     this.preferredPort = options.preferredPort ?? 0
     this.forward = options.forward
+    this.forwardClaudeAgentView = options.forwardClaudeAgentView
     this.retryScheduler = new AgentHookResultRetryScheduler({
       state: this.state,
       env: this.env,
@@ -240,6 +245,12 @@ export class RelayAgentHookServer {
     try {
       const body = await readRequestBody(req)
       const pathname = new URL(req.url ?? '/', 'http://127.0.0.1').pathname
+      if (pathname === CLAUDE_AGENT_VIEW_PATH) {
+        const reply = await this.forwardClaudeAgentView?.(body)
+        res.writeHead(200, { 'content-type': 'application/json' })
+        res.end(JSON.stringify(reply ?? {}))
+        return
+      }
       const source = resolveHookSource(pathname)
       if (!source) {
         res.writeHead(404)

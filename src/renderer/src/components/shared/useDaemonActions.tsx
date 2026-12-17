@@ -12,6 +12,7 @@ import {
   DialogTitle
 } from '../ui/dialog'
 import { translate } from '@/i18n/i18n'
+import { RestartMembersNotice } from './RestartMembersNotice'
 import {
   runKillAllTerminalSurfaces,
   snapshotKillAllTerminalSurfaceIds,
@@ -312,6 +313,11 @@ export function DaemonActionDialog({
               <DialogDescription className="text-xs">
                 {copy.description}
                 {extraDescription ? <div className="mt-2">{extraDescription}</div> : null}
+                {pending === 'restart' ? (
+                  <div className="mt-2">
+                    <RestartMembersNotice />
+                  </div>
+                ) : null}
               </DialogDescription>
             </DialogHeader>
             <DialogFooter>
