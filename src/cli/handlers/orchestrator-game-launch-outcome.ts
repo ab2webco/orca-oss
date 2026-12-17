@@ -59,7 +59,8 @@ export async function recordGameStartOutcome(
         kind: 'claimed',
         ticket: launched.ticket,
         text: `${member}[${launched.state}] ${who}`,
-        ...(host ? { host } : {})
+        // Why ready only: a queued or unknown start has not reached the agent, so it must not clear a host's block.
+        ...(host && launched.state === 'ready' ? { host } : {})
       }
     ])
     return launched

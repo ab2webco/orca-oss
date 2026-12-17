@@ -1,7 +1,10 @@
 import { RuntimeClientError } from '../runtime-client'
 import { gameHostBusyRefusalOf } from '../../shared/orchestrator-game-host-capacity'
 import type { GameHostLoad } from '../../shared/orchestrator-game-host-load'
-import type { GameHostStartBlock } from '../../shared/orchestrator-game-host-start-block'
+import {
+  gameHostStartBlockSkipOf,
+  type GameHostStartBlock
+} from '../../shared/orchestrator-game-host-start-block'
 import type { GameAgent, OrchestratorGameState } from '../../shared/orchestrator-game-state'
 import {
   ORCHESTRATION_FEDERATION_MEMBER_ACCOUNT_EXCLUDED_RUNTIME_CAPABILITY,
@@ -99,8 +102,9 @@ export async function gameReviewerPlacementOf(args: Args): Promise<GameReviewerP
     .filter((one) => gameHostBusyRefusalOf(capacity, one.host, args.key) === null)
     .sort((a, b) => b.free - a.free)
   for (const one of candidates) {
-    if (args.startBlocks?.has(one.host)) {
-      skipped.push(`${one.host}'s last member start stopped at agent startup`)
+    const startBlock = args.startBlocks?.get(one.host)
+    if (startBlock) {
+      skipped.push(gameHostStartBlockSkipOf(startBlock))
       continue
     }
     const gap = await hostGapOf(args, one.host)

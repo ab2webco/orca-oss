@@ -29,7 +29,7 @@ export const GAME_LAUNCH_COMMAND_SPEC: CommandSpec = {
     'Refused when the project cap of running members is reached.',
     'Refused when the open PRs reach the cap, unless the ticket\'s own PR is one of them; --past-pr-cap "<why>" launches anyway and prints why.',
     'Refused when the target host is busy (load at its cores; on the lead\'s machine at three quarters, to keep room for its leads) or low on memory; --past-busy "<why>" launches anyway and prints why.',
-    'Refused with --on when that host\'s last member start stopped at agent startup (a trust or first-run prompt), until a start there goes through; --past-start-block "<why>" launches there anyway once it is fixed.',
+    'Refused with --on when that host\'s last member start stopped at agent startup (a trust or first-run prompt), for 30 minutes or until a start there reaches ready; --past-start-block "<why>" launches there anyway once it is fixed.',
     "--repo starts the member in that repo's own new worktree instead of a child of the lead's.",
     "--on <host> starts the member on that paired host (a saved environment) in a new worktree of --repo, which is then the host's repo selector and required; it takes the same roster name and game as a local member. --account (or the project's accounts: auto) is resolved by the host against its own accounts and refused there when it has none usable; the result names the email it used.",
     "A relaunch reuses the ticket's idle worktree in that repo (its previous member's, else linked to the ticket, else named after it; an open PR breaks a tie); refused when an agent is live there or two still match.",

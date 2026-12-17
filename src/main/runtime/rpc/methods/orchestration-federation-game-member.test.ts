@@ -468,6 +468,9 @@ describe('federated game members across versions', () => {
       expect.objectContaining({ host: 'peer:environment_windows', taskId: task.id, position: 1 })
     ])
 
+    const postEvent = vi
+      .spyOn(homeRuntime.getGameBoard(), 'postEvent')
+      .mockResolvedValue({ posted: true } as never)
     holder.release()
 
     await vi.waitFor(() =>
@@ -477,6 +480,12 @@ describe('federated game members across versions', () => {
     )
     expect(homeAdmission.queued()).toEqual([])
     expect(workerRuntime.createManagedWorktree).toHaveBeenCalledTimes(1)
+    // Why: a queued start that reached ready is the proof that clears the host's start block (ORCA-1798).
+    await vi.waitFor(() =>
+      expect(postEvent).toHaveBeenCalledWith(
+        expect.objectContaining({ kind: 'claimed', host: 'windows' })
+      )
+    )
   })
 
   it('lets the lead cancel a start queued behind a busy remote host', async () => {

@@ -1,6 +1,9 @@
 import { gameHostBusyRefusalOf } from '../../shared/orchestrator-game-host-capacity'
 import type { GameHostLoad } from '../../shared/orchestrator-game-host-load'
-import type { GameHostStartBlock } from '../../shared/orchestrator-game-host-start-block'
+import {
+  gameHostStartBlockSkipOf,
+  type GameHostStartBlock
+} from '../../shared/orchestrator-game-host-start-block'
 import type { GameAgent, OrchestratorGameState } from '../../shared/orchestrator-game-state'
 import { pickGameMemberAccount } from '../../shared/orchestrator-game-account-pick'
 import {
@@ -105,8 +108,9 @@ export async function gameCodexReviewerPlacementOf(
     .sort((a, b) => b.free - a.free)
   const skipped: string[] = []
   for (const one of candidates) {
-    if (args.startBlocks?.has(one.host)) {
-      skipped.push(`${one.host}'s last member start stopped at agent startup`)
+    const startBlock = args.startBlocks?.get(one.host)
+    if (startBlock) {
+      skipped.push(gameHostStartBlockSkipOf(startBlock))
       continue
     }
     if (!(await takesVerdict(args, one.host))) {

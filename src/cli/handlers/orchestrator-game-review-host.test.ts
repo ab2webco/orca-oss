@@ -122,6 +122,9 @@ const workerStartOf = (calls: [string, unknown][]) =>
     | Record<string, unknown>
     | undefined
 
+// Why recent: a start block expires 30 minutes after the stall.
+const MINUTES_AGO = new Date(Date.now() - 5 * 60_000).toISOString()
+
 describe('orca game review placement (ORCA-1516)', () => {
   const saved = { ...process.env }
   let output: string[] = []
@@ -191,7 +194,7 @@ describe('orca game review placement (ORCA-1516)', () => {
     'game.events': {
       events: [
         {
-          at: '2026-12-16T20:41:42.000Z',
+          at: MINUTES_AGO,
           kind: 'failed',
           ticket: 'CIN-9',
           text: 'member ctx_9 start failed: Agent startup blocked: claude-folder-trust-prompt. Claude Code is asking whether to trust this folder.',
@@ -212,7 +215,9 @@ describe('orca game review placement (ORCA-1516)', () => {
     await review(client)
 
     expect(workerStartOf(calls)).not.toHaveProperty('on')
-    expect(output.join('\n')).toContain("m2's last member start stopped at agent startup")
+    expect(output.join('\n')).toMatch(
+      /m2's last member start \(CIN-9\) stopped at agent startup at .+, skipped until .+ or a start on m2 reaches ready/
+    )
   })
 
   it('refuses --on that host until --past-start-block says why (ORCA-1798)', async () => {
