@@ -5,6 +5,7 @@ import {
   type NativeChatDefaultSettings,
   type StructuredNativeChatBlocker
 } from '../../../../../../shared/agent-launch/choices/structured-native-chat-launch-route'
+import { nativeChatUiEnabled } from '../../../../../../shared/agent-launch/choices/native-chat-ui-enabled'
 import type { TuiAgent } from '../../../../../../shared/agent-launch/catalog/tui-agent'
 import type { WorkspaceLaunchKind } from '../../../../../../shared/agent-launch/contracts/workspace-launch-kind'
 import type { NativeChatLaunchPromptDelivery } from '@/lib/agent-session/launch/prompt/native-chat-launch-prompt-delivery'
@@ -32,8 +33,9 @@ export type AgentLaunchRoutingInput = {
 }
 
 export function resolveAgentLaunchRoute(input: AgentLaunchRoutingInput): AgentLaunchRoute {
-  return (input.preferredSurface === 'chat' ||
-    nativeChatPreferenceFor(input.settings, input.agent)) &&
+  // Our adaptation, off the verbatim list: with Chat UI off even an explicit Start chat opens a terminal (ORCA-1775).
+  return nativeChatUiEnabled(input.settings) &&
+    (input.preferredSurface === 'chat' || nativeChatPreferenceFor(input.settings, input.agent)) &&
     structuredAgentLaunchSupported(input)
     ? 'structured-native-chat'
     : 'terminal-tui'
@@ -67,6 +69,7 @@ export function structuredAgentLaunchDowngrade(
 ): StructuredNativeChatBlocker | null {
   if (
     route === 'structured-native-chat' ||
+    !nativeChatUiEnabled(input.settings) ||
     !(input.preferredSurface === 'chat' || nativeChatPreferenceFor(input.settings, input.agent))
   ) {
     return null

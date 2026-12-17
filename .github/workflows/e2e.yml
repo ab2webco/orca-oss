@@ -295,6 +295,12 @@ jobs:
       # Why: the game band and terminal specs run a real Claude Code and skip without one (ORCA-1084).
       - uses: ./.github/actions/install-claude-code
 
+      # Why: the SSH fixture image builds FROM a Docker Hub base, which Docker Hub can refuse
+      # (ORCA-1784). Why the guard: inputs.ref can name a tree that predates the script.
+      - name: Use a Docker Hub registry mirror
+        if: hashFiles('config/scripts/use-docker-registry-mirror.sh') != ''
+        run: bash config/scripts/use-docker-registry-mirror.sh
+
       # Why PROJECT: electron-headless excludes @ondemand diagnostics and its
       # grepInvert wins over any --grep, so reaching one needs its own project
       # added to the run.
@@ -404,6 +410,12 @@ jobs:
         with:
           name: e2e-build-out
           path: out/
+
+      # Why: the SSH fixture image builds FROM a Docker Hub base, which Docker Hub can refuse
+      # (ORCA-1784). Why the guard: inputs.ref can name a tree that predates the script.
+      - name: Use a Docker Hub registry mirror
+        if: hashFiles('config/scripts/use-docker-registry-mirror.sh') != ''
+        run: bash config/scripts/use-docker-registry-mirror.sh
 
       # Why: this is the release-path proof that the deployed Linux relay keeps
       # its PTY and explorer live across a real watcher SIGSEGV.

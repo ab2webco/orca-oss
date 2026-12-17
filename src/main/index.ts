@@ -1,4 +1,5 @@
 /* eslint-disable max-lines -- main-process entry point; owns app lifecycle, service wiring, window creation, and hook/daemon startup with no cleaner split seam. */
+import { getClaudeAgentViewService } from './claude/agent-view/agent-view-service'
 import { disposeAgentCliAutoUpdate } from './runtime/construction/runtime-agent-cli-auto-update'
 import { existsSync, statSync } from 'node:fs'
 import { setAppEnvironment } from '../shared/app-lifecycle/app-environment'
@@ -2495,7 +2496,11 @@ void app.whenReady().then(async () => {
   // Why: user-owned statusLine detection must see every universe — vault creation clones the
   // home settings.json, so stale personal statusLines survive inside account vaults.
   configureClaudeStatusLineOwnershipAccounts(() => store?.getSettings().claudeManagedAccounts ?? [])
+  const claudeAgentView = getClaudeAgentViewService()
+  void claudeAgentView.reconcile(store.getSettings())
   store.onSettingsChanged((updates, settings) => {
+    // Why: the binding and plugin follow the switch, whichever surface changed it.
+    void claudeAgentView.reconcile(settings)
     if ('terminalWindowsWslDistro' in updates) {
       // Why: synchronize fallback WSL distro updates to runner.
       setDefaultWslDistroOverride(settings.terminalWindowsWslDistro ?? null)

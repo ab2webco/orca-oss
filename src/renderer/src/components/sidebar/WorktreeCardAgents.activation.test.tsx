@@ -100,6 +100,13 @@ const staleAgentRowMocks = vi.hoisted(() => ({
   dismissStaleAgentRowByKey: vi.fn()
 }))
 
+vi.mock('@/components/dashboard/rows/use-claude-agent-row-view', () => ({
+  useClaudeAgentRowView: () => null
+}))
+vi.mock('@/lib/agent-session/navigation/claude-agent-row-view', () => ({
+  opensClaudeParentConversation: () => false,
+  viewClaudeAgentFromRow: vi.fn()
+}))
 vi.mock('@/store', () => ({
   useAppStore: Object.assign(
     (selector: (state: unknown) => unknown) => selector(buildMockStoreState()),

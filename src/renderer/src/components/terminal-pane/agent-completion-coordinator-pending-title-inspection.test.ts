@@ -58,6 +58,8 @@ describe('agent completion coordinator', () => {
     })
 
     coordinator.startProcessTracking()
+    // Output keeps the no-evidence cadence hot, so a cadence inspection is in flight at 2s.
+    coordinator.observeOutputActivity()
     vi.advanceTimersByTime(2_000)
     await flushAsyncTicks()
 

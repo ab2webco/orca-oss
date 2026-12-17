@@ -1,6 +1,7 @@
 import type { TuiAgent } from '../../../../../../shared/agent-launch/catalog/tui-agent'
 import type { ExecutionHostId } from '../../../../../../shared/execution-host/execution-host'
 import { nativeChatPreferenceFor } from '../../../../../../shared/agent-launch/choices/structured-native-chat-launch-route'
+import { nativeChatUiEnabled } from '../../../../../../shared/agent-launch/choices/native-chat-ui-enabled'
 import type { AgentLaunchSurface } from './agent-session-launch-plan'
 import type { AgentLaunchRoute } from './agent-launch-routing'
 import type {
@@ -39,10 +40,12 @@ export function resolveAgentMenuSelection(input: {
   if (agent === null) {
     return { ready: true, cli: false }
   }
+  // Our adaptation, off the verbatim list: with Chat UI off even an explicit Start chat opens a terminal (ORCA-1775).
   const wantsChat =
-    surface === 'chat' ||
-    (surface !== 'terminal' &&
-      (input.preferredSurface === 'chat' || nativeChatPreferenceFor(input.settings, agent)))
+    nativeChatUiEnabled(input.settings) &&
+    (surface === 'chat' ||
+      (surface !== 'terminal' &&
+        (input.preferredSurface === 'chat' || nativeChatPreferenceFor(input.settings, agent))))
   const canBeChat = ['yes', 'not-yet-known', 'not-on-host'].includes(answer)
   const pending =
     (surface !== 'terminal' && input.settings == null) ||

@@ -79,6 +79,20 @@ describe('game events', () => {
     expect(parseGameEvent('CIN-1')).toBeNull()
   })
 
+  it('keeps the paired host of a start event, and refuses a host that is not text (ORCA-1798)', () => {
+    const start = {
+      at: '2026-12-16T20:41:42.000Z',
+      kind: 'failed',
+      ticket: 'ORCA-1785',
+      text: null,
+      by: 'lead'
+    }
+
+    expect(parseGameEvent({ ...start, host: 'm1' })).toEqual({ ...start, host: 'm1' })
+    expect(parseGameEvent(start)).not.toHaveProperty('host')
+    expect(parseGameEvent({ ...start, host: 7 })).toBeNull()
+  })
+
   it("keeps a merged event's review, and drops only a review it cannot read", () => {
     const merge = { provider: 'gitlab', number: 7, worktreeId: 'wt-1', perfect: false }
     const merged = { ...event('CIN-1', '2026-10-16T10:00:00.000Z', 'merged'), key: 'k', merge }

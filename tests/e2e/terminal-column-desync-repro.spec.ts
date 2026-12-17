@@ -232,14 +232,12 @@ test.describe('Terminal column desync repro', () => {
     await switchToWorktree(orcaPage, homeWorktreeId)
     await ensureTerminalVisible(orcaPage)
     await waitForActiveTerminalManager(orcaPage, 30_000)
-    await orcaPage.waitForTimeout(600)
 
-    const afterReturn = await readColumnSnapshot(orcaPage, ptyId)
-    expect(
-      afterReturn.ptyCols,
-      `after hidden resize + return, PTY cols (${afterReturn.ptyCols}) should equal xterm cols ` +
-        `(${afterReturn.xtermCols}); a stale PTY width is the column-desync bug`
-    ).toBe(afterReturn.xtermCols)
+    await expectColumnsInSync(
+      orcaPage,
+      ptyId,
+      'after hidden resize + return (a stale PTY width is the column-desync bug)'
+    )
   })
 
   test('PTY columns re-sync after repeated background resizes', async ({ orcaPage }) => {
@@ -262,6 +260,8 @@ test.describe('Terminal column desync repro', () => {
     // Several hide/resize/show cycles at different widths. Terminal timing bugs
     // need repetition: each cycle is a fresh chance for the resume-time
     // correction to miss and leave the PTY pinned at a stale column count.
+    // Why poll: below 640px the sidebar narrows only when the resize event reaches
+    // React, which a frame-starved headless renderer delays, so xterm reads 5 cols short until it refits (ORCA-1773).
     const widths = [700, 1320, 640, 1180, 600]
     for (const [index, width] of widths.entries()) {
       await switchToWorktree(orcaPage, otherWorktreeId)
@@ -271,14 +271,8 @@ test.describe('Terminal column desync repro', () => {
       await switchToWorktree(orcaPage, homeWorktreeId)
       await ensureTerminalVisible(orcaPage)
       await waitForActiveTerminalManager(orcaPage, 30_000)
-      await orcaPage.waitForTimeout(500)
 
-      const snapshot = await readColumnSnapshot(orcaPage, ptyId)
-      expect(
-        snapshot.ptyCols,
-        `cycle ${index} (width ${width}): PTY cols (${snapshot.ptyCols}) should equal xterm cols ` +
-          `(${snapshot.xtermCols})`
-      ).toBe(snapshot.xtermCols)
+      await expectColumnsInSync(orcaPage, ptyId, `cycle ${index} (width ${width})`)
     }
   })
 

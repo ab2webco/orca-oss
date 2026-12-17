@@ -85,8 +85,8 @@ function createHarness(
   } = {}
 ) {
   let session = persistedSession(includeSource)
-  const connectionId = options.connectionId ??
-    (options.attachedSourcePendingPtyBinding ? SOURCE_CONNECTION_ID : null)
+  const connectionId =
+    options.connectionId ?? (options.attachedSourcePendingPtyBinding ? SOURCE_CONNECTION_ID : null)
   const ownerHostId = connectionId ? `ssh:${connectionId}` : 'local'
   const requestedSessionHostIds: (string | undefined)[] = []
   const repo = {

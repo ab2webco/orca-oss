@@ -429,6 +429,73 @@
   --linear-priority-bar-inactive-fill: color-mix(in srgb, lch(39.576 1.25 282) 62%, transparent);
 }
 
+/* One lifted surface for corner notification cards (upstream 1.4.309); the default card/popover blends into the app.
+   App themes replace the surface, fill and edge colors with readable ones (notice-surface-tokens.ts). */
+:root {
+  --notice-accent: var(--accent);
+  --notice-accent-foreground: var(--accent-foreground);
+  --notice-edge: var(--border);
+  --notice-input: var(--input);
+  --notice-muted: var(--muted);
+  --notice-muted-foreground: var(--muted-foreground);
+  --notice-outline-edge: transparent;
+  --notice-secondary-edge: transparent;
+  --notice-surface: var(--popover);
+  --notice-border: color-mix(in srgb, var(--popover-foreground) 20%, transparent);
+  --notice-secondary: color-mix(in srgb, var(--foreground) 6%, var(--notice-surface));
+  /* Body copy under a notice title; app themes raise it until it reads at 4.5:1 on the surface. */
+  --notice-description: color-mix(in srgb, var(--popover-foreground) 80%, transparent);
+  --notice-shadow: 0 16px 40px -8px rgb(0 0 0 / 0.28), 0 3px 8px rgb(0 0 0 / 0.12);
+}
+
+.dark {
+  /* Why 15%: 1.4:1 against the dark chat and editor canvas (#1e1e1e) so a toast can't blend in. */
+  --notice-surface: color-mix(in srgb, var(--foreground) 15%, var(--popover));
+  --notice-border: color-mix(in srgb, var(--popover-foreground) 22%, transparent);
+  --notice-secondary: color-mix(in srgb, var(--foreground) 10%, var(--notice-surface));
+  /* Why: the lifted surface now matches the palette's accent and sits above its muted fill, so hover
+     and muted panels step up from the surface (as app themes do) and muted text reads on them. */
+  --notice-accent: color-mix(in srgb, var(--foreground) 16%, var(--notice-surface));
+  --notice-muted: var(--notice-secondary);
+  --notice-muted-foreground: color-mix(
+    in srgb,
+    var(--popover-foreground) 72%,
+    var(--notice-surface)
+  );
+  --notice-shadow:
+    0 18px 48px -8px rgb(0 0 0 / 0.7), 0 4px 12px rgb(0 0 0 / 0.35),
+    inset 0 1px 0 rgb(255 255 255 / 0.08);
+}
+
+/* Why: buttons, text and inner panels paint from these; foregrounds pair with the popover the surface lifts,
+   and every remapped foreground keeps its surface (outline buttons paint text-foreground on bg-background). */
+.notification-card-stack {
+  --popover: var(--notice-surface);
+  --card: var(--notice-surface);
+  --background: var(--notice-surface);
+  --foreground: var(--popover-foreground);
+  --card-foreground: var(--popover-foreground);
+  --muted: var(--notice-muted);
+  --muted-foreground: var(--notice-muted-foreground);
+  --secondary: var(--notice-secondary);
+  --secondary-foreground: var(--popover-foreground);
+  --accent: var(--notice-accent);
+  --accent-foreground: var(--notice-accent-foreground);
+  --input: var(--notice-input);
+  --border: var(--notice-edge);
+}
+
+/* Why inset outline: an edge for themes that leave secondary buttons unfilled, without moving layout. */
+.notification-card-stack [data-slot='button'][data-variant='secondary'] {
+  outline: 1px solid var(--notice-secondary-edge);
+  outline-offset: -1px;
+}
+
+.dark .notification-card-stack [data-slot='button'][data-variant='outline'] {
+  outline: 1px solid var(--notice-outline-edge);
+  outline-offset: -1px;
+}
+
 [data-sonner-toaster] {
   font-family: var(--font-sans);
 }

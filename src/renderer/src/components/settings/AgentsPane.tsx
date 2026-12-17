@@ -1,3 +1,4 @@
+import { ClaudeSubagentNavigationSetting } from './agents/behavior/ClaudeSubagentNavigationSetting'
 import { useMemo } from 'react'
 import type { GlobalSettings } from '../../../../shared/global-settings-types'
 import type { TuiAgent } from '../../../../shared/tui-agent'
@@ -226,6 +227,7 @@ export function AgentsPane({
         />
         <AgentStatusHooksSetting settings={settings} updateSettings={updateSettings} />
         <AgentCliUpdateCheckSetting settings={settings} />
+        <ClaudeSubagentNavigationSetting settings={settings} updateSettings={updateSettings} />
         {!isPairedWebClientWindow() ? (
           <>
             <AgentWorkspaceTrustSetting settings={settings} updateSettings={updateSettings} />

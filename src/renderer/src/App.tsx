@@ -65,6 +65,7 @@ import { GameOwnerQuestionsWatcher } from './components/game-inbox/GameOwnerQues
 import { LeadHomeAutoOpen } from './components/team-sidebar/LeadHomeAutoOpen'
 import { StarNagCard } from './components/StarNagCard'
 import { AgentCliUpdateNotices } from './components/agent-cli-update/AgentCliUpdateNotices'
+import { NotificationCardStack } from './components/notifications/NotificationCardStack'
 import { MemoryPressureWarningCard } from './components/memory-pressure/MemoryPressureWarningCard'
 import { StarNagAgentValueMomentObserver } from './components/star-nag/StarNagAgentValueMomentObserver'
 import { StarNagToastHost } from './components/star-nag/StarNagToastHost'
@@ -2716,34 +2717,37 @@ function App(): React.JSX.Element {
                 </RecoverableRenderErrorBoundary>
               </Suspense>
             ) : null}
-            {shouldMountUpdateCard ? (
-              <Suspense fallback={null}>
-                <RecoverableRenderErrorBoundary
-                  boundaryId="overlay.update-card"
-                  surface="overlay"
-                  resetKey={activeView}
-                  compact
-                >
-                  <UpdateCard />
-                </RecoverableRenderErrorBoundary>
-              </Suspense>
-            ) : null}
-            <RecoverableRenderErrorBoundary
-              boundaryId="overlay.agent-cli-update-card"
-              surface="overlay"
-              resetKey={activeView}
-              compact
-            >
-              <AgentCliUpdateNotices />
-            </RecoverableRenderErrorBoundary>
-            <RecoverableRenderErrorBoundary
-              boundaryId="overlay.star-nag"
-              surface="overlay"
-              resetKey={activeView}
-              compact
-            >
-              <StarNagCard />
-            </RecoverableRenderErrorBoundary>
+            {/* Upstream's order: the first card sits lowest in the corner. */}
+            <NotificationCardStack>
+              <RecoverableRenderErrorBoundary
+                boundaryId="overlay.agent-cli-update-card"
+                surface="overlay"
+                resetKey={activeView}
+                compact
+              >
+                <AgentCliUpdateNotices />
+              </RecoverableRenderErrorBoundary>
+              {shouldMountUpdateCard ? (
+                <Suspense fallback={null}>
+                  <RecoverableRenderErrorBoundary
+                    boundaryId="overlay.update-card"
+                    surface="overlay"
+                    resetKey={activeView}
+                    compact
+                  >
+                    <UpdateCard />
+                  </RecoverableRenderErrorBoundary>
+                </Suspense>
+              ) : null}
+              <RecoverableRenderErrorBoundary
+                boundaryId="overlay.star-nag"
+                surface="overlay"
+                resetKey={activeView}
+                compact
+              >
+                <StarNagCard />
+              </RecoverableRenderErrorBoundary>
+            </NotificationCardStack>
             <RecoverableRenderErrorBoundary
               boundaryId="overlay.memory-pressure"
               surface="overlay"

@@ -142,10 +142,16 @@ const FORKS_THROUGH_CHAT: ReadonlySet<string> = new Set<ResumableTuiAgent>([
   'omp'
 ])
 
-/** Whether "Resume in New CLI" can open a copy of this agent's conversations at all. A row's own
- *  gate (`aiVaultSessionCliForkWorktreeId`) also checks that its copy can be made. */
+// Why: main answers a chat source for Claude chats only (claude-chat-terminal-resume.ts); Codex is ORCA-1776.
+const CHAT_SOURCE_FORK_AGENTS: ReadonlySet<string> = new Set(['claude'])
+
+/** Whether a structured chat of this agent offers "Continue in terminal", a CLI copy of its
+ *  conversation; only the chat-to-terminal gates read it. */
 export function agentForksConversations(agent: string): boolean {
-  return Object.hasOwn(FORK_ARGV, agent) || FORKS_THROUGH_CHAT.has(agent)
+  return (
+    CHAT_SOURCE_FORK_AGENTS.has(agent) &&
+    (Object.hasOwn(FORK_ARGV, agent) || FORKS_THROUGH_CHAT.has(agent))
+  )
 }
 
 export function agentForksThroughChat(agent: string): boolean {

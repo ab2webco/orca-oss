@@ -30,7 +30,8 @@ import {
 import {
   formatGameLaunch,
   assertLaunchUnderway,
-  type GameLaunchResult
+  type GameLaunchResult,
+  startLeftPane
 } from './orchestrator-game-launch-result'
 import { callWithLaunchRetry } from './orchestrator-game-launch-retry'
 import { boundRunId } from './orchestrator-game-launch-run'
@@ -48,6 +49,7 @@ import { recordGameStartOutcome } from './orchestrator-game-launch-outcome'
 import {
   launchBusyRefusalOf,
   launchLowDiskWarningOf,
+  refuseStartBlockedHost,
   refuseUnlessPast
 } from './orchestrator-game-launch-gates'
 import { readCallerGameState, recordGameMember } from './orchestrator-game-board-call'
@@ -229,11 +231,9 @@ async function startGameMember(
     lastState: worker.result.state
   })
   // Why: a pane that failed to report ready may still come up under this name.
-  start.hasPane = worker.result.effects?.some((one) => one.kind === 'terminal') === true
-  const folder =
-    state.worktree?.folder && where.worktree === `id:${state.worktree.id}`
-      ? state.worktree.path
-      : null
+  start.hasPane = startLeftPane(worker.result.effects)
+  const sameFolder = state.worktree?.folder && where.worktree === `id:${state.worktree.id}`
+  const folder = sameFolder ? (state.worktree?.path ?? null) : null
   if (!createsWorktree && !folder && worker.result.state !== 'failed') {
     await nameReusedWorktree(client, where.worktree, title)
   }
@@ -253,7 +253,7 @@ async function startGameMember(
     ...(mcp ? { mcp } : {}),
     ...started
   }
-  return recordGameStartOutcome(client, launched, args.remote?.on ?? null)
+  return recordGameStartOutcome(client, launched, args.remote?.on ?? null, state)
 }
 
 export const ORCHESTRATOR_GAME_LAUNCH_HANDLERS: Record<string, CommandHandler> = {
@@ -290,6 +290,7 @@ export const ORCHESTRATOR_GAME_LAUNCH_HANDLERS: Record<string, CommandHandler> =
       launchBusyRefusalOf(response.result, fleet.hosts, remote?.on ?? null, ticket),
       { flag: 'past-busy', label: 'Launching on a busy host' }
     )
+    await refuseStartBlockedHost(flags, client, fleet.hosts, remote?.on ?? null, ticket)
     const lowDisk = launchLowDiskWarningOf(response.result, fleet.hosts, remote?.on ?? null, ticket)
     if (lowDisk) {
       console.error(lowDisk)

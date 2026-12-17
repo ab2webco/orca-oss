@@ -1,3 +1,4 @@
+import { structuredAgentSessionHostTabId } from '../../shared/agent-session/view/structured-agent-session-host-tab-id'
 import { randomUUID } from 'node:crypto'
 import type { RuntimeMobileSessionAgentTab } from '../../shared/remote-runtime/session-graph/runtime-mobile-session-tab-contracts'
 import type { RuntimeMobileSessionTabsResult } from '../../shared/remote-runtime/session-graph/runtime-session-contracts'
@@ -11,6 +12,16 @@ const LEGACY_CLAUDE_TAB_TITLE = 'Claude'
 export const DEFAULT_CODEX_SESSION_TAB_TITLE = defaultAgentChatLabel('codex')
 
 export type AgentSessionTabAgent = 'claude' | 'codex'
+
+/**
+ * The id the window keys a chat's close by. Chats saved under this host's old `chat-<id>` default
+ * publish upstream's id, or a frame sent just before a Close brought the closed tab back (ORCA-1775).
+ */
+export function publishedChatTabId(record: { tabId: string; sessionId: string }): string {
+  return record.tabId === `chat-${record.sessionId}`
+    ? structuredAgentSessionHostTabId(record.sessionId)
+    : record.tabId
+}
 
 export function defaultAgentSessionTabTitle(agent: AgentSessionTabAgent): string {
   return agent === 'codex' ? DEFAULT_CODEX_SESSION_TAB_TITLE : DEFAULT_AGENT_SESSION_TAB_TITLE
@@ -177,7 +188,7 @@ export class AgentSessionTabInventory {
         // Why appendToGroup: the window owns groups and order, so it places a chat the host lists.
         tabs.push({
           type: 'agent-session',
-          id: record.tabId,
+          id: publishedChatTabId(record),
           title: record.title,
           sessionId: record.sessionId,
           agent: record.agent,

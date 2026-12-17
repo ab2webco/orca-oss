@@ -71,6 +71,16 @@ guard. Ubuntu 26.04's own fish is 4.2.1 and 24.04's is 3.7. Both lanes install t
 from `config/scripts/install-fish4-release.sh` when apt leaves anything older, and
 `require-fish4.sh` fails the job below the floor.
 
+## Docker Hub images
+
+Docker Hub refuses anonymous pulls from the runners at times (401 or 429, ORCA-1784), so no
+merge-queue job depends on it alone. The jobs that build a Docker Hub base (package's headless
+serve shutdown check, the SSH Docker E2E) first run `config/scripts/use-docker-registry-mirror.sh`,
+which makes the daemon try mirror.gcr.io before Docker Hub. Git compatibility pulls its
+`alpine/git` images by digest through `config/scripts/pull-git-compat-image.sh`.
+`docker-hub-mirror-workflows.test.mjs` fails when a new Docker step lacks the mirror. Pin a new
+base by digest and check mirror.gcr.io serves it.
+
 ## E2E on a push
 
 `select-pr-e2e-scope.mjs --defer-full-suite` is what a PR push runs:

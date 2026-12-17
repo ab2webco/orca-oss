@@ -36,6 +36,8 @@ export type GameEvent = {
   key?: string
   /** Set only on a `merged` event the host observed. */
   merge?: GameEventMerge
+  /** The paired host a member start ran on; set only on `claimed` and `failed` start events (ORCA-1798). */
+  host?: string
 }
 
 // Why 500: days of a busy project's events, small enough to read whole on every call.
@@ -136,7 +138,14 @@ export function parseGameEvent(raw: unknown): GameEvent | null {
   const text = textOrNull(raw.text, GAME_EVENT_TEXT_MAX)
   const by = textOrNull(raw.by, SHORT_MAX)
   const key = textOrNull(raw.key, SHORT_MAX)
-  if (ticket === undefined || text === undefined || by === undefined || key === undefined) {
+  const host = textOrNull(raw.host, SHORT_MAX)
+  if (
+    ticket === undefined ||
+    text === undefined ||
+    by === undefined ||
+    key === undefined ||
+    host === undefined
+  ) {
     return null
   }
   const merge = raw.kind === 'merged' ? mergeOf(raw.merge) : null
@@ -147,6 +156,7 @@ export function parseGameEvent(raw: unknown): GameEvent | null {
     text,
     by,
     ...(key === null ? {} : { key }),
-    ...(merge ? { merge } : {})
+    ...(merge ? { merge } : {}),
+    ...(host === null ? {} : { host })
   }
 }

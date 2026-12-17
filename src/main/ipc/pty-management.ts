@@ -1,4 +1,5 @@
 import { ipcMain } from 'electron'
+import { onlyLiveSessions } from '../runtime/orchestrator-game-live-members'
 import { DaemonPtyRouter } from '../daemon/daemon-pty-router'
 import { DegradedDaemonPtyProvider } from '../daemon/degraded-daemon-pty-provider'
 import type { DaemonPtyAdapter } from '../daemon/daemon-pty-adapter'
@@ -12,6 +13,9 @@ import type { MacDaemonTccAttributionHealth } from '../daemon/daemon-tcc-attribu
 import { dismissStaleBundleNotice } from '../daemon/daemon-stale-bundle-notice'
 import type { DaemonStaleBundleNoticeStatus } from '../daemon/daemon-stale-bundle-notice'
 import type { DaemonSessionInfo } from '../daemon/types'
+import type { OrcaRuntimeService } from '../runtime/orca-runtime'
+
+type LiveMemberSession = { sessionId: string; name: string }
 
 // Why: poll past the daemon's 5s SIGTERM→SIGKILL ladder (KILL_TIMEOUT_MS in session.ts), else slow-exiting shells falsely look "refused".
 const MAX_POLL_ATTEMPTS = 65
@@ -54,11 +58,14 @@ async function collectSessions(adapters: DaemonPtyAdapter[]): Promise<DaemonSess
   return results.flatMap((r) => (r.status === 'fulfilled' ? r.value : []))
 }
 
-export function registerDaemonManagementHandlers(): void {
+export function registerDaemonManagementHandlers(
+  runtime?: Pick<OrcaRuntimeService, 'liveMemberSessions'>
+): void {
   ipcMain.removeHandler('pty:management:listSessions')
   ipcMain.removeHandler('pty:management:killAll')
   ipcMain.removeHandler('pty:management:killOne')
   ipcMain.removeHandler('pty:management:restart')
+  ipcMain.removeHandler('pty:management:liveMembers')
   ipcMain.removeHandler('pty:management:macTccAttribution')
   ipcMain.removeHandler('pty:management:staleBundleNotice')
   ipcMain.removeHandler('pty:management:dismissStaleBundleNotice')
@@ -164,6 +171,15 @@ export function registerDaemonManagementHandlers(): void {
       } catch {
         return { success: false }
       }
+    }
+  )
+
+  // Why: a restart closes every terminal, so its confirmation names the members it would stop (ORCA-1766).
+  ipcMain.handle(
+    'pty:management:liveMembers',
+    async (): Promise<{ members: LiveMemberSession[] }> => {
+      const live = new Set((await collectSessions(getDaemonAdapters())).map((s) => s.sessionId))
+      return { members: onlyLiveSessions((await runtime?.liveMemberSessions()) ?? [], live) }
     }
   )
 

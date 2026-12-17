@@ -9,7 +9,13 @@ import type { GlobalSettings } from '../../shared/global-settings-types'
 import type { TuiAgentDetectionCommand } from '../ipc/tui-agent-detection-commands'
 
 export type ManagedHookDetectionSettings = Partial<
-  Pick<GlobalSettings, 'agentCmdOverrides' | 'disabledTuiAgents' | 'agentStatusHooksEnabled'>
+  Pick<
+    GlobalSettings,
+    | 'agentCmdOverrides'
+    | 'disabledTuiAgents'
+    | 'agentStatusHooksEnabled'
+    | 'claudeSubagentNavigationEnabled'
+  >
 > | null
 
 export function buildManagedHookDetectionCommands(

@@ -194,6 +194,33 @@ describe('releasing a remote worker through the relay', () => {
     expect(listRemoteGameMemberSources(homeDb, run.id)).toEqual([])
   })
 
+  // Why: the m1 starts of 2026-12-16 failed before readiness, so no identity was ever recorded and game stop retained them forever.
+  it('closes the pane of a start that failed before readiness, which never had an identity (ORCA-1798)', async () => {
+    vi.mocked(workerRuntime.waitForTerminal).mockResolvedValue({
+      handle: 'term_windows_worker',
+      condition: 'tui-idle',
+      satisfied: false,
+      status: 'running',
+      exitCode: null,
+      blockedReason: 'claude-folder-trust-prompt'
+    })
+    // Why: the start's own close failed, so the pane is still there for the release to find.
+    vi.mocked(workerRuntime.closeTerminal).mockRejectedValueOnce(new Error('pty busy'))
+    const { dispatch } = await startRemoteMember()
+    expect(workerDb.getRemoteDispatchAttachment(dispatch.id)).toMatchObject({
+      state: 'failed',
+      process_incarnation: null
+    })
+
+    const response = await release(dispatch.id)
+
+    expect(response).toMatchObject({
+      ok: true,
+      result: { state: 'released', remote: { closedTerminals: ['term_windows_worker'] } }
+    })
+    expect(workerRuntime.closeTerminal).toHaveBeenCalledTimes(2)
+  })
+
   it('retains a remote member that has not finished, closing nothing', async () => {
     const { dispatch } = await startRemoteMember()
 

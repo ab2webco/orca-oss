@@ -79,6 +79,21 @@ describe('orca game launch gives a failed launch its name back (ORCA-1034)', () 
     expect(released(calls)).toEqual([])
   })
 
+  it('releases it when the failed start closed its pane', async () => {
+    const { client, calls } = fakeClient(stateWith(), undefined, {
+      'orchestration.workerStart': {
+        runId: 'run_1',
+        taskId: 'task_1',
+        dispatchId: 'dispatch_1',
+        state: 'failed',
+        effects: [{ kind: 'terminal', id: 'term_1', action: 'closed_after_failed_start' }],
+        residualResources: []
+      }
+    })
+    await expect(launch(client, 'CIN-12')).rejects.toThrow('did not start')
+    expect(released(calls)).toEqual([expect.objectContaining({ ticket: 'CIN-12' })])
+  })
+
   it('offers the name of a remote start that failed to its own lead', async () => {
     delete process.env.ORCA_GAME_LOCALE
     const dead = {

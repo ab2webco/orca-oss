@@ -9,6 +9,7 @@ import { summarizeAgentPermissions } from './agent-permissions-summary'
 import {
   agentOffersChatChoice,
   agentOpensAsUpdates,
+  agentOpensAsValue,
   agentsKeepingOwnSurface,
   followDefaultSurfaceUpdates
 } from './agent-opens-as'
@@ -78,6 +79,18 @@ describe('Chat | CLI on an Installed row', () => {
     expect(
       agentOpensAsUpdates({ ...settings, nativeChatProviders: { codex: false } }, 'codex', 'chat')
     ).toEqual({ nativeChatProviders: {}, experimentalNativeChat: true })
+  })
+
+  it('with Chat UI off, a row set to CLI is kept against the saved Chat default', () => {
+    const settings = {
+      agentDefaultSurface: 'chat' as const,
+      experimentalNativeChat: false,
+      nativeChatProviders: {}
+    }
+    expect(agentOpensAsValue(settings, 'codex')).toBe('cli')
+    expect(agentOpensAsUpdates(settings, 'codex', 'cli')).toEqual({
+      nativeChatProviders: { codex: false }
+    })
   })
 
   it('names the agents kept on the other surface, and Set all clears them', () => {

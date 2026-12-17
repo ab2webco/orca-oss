@@ -69,6 +69,19 @@ describe('GameBoard events', () => {
     expect((await game.events({ ticket: 'cin-1' })).events).toHaveLength(1)
     expect((await game.events({})).events).toHaveLength(2)
   })
+  it('keeps the paired host of a member start through the store (ORCA-1798)', async () => {
+    const game = board(() => LEAD)
+    const lead = { terminalHandle: 'term_lead', ticket: 'ORCA-1785' }
+
+    await game.postEvent({ ...lead, kind: 'failed', text: 'Agent startup blocked', host: ' m1 ' })
+    await game.postEvent({ ...lead, kind: 'claimed', host: '  ' })
+
+    const { events } = await game.events({})
+    expect(events.map((one) => [one.kind, one.by, one.host])).toEqual([
+      ['claimed', 'lead', undefined],
+      ['failed', 'lead', 'm1']
+    ])
+  })
 })
 
 // ORCA-887: a member freed right after its merge earns its lead through the recorded merge.

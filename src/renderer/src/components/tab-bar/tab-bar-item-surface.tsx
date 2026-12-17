@@ -8,6 +8,7 @@ import EditorFileTab from './EditorFileTab'
 import { AgentIcon } from '@/components/agent/icons/AgentIcon'
 import { agentTypeToIconAgent } from '@/lib/agent-status'
 import BrowserTab from './BrowserTab'
+import { NativeChatCliForkMenuItems } from './session-actions/NativeChatCliForkMenuItems'
 import type { DropIndicator } from './drop-indicator'
 import type { TabDragItemData } from '../tab-group/useTabDragSplit'
 import { getTabDragLabel, type TabBarItem } from './tab-bar-item-model'
@@ -208,6 +209,20 @@ export function renderTabBarItems({
               <span className="mr-1 inline-flex shrink-0">
                 <AgentIcon agent={agentTypeToIconAgent(item.data.agentSessionAgent)} size={12} />
               </span>
+            ) : undefined
+          }
+          // Why: a structured chat has no terminal beneath it, so its way back is upstream's CLI fork.
+          sessionMenuItems={
+            item.type === 'agent-session' ? (
+              <NativeChatCliForkMenuItems
+                tab={{ id: item.unifiedTabId, worktreeId }}
+                nativeChat={{
+                  sessionId: item.data.entityId,
+                  agent: item.data.agentSessionAgent
+                }}
+                leadingSeparator
+                menuKind="dropdown"
+              />
             ) : undefined
           }
         />

@@ -18,6 +18,7 @@ import {
 } from './orchestrator-game-codex-review-host'
 import { readGamePrFiles, type GamePrFilesReader } from './orchestrator-game-pr-files'
 import { postGameTicketNote } from './orchestrator-game-ticket-note'
+import { readGameHostStartBlocks } from './orchestrator-game-board-call'
 import {
   branchOf,
   gameReviewHandlers,
@@ -93,7 +94,8 @@ async function startSingleProviderReview(
     on: undefined,
     repo: null,
     account: undefined,
-    capabilitiesOf: deps.capabilitiesOf
+    capabilitiesOf: deps.capabilitiesOf,
+    startBlocks: await readGameHostStartBlocks(ctx.client)
   })
   const { agent: _codex, ...rest } = typed
   const started = await launchGameReviewer({
@@ -141,7 +143,8 @@ export async function startGameCodexReview(
     account: typed.account,
     accountsOf: deps.accountsOf,
     capabilitiesOf: deps.capabilitiesOf,
-    now: deps.now()
+    now: deps.now(),
+    startBlocks: await readGameHostStartBlocks(ctx.client)
   })
   if (placement.kind === 'none') {
     return startSingleProviderReview(ctx, subject, typed, areas, placement.why, deps)

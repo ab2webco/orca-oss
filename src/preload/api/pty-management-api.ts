@@ -22,6 +22,8 @@ export type PtyManagementStaleBundleNoticeStatus =
   | { stale: false }
   | { stale: true; pid: number; startedAtMs: number | null; dismissed: boolean }
 
+export type PtyManagementLiveMember = { sessionId: string; name: string }
+
 export type PtyManagementApi = {
   // `degraded`: daemon is alive but can't spawn fresh PTYs, so new terminals run locally without daemon persistence.
   listSessions: () => Promise<{ sessions: PtyManagementSession[]; degraded: boolean }>
@@ -32,6 +34,8 @@ export type PtyManagementApi = {
   }>
   killOne: (args: { sessionId: string }) => Promise<{ success: boolean }>
   restart: () => Promise<{ success: boolean }>
+  // Members a lead launched whose terminals a restart would close.
+  liveMembers: () => Promise<{ members: PtyManagementLiveMember[] }>
   macTccAttribution: () => Promise<{ health: PtyManagementMacTccAttributionHealth }>
   staleBundleNotice: () => Promise<PtyManagementStaleBundleNoticeStatus>
   dismissStaleBundleNotice: (args: {

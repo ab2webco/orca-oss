@@ -17,7 +17,8 @@ import {
   REINSTALL_ONE_SHOT_DELAY_MS,
   RUNNING_TEARDOWN_COOLDOWN_MS,
   STABLE_UPTIME_MS,
-  type WslHookRelayManagerDeps
+  type WslHookRelayManagerDeps,
+  wslPluginSources
 } from './wsl-hook-relay-deps'
 import { wireWslRelayLink } from './wsl-hook-relay-link'
 import { WslRelayRecovery } from './wsl-hook-relay-recovery'
@@ -39,6 +40,8 @@ type DistroState = {
   guestHome?: string
   guestEndpointFilePath?: string
   opencodeOverlayDir?: string
+  claudeAgentViewDir?: string
+  claudeConfigDir?: string
   failures: number
   cooldownUntil: number
   connectedAt?: number
@@ -59,6 +62,10 @@ export class WslHookRelayManager {
 
   constructor(deps: Partial<WslHookRelayManagerDeps> = {}) {
     this.deps = { ...defaultWslHookRelayDeps, ...deps }
+    // Why: the default reads the module's null resolver; read the manager's live one instead.
+    if (!deps.pluginSources) {
+      this.deps.pluginSources = () => wslPluginSources(this.deps.managedHookSettings())
+    }
     this.recovery = new WslRelayRecovery({
       isDistroRunning: (distro) => this.deps.isDistroRunning(distro),
       warn: (message) => this.deps.warn(message),
@@ -105,6 +112,13 @@ export class WslHookRelayManager {
   /** Guest OpenCode config-overlay dir once the guest relay materializes it;
    *  null before then (older bundle / relay not yet connected). Callers drop
    *  OPENCODE_CONFIG_DIR while null so no Windows overlay path crosses into WSL. */
+  getClaudeAgentView(distro: string | null): { pluginDir: string; configDir: string } | null {
+    const state = this.stateFor(distro)
+    return state?.claudeAgentViewDir && state.claudeConfigDir
+      ? { pluginDir: state.claudeAgentViewDir, configDir: state.claudeConfigDir }
+      : null
+  }
+
   getOpenCodeOverlayDir(distro: string | null): string | null {
     return this.stateFor(distro)?.opencodeOverlayDir ?? null
   }
@@ -184,6 +198,8 @@ export class WslHookRelayManager {
       // Why: instance-keyed and on the distro's persistent fs, so it outlives a relay
       // crash — dropping it would blank status on panes spawned mid-relaunch.
       opencodeOverlayDir: existing?.opencodeOverlayDir,
+      claudeAgentViewDir: existing?.claudeAgentViewDir,
+      claudeConfigDir: existing?.claudeConfigDir,
       cooldownUntil: 0
     }
     this.states.set(key, state)
@@ -241,6 +257,7 @@ export class WslHookRelayManager {
       child,
       distro: state.distro,
       ingest: this.deps.ingest,
+      receiveClaudeAgentView: (body) => this.deps.receiveClaudeAgentView?.(body) ?? {},
       warn: this.deps.warn,
       onDead: (reason) => {
         if (this.disposed || state.mux !== mux) {

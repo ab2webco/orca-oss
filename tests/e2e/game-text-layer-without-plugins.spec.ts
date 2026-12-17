@@ -83,9 +83,11 @@ test.describe('plugin system off, real Claude Code', () => {
         argv: string[]
         env: Record<string, string>
       }
-      const at = argv.indexOf('--plugin-dir')
-      expect(at, `no --plugin-dir in ${argv.join(' ')}`).toBeGreaterThanOrEqual(0)
-      expect(path.normalize(argv[at + 1]!)).toBe(
+      // Why: Orca adds one --plugin-dir per mod (the agent-view mod and orca-game), in no promised order.
+      const pluginDirs = argv
+        .map((arg, index) => (arg === '--plugin-dir' ? path.normalize(argv[index + 1]!) : null))
+        .filter((dir): dir is string => dir !== null)
+      expect(pluginDirs, `no --plugin-dir in ${argv.join(' ')}`).toContain(
         path.join(process.cwd(), 'resources', 'claude-plugins', 'orca-game')
       )
       expect(env).toMatchObject({ ORCA_GAME_ROLE: 'member', ORCA_GAME_MODE: expect.any(String) })

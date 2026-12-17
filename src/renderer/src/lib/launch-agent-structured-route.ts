@@ -28,6 +28,10 @@ export function launchesAsStructuredChat(args: OurLaunchArgs): boolean {
     return false
   }
   const store = useAppStore.getState()
+  // Owner's call (ORCA-1775): with Experimental > Chat UI off every agent opens as a terminal, whatever Open agents as says.
+  if (store.settings?.experimentalNativeChat !== true) {
+    return false
+  }
   const input = buildAgentLaunchRouteInput(store, {
     agent: args.agent,
     workspace: {

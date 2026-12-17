@@ -1,4 +1,3 @@
-import { rmSync } from 'node:fs'
 import type { SFTPWrapper } from 'ssh2'
 import type { AgentHookInstallState, AgentHookInstallStatus } from '../../shared/agent-hook-types'
 import {
@@ -19,6 +18,8 @@ import { getManagedStatusLineScript } from './statusline-script'
 import { installManagedStatusLine, parseVaultConfig } from './hook-service-vault-statusline'
 import { seedAutoCompactWindow } from './auto-compact-window-seed'
 import * as preCompactGate from './precompact-gate-install'
+import { clearStatusLineInstallMarkers } from './statusline-install-marker-cleanup'
+import * as agentView from './agent-view/agent-view-hook-service-steps'
 import type { ManagedHookWritePolicy } from './managed-hook-placement'
 import {
   applyManagedHooks,
@@ -32,7 +33,6 @@ import {
   getPosixManagedScriptFileName,
   getRemoteConfigPath,
   getRemoteManagedCommand,
-  getStatusLineInstallMarkerPaths,
   getStatusLineScriptFileName,
   getStatusLineScriptPath,
   hasSameManagedHookInvocation,
@@ -157,6 +157,7 @@ export class ClaudeHookService {
   }
 
   async refreshManagedScripts(): Promise<void> {
+    await agentView.refreshClaudeAgentViewEverywhere(this.options)
     await refreshManagedScriptIfPresent(
       getManagedScriptPath(this.options.settings),
       getManagedScript('local', { skipWhenDevinImportsClaude: this.options.agent === 'claude' })
@@ -314,6 +315,7 @@ export class ClaudeHookService {
       // listener doesn't route /statusline/claude, and an SSH box's Claude login can be a different
       // account than the locally selected one, so its usage must not feed the local bar (live feed is host-local only).
       await writeHooksJsonRemote(sftp, remoteConfigPath, nextConfig)
+      await agentView.retireRemoteClaudeAgentView(this.options, sftp, remoteConfigPath)
 
       return {
         agent: this.options.agent,
@@ -341,20 +343,14 @@ export class ClaudeHookService {
       hooksRemoved,
       getStatusLineScriptFileName(this.options.settings)
     )
+    agentView.removeClaudeAgentViewEverywhere(this.options)
     const { config: nextConfig, changed: gateChanged } =
       preCompactGate.removePreCompactGate(lineRemoved)
     if (hooksChanged || statusLineChanged || gateChanged) {
       writeHooksJson(configPath, nextConfig)
     }
     if (this.options.agent === 'claude') {
-      try {
-        // Why: an Orca-level uninstall resets the opt-out memory so a later re-enable installs the statusline again.
-        for (const markerPath of getStatusLineInstallMarkerPaths(this.options.settings)) {
-          rmSync(markerPath, { force: true })
-        }
-      } catch {
-        // ignore — marker cleanup is best-effort
-      }
+      clearStatusLineInstallMarkers(this.options.settings)
     }
     return this.getStatus()
   }

@@ -73,6 +73,7 @@ export async function startQueuedFederatedWorker(args: FederatedStartArgs): Prom
         taskId: task.id,
         label,
         slot: { release, watching: false },
+        onHost: { host: server.name, caller: { terminalHandle: params.from } },
         start: () => attemptWithOwnReceipt(db, orchestrationMutation, (m) => attempt(release, m))
       })
   }

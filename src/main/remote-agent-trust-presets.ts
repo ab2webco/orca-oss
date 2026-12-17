@@ -5,6 +5,7 @@ import { getActiveMultiplexer } from './ipc/ssh'
 import { getSshFilesystemProvider } from './providers/ssh-filesystem-dispatch'
 import type { FileReadResult, FileStat, IFilesystemProvider } from './providers/types'
 import { isENOENT } from './ipc/filesystem-path-containment'
+import { remoteLinkedWorktreeMainCheckoutOf } from './remote-linked-worktree-main-checkout'
 import {
   isWindowsAbsolutePathLike,
   normalizeRuntimePathSeparators
@@ -47,10 +48,12 @@ export async function markRemoteClaudeFolderTrusted(args: {
     : home
   const configPath = `${configDir}/.claude.json`
   const workspacePath = await canonicalizeRemoteWorkspacePath(fsProvider, args.workspacePath)
+  // Why: Claude 2.1.348+ asks to trust a linked worktree's whole repository, keyed by its main checkout (ORCA-1798).
+  const repositoryPath = await remoteLinkedWorktreeMainCheckoutOf(fsProvider, workspacePath, home)
   // Why: the host's platform decides Claude's key shape, not this desktop's.
-  const projectKey = isWindowsAbsolutePathLike(workspacePath)
-    ? normalizeRuntimePathSeparators(workspacePath)
-    : workspacePath
+  const projectKeys = [workspacePath, ...(repositoryPath ? [repositoryPath] : [])].map((path) =>
+    isWindowsAbsolutePathLike(path) ? normalizeRuntimePathSeparators(path) : path
+  )
   // Why: the relay replace keeps the config's mode (it holds account data) and refuses if Claude saved in between.
   for (let attempt = 0; attempt < 3; attempt++) {
     let configStat: FileStat
@@ -65,7 +68,7 @@ export async function markRemoteClaudeFolderTrusted(args: {
     }
     const realConfigPath = await fsProvider.realpath(configPath)
     const existing = await readRemoteTextFile(fsProvider, realConfigPath)
-    const updated = withClaudeFolderTrust(existing, [projectKey])
+    const updated = withClaudeFolderTrust(existing, projectKeys)
     if (updated === null || !fsProvider.writeTerminalArtifact) {
       return false
     }

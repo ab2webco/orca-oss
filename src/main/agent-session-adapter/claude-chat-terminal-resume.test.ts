@@ -120,4 +120,42 @@ describe('prepareClaudeChatTerminalResume', () => {
       )
     ).rejects.toThrow('no saved conversation available on this host')
   })
+
+  // ORCA-1775: a chat restored after a restart has no Claude id until its next turn.
+  it('forks a restored chat from its saved record before it takes a turn', async () => {
+    const root = sharedStore(true)
+    const saved = (agent: 'claude' | 'codex') => ({
+      record: (sessionId: string) =>
+        sessionId === 'chat-0001'
+          ? {
+              tabId: 'chat-chat-0001',
+              sessionId,
+              worktreeId: 'r1::/repo/wt',
+              worktreePath: '/repo/wt',
+              repoId: 'r1',
+              claudeAccountId: 'acct-1',
+              agent,
+              title: 'Claude Chat',
+              createdAt: 0,
+              providerSessionId: CLAUDE_ID
+            }
+          : undefined
+    })
+    const prepare = (registry: ClaudeStructuredSessionRegistry, agent: 'claude' | 'codex') =>
+      prepareClaudeChatTerminalResume(args(), {
+        registry,
+        tabs: saved(agent),
+        transcriptsRoot: () => root,
+        hasClaudeManagedAccount: () => true
+      })
+
+    const resumed = await prepare(registryWith('acct-1', null), 'claude')
+    expect(resumed.cliForkSource?.sessionId).toBe(CLAUDE_ID)
+    const notOpenYet = await prepare(new ClaudeStructuredSessionRegistry(), 'claude')
+    expect(notOpenYet.cliForkSource).toMatchObject({ sessionId: CLAUDE_ID, cwd: '/repo/wt' })
+    expect(notOpenYet.claudeUniverse).toEqual({ kind: 'managed-account', accountId: 'acct-1' })
+    await expect(prepare(new ClaudeStructuredSessionRegistry(), 'codex')).rejects.toThrow(
+      'no saved conversation available on this host'
+    )
+  })
 })

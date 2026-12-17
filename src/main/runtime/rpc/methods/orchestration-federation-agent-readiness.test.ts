@@ -14,7 +14,10 @@ type AttachResult = {
   effects: { kind: string; state?: string }[]
 }
 
-function idleWait(satisfied: boolean, blockedReason?: 'shell-startup-command-withheld') {
+function idleWait(
+  satisfied: boolean,
+  blockedReason?: 'shell-startup-command-withheld' | 'claude-folder-trust-prompt'
+) {
   const wait: RuntimeTerminalWait = {
     handle: HANDLE,
     condition: 'tui-idle',
@@ -107,6 +110,29 @@ describe('federated worker agent readiness (ORCA-792)', () => {
     expect(send).not.toHaveBeenCalled()
     expect(result).toMatchObject({ state: 'failed', failedStage: 'agent_readiness' })
     expect(result.lastError).toMatch(/^agent_not_started: .*withheld/)
+  })
+
+  // Why: on m1 on 2026-12-16 three failed starts kept Claude at its trust prompt; once accepted, each ran a brief nobody owned.
+  it('closes the agent pane it opened when the agent stopped at a startup prompt (ORCA-1798)', async () => {
+    db = new OrchestrationDb(':memory:')
+    const runtime = createRemoteRuntime(db)
+    vi.spyOn(runtime, 'waitForTerminal').mockResolvedValue(
+      idleWait(false, 'claude-folder-trust-prompt')
+    )
+    vi.spyOn(runtime, 'isTerminalStartupCommandWithheld').mockReturnValue(false)
+    vi.spyOn(runtime, 'isTerminalRunningAgent').mockResolvedValue(true)
+    const close = vi.spyOn(runtime, 'closeTerminal').mockResolvedValue({ handle: HANDLE } as never)
+    const send = vi.spyOn(runtime, 'sendTerminalAgentPrompt')
+
+    const result = await attach(runtime)
+
+    expect(result).toMatchObject({ state: 'failed', failedStage: 'agent_readiness' })
+    expect(result.lastError).toMatch(/Agent startup blocked: claude-folder-trust-prompt/)
+    expect(send).not.toHaveBeenCalled()
+    expect(close).toHaveBeenCalledWith(HANDLE)
+    expect(result.effects).toContainEqual(
+      expect.objectContaining({ kind: 'terminal', action: 'closed_after_failed_start' })
+    )
   })
 
   it('refuses to paste when a shell, not the agent, owns the pane', async () => {

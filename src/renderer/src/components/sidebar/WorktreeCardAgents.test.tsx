@@ -81,6 +81,9 @@ const activationMocks = vi.hoisted(() => ({
   activateTabAndFocusPane: vi.fn()
 }))
 
+vi.mock('@/components/dashboard/rows/use-claude-agent-row-view', () => ({
+  useClaudeAgentRowView: () => null
+}))
 vi.mock('@/store', () => ({
   useAppStore: (selector: (state: unknown) => unknown) =>
     selector({
