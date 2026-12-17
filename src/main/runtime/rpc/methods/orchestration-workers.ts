@@ -316,8 +316,9 @@ async function startWorker(
     if (setupSlot && !setupSlot.watching) {
       setupSlot.release()
     }
-    await closeFailedStartAgent(runtime, effects, failedStage)
+    const closedAgent = await closeFailedStartAgent(runtime, effects, failedStage)
     return failWorkerStartWithReceipt({
+      closedAgent,
       db,
       runId: run.id,
       taskId: task.id,

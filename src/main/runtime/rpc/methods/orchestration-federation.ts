@@ -290,8 +290,8 @@ export const ORCHESTRATION_FEDERATION_ATTACH_METHODS: RpcMethod[] = [
         if (setupSlot && !setupSlot.watching) {
           setupSlot.release()
         }
-        await closeFailedStartAgent(runtime, effects, failedStage)
         return failFederatedAttachmentWithReceipt({
+          closedAgent: await closeFailedStartAgent(runtime, effects, failedStage),
           db,
           dispatchId: params.dispatchId,
           runtimeEpoch: runtime.getRuntimeId(),

@@ -229,7 +229,8 @@ async function startGameMember(
     lastState: worker.result.state
   })
   // Why: a pane that failed to report ready may still come up under this name.
-  start.hasPane = worker.result.effects?.some((one) => one.kind === 'terminal') === true
+  const panes = worker.result.effects?.filter((one) => one.kind === 'terminal') ?? []
+  start.hasPane = panes.some((one) => one.action !== 'closed_after_failed_start')
   const folder =
     state.worktree?.folder && where.worktree === `id:${state.worktree.id}`
       ? state.worktree.path

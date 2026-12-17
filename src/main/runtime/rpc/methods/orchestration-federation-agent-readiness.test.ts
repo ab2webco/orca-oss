@@ -130,6 +130,9 @@ describe('federated worker agent readiness (ORCA-792)', () => {
     expect(result.lastError).toMatch(/Agent startup blocked: claude-folder-trust-prompt/)
     expect(send).not.toHaveBeenCalled()
     expect(close).toHaveBeenCalledWith(HANDLE)
+    expect(result.effects).toContainEqual(
+      expect.objectContaining({ kind: 'terminal', action: 'closed_after_failed_start' })
+    )
   })
 
   it('refuses to paste when a shell, not the agent, owns the pane', async () => {
