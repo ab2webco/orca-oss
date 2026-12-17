@@ -50,7 +50,7 @@ export function teamProjectLeadOf(args: {
   if (lead) {
     return { kind: 'lead', lead }
   }
-  // Why a pending read first: it ends in an answer or a timeout within seconds.
+  // Why a pending read first: it ends within 30 s, a 15 s status check then the 15 s game.leads read.
   if (args.reads.some((read) => read.state === 'pending')) {
     return { kind: 'checking' }
   }

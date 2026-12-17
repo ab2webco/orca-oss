@@ -98,6 +98,20 @@ describe('teamProjectLeadOf', () => {
     })
   })
 
+  // Why the same repo id: this window keeps a paired host's repo and worktree ids as the host spells them.
+  it('matches by repo id on a paired host that holds the project', () => {
+    const onMini = { name: 'orca-oss', repoId: 'repo-mini', leadHostId: 'runtime:mac-mini' }
+    const lead = row('orca-oss', 'mac-mini', 'repo-mini::/Users/ci/orca-oss')
+    const clone = row('orca-oss', 'mac-mini', 'repo-fork::/Users/ci/fork/orca-oss')
+    expect(teamProjectLeadOf({ rows: [clone], project: onMini, reads: [] })).toEqual({
+      kind: 'none'
+    })
+    expect(teamProjectLeadOf({ rows: [clone, lead], project: onMini, reads: [] })).toEqual({
+      kind: 'lead',
+      lead
+    })
+  })
+
   it('a lead the registry holds blocks Start', () => {
     expect(teamProjectLeadBlocksStart({ kind: 'lead', lead: row('orca-oss', null) })).toBe(true)
   })

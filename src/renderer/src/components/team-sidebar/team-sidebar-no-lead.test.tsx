@@ -3,7 +3,6 @@
 import { cleanup, fireEvent, render } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { TeamSidebarLeadRow } from './team-sidebar-leads'
-import { teamSidebarProjectLead } from './team-sidebar-leads'
 import { TeamSidebarNoLead } from './team-sidebar-no-lead'
 
 const row = (overrides: Partial<TeamSidebarLeadRow> = {}): TeamSidebarLeadRow => ({
@@ -23,14 +22,6 @@ const row = (overrides: Partial<TeamSidebarLeadRow> = {}): TeamSidebarLeadRow =>
 })
 
 afterEach(cleanup)
-
-describe('teamSidebarProjectLead', () => {
-  it("finds the open project's lead on any host, and none when only other projects have one", () => {
-    const other = row({ key: 'local:term_2', projectName: 'orca-oss', current: false })
-    expect(teamSidebarProjectLead([other, row()])).toEqual(row())
-    expect(teamSidebarProjectLead([other])).toBeNull()
-  })
-})
 
 describe('TeamSidebarNoLead', () => {
   // Why: the owner saw 'No lead in this project' and 'Start the lead' while Alfred ran on the iMac.

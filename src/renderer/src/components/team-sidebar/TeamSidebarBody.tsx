@@ -31,7 +31,7 @@ import { TeamSidebarProjectSettings } from './team-sidebar-project-settings'
 import { AgentFacePainter } from './agent-face-painter'
 import { useTeamSceneStyle } from '@/components/team-scene/use-team-scene-style'
 import { TeamReadNoticeConnected } from '@/components/team-panel/team-panel-read-error'
-import { teamSidebarProjectLead, type TeamSidebarLeadRow } from './team-sidebar-leads'
+import type { TeamSidebarLeadRow } from './team-sidebar-leads'
 import { TeamSidebarNoLeadConnected } from './team-sidebar-no-lead'
 import { TeamSidebarAgents } from './team-sidebar-sections'
 import { TeamSidebarProjectsSection } from './team-sidebar-projects'
@@ -204,10 +204,11 @@ export function TeamSidebarBody(): React.JSX.Element {
       : (projectRows.find((row) => row.repoIds.includes(selectedRepoId))?.key ?? null)
   const { section } = source
   const team = section.kind === 'ready' && section.value.kind === 'team' ? section.value : null
-  // Why: the workspace's host may run no team while the project's lead runs on another (ORCA-1652).
-  const projectLead = team ? null : teamSidebarProjectLead(leads)
   const activeWorktreeId = useAppStore((s) => s.activeWorktreeId)
   const projectLeadState = useTeamProjectLead(useWorktreeProject(activeWorktreeId))
+  // Why the Start rule's lead: the workspace's host may run no team while the project's lead runs on
+  // another (ORCA-1652), and this view must name the same lead as every + menu (ORCA-1783).
+  const projectLead = team || projectLeadState.kind !== 'lead' ? null : projectLeadState.lead
   const othersAsk = useOtherProjectQuestions(team?.lead.worktreeId ?? null).length > 0
 
   let body: React.JSX.Element
