@@ -40,7 +40,7 @@ const IDLE_POLL_INTERVAL_MS = 2_000
 const ACTIVE_POLL_INTERVAL_MS = 750
 // Why: a hidden pane only needs the process-exit backstop (hook/title are push-driven), so poll the process table far less to cut idle CPU on SSH relays (#6288/#6667).
 const HIDDEN_POLL_INTERVAL_MS = 3_000
-// Why: where one inspection is a whole-process-table scan (Windows powershell CIM, ~10-40x heavier than `ps`), a no-evidence idle shell relaxes here; activity re-arms.
+// Why: each inspection is an IPC round trip to the daemon (a whole-process-table scan on Windows), so a quiet shell with no agent evidence relaxes here; activity re-arms.
 const NO_EVIDENCE_POLL_INTERVAL_MS = 15_000
 // Why: pane activity means an agent may be starting; keep full idle cadence this long after it so agent-start detection stays prompt.
 const NO_EVIDENCE_ACTIVITY_HOT_WINDOW_MS = 10_000
@@ -622,8 +622,8 @@ export function createAgentCompletionCoordinator(
     if (hasAgentRunEvidence) {
       return 'idle'
     }
-    // Why: only costly hosts relax the no-evidence cadence; recent activity keeps it hot so an agent start is inspected promptly.
-    if (options.isProcessInspectionCostly?.() === true && !paneActivityWithinHotWindow()) {
+    // Why: recent activity keeps the cadence hot so an agent start is inspected promptly; a quiet shell relaxes on every host (ORCA-1800).
+    if (!paneActivityWithinHotWindow()) {
       return 'no-evidence'
     }
     return 'idle'

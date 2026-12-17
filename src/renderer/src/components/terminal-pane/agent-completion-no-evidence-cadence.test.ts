@@ -1,9 +1,9 @@
 // Regression guard: bound the volume of cadence process inspections a visible,
-// idle terminal with NO agent evidence drives on hosts where each inspection is
-// a whole-process-table scan (local Windows forks powershell.exe/CIM — the
-// scan-cost analogue of #6288). Pre-fix a single visible idle shell inspected
-// every 2s forever (~30 scans/min); with the no-evidence tier it inspects every
-// 15s, and pane activity (output/title/hook) or agent evidence re-arms the hot
+// idle terminal with NO agent evidence drives. Each inspection is an IPC round
+// trip to the terminal daemon on every host (and a whole-process-table scan on
+// local Windows). Pre-fix a single visible idle shell inspected every 2s forever
+// (~1,800 calls/h, ORCA-1800); with the no-evidence tier it inspects every 15s,
+// and pane activity (output/title/hook) or agent evidence re-arms the hot
 // cadence so agent-start detection stays event-driven and agent-finish
 // detection is unchanged.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -35,7 +35,6 @@ function createCoordinator(
     dispatchCompletion,
     isLive: () => true,
     shouldPollProcessCadence: () => true,
-    isProcessInspectionCostly: () => true,
     ...overrides
   })
   return { coordinator, dispatchCompletion }
@@ -56,40 +55,38 @@ describe('agent completion no-evidence inspection cadence', () => {
     vi.restoreAllMocks()
   })
 
-  it('bounds a visible idle pane with no agent evidence to the 15s cadence on a costly host', async () => {
+  it('bounds a visible idle pane with no agent evidence to the 15s cadence', async () => {
     const inspectProcess = vi.fn(async () => processResult(null, false))
     const { coordinator } = createCoordinator(inspectProcess)
 
     coordinator.startProcessTracking()
     await vi.advanceTimersByTimeAsync(60_000)
 
-    // 60s / 15s = 4. Pre-fix (2s idle cadence) this was 30.
+    // 60s / 15s = 4. Pre-fix (2s idle cadence on macOS/Linux) this was 30.
     expect(inspectProcess).toHaveBeenCalledTimes(4)
   })
 
-  it('keeps the full 2s idle cadence on hosts where inspection is cheap', async () => {
-    const inspectProcess = vi.fn(async () => processResult(null, false))
-    const { coordinator } = createCoordinator(inspectProcess, {
-      isProcessInspectionCostly: () => false
-    })
+  it('detects an agent started in an idle shell within 3s of its first output', async () => {
+    let foregroundProcess: string | null = null
+    const inspectProcess = vi.fn(async () => processResult(foregroundProcess))
+    const { coordinator } = createCoordinator(inspectProcess)
 
     coordinator.startProcessTracking()
-    await vi.advanceTimersByTimeAsync(60_000)
+    // Long idle at the relaxed cadence, then the user starts an agent mid-interval.
+    await vi.advanceTimersByTimeAsync(47_000)
+    const callsBeforeStart = inspectProcess.mock.calls.length
+    foregroundProcess = 'claude'
+    coordinator.observeOutputActivity()
 
-    // 60s / 2s = 30: POSIX/SSH/remote panes must not be relaxed.
-    expect(inspectProcess).toHaveBeenCalledTimes(30)
-  })
+    await vi.advanceTimersByTimeAsync(3_000)
+    const resultsAfterStart = inspectProcess.mock.results.slice(callsBeforeStart)
+    expect(resultsAfterStart.length).toBeGreaterThan(0)
+    await expect(resultsAfterStart[0].value).resolves.toEqual(processResult('claude'))
 
-  it('keeps the full cadence when the coordinator has no cost source', async () => {
-    const inspectProcess = vi.fn(async () => processResult(null, false))
-    const { coordinator } = createCoordinator(inspectProcess, {
-      isProcessInspectionCostly: undefined
-    })
-
-    coordinator.startProcessTracking()
-    await vi.advanceTimersByTimeAsync(60_000)
-
-    expect(inspectProcess).toHaveBeenCalledTimes(30)
+    // Once the agent is seen the pane moves to the 750ms active cadence.
+    const callsAtDetection = inspectProcess.mock.calls.length
+    await vi.advanceTimersByTimeAsync(3_000)
+    expect(inspectProcess.mock.calls.length - callsAtDetection).toBeGreaterThanOrEqual(3)
   })
 
   it('escalates to the hot cadence when PTY output appears mid-interval', async () => {
@@ -171,7 +168,7 @@ describe('agent completion no-evidence inspection cadence', () => {
     expect(inspectProcess).toHaveBeenCalledTimes(4)
   })
 
-  it('keeps a recognized agent on the full active cadence on a costly host', async () => {
+  it('keeps a recognized agent on the full active cadence', async () => {
     const inspectProcess = vi.fn(async () => processResult('codex'))
     const { coordinator } = createCoordinator(inspectProcess)
 
