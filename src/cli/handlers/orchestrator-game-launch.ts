@@ -30,7 +30,8 @@ import {
 import {
   formatGameLaunch,
   assertLaunchUnderway,
-  type GameLaunchResult
+  type GameLaunchResult,
+  startLeftPane
 } from './orchestrator-game-launch-result'
 import { callWithLaunchRetry } from './orchestrator-game-launch-retry'
 import { boundRunId } from './orchestrator-game-launch-run'
@@ -230,12 +231,9 @@ async function startGameMember(
     lastState: worker.result.state
   })
   // Why: a pane that failed to report ready may still come up under this name.
-  const panes = worker.result.effects?.filter((one) => one.kind === 'terminal') ?? []
-  start.hasPane = panes.some((one) => one.action !== 'closed_after_failed_start')
-  const folder =
-    state.worktree?.folder && where.worktree === `id:${state.worktree.id}`
-      ? state.worktree.path
-      : null
+  start.hasPane = startLeftPane(worker.result.effects)
+  const sameFolder = state.worktree?.folder && where.worktree === `id:${state.worktree.id}`
+  const folder = sameFolder ? (state.worktree?.path ?? null) : null
   if (!createsWorktree && !folder && worker.result.state !== 'failed') {
     await nameReusedWorktree(client, where.worktree, title)
   }
