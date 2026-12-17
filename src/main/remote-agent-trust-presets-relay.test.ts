@@ -1,4 +1,5 @@
-import { chmod, mkdtemp, readFile, realpath, rm, stat, writeFile } from 'node:fs/promises'
+import { execFileSync } from 'node:child_process'
+import { chmod, mkdir, mkdtemp, readFile, realpath, rm, stat, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -62,4 +63,30 @@ describe('markRemoteClaudeFolderTrusted against the relay fs handlers (ORCA-792)
       expect(config.projects[home].hasTrustDialogAccepted).toBe(true)
     }
   )
+
+  it('trusts a linked worktree and its repository, as Claude 2.1.348+ asks (ORCA-1798)', async () => {
+    const main = join(home, 'repo')
+    const worktree = join(home, 'repo-wt')
+    await mkdir(main)
+    execFileSync('git', ['init', '-q'], { cwd: main })
+    execFileSync(
+      'git',
+      ['-c', 'user.email=t@t', '-c', 'user.name=t', 'commit', '-q', '--allow-empty', '-m', 'init'],
+      { cwd: main }
+    )
+    execFileSync('git', ['worktree', 'add', '-q', '-b', 'member', worktree], { cwd: main })
+    const configPath = join(home, '.claude.json')
+    await writeFile(
+      configPath,
+      JSON.stringify({ projects: { [main]: { lastCost: 1, hasTrustDialogAccepted: false } } })
+    )
+
+    await expect(
+      markRemoteClaudeFolderTrusted({ connectionId: 'ssh-1', workspacePath: worktree })
+    ).resolves.toBe(true)
+
+    const config = JSON.parse(await readFile(configPath, 'utf8'))
+    expect(config.projects[worktree].hasTrustDialogAccepted).toBe(true)
+    expect(config.projects[main]).toEqual({ lastCost: 1, hasTrustDialogAccepted: true })
+  })
 })
