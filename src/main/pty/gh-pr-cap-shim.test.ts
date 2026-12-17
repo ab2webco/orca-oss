@@ -17,6 +17,7 @@ import {
   POSIX_GH_PR_CAP_WRAPPER,
   WIN32_GH_PR_CAP_WRAPPER
 } from './gh-pr-cap-shim'
+import { POSIX_KILL_PATTERN_GUARD } from './kill-pattern-guard-script'
 
 const roots: string[] = []
 afterEach(() => roots.splice(0).forEach((root) => rmSync(root, { recursive: true, force: true })))
@@ -120,6 +121,17 @@ describe('applyGhPrCapShimEnv (ORCA-1301)', () => {
       applyGhPrCapShimEnv(env, { userDataPath: '/u', platform: 'linux', ensure: () => dirs })
     ).toBe(true)
     expect(env.PATH).toBe(`${dirs.posixDir}:/usr/bin:/bin`)
+  })
+
+  it('writes the pkill/killall guard into the POSIX dir only, never beside the .cmd (ORCA-1785)', () => {
+    const userDataPath = mkdtempSync(join(tmpdir(), 'gh-pr-cap-dirs-'))
+    roots.push(userDataPath)
+    applyGhPrCapShimEnv({ PATH: '/usr/bin' }, { userDataPath, platform: 'linux' })
+    const posixDir = join(userDataPath, 'orca-gh-pr-cap', 'posix')
+    for (const tool of ['pkill', 'killall']) {
+      expect(readFileSync(join(posixDir, tool), 'utf8')).toBe(POSIX_KILL_PATTERN_GUARD)
+      expect(existsSync(join(userDataPath, 'orca-gh-pr-cap', 'win32', `${tool}.cmd`))).toBe(false)
+    }
   })
 
   it('keeps PATH and says the wrapper is missing when it cannot be written', () => {
