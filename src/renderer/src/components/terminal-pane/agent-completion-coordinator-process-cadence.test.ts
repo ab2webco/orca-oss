@@ -214,6 +214,8 @@ describe('agent completion coordinator', () => {
     })
 
     coordinator.startProcessTracking()
+    // A starting agent prints, which keeps the no-evidence cadence hot.
+    coordinator.observeOutputActivity()
     vi.advanceTimersByTime(2_000)
     await flushAsyncTicks()
 
@@ -301,6 +303,7 @@ describe('agent completion coordinator', () => {
     })
 
     coordinator.startProcessTracking()
+    coordinator.observeOutputActivity()
     await vi.advanceTimersByTimeAsync(2_000)
     result = processResult(null, false)
     await vi.advanceTimersByTimeAsync(750)

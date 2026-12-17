@@ -56,6 +56,8 @@ describe('remote agent completion authority', () => {
 
     runtimeCall.mockResolvedValue(remoteInspection('codex'))
     coordinator.startProcessTracking()
+    // A starting agent prints, which keeps the no-evidence cadence hot.
+    coordinator.observeOutputActivity()
     await vi.advanceTimersByTimeAsync(2_000)
     expect(runtimeCall).toHaveBeenCalledTimes(1)
 
@@ -109,6 +111,8 @@ describe('remote agent completion authority', () => {
 
       runtimeCall.mockResolvedValue(remoteInspection('codex'))
       coordinator.startProcessTracking()
+      // A starting agent prints, which keeps the no-evidence cadence hot.
+      coordinator.observeOutputActivity()
       await vi.advanceTimersByTimeAsync(2_000)
 
       runtimeCall.mockResolvedValue(remoteInspection(null, false))
