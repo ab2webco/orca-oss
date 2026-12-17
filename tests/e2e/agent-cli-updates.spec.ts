@@ -170,19 +170,16 @@ async function setWindowWidth(
 async function expectToastInCorner(page: Page, label: string, hasClose: boolean): Promise<void> {
   const card = page.getByRole('complementary', { name: 'Agent CLI updates' })
   await expect(card).toBeVisible()
-  // The enter animation slides the card in; measure where it comes to rest.
+  // The enter animation slides the card in; measure once its box stops moving.
+  let last = ''
   await expect
-    .poll(() =>
-      page.evaluate(
-        () =>
-          document
-            .getAnimations()
-            .filter((animation) =>
-              (animation as CSSAnimation).animationName?.startsWith('update-card-')
-            ).length
-      )
-    )
-    .toBe(0)
+    .poll(async () => {
+      const box = JSON.stringify(await card.boundingBox())
+      const settled = box === last
+      last = box
+      return settled
+    })
+    .toBe(true)
   const geometry = await card.evaluate((element) => {
     const box = element.getBoundingClientRect()
     const close = element.querySelector('[data-close-button]')?.getBoundingClientRect() ?? null
@@ -254,7 +251,9 @@ test('the CLI update toast sits in the bottom-right corner while updating, faile
       ] as const) {
         if (rows) {
           await seedToastRows(orcaPage, rows)
-          await expect(card.getByText(text!)).toBeAttached()
+          await expect(
+            card.locator('p[aria-hidden="true"]').filter({ hasText: text! })
+          ).toBeAttached()
         }
         const label = `${view}-${theme}-${width}`
         await expectToastInCorner(orcaPage, label, hasClose)
