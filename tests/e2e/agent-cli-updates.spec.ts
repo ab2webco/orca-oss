@@ -335,3 +335,62 @@ test('the CLI update toast stacks under the app update card without covering it'
     await expect(appCard).toHaveCount(0)
   }
 })
+
+test('the CLI update toast keeps the bottom slot when the update card draws nothing, and stacks under the star card', async ({
+  orcaPage,
+  electronApp
+}) => {
+  await waitForSessionReady(orcaPage)
+  await waitForActiveWorktree(orcaPage)
+  await writeSettings(orcaPage, { agentCliUpdateMode: 'remind', checkAgentCliUpdates: true })
+  await orcaPage.evaluate(() =>
+    window.__store!.setState({
+      checkAgentCliUpdates: async () => undefined,
+      runAgentCliUpdate: async () => true
+    } as never)
+  )
+  await setWindowWidth(electronApp, orcaPage, 1440)
+  const card = orcaPage.getByRole('complementary', { name: 'Agent CLI updates' })
+  await seedToastRows(orcaPage, { codex: null, claude: null, grok: null })
+  await card.getByRole('button', { name: 'Update 3' }).click()
+  await seedToastRows(orcaPage, {
+    codex: { phase: 'running' },
+    claude: { phase: 'queued' },
+    grok: { phase: 'queued' }
+  })
+
+  // An update is available but its version was dismissed: the status is not idle, yet no update card draws.
+  await orcaPage.evaluate(() =>
+    window.__store!.setState({
+      dismissedUpdateVersion: '9.9.9',
+      updateStatus: { state: 'available', version: '9.9.9', changelog: null }
+    } as never)
+  )
+  await expect(orcaPage.getByRole('complementary', { name: 'Update available' })).toHaveCount(0)
+  await expectToastInCorner(orcaPage, 'update-card-hidden', true)
+
+  // The star card shares the corner: both stay whole, 12px apart.
+  await orcaPage.evaluate(() =>
+    window.__store!.setState({ updateStatus: { state: 'idle' } } as never)
+  )
+  await electronApp.evaluate(({ BrowserWindow }) => {
+    BrowserWindow.getAllWindows()[0]?.webContents.send('star-nag:show', {
+      mode: 'gh',
+      surface: 'card'
+    })
+  })
+  const star = orcaPage.locator('[aria-labelledby="star-nag-heading"]')
+  await expect(star).toBeVisible()
+  await expectToastInCorner(orcaPage, 'with-star-card', true)
+  const gap = await card.evaluate((toast) => {
+    const starBox = document
+      .querySelector('[aria-labelledby="star-nag-heading"]')!
+      .getBoundingClientRect()
+    return Math.round(toast.getBoundingClientRect().top - starBox.bottom)
+  })
+  expect(gap, 'gap between the toast and the star card above it').toBe(12)
+  await electronApp.evaluate(({ BrowserWindow }) => {
+    BrowserWindow.getAllWindows()[0]?.webContents.send('star-nag:hide')
+  })
+  await expect(star).toHaveCount(0)
+})
