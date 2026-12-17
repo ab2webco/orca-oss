@@ -1,13 +1,15 @@
 import { useAppStore } from '@/store'
 import { isAgentRightSidebarTab } from '@/store/agent-right-sidebar-tab'
 import { useTeamSidebarView } from './team-sidebar-store'
+import { useHasGameLeadHandle } from '@/components/team-panel/game-lead-handles'
 
-/** The team model is read now: the left Team view or an agent's Home is on screen (ORCA-1652). */
+/** The team model is read now: the one list's team, Machines or an agent's Home is on screen (ORCA-1652). */
 export function useTeamModelShown(): boolean {
   const sidebarOpen = useAppStore((s) => s.sidebarOpen)
   const view = useTeamSidebarView()
-  // Why Machines too: its cards are the team model's hosts and members.
-  const leftTeam = sidebarOpen && (view === 'team' || view === 'machines')
+  const hasLead = useHasGameLeadHandle()
+  // Why the lead gate on the list: it holds a team only while one runs; Machines reads its hosts anyway.
+  const leftTeam = sidebarOpen && (view === 'machines' || hasLead)
   const agentTab = useAppStore(
     (s) => s.rightSidebarOpen && isAgentRightSidebarTab(s.rightSidebarTab)
   )

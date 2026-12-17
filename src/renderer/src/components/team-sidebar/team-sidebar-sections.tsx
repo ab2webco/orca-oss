@@ -156,6 +156,7 @@ function AgentRowButton({
 export function TeamSidebarAgents({
   lead,
   showLead,
+  heading = true,
   groups,
   look,
   now,
@@ -167,6 +168,8 @@ export function TeamSidebarAgents({
   lead: TeamLeadCard
   /** False when the Leads block above already lists this lead. */
   showLead: boolean
+  /** False under the lead's own workspace, whose card already names the team. */
+  heading?: boolean
   groups: readonly TeamSidebarHostGroup[]
   look: GamePanelLook
   now: number
@@ -181,12 +184,14 @@ export function TeamSidebarAgents({
   const homePaneKey = useAgentHomePaneKey()
   return (
     <section data-team-sidebar-section="team">
-      <TeamSidebarSectionLabel
-        title={translate('teamSidebar.rail.team', 'Team')}
-        count={memberCount}
-        shortcuts={showLead ? goToLead : NO_SHORTCUTS}
-      />
-      <div className="flex flex-col px-1">
+      {heading ? (
+        <TeamSidebarSectionLabel
+          title={translate('teamSidebar.rail.team', 'Team')}
+          count={memberCount}
+          shortcuts={showLead ? goToLead : NO_SHORTCUTS}
+        />
+      ) : null}
+      <div className={cn('flex flex-col', heading && 'px-1')}>
         {showLead ? (
           <AgentRowButton
             row={{ role: 'lead', card: lead }}

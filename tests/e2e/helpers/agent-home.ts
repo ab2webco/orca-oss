@@ -20,9 +20,9 @@ export const needsYou = (page: Page): Locator =>
 /** Pending's count on its sub-tab: the person's questions plus the members waiting on them. */
 export const needsYouCount = (page: Page): Locator =>
   teamInbox(page).locator('[data-team-inbox-tab="pending"] .tabular-nums')
-/** The Team rail entry's badge: this project's questions for the person, as the Inbox tab counted. */
+/** The one list's rail badge: this project's questions for the person, as the Inbox tab counted. */
 export const teamRailBadge = (page: Page): Locator =>
-  page.locator('[data-team-sidebar-rail] [data-team-rail="team"] [data-team-rail-badge]')
+  page.locator('[data-team-sidebar-rail] [data-team-rail="workspaces"] [data-team-rail-badge]')
 /** Opens Bandeja on one of its parts and returns that part. */
 export async function openTeamInbox(
   page: Page,
@@ -74,9 +74,10 @@ export const homeMembers = (page: Page, text?: string | RegExp): Locator => {
   return text === undefined ? rows : rows.filter({ hasText: text })
 }
 
-const TEAM_RAIL = '[data-team-sidebar-rail] [data-team-rail="team"]'
+// Why Workspaces: the team lives in the one list, which has the rail's only list entry (ORCA-1783).
+const TEAM_RAIL = '[data-team-sidebar-rail] [data-team-rail="workspaces"]'
 
-/** Shows the left Team view; the rail entry only sets the view, so a second click is harmless. */
+/** Shows the one list with its team; the rail entry only sets the view, so a second click is harmless. */
 export async function showTeamView(page: Page): Promise<Locator> {
   await page.locator(TEAM_RAIL).click()
   await expect(teamView(page)).toBeVisible()

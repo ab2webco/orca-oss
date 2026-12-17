@@ -109,6 +109,7 @@ async function redrawShellPrompt(page: Page): Promise<void> {
 
 /** Projects' heading as it opens, then with one host chosen, then back to every host. */
 async function captureProjectsHeaderScenes(page: Page, testInfo: TestInfo): Promise<void> {
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur())
   await captureProjectsHeader(page, 'projects-header', testInfo)
   const pickHost = async (name: RegExp): Promise<void> => {
     await page.locator('[data-team-sidebar-host-filter]').click()
@@ -116,8 +117,22 @@ async function captureProjectsHeaderScenes(page: Page, testInfo: TestInfo): Prom
     await expect(page.getByRole('menu')).toHaveCount(0)
   }
   await pickHost(/^imac$/)
+  await expect(
+    page.locator('[data-sidebar-list-filters] [data-team-sidebar-host-chip]'),
+    'the chosen host is not named on its own chip'
+  ).toContainText('imac')
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur())
   await captureProjectsHeader(page, 'projects-host', testInfo)
   await pickHost(/^(All hosts|Todos los hosts)$/)
+  // The search is an icon until asked for; open, it takes the chips' row and Esc folds it.
+  await page.locator('[data-sidebar-list-search-open]').click()
+  const search = page.locator('[data-sidebar-list-search]')
+  await expect(search).toBeFocused()
+  await search.fill('cineco')
+  await captureProjectsHeader(page, 'projects-search', testInfo)
+  await search.press('Escape')
+  await expect(search).toHaveCount(0)
+  await expect(page.locator('[data-sidebar-list-search-open]')).toBeVisible()
 }
 
 async function shot(page: Page, name: string, testInfo: TestInfo): Promise<void> {
@@ -235,18 +250,16 @@ test.describe('ORCA-1783 team experience', () => {
       view.locator('[data-team-sidebar-project-lead]'),
       "the paired host's lead of this project never showed"
     ).toBeVisible({ timeout: 60_000 })
+    // Why no Start here: the row names the project's one lead, so the list offers no second one.
+    await expect(view.locator('[data-team-start-lead]')).toHaveCount(0)
     await capturePanel(orcaPage, 'lead-elsewhere', testInfo)
-    await view.locator('[data-team-sidebar-add]').click()
-    const addMenu = orcaPage.getByRole('menu')
+    await orcaPage.getByRole('button', { name: 'Nueva pestaña' }).first().click()
+    const addMenu = orcaPage.getByRole('menu').first()
     await expect(addMenu).toBeVisible()
     await expect(
       addMenu.locator('[data-team-project-lead-go]'),
       "the + menu offers no way to this project's lead on mac-mini"
     ).toContainText('mac-mini')
-    await expect(
-      addMenu.locator('[data-team-sidebar-start-lead]'),
-      'the + menu offers a second lead for a project whose lead runs on mac-mini'
-    ).toHaveCount(0)
     await shot(orcaPage, 'lead-elsewhere-add-menu', testInfo)
     await closeMenu(orcaPage)
 
@@ -264,17 +277,29 @@ test.describe('ORCA-1783 team experience', () => {
     })
     await startLead(electronApp, orcaPage)
     await setTeamSidebarSeed(electronApp, { agents: SMALL_TEAM, project: QUEUE })
+    // Why inside the lead's card: the one list nests the team in its lead's workspace (ORCA-1783).
+    const leadCard = view.locator('[data-worktree-card-team]', {
+      has: orcaPage.locator('[data-sidebar-team-row="lead"]')
+    })
     await expect
-      .poll(() => view.locator('[data-team-sidebar-agent]').count(), {
-        timeout: 120_000,
-        message: 'the team never drew'
-      })
-      .toBe(4)
-    await expect(view.locator('[data-team-sidebar-lead]')).toHaveCount(2, { timeout: 60_000 })
+      .poll(
+        () => leadCard.locator('[data-sidebar-team-members] [data-team-sidebar-agent]').count(),
+        {
+          timeout: 120_000,
+          message: "the team never drew inside its lead's workspace"
+        }
+      )
+      .toBe(3)
+    await expect(
+      leadCard.locator('[data-team-sidebar-host]'),
+      "the lead's members are not grouped by their hosts"
+    ).toHaveCount(3)
+    // The open project's lead is its card; the Leads rows above name only the other projects'.
+    await expect(view.locator('[data-team-sidebar-lead]')).toHaveCount(1, { timeout: 60_000 })
     // Why measured at 220 px once the age shows: the narrowest panel leaves any project name short of
     // room, and there the lead's label read 'Lea…' while the name kept its own.
     await expect(
-      view.locator('[data-team-sidebar-lead][data-current="true"] [data-team-sidebar-lead-age]')
+      view.locator('[data-team-sidebar-lead] [data-team-sidebar-lead-age]')
     ).not.toBeEmpty()
     await orcaPage.evaluate(() => window.__store!.getState().setSidebarWidth(220))
     await expect
@@ -301,8 +326,14 @@ test.describe('ORCA-1783 team experience', () => {
 
     // (2b) All teams: both teams, the paired host's question answered here, a word to its lead.
     await expect(
-      orcaPage.locator('[data-team-sidebar-rail] [data-team-rail="team"] [data-team-rail-badge]'),
-      "the Team badge leaves out the paired host's question"
+      orcaPage.locator('[data-team-sidebar-rail] [data-team-rail="team"]'),
+      'the rail still offers a Team tab beside the one list'
+    ).toHaveCount(0)
+    await expect(
+      orcaPage.locator(
+        '[data-team-sidebar-rail] [data-team-rail="workspaces"] [data-team-rail-badge]'
+      ),
+      "the list's badge leaves out the paired host's question"
     ).toHaveText(/[1-9]/)
     await view.locator('[data-team-sidebar-overview]').click()
     const teamsHome = orcaPage.locator('[data-teams-home]')
@@ -395,12 +426,11 @@ test.describe('ORCA-1783 team experience', () => {
     })
 
     // (3) What needs the person: the lead's Bandeja, with the other project's question below.
-    await view.locator('[data-team-sidebar-agent]').first().click()
+    await leadCard.locator('[data-sidebar-team-row="lead"]').click()
     await openTeamInbox(orcaPage, 'pending')
     await shot(orcaPage, 'needs-you', testInfo)
 
-    // (4) The workspace list with every project and host.
-    await orcaPage.locator('[data-team-sidebar-rail] [data-team-rail="workspaces"]').click()
+    // (4) The same list once the lead is chosen: every project and host's workspaces under the team.
     await expect(orcaPage.locator('[data-worktree-sidebar]')).toBeVisible()
     await capturePanel(orcaPage, 'workspaces', testInfo)
 

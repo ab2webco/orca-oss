@@ -3,7 +3,7 @@ import { ChevronRight, CircleHelp, GitMerge } from 'lucide-react'
 import { translate } from '@/i18n/i18n'
 import { cn } from '@/lib/utils'
 
-export const LINK =
+const LINK =
   'mx-2 flex min-w-0 items-center gap-2 rounded-md px-2 py-1.5 text-left text-xs hover:bg-worktree-sidebar-accent focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring'
 
 function HomeLink({

@@ -49,6 +49,50 @@ function TeamSidebarUnreadNote({ hosts }: { hosts: readonly string[] }): React.J
   )
 }
 
+/** No lead in the open project: its name and Start on one line, the unanswered hosts under it. */
+function CompactNoLead({
+  projectName,
+  startControl,
+  onStart,
+  unreadHosts
+}: {
+  projectName: string | null
+  startControl: React.ReactNode
+  onStart: (() => void) | null
+  unreadHosts: readonly string[]
+}): React.JSX.Element {
+  return (
+    <div
+      data-team-sidebar-no-lead="compact"
+      className="flex min-w-0 flex-col gap-1 px-4 pb-1.5 pt-1"
+    >
+      <div className="flex min-w-0 items-center gap-2">
+        <Crown className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
+        {/* Why wrap: a long repo name must read whole, never cut at its end. */}
+        <p className="min-w-0 flex-1 text-xs text-muted-foreground [overflow-wrap:anywhere]">
+          {projectName
+            ? translate('teamSidebar.noLead.title', 'No lead in {{project}}', {
+                project: projectName
+              })
+            : translate('teamSidebar.empty.title', 'No lead in this project')}
+        </p>
+        {startControl ?? (
+          <Button
+            type="button"
+            size="xs"
+            variant="outline"
+            disabled={!onStart}
+            onClick={() => onStart?.()}
+          >
+            {translate('teamSidebar.noLead.start', 'Start lead')}
+          </Button>
+        )}
+      </div>
+      {unreadHosts.length > 0 ? <TeamSidebarUnreadNote hosts={unreadHosts} /> : null}
+    </div>
+  )
+}
+
 /**
  * The Team view when this workspace's host runs no team: the project's lead on another host, which a
  * click opens, or one contained empty state with a single Start (ORCA-1652).
@@ -64,7 +108,8 @@ export function TeamSidebarNoLead({
   onSetUp,
   onSelectLead,
   workingHere = 0,
-  unreadHosts = NO_HOSTS
+  unreadHosts = NO_HOSTS,
+  compact = false
 }: {
   projectName: string | null
   /** The project's lead on any host; with one, Start is never offered. */
@@ -83,7 +128,9 @@ export function TeamSidebarNoLead({
   workingHere?: number
   /** Hosts that did not answer whether they run this project's lead. */
   unreadHosts?: readonly string[]
-}): React.JSX.Element {
+  /** Atop the one list: one line with Start, never a card over every workspace (ORCA-1783). */
+  compact?: boolean
+}): React.JSX.Element | null {
   const localHostName = useLocalHostName()
   if (projectLead) {
     const name = projectLead.label ?? translate('teamSidebar.noLead.unnamed', 'The lead')
@@ -109,6 +156,16 @@ export function TeamSidebarNoLead({
         </div>
       </section>
     )
+  }
+  if (compact) {
+    return hasProject ? (
+      <CompactNoLead
+        projectName={projectName}
+        startControl={startControl}
+        onStart={onStart}
+        unreadHosts={unreadHosts}
+      />
+    ) : null
   }
   if (!hasProject) {
     return (
@@ -214,7 +271,8 @@ export function TeamSidebarNoLeadConnected({
   projectLeadState,
   onStart,
   onSetUp,
-  onSelectLead
+  onSelectLead,
+  compact = false
 }: {
   /** The Projects rows, whose live count says how many agents work here. */
   projectRows: readonly TeamSidebarProjectRow[]
@@ -224,7 +282,8 @@ export function TeamSidebarNoLeadConnected({
   onStart: StartLead | null
   onSetUp: (() => void) | null
   onSelectLead: (row: TeamSidebarLeadRow) => void
-}): React.JSX.Element {
+  compact?: boolean
+}): React.JSX.Element | null {
   const project = useActiveProject()
   const hasProject = useAppStore((s) => s.repos.length > 0)
   const openModal = useAppStore((s) => s.openModal)
@@ -256,11 +315,16 @@ export function TeamSidebarNoLeadConnected({
       onAddProject={() => openModal('add-repo')}
       configured={configured}
       onStart={startable ? () => startable(null) : null}
-      startControl={projectLead ? null : <TeamStartLeadButton onStart={startable} />}
+      startControl={
+        projectLead ? null : (
+          <TeamStartLeadButton onStart={startable} variant={compact ? 'outline' : undefined} />
+        )
+      }
       onSetUp={onSetUp}
       onSelectLead={onSelectLead}
       workingHere={projectRows.find((row) => row.name === project.name)?.working ?? 0}
       unreadHosts={projectLeadState.kind === 'unread' ? projectLeadState.hosts : []}
+      compact={compact}
     />
   )
 }

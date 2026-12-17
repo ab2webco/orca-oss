@@ -17,10 +17,10 @@ import { resolveLeftSidebarStyleVariables } from '@/lib/left-sidebar-appearance'
 import { useSystemPrefersDark } from '@/components/terminal-pane/use-system-prefers-dark'
 import { lazyWithRetry } from '@/lib/lazy-with-retry'
 import { TeamSidebarRail } from '@/components/team-sidebar/TeamSidebarRail'
-import { WorkspacesLeads } from '@/components/team-sidebar/TeamSidebarLeads'
+import { WorkspacesTeamBlock } from '@/components/team-sidebar/workspaces-team-block'
+import { SidebarListFilters } from './sidebar-list-filters'
 import { useTeamSidebarShortcuts } from '@/components/team-sidebar/use-team-sidebar-shortcuts'
 import { TeamMachinesPage } from '@/components/team-sidebar/TeamMachinesPage'
-import { TeamSidebarBody } from '@/components/team-sidebar/TeamSidebarBody'
 import { useTeamSidebarView } from '@/components/team-sidebar/team-sidebar-store'
 import { useTeamSidebarPanelWidthPx } from '@/components/team-sidebar/team-sidebar-rail-width'
 import { useWindowWidth } from '@/components/right-sidebar/use-window-width'
@@ -59,7 +59,6 @@ function Sidebar({
   const activeModal = useAppStore((s) => s.activeModal)
   const statusBarVisible = useAppStore((s) => s.statusBarVisible)
   const sidebarView = useTeamSidebarView()
-  const showTeamBody = sidebarView === 'team'
   const systemPrefersDark = useSystemPrefersDark()
   const leftSidebarStyle = useMemo(
     () => resolveLeftSidebarStyleVariables(settings, systemPrefersDark),
@@ -121,6 +120,8 @@ function Sidebar({
       <div
         ref={containerRef}
         data-worktree-sidebar-root=""
+        // Why: the one list is the team's view too, so it keeps the Team view's name (ORCA-1783).
+        data-team-sidebar={sidebarView === 'workspaces' ? '' : undefined}
         data-native-file-drop-target={sidebarOpen ? nativeDropTarget : undefined}
         className="relative min-h-0 flex-shrink-0 bg-worktree-sidebar flex flex-col overflow-hidden scrollbar-sleek-parent"
         style={leftSidebarStyle}
@@ -132,9 +133,8 @@ function Sidebar({
             <TeamChatViewModeSync />
             {sidebarView === 'machines' ? (
               <TeamMachinesPage />
-            ) : showTeamBody ? (
-              <TeamSidebarBody />
             ) : (
+              // Why one body: Team and Workspaces were two tabs the owner could not choose between (ORCA-1783).
               <>
                 <SidebarHeader
                   onWorkspaceBoardMenuOpenChange={setWorkspaceBoardMenuOpen}
@@ -142,7 +142,8 @@ function Sidebar({
                   workspaceBoardDragPreviewOpen={workspaceBoardDragPreviewOpen}
                   onWorkspaceBoardToggle={toggleWorkspaceBoard}
                 />
-                <WorkspacesLeads />
+                <SidebarListFilters />
+                <WorkspacesTeamBlock />
 
                 <WorktreeList
                   scrollOffsetRef={worktreeScrollOffsetRef}

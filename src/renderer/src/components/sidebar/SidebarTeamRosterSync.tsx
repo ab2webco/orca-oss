@@ -47,12 +47,16 @@ function RosterSubscriber(): React.JSX.Element | null {
   useEffect(() => {
     useSidebarTeamRosterStore.setState({ look })
   }, [look])
-  useEffect(() => () => useSidebarTeamRosterStore.setState({ model: null, machines: null }), [])
+  useEffect(
+    () => () => useSidebarTeamRosterStore.setState({ model: null, machines: null, team: null }),
+    []
+  )
   // Why keep the last team: as with the roster, a loading read must not empty the Delivered group.
   const [kept, setKept] = useState<TeamPanelGameModel | null>(team)
   useEffect(() => {
     if (team) {
       setKept(team)
+      useSidebarTeamRosterStore.setState({ team })
     }
   }, [team])
   return kept ? <DeliveredSync team={kept} /> : null

@@ -17,7 +17,7 @@ import { useTeamSidebarRailEntries } from './use-team-sidebar-rail-entries'
 import { useOtherProjectQuestions } from './use-other-project-questions'
 import { useOpenGameOwnerQuestionCount } from '@/components/game-inbox/use-other-game-inbox-groups'
 
-/** The open owner questions on the Team icon, this project's and every other's; mounted only while a lead runs, so no read starts without one. */
+/** The open owner questions on the Workspaces icon, this project's and every other's; mounted only while a lead runs, so no read starts without one. */
 function TeamNeedsYouBadge(): React.JSX.Element | null {
   const { section } = useTeamPanelModel({ background: true })
   const team = section.kind === 'ready' && section.value.kind === 'team' ? section.value : null
@@ -55,14 +55,13 @@ export function TeamSidebarRail(): React.JSX.Element {
   const shown = new Map(entries.filter((entry) => entry.pinned).map((entry) => [entry.id, entry]))
   const activityUnread = useActivityUnreadCount(shown.has('activity'), 'sidebar-badge')
   const mobileBadge = useMobileSidebarOnboardingBadge(shown.has('mobile'))
-  const [teamShortcut] = useShortcutKeyComboDetails('team.showTeam')
   const [workspacesShortcut] = useShortcutKeyComboDetails('team.showWorkspaces')
   const shortcutOf: Record<string, ReturnType<typeof useShortcutKeyComboDetails>[number]> = {
-    team: teamShortcut,
     workspaces: workspacesShortcut
   }
   const badgeOf = (id: string): React.ReactNode => {
-    if (id === 'team') {
+    // Why on Workspaces: the one list holds every team, so what needs you counts there (ORCA-1783).
+    if (id === 'workspaces') {
       return hasLead ? <TeamNeedsYouBadge /> : <OtherProjectsNeedYouBadge />
     }
     if (id === 'activity') {

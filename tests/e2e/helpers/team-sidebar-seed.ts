@@ -181,10 +181,10 @@ export async function captureWindow(page: Page, name: string, testInfo: TestInfo
   }
 }
 
-/** The widths the owner reads Projects' heading, search and filters at (ORCA-1783). */
+/** The widths the owner reads the list's heading, search and filters at (ORCA-1783). */
 export const PROJECTS_HEADER_WIDTHS = [280, 340, 420] as const
 
-/** Projects' heading, search, filters and first rows, at each of those widths and themes. */
+/** The one list's heading, filters, team block and first workspaces, at each width and theme. */
 export async function captureProjectsHeader(
   page: Page,
   name: string,
@@ -193,18 +193,22 @@ export async function captureProjectsHeader(
   if (!CAPTURE) {
     return
   }
-  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur())
   await page.mouse.move(1200, 600)
-  const section = page.locator('[data-team-sidebar-section="projects"]')
   for (const width of PROJECTS_HEADER_WIDTHS) {
     await page.evaluate((w) => window.__store!.getState().setSidebarWidth(w), width)
-    await section.scrollIntoViewIfNeeded()
     for (const theme of THEMES) {
       await setTheme(page, theme)
-      const box = (await section.boundingBox())!
+      const panel = (await page.locator('[data-worktree-sidebar-root]').boundingBox())!
+      const team = await page.locator('[data-workspaces-team]').boundingBox()
+      const top = team ? team.y + team.height : panel.y + 120
       await page.screenshot({
         animations: 'disabled',
-        clip: { x: box.x, y: box.y, width: box.width, height: Math.min(box.height, 190) },
+        clip: {
+          x: panel.x,
+          y: panel.y,
+          width: panel.width,
+          height: Math.min(panel.height, top - panel.y + 160)
+        },
         path: testInfo.outputPath(`${name}-${width}-${theme}.png`)
       })
     }

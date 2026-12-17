@@ -142,22 +142,27 @@ export function TeamSidebarLeads({
 }
 
 /** The Workspaces view's Leads block: the other projects' leads above the workspace list. */
-export function WorkspacesLeads(): React.JSX.Element | null {
+export function WorkspacesLeads({
+  excludeKey = null
+}: {
+  /** The open project's lead on another host, which the row above already names. */
+  excludeKey?: string | null
+}): React.JSX.Element | null {
   const all = useTeamSidebarLeads()
   const now = useNow(30_000)
   const openTeamStatus = useSidebarTeamRosterStore((s) => s.model?.lead.status ?? null)
   const openLeadName = useSidebarTeamRosterStore((s) => s.model?.lead.name ?? null)
   // Why: the open project's lead already draws as its worktree's team row below (ORCA-1652).
   const listedLead = useSidebarTeamRosterStore((s) => s.model?.lead.paneKey ?? null)
-  const rows = useMemo(() => workspacesLeadRows(all, listedLead), [all, listedLead])
+  const rows = useMemo(
+    () => workspacesLeadRows(all, listedLead).filter((row) => row.key !== excludeKey),
+    [all, excludeKey, listedLead]
+  )
   if (rows.length === 0) {
     return null
   }
   return (
-    <div
-      data-workspaces-leads=""
-      className="shrink-0 border-b border-worktree-sidebar-border pb-1.5"
-    >
+    <div data-workspaces-leads="" className="shrink-0 pb-1">
       <TeamSidebarLeads
         rows={rows}
         openTeamStatus={openTeamStatus}

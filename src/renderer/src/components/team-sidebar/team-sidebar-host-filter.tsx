@@ -40,11 +40,13 @@ export function teamSidebarHostOptions(
 export function TeamSidebarHostFilter({
   hostId,
   options,
-  onChange
+  onChange,
+  className
 }: {
   hostId: string | null
   options: readonly TeamSidebarHostOption[]
   onChange: (hostId: string | null) => void
+  className?: string
 }): React.JSX.Element {
   const allHosts = translate('teamSidebar.projects.host.all', 'All hosts')
   const chosen = options.find((one) => one.hostId === hostId)
@@ -63,8 +65,11 @@ export function TeamSidebarHostFilter({
               size="icon-xs"
               data-team-sidebar-host-filter={hostId ?? 'all'}
               aria-label={label}
-              // Why -my-1: the heading keeps the height of every other section's heading.
-              className={cn('-my-1 ml-auto', chosen ? 'text-foreground' : 'text-muted-foreground')}
+              className={cn(
+                'shrink-0',
+                chosen ? 'text-foreground' : 'text-muted-foreground',
+                className
+              )}
             >
               <Server className="size-3.5" />
             </Button>

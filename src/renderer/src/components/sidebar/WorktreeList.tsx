@@ -38,6 +38,8 @@ import { useAgentStatusGroupByWorktree } from './worktree-list/listing/agent-sta
 import { useVisibleSidebarWorktrees } from './worktree-list/listing/use-visible-worktrees'
 import { useWorktreeStatusMutations } from './worktree-list/drag/use-status-mutations'
 import { SidebarHiddenFiltersLine } from './SidebarHiddenFiltersLine'
+import { scopedFilterRepoIds, useSidebarListScopeStore } from './sidebar-list-scope-store'
+import { clearSidebarListScope } from './sidebar-list-scope'
 
 type WorktreeListProps = {
   scrollOffsetRef: React.MutableRefObject<number>
@@ -104,7 +106,22 @@ const WorktreeList = React.memo(function WorktreeList({
   )
 
   const agentSendTargetWorktreeId = useAgentSendTargetWorktreeId()
-  const { filterState, hasFilters, clearFilters } = useSidebarWorktreeFilters()
+  const chosenFilters = useSidebarWorktreeFilters()
+  // Why merged in: the filter row's chips, host and search narrow this same list (ORCA-1783).
+  const scopeRepoIds = useSidebarListScopeStore((s) => s.repoIds)
+  const filterState = useMemo(
+    () => ({
+      ...chosenFilters.filterState,
+      filterRepoIds: scopedFilterRepoIds(chosenFilters.filterState.filterRepoIds, scopeRepoIds)
+    }),
+    [chosenFilters.filterState, scopeRepoIds]
+  )
+  const hasFilters = chosenFilters.hasFilters || scopeRepoIds !== null
+  const chosenClear = chosenFilters.clearFilters
+  const clearFilters = useCallback(() => {
+    chosenClear()
+    clearSidebarListScope()
+  }, [chosenClear])
   const sortedIds = useSidebarWorktreeSortOrder({ allWorktrees, repoMap, sortBy })
   // Why component state: revealing hidden rows is a glance for this session, never persisted or synced.
   const [revealHiddenByFilters, setRevealHiddenByFilters] = useState(false)

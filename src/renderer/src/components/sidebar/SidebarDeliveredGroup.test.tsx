@@ -3,7 +3,11 @@
 import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import type { TeamLeadCard, TeamMemberCard } from '../../../../shared/team-panel-model-types'
+import type {
+  TeamLeadCard,
+  TeamMemberCard,
+  TeamPanelGameModel
+} from '../../../../shared/team-panel-model-types'
 import type { WorktreeCardController } from './use-worktree-card-controller'
 import type { WorktreeCardPresentation } from './worktree-card-presentation'
 import type { DeliveredMember } from './sidebar-delivered-members'
@@ -16,6 +20,12 @@ vi.mock('@/i18n/i18n', () => ({
 }))
 vi.mock('./worktree-card-parent-content', () => ({
   WorktreeCardParentContent: () => <div data-classic-card-content="" />
+}))
+// Why a stub: the members' own rows are TeamSidebarAgents'; here only which team nests matters.
+vi.mock('@/components/team-sidebar/team-lead-members', () => ({
+  WorktreeCardTeamMembers: ({ team }: { team: { members: { paneKey: string }[] } }) => (
+    <div data-sidebar-team-members={team.members.map((one) => one.paneKey).join(',')} />
+  )
 }))
 const appState = { worktreeCardProperties: ['pr'], agentStatusByPaneKey: agentStatusesFrom({}) }
 vi.mock('@/store', () => ({
@@ -36,7 +46,7 @@ afterEach(async () => {
       root.unmount()
     }
   })
-  useSidebarTeamRosterStore.setState({ model: null, look: 'game' })
+  useSidebarTeamRosterStore.setState({ model: null, look: 'game', team: null })
   useSidebarDeliveredStore.setState({
     delivered: {},
     history: [],
@@ -79,6 +89,9 @@ const luigi: TeamMemberCard = {
   limitResetsAt: null,
   found: false
 }
+
+const teamOf = (members: TeamMemberCard[]): TeamPanelGameModel =>
+  ({ kind: 'team', lead, members }) as unknown as TeamPanelGameModel
 
 function delivered(worktreeId: string, hoursAgo: number, pr: string | null): DeliveredMember {
   const match = pr?.match(/^#(\d+) (\w+)$/)
@@ -233,7 +246,7 @@ describe('a delivered row', () => {
 
 describe("the lead's Delivered group", () => {
   async function renderTeam(onLeadClick?: () => void): Promise<HTMLElement> {
-    useSidebarTeamRosterStore.setState({ model: { lead, members: [luigi] } })
+    useSidebarTeamRosterStore.setState({ model: { lead, members: [luigi] }, team: teamOf([luigi]) })
     useSidebarDeliveredStore.setState({
       delivered: {
         'wt-1203': delivered('wt-1203', 2, '#1208 merged'),
@@ -263,11 +276,13 @@ describe("the lead's Delivered group", () => {
       (node) => node.getAttribute('data-worktree-id')!
     )
 
-  it('counts live members first, then lists Delivered newest first, folding rows past 24 h', async () => {
+  it('nests the live members first, then lists Delivered newest first, folding rows past 24 h', async () => {
     const host = await renderTeam()
 
-    // Why a count: live members' home is the Team view (ORCA-1652); Delivered stays listed here.
-    expect(text(host.querySelector('[data-sidebar-team-count]'))).toBe('1 member · Team')
+    // Why the roster's members: the one list holds the team in its lead's card (ORCA-1783).
+    expect(
+      host.querySelector('[data-sidebar-team-members]')!.getAttribute('data-sidebar-team-members')
+    ).toBe(luigi.paneKey)
     const header = host.querySelector('[data-sidebar-delivered-header]')!
     expect(text(header.querySelector('[data-delivered-label]'))).toBe('Delivered')
     // Every row the group lists, folded ones included.
@@ -328,10 +343,10 @@ describe("the lead's Delivered group", () => {
   })
 
   it('draws no group for a lead with no freed member', async () => {
-    useSidebarTeamRosterStore.setState({ model: { lead, members: [luigi] } })
+    useSidebarTeamRosterStore.setState({ model: { lead, members: [luigi] }, team: teamOf([luigi]) })
     const host = await render(cardOf('wt-lead', { lineageChildren: [childRow(cardOf('wt-live'))] }))
 
     expect(host.querySelector('[data-sidebar-delivered-header]')).toBeNull()
-    expect(text(host.querySelector('[data-sidebar-team-count]'))).toBe('1 member · Team')
+    expect(host.querySelector('[data-sidebar-team-members]')).not.toBeNull()
   })
 })
