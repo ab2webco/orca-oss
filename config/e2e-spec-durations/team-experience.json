@@ -1,0 +1,4 @@
+{
+  "seconds": 60,
+  "source": "measured locally on macOS: 45 s for both tests (5 s first run, 40 s paired host), rounded up for a CI runner (ORCA-1783)"
+}
