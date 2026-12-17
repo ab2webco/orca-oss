@@ -89,6 +89,21 @@ describe('agent completion no-evidence inspection cadence', () => {
     expect(inspectProcess.mock.calls.length - callsAtDetection).toBeGreaterThanOrEqual(3)
   })
 
+  it('keeps the 2s cadence while a shell with no agent evidence keeps printing', async () => {
+    const inspectProcess = vi.fn(async () => processResult(null, false))
+    const { coordinator } = createCoordinator(inspectProcess)
+
+    coordinator.startProcessTracking()
+    // Output every 5s keeps the pane inside the 10s hot window for the whole 30s.
+    for (let elapsed = 0; elapsed < 30_000; elapsed += 5_000) {
+      coordinator.observeOutputActivity()
+      await vi.advanceTimersByTimeAsync(5_000)
+    }
+
+    // 30s / 2s = 15; the relaxed tier would allow only 2.
+    expect(inspectProcess).toHaveBeenCalledTimes(15)
+  })
+
   it('escalates to the hot cadence when PTY output appears mid-interval', async () => {
     const inspectProcess = vi.fn(async () => processResult(null, false))
     const { coordinator } = createCoordinator(inspectProcess)
