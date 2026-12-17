@@ -24,6 +24,7 @@ import { useTeamProjectLead, useWorktreeProject } from './team-project-lead'
 import { TeamLeadMembers } from './team-lead-members'
 import { TeamSidebarSolo } from './team-sidebar-solo'
 import { TeamSkeletonRows } from './team-sidebar-skeleton'
+import { workspacesTeamBlockPart } from './workspaces-team-block-part'
 import { openTeamsOverview } from './teams-home-open'
 import type { TeamSidebarProjectRow } from './use-team-sidebar-projects'
 
@@ -178,6 +179,10 @@ function NoLeadBlock(): React.JSX.Element {
   return <TeamBlock team={null} solo={useTeamPanelSoloModel(true)} reading={false} error={null} />
 }
 
+function CheckingBlock(): React.JSX.Element {
+  return <TeamBlock team={null} solo={null} reading error={null} />
+}
+
 /**
  * The one list's top (ORCA-1783): All teams with what needs you, the open project's lead state with
  * Start when it has none, and every other project's lead; a lead's members nest in its workspace.
@@ -185,14 +190,27 @@ function NoLeadBlock(): React.JSX.Element {
 export function WorkspacesTeamBlock(): React.JSX.Element {
   // Why: the sidebar is a memo boundary; this block must relabel on a language switch.
   useTranslation()
-  const hasLead = useHasGameLeadHandle()
+  const crowned = useHasGameLeadHandle()
+  const project = useWorktreeProject(useAppStore((s) => s.activeWorktreeId))
+  const projectLead = useTeamProjectLead(project)
+  const part = workspacesTeamBlockPart({
+    crowned,
+    projectLead,
+    leadHostId: project?.leadHostId ?? null
+  })
   return (
     // Why its own scroll: many questions or a team drawn here must never push the list out of the panel.
     <div
       data-workspaces-team=""
       className="worktree-sidebar-scrollbar flex max-h-[45%] shrink-0 flex-col overflow-y-auto border-b border-worktree-sidebar-border pb-1 empty:hidden"
     >
-      {hasLead ? <OpenTeamBlock /> : <NoLeadBlock />}
+      {part === 'team' ? (
+        <OpenTeamBlock />
+      ) : part === 'checking' ? (
+        <CheckingBlock />
+      ) : (
+        <NoLeadBlock />
+      )}
     </div>
   )
 }
