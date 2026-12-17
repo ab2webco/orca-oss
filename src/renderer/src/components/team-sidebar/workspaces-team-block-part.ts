@@ -11,13 +11,20 @@ export type WorkspacesTeamBlockPart = 'team' | 'checking' | 'none'
 export function workspacesTeamBlockPart(args: {
   crowned: boolean
   projectLead: TeamProjectLead
+  /** The registry that holds the open project's lead; null with no project open. */
   leadHostId: string | null
   /** The project's own registry's read; another host's slow read must not hide Start (review C1). */
   ownRead: TeamLeadReadState | null
+  /** The restored session: before it, no project is known and no answer is a "no lead". */
+  sessionReady: boolean
 }): WorkspacesTeamBlockPart {
-  const { crowned, projectLead, leadHostId, ownRead } = args
+  const { crowned, projectLead, leadHostId, ownRead, sessionReady } = args
   if (crowned || (projectLead.kind === 'lead' && projectLead.lead.hostId === leadHostId)) {
     return 'team'
   }
-  return ownRead === 'pending' ? 'checking' : 'none'
+  if (!sessionReady) {
+    return 'checking'
+  }
+  // Why any unread state: a registry the poll has not listed yet has not said "no lead" either.
+  return leadHostId !== null && ownRead !== 'ok' && ownRead !== 'failed' ? 'checking' : 'none'
 }

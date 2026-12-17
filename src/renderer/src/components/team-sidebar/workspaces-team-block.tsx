@@ -194,11 +194,13 @@ export function WorkspacesTeamBlock(): React.JSX.Element {
   const project = useWorktreeProject(useAppStore((s) => s.activeWorktreeId))
   const projectLead = useTeamProjectLead(project)
   const reads = useTeamLeadReads()
+  const sessionReady = useAppStore((s) => s.workspaceSessionReady)
   const part = workspacesTeamBlockPart({
     crowned,
     projectLead,
     leadHostId: project?.leadHostId ?? null,
-    ownRead: reads.find((read) => read.hostId === project?.leadHostId)?.state ?? null
+    ownRead: reads.find((read) => read.hostId === project?.leadHostId)?.state ?? null,
+    sessionReady
   })
   return (
     // Why its own scroll: many questions or a team drawn here must never push the list out of the panel.

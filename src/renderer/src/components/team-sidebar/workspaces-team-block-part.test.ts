@@ -14,7 +14,8 @@ describe('workspacesTeamBlockPart', () => {
         crowned: true,
         projectLead: { kind: 'none' },
         leadHostId: 'local',
-        ownRead: 'ok'
+        ownRead: 'ok',
+        sessionReady: true
       })
     ).toBe('team')
   })
@@ -25,7 +26,8 @@ describe('workspacesTeamBlockPart', () => {
         crowned: false,
         projectLead: leadOn('local'),
         leadHostId: 'local',
-        ownRead: 'ok'
+        ownRead: 'ok',
+        sessionReady: true
       })
     ).toBe('team')
   })
@@ -36,7 +38,39 @@ describe('workspacesTeamBlockPart', () => {
         crowned: false,
         projectLead: leadOn('runtime:env-mini'),
         leadHostId: 'local',
-        ownRead: 'ok'
+        ownRead: 'ok',
+        sessionReady: true
+      })
+    ).toBe('none')
+  })
+
+  it('reads, not the no-lead form, before the session is restored or the registry is listed', () => {
+    expect(
+      workspacesTeamBlockPart({
+        crowned: false,
+        projectLead: { kind: 'none' },
+        leadHostId: null,
+        ownRead: null,
+        sessionReady: false
+      })
+    ).toBe('checking')
+    expect(
+      workspacesTeamBlockPart({
+        crowned: false,
+        projectLead: { kind: 'none' },
+        leadHostId: 'local',
+        ownRead: null,
+        sessionReady: true
+      })
+    ).toBe('checking')
+    // With no project open there is no lead to wait for.
+    expect(
+      workspacesTeamBlockPart({
+        crowned: false,
+        projectLead: { kind: 'none' },
+        leadHostId: null,
+        ownRead: null,
+        sessionReady: true
       })
     ).toBe('none')
   })
@@ -47,7 +81,8 @@ describe('workspacesTeamBlockPart', () => {
         crowned: false,
         projectLead: { kind: 'checking' },
         leadHostId: 'local',
-        ownRead: 'pending'
+        ownRead: 'pending',
+        sessionReady: true
       })
     ).toBe('checking')
     // Another host's slow read leaves Start, the solo rows and the gear where they are.
@@ -56,7 +91,8 @@ describe('workspacesTeamBlockPart', () => {
         crowned: false,
         projectLead: { kind: 'checking' },
         leadHostId: 'local',
-        ownRead: 'ok'
+        ownRead: 'ok',
+        sessionReady: true
       })
     ).toBe('none')
     expect(
@@ -64,7 +100,8 @@ describe('workspacesTeamBlockPart', () => {
         crowned: false,
         projectLead: { kind: 'none' },
         leadHostId: 'local',
-        ownRead: 'ok'
+        ownRead: 'ok',
+        sessionReady: true
       })
     ).toBe('none')
   })
