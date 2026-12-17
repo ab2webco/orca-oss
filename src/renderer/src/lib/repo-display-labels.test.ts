@@ -117,7 +117,7 @@ describe('getRepoDisplayLabelsByPath', () => {
 
 describe('getRepoHostQualifiedLabels', () => {
   const hostLabels = new Map([
-    ['local', 'Este equipo'],
+    ['local', 'Esta computadora'],
     ['ssh:m1', 'm1']
   ])
 
@@ -131,7 +131,7 @@ describe('getRepoHostQualifiedLabels', () => {
       hostLabels
     )
 
-    expect(labels.get('a')).toBe('orca-oss · Este equipo')
+    expect(labels.get('a')).toBe('orca-oss · Esta computadora')
     expect(labels.get('b')).toBe('orca-oss · m1')
     expect(labels.get('c')).toBe('web')
   })

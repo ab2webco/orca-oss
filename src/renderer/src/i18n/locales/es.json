@@ -343,7 +343,7 @@
           "argsHint": "Un argumento exacto por fila. Se conservan los espacios y los argumentos vacíos.",
           "env": "Variables de entorno",
           "executionContextOnHost": "{{agent}} · {{host}}",
-          "executionContext": "{{agent}} · Este equipo",
+          "executionContext": "{{agent}} · Esta computadora",
           "workingFolder": "Carpeta de trabajo:",
           "sourceLabel": "URL del servidor o comando de inicio",
           "sourceHint": "Pega una URL de servidor o un comando de inicio, o introduce los detalles tú mismo.",
@@ -6222,7 +6222,7 @@
           "localLinux": "Linux local",
           "localMac": "Mac local",
           "localWindows": "Windows local",
-          "thisComputer": "Este equipo"
+          "thisComputer": "Esta computadora"
         },
         "titleDerivedAgentRows": {
           "idle": "Inactivo",
@@ -17402,7 +17402,7 @@
   },
   "components": {
     "executionHost": {
-      "thisComputer": "Este equipo"
+      "thisComputer": "Esta computadora"
     },
     "native-chat": {
       "composer": {
@@ -19217,7 +19217,7 @@
         "otherDevice": "otro dispositivo",
         "resolved": "Resuelto",
         "resolver": "Respondido en {{device}}",
-        "thisComputer": "este ordenador",
+        "thisComputer": "esta computadora",
         "unavailable": "Respuesta seleccionada no disponible"
       },
       "reply": {
@@ -20112,7 +20112,7 @@
       "stepDownload": "Descargar",
       "stepUnpack": "Descomprimir",
       "stripSize": "Descarga de {{size}} MB en el equipo que ejecuta este chat",
-      "thisComputer": "este equipo",
+      "thisComputer": "esta computadora",
       "tryAgain": "Reintentar",
       "unavailable": "{{agent}} no está disponible en este host.",
       "unpackingDetail": "Descomprimiendo el entorno de ejecución",
@@ -21186,7 +21186,7 @@
       "unavailableBot": "Bot no disponible",
       "homeUnavailable": "El espacio de trabajo principal de «{{name}}» en {{host}} no está disponible.",
       "newThreadTab": "Nuevo hilo",
-      "thisComputer": "Este ordenador"
+      "thisComputer": "Esta computadora"
     },
     "items": {
       "activity": {
@@ -21470,7 +21470,7 @@
         "notReaching": "Slack, Linear y GitHub no llegan a {{name}}."
       },
       "pageUnrouted": "No se puede conectar con {{host}} para abrir esta página en su navegador. Vuelve a conectar {{host}} e inténtalo de nuevo.",
-      "thisComputer": "este equipo",
+      "thisComputer": "esta computadora",
       "signIn": {
         "otherSite": "El servidor envió un enlace de inicio de sesión para otro sitio, así que no se abrió.",
         "updateFirst": "Actualiza Orca en {{host}} y luego inicia sesión desde aquí."
@@ -21913,7 +21913,7 @@
     "toastUpdate": "Actualizar {{total}}",
     "toastRetry": "Reintentar {{failed}}",
     "manualSection": "Manual",
-    "thisComputer": "Este equipo",
+    "thisComputer": "Esta computadora",
     "waiting": "Esperando la política del equipo",
     "managed": "Gestionado por tu equipo",
     "policy": "Tu equipo gestiona las actualizaciones",
