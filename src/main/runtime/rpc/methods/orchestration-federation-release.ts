@@ -54,7 +54,9 @@ export const ORCHESTRATION_FEDERATION_RELEASE_METHODS: RpcMethod[] = [
         (agentEffect?.action === 'created' || agentEffect?.action === 'reused_agent_terminal')
       ) {
         const observation = await inspectRemoteAttachment(runtime, params.dispatchId)
-        if (observation.status === 'identity_changed') {
+        // Why: a start that failed before readiness never recorded an identity, yet its pane is still the one it opened (ORCA-1798).
+        const neverProven = attachment.state === 'failed' && !attachment.process_incarnation
+        if (observation.status === 'identity_changed' && !neverProven) {
           return { ...receipt, state: 'retained', reason: 'identity_unproven' }
         }
         if (observation.terminal) {

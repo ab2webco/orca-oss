@@ -3,7 +3,12 @@ import { OrcaRuntimeService } from '../../orca-runtime'
 import { OrchestrationDb } from '../../orchestration/db'
 import { ORCHESTRATION_METHODS } from './orchestration'
 
-type StartResult = { state: string; failedStage?: string; lastError?: string }
+type StartResult = {
+  state: string
+  failedStage?: string
+  lastError?: string
+  effects?: { kind: string; action?: string }[]
+}
 
 // Why (ORCA-936): a Codex that started but went unrecognized failed the launch with a bare `timeout`.
 describe('worker-start readiness timeout', () => {
@@ -103,5 +108,20 @@ describe('worker-start readiness timeout', () => {
     const result = await startWorker()
 
     expect(result).toMatchObject({ state: 'failed', lastError: 'timeout' })
+  })
+
+  // Why (ORCA-1798): a pane left at a startup prompt ran a brief nobody owned once the prompt was answered.
+  it('closes the pane a local start opened when the agent never became ready', async () => {
+    vi.spyOn(runtime, 'isTerminalRunningAgent').mockResolvedValue(true)
+    const close = vi
+      .spyOn(runtime, 'closeTerminal')
+      .mockResolvedValue({ handle: 'term_worker' } as never)
+
+    const result = await startWorker()
+
+    expect(result).toMatchObject({ state: 'failed', failedStage: 'agent_readiness' })
+    expect(close).toHaveBeenCalledWith('term_worker')
+    const pane = result.effects?.find((effect) => effect.kind === 'terminal')
+    expect(pane?.action).toBe('closed_after_failed_start')
   })
 })

@@ -1,3 +1,4 @@
+import { markClosedAgentEffect } from './orchestration-failed-start-agent-close'
 import type { OrchestrationDb } from '../../orchestration/db'
 import {
   isUnknownWorkerStartOutcome,
@@ -11,6 +12,7 @@ export function failWorkerStartWithReceipt(args: {
   taskId: string
   dispatchId: string
   failedStage: string
+  closedAgent?: string | null
   error: unknown
   setup: WorkerSetupReceipt
   launch: OrchestrationWorkerLaunchReceipt
@@ -30,7 +32,10 @@ export function failWorkerStartWithReceipt(args: {
     lastError: reason,
     setup: args.setup,
     launch: args.launch,
-    effects: JSON.parse(worker.effects) as unknown[],
+    effects: markClosedAgentEffect(
+      JSON.parse(worker.effects) as unknown[],
+      args.closedAgent ?? null
+    ),
     residualResources: JSON.parse(worker.residual_resources) as unknown[],
     ...(unknown
       ? {

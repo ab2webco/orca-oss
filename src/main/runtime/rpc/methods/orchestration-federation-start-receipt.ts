@@ -1,3 +1,4 @@
+import { markClosedAgentEffect } from './orchestration-failed-start-agent-close'
 import type { OrchestrationDb } from '../../orchestration/db'
 import { isFederationEffectUnknown } from './orchestration-federation-effects'
 import type { WorkerSetupReceipt } from './orchestration-worker-topology'
@@ -8,6 +9,7 @@ export function failFederatedAttachmentWithReceipt(args: {
   dispatchId: string
   runtimeEpoch: string
   failedStage: string
+  closedAgent?: string | null
   error: unknown
   setup: WorkerSetupReceipt
   launch: OrchestrationWorkerLaunchReceipt
@@ -29,7 +31,10 @@ export function failFederatedAttachmentWithReceipt(args: {
     lastError: reason,
     setup: args.setup,
     launch: args.launch,
-    effects: JSON.parse(attachment.effects) as unknown[],
+    effects: markClosedAgentEffect(
+      JSON.parse(attachment.effects) as unknown[],
+      args.closedAgent ?? null
+    ),
     residualResources: JSON.parse(attachment.residual_resources) as unknown[]
   }
 }

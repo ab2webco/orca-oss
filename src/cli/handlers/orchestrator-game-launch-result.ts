@@ -25,7 +25,7 @@ export type GameLaunchResult = GameGlobalLoginLaunch & {
   setupQueue?: GameSetupQueue
   lastError?: string
   /** workerStart's effects; `lineage_unresolved` and `hook_script_missing` ones carry a warning. */
-  effects?: { action?: string; warning?: string }[]
+  effects?: { kind?: string; action?: string; warning?: string; id?: string }[]
   /** The paired host a federated member runs on. */
   server?: { name?: string }
   /** The lead's folder the member runs in, which has no git for a worktree of its own. */
@@ -87,4 +87,13 @@ export function assertLaunchUnderway(launched: GameLaunchResult): void {
   if (!isLaunchUnderway(launched)) {
     throw launchNotStartedError(launched)
   }
+}
+
+/** A failed start whose pane was closed leaves nothing that may come up under the member's name. */
+export function startLeftPane(effects: { kind?: string; action?: string }[] | undefined): boolean {
+  return (
+    effects?.some(
+      (one) => one.kind === 'terminal' && one.action !== 'closed_after_failed_start'
+    ) === true
+  )
 }
