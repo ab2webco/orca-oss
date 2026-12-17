@@ -70,6 +70,7 @@ export function AgentCliUpdateNotices(): JSX.Element | null {
   const quiet = useAppStore((state) => agentCliQuietInE2E(state.settings))
   // Keep the lazy card chunk unloaded until a host has CLI update state.
   const gate = useAppStore((state) => agentCliCardGate(state))
+  // Rendered inside NotificationCardStack, which places it.
   return (
     <>
       {quiet ? null : <AgentCliUpdateChecker />}

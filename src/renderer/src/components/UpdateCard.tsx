@@ -608,10 +608,10 @@ export function UpdateCard() {
     !reassuranceSeen && (status.state === 'available' || status.state === 'downloading')
 
   return (
+    // Placed by NotificationCardStack; the width stays here so long diagnostics cannot widen the card.
     <div
       ref={cardRootRef}
-      className="fixed bottom-10 right-4 z-40 w-[360px] max-w-[calc(100vw-32px)] flex flex-col gap-2
-      max-[480px]:left-4 max-[480px]:right-4 max-[480px]:w-auto"
+      className="w-[360px] max-w-[calc(100vw-32px)] flex flex-col gap-2 max-[480px]:w-auto"
     >
       {showReassurance && (
         <Card className={`py-0 gap-0 ${animationClass}`}>
