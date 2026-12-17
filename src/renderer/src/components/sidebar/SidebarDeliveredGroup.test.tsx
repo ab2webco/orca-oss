@@ -347,6 +347,8 @@ describe("the lead's Delivered group", () => {
     const host = await render(cardOf('wt-lead', { lineageChildren: [childRow(cardOf('wt-live'))] }))
 
     expect(host.querySelector('[data-sidebar-delivered-header]')).toBeNull()
-    expect(host.querySelector('[data-sidebar-team-members]')).not.toBeNull()
+    expect(
+      host.querySelector('[data-sidebar-team-members]')!.getAttribute('data-sidebar-team-members')
+    ).toBe(luigi.paneKey)
   })
 })
