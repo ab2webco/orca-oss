@@ -22284,6 +22284,7 @@
       "openMachine": "Open {{name}} in Machines"
     },
     "projects": {
+      "chipTitle": "{{chip}}: {{amount}}",
       "title": "Projects",
       "of": "{{shown}} of {{total}}",
       "search": "Search projects",
@@ -22306,6 +22307,7 @@
         "others": "Others"
       },
       "host": {
+        "clear": "Show every host, not only {{host}}",
         "all": "All hosts",
         "label": "Host: {{host}}"
       },

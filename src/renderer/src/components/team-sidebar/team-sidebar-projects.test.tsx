@@ -63,14 +63,17 @@ const LIVE: TeamSidebarLive = {
 async function renderSection(onSelect = vi.fn()) {
   vi.resetModules()
   const { TeamSidebarProjectsSection } = await import('./team-sidebar-projects')
+  const { TooltipProvider } = await import('@/components/ui/tooltip')
   const view = render(
-    <TeamSidebarProjectsSection
-      rows={ROWS}
-      live={LIVE}
-      currentKey="koombea-ci"
-      now={NOW}
-      onSelect={onSelect}
-    />
+    <TooltipProvider>
+      <TeamSidebarProjectsSection
+        rows={ROWS}
+        live={LIVE}
+        currentKey="koombea-ci"
+        now={NOW}
+        onSelect={onSelect}
+      />
+    </TooltipProvider>
   )
   // Why: the saved prefs load from the UI state once.
   await act(async () => undefined)
@@ -130,11 +133,31 @@ describe('TeamSidebarProjectsSection', () => {
       one.getAttribute('title')
     )
     expect(titles).toEqual([
-      'All · 4 projects',
-      'Active · 2 projects',
-      'With lead · 1 project',
-      'Recent · 3 projects'
+      'All: 4 projects',
+      'Active: 2 projects',
+      'With lead: 1 project',
+      'Recent: 3 projects'
     ])
+  })
+
+  // Why (ORCA-1783): beside the search, the host select read 'All ho…'; the owner called it very bad.
+  it('keeps the host filter in the heading and names a chosen host whole on its own chip', async () => {
+    saved = { chip: 'all', hostId: 'runtime:m1', pinned: [], othersOpen: false }
+    const { container } = await renderSection()
+
+    const filter = container.querySelector('[data-team-sidebar-host-filter]')
+    expect(filter?.closest('h3')).not.toBeNull()
+    expect(filter?.getAttribute('aria-label')).toBe('Host: m1')
+    const chip = container.querySelector('[data-team-sidebar-host-chip]')
+    expect(chip?.textContent).toBe('m1')
+    expect(rowNames(container)).toEqual(['orca-oss'])
+
+    fireEvent.click(chip!)
+
+    expect(container.querySelector('[data-team-sidebar-host-chip]')).toBeNull()
+    expect(set).toHaveBeenLastCalledWith({
+      teamSidebarProjects: { chip: 'all', hostId: null, pinned: [], othersOpen: false }
+    })
   })
 
   it('reads N of total with a chip on, as one flat list, and saves the chip', async () => {

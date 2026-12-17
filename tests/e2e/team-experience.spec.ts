@@ -16,6 +16,7 @@ import {
   QUEUE,
   SMALL_TEAM,
   capturePanel,
+  captureProjectsHeader,
   captureRightPanel,
   captureWindow,
   installTeamSidebarSeed,
@@ -104,6 +105,19 @@ async function redrawShellPrompt(page: Page): Promise<void> {
       message: "the shell's prompt never came back to the terminal's first line"
     })
     .toMatch(/\S{2,}/)
+}
+
+/** Projects' heading as it opens, then with one host chosen, then back to every host. */
+async function captureProjectsHeaderScenes(page: Page, testInfo: TestInfo): Promise<void> {
+  await captureProjectsHeader(page, 'projects-header', testInfo)
+  const pickHost = async (name: RegExp): Promise<void> => {
+    await page.locator('[data-team-sidebar-host-filter]').click()
+    await page.locator('[data-team-sidebar-host-option]').filter({ hasText: name }).click()
+    await expect(page.getByRole('menu')).toHaveCount(0)
+  }
+  await pickHost(/^imac$/)
+  await captureProjectsHeader(page, 'projects-host', testInfo)
+  await pickHost(/^(All hosts|Todos los hosts)$/)
 }
 
 async function shot(page: Page, name: string, testInfo: TestInfo): Promise<void> {
@@ -282,6 +296,7 @@ test.describe('ORCA-1783 team experience', () => {
     ).toEqual([])
     await orcaPage.evaluate(() => window.__store!.getState().setSidebarWidth(280))
     await capturePanel(orcaPage, 'team', testInfo)
+    await captureProjectsHeaderScenes(orcaPage, testInfo)
     await shot(orcaPage, 'team-window', testInfo)
 
     // (2b) All teams: both teams, the paired host's question answered here, a word to its lead.

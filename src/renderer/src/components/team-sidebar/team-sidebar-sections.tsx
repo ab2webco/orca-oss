@@ -43,13 +43,16 @@ const NO_SHORTCUTS: readonly SectionShortcut[] = []
 export function TeamSidebarSectionLabel({
   title,
   count,
-  shortcuts = NO_SHORTCUTS
+  shortcuts = NO_SHORTCUTS,
+  action = null
 }: {
   title: string
   /** A number, or `12 of 55` while a filter is on. */
   count?: number | string
   /** The section's shortcuts: the first one's keys at the right, every one named in its tooltip. */
   shortcuts?: readonly SectionShortcut[]
+  /** One compact control at the heading's right, such as Projects' host filter. */
+  action?: React.ReactNode
 }): React.JSX.Element {
   const shown = shortcuts.filter(
     (item): item is { combo: ShortcutKeyComboDetails; title: string } => item.combo !== undefined
@@ -75,6 +78,7 @@ export function TeamSidebarSectionLabel({
           </TooltipContent>
         </Tooltip>
       ) : null}
+      {action}
     </h3>
   )
 }

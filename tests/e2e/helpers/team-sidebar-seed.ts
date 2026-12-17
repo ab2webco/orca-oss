@@ -181,6 +181,37 @@ export async function captureWindow(page: Page, name: string, testInfo: TestInfo
   }
 }
 
+/** The widths the owner reads Projects' heading, search and filters at (ORCA-1783). */
+export const PROJECTS_HEADER_WIDTHS = [280, 340, 420] as const
+
+/** Projects' heading, search, filters and first rows, at each of those widths and themes. */
+export async function captureProjectsHeader(
+  page: Page,
+  name: string,
+  testInfo: TestInfo
+): Promise<void> {
+  if (!CAPTURE) {
+    return
+  }
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur())
+  await page.mouse.move(1200, 600)
+  const section = page.locator('[data-team-sidebar-section="projects"]')
+  for (const width of PROJECTS_HEADER_WIDTHS) {
+    await page.evaluate((w) => window.__store!.getState().setSidebarWidth(w), width)
+    await section.scrollIntoViewIfNeeded()
+    for (const theme of THEMES) {
+      await setTheme(page, theme)
+      const box = (await section.boundingBox())!
+      await page.screenshot({
+        animations: 'disabled',
+        clip: { x: box.x, y: box.y, width: box.width, height: Math.min(box.height, 190) },
+        path: testInfo.outputPath(`${name}-${width}-${theme}.png`)
+      })
+    }
+  }
+  await page.evaluate(() => window.__store!.getState().setSidebarWidth(280))
+}
+
 /** The right sidebar's min, default and max widths; 4000 asks for the most the window allows. */
 export const RIGHT_PANEL_WIDTHS = [
   { label: 'min', width: 220 },

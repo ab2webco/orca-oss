@@ -1,17 +1,8 @@
 import React, { useMemo, useState } from 'react'
-import { Check, ChevronDown, ChevronRight, Search, Server, X } from 'lucide-react'
+import { ChevronRight, Search, X } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { translate } from '@/i18n/i18n'
 import { Input } from '@/components/ui/input'
-import { Button } from '@/components/ui/button'
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger
-} from '@/components/ui/dropdown-menu'
-import { LOCAL_EXECUTION_HOST_ID } from '../../../../shared/execution-host'
 import {
   TEAM_SIDEBAR_PROJECT_CHIPS,
   type TeamSidebarProjectChip
@@ -23,6 +14,11 @@ import {
   useTeamSidebarProjectPrefs
 } from './team-sidebar-project-prefs-store'
 import { TeamSidebarProjectRowView } from './team-sidebar-project-row'
+import {
+  TeamSidebarHostChip,
+  TeamSidebarHostFilter,
+  teamSidebarHostOptions
+} from './team-sidebar-host-filter'
 import type { TeamSidebarProjectRow } from './use-team-sidebar-projects'
 import type { TeamSidebarLive } from './team-sidebar-live'
 
@@ -38,76 +34,6 @@ const CHIP =
   'flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-[11px] text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring'
 const CHIP_ON =
   'bg-worktree-sidebar-foreground/10 text-foreground hover:bg-worktree-sidebar-foreground/10'
-
-type HostOption = { hostId: string; label: string }
-
-function hostOptionsOf(rows: readonly TeamSidebarProjectRow[]): HostOption[] {
-  const byId = new Map<string, HostOption>()
-  for (const row of rows) {
-    for (const host of row.hosts) {
-      byId.set(host.hostId, byId.get(host.hostId) ?? { hostId: host.hostId, label: host.label })
-    }
-  }
-  return [...byId.values()].sort(
-    (a, b) =>
-      Number(b.hostId === LOCAL_EXECUTION_HOST_ID) - Number(a.hostId === LOCAL_EXECUTION_HOST_ID) ||
-      a.label.localeCompare(b.label)
-  )
-}
-
-function HostFilter({
-  hostId,
-  options,
-  onChange
-}: {
-  hostId: string | null
-  options: readonly HostOption[]
-  onChange: (hostId: string | null) => void
-}): React.JSX.Element {
-  const allHosts = translate('teamSidebar.projects.host.all', 'All hosts')
-  const chosen = options.find((one) => one.hostId === hostId)
-  const label = chosen?.label ?? allHosts
-  const items: (HostOption | null)[] = [null, ...options]
-  return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <Button
-          type="button"
-          variant="ghost"
-          size="xs"
-          data-team-sidebar-host-filter={hostId ?? 'all'}
-          aria-label={translate('teamSidebar.projects.host.label', 'Host: {{host}}', {
-            host: label
-          })}
-          className={cn(
-            'h-7 shrink-0 gap-1 px-1.5 text-xs',
-            chosen ? 'text-foreground' : 'text-muted-foreground'
-          )}
-        >
-          <Server className="size-3.5" />
-          <span className={cn('max-w-16 truncate', !chosen && '@max-[250px]:hidden')}>{label}</span>
-          <ChevronDown className="size-3" />
-        </Button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-44">
-        {items.map((item, index) => (
-          <React.Fragment key={item?.hostId ?? 'all'}>
-            {index === 1 ? <DropdownMenuSeparator /> : null}
-            <DropdownMenuItem
-              data-team-sidebar-host-option={item?.hostId ?? 'all'}
-              onSelect={() => onChange(item?.hostId ?? null)}
-            >
-              <span className="flex-1 truncate">{item?.label ?? allHosts}</span>
-              {(item?.hostId ?? null) === (chosen?.hostId ?? null) ? (
-                <Check className="size-3.5" />
-              ) : null}
-            </DropdownMenuItem>
-          </React.Fragment>
-        ))}
-      </DropdownMenuContent>
-    </DropdownMenu>
-  )
-}
 
 /** A group heading inside Projects: the host header's type, with a disclosure for Others. */
 function GroupHeader({
@@ -180,7 +106,7 @@ export function TeamSidebarProjectsSection({
   const prefs = useTeamSidebarProjectPrefs()
   const [query, setQuery] = useState('')
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(() => new Set())
-  const hostOptions = useMemo(() => hostOptionsOf(rows), [rows])
+  const hostOptions = useMemo(() => teamSidebarHostOptions(rows), [rows])
   // Why: a saved host that holds no project now reads as All hosts, never as an empty list.
   const hostId = hostOptions.some((one) => one.hostId === prefs.hostId) ? prefs.hostId : null
   const list = useMemo(
@@ -282,9 +208,12 @@ export function TeamSidebarProjectsSection({
       </>
     )
   }
+  const chosenHost = hostOptions.find((one) => one.hostId === hostId) ?? null
+  const setHost = (next: string | null): void =>
+    updateTeamSidebarProjectPrefs((before) => ({ ...before, hostId: next }))
   return (
     // Why a container query: a small window draws the sidebar narrower than its saved width.
-    // Below 250 px the four chips and the host label no longer fit one line (the 220 px minimum).
+    // Below 250 px the four chips no longer fit one line (the 220 px minimum).
     <section data-team-sidebar-section="projects" className="@container">
       <TeamSidebarSectionLabel
         title={translate('teamSidebar.projects.title', 'Projects')}
@@ -296,68 +225,72 @@ export function TeamSidebarProjectsSection({
               })
             : list.total
         }
+        action={<TeamSidebarHostFilter hostId={hostId} options={hostOptions} onChange={setHost} />}
       />
-      <div className="flex flex-col gap-1.5 px-2 pb-1">
-        <div className="flex min-w-0 items-center gap-1">
-          <div className="relative flex min-w-0 flex-1 items-center">
-            <Search className="pointer-events-none absolute left-2 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
-            <Input
-              value={query}
-              data-team-sidebar-project-search=""
-              aria-label={translate('teamSidebar.projects.search', 'Search projects')}
-              placeholder={translate('teamSidebar.projects.search', 'Search projects')}
-              className="h-7 border-worktree-sidebar-border bg-background pl-7 text-xs md:text-xs"
-              onChange={(event) => setQuery(event.target.value)}
-              onKeyDown={(event) => {
-                if (event.key === 'Escape') {
-                  setQuery('')
-                }
-              }}
-            />
-            {searching ? (
-              <button
-                type="button"
-                aria-label={translate('teamSidebar.projects.clearSearch', 'Clear search')}
-                onClick={() => setQuery('')}
-                className="absolute right-1 grid size-5 place-items-center rounded-sm text-muted-foreground hover:text-foreground"
-              >
-                <X className="size-3" />
-              </button>
-            ) : null}
-          </div>
-          <HostFilter
-            hostId={hostId}
-            options={hostOptions}
-            onChange={(next) =>
-              updateTeamSidebarProjectPrefs((before) => ({ ...before, hostId: next }))
-            }
+      {/* Why px-1: the search box lines up with the rows' hover fill, the chips' words with their names. */}
+      <div className="flex flex-col gap-1.5 px-1 pb-1">
+        <div className="relative flex min-w-0 items-center">
+          <Search className="pointer-events-none absolute left-2 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
+          <Input
+            value={query}
+            data-team-sidebar-project-search=""
+            aria-label={translate('teamSidebar.projects.search', 'Search projects')}
+            placeholder={translate('teamSidebar.projects.search', 'Search projects')}
+            className="h-7 border-worktree-sidebar-border bg-background pl-7 text-xs md:text-xs"
+            onChange={(event) => setQuery(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === 'Escape') {
+                setQuery('')
+              }
+            }}
           />
-        </div>
-        <div
-          className="flex flex-wrap gap-1 @max-[250px]:gap-0.5"
-          role="radiogroup"
-          aria-label={translate('teamSidebar.projects.chips', 'Show projects')}
-        >
-          {TEAM_SIDEBAR_PROJECT_CHIPS.map((chip) => (
+          {searching ? (
             <button
-              key={chip}
               type="button"
-              role="radio"
-              aria-checked={prefs.chip === chip}
-              data-team-sidebar-project-chip={chip}
-              title={`${translate(CHIP_LABEL[chip][0], CHIP_LABEL[chip][1])} · ${
-                chipCounts[chip] === 1
-                  ? translate('teamSidebar.projects.countOne', '1 project')
-                  : translate('teamSidebar.projects.countMany', '{{count}} projects', {
-                      count: chipCounts[chip]
-                    })
-              }`}
-              onClick={() => updateTeamSidebarProjectPrefs((before) => ({ ...before, chip }))}
-              className={cn(CHIP, '@max-[250px]:px-1.5', prefs.chip === chip && CHIP_ON)}
+              aria-label={translate('teamSidebar.projects.clearSearch', 'Clear search')}
+              onClick={() => setQuery('')}
+              className="absolute right-1 grid size-5 place-items-center rounded-sm text-muted-foreground hover:text-foreground"
             >
-              {translate(CHIP_LABEL[chip][0], CHIP_LABEL[chip][1])}
+              <X className="size-3" />
             </button>
-          ))}
+          ) : null}
+        </div>
+        <div className="flex min-w-0 flex-wrap items-center gap-1 @max-[250px]:gap-0.5">
+          <div
+            className="flex flex-wrap gap-1 @max-[250px]:gap-0.5"
+            role="radiogroup"
+            aria-label={translate('teamSidebar.projects.chips', 'Show projects')}
+          >
+            {TEAM_SIDEBAR_PROJECT_CHIPS.map((chip) => (
+              <button
+                key={chip}
+                type="button"
+                role="radio"
+                aria-checked={prefs.chip === chip}
+                data-team-sidebar-project-chip={chip}
+                title={translate('teamSidebar.projects.chipTitle', '{{chip}}: {{amount}}', {
+                  chip: translate(CHIP_LABEL[chip][0], CHIP_LABEL[chip][1]),
+                  amount:
+                    chipCounts[chip] === 1
+                      ? translate('teamSidebar.projects.countOne', '1 project')
+                      : translate('teamSidebar.projects.countMany', '{{count}} projects', {
+                          count: chipCounts[chip]
+                        })
+                })}
+                onClick={() => updateTeamSidebarProjectPrefs((before) => ({ ...before, chip }))}
+                className={cn(CHIP, '@max-[250px]:px-1.5', prefs.chip === chip && CHIP_ON)}
+              >
+                {translate(CHIP_LABEL[chip][0], CHIP_LABEL[chip][1])}
+              </button>
+            ))}
+          </div>
+          {chosenHost ? (
+            <TeamSidebarHostChip
+              label={chosenHost.label}
+              className={cn(CHIP, CHIP_ON)}
+              onClear={() => setHost(null)}
+            />
+          ) : null}
         </div>
       </div>
       <div className="flex flex-col px-1">{body}</div>
