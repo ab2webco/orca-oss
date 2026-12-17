@@ -22469,16 +22469,12 @@
     "projectLead": {
       "refused": "{{project}} ya tiene un lead en {{host}}",
       "goTo": "Ir al lead",
-      "unreadRefused": "No se pudo comprobar si otro host ejecuta un lead para {{project}}",
       "where": "{{name}} en {{host}}",
       "checking": "Revisando los otros hosts…",
       "checkAgain": "Volver a revisar los hosts",
       "unread": "Sin respuesta de {{hosts}}",
-      "unreadTitle": "Sin respuesta de {{hosts}}",
-      "unreadLine": "Puede que ejecute el lead de {{project}}. Iniciar uno aquí podría crear un segundo lead.",
-      "unreadLineNoProject": "Puede que ejecute el lead de este proyecto. Iniciar uno aquí podría crear un segundo lead.",
-      "checkAgainShort": "Volver a revisar",
-      "startAnyway": "Iniciar aquí de todas formas"
+      "startedUnread": "Sin respuesta de {{hosts}}: un lead allí no se vería",
+      "checkAgainShort": "Volver a revisar"
     }
   },
   "rightSidebar": {

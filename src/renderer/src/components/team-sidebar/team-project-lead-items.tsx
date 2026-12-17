@@ -20,8 +20,8 @@ export function teamProjectLeadWhere(
 }
 
 /**
- * What a + menu offers in Start's place when the project already has a lead, or when a host that
- * may run it did not answer (ORCA-1783, D8); null when Start itself is right.
+ * What a + menu says about the project's lead (ORCA-1783, D8): Go to it in Start's place, Start
+ * disabled while a host answers, or a check beside Start when one did not; null with no lead.
  */
 export function TeamProjectLeadItems({
   projectLead,

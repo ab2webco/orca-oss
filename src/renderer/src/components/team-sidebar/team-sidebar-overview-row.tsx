@@ -1,35 +1,26 @@
-import React, { useMemo } from 'react'
+import React from 'react'
 import { CircleHelp, Network } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { translate } from '@/i18n/i18n'
-import {
-  useOpenGameOwnerQuestionCount,
-  useOtherGameInboxGroups
-} from '@/components/game-inbox/use-other-game-inbox-groups'
-import type { GameOwnerQuestion } from '../../../../shared/orchestrator-game-owner-questions'
+import { useOpenGameOwnerQuestionCount } from '@/components/game-inbox/use-other-game-inbox-groups'
 import { ROW_BUTTON, ROW_CURRENT } from './team-sidebar-sections'
 import { useTeamSidebarStore } from './team-sidebar-store'
 import { closeTeamsOverview, openTeamsOverview } from './teams-home-open'
-
-const askedAt = (question: GameOwnerQuestion): number => Date.parse(question.askedAt) || 0
-
-/** Other projects' open questions on every host, the one waiting longest first. */
-export function useOtherProjectQuestions(): GameOwnerQuestion[] {
-  const groups = useOtherGameInboxGroups()
-  return useMemo(
-    () => groups.flatMap((group) => group.questions).sort((a, b) => askedAt(a) - askedAt(b)),
-    [groups]
-  )
-}
 
 /**
  * The way into All teams: shown once there is more than one team, or another project waits on the
  * person, so a single project's sidebar stays as it was (ORCA-1783).
  */
-export function TeamSidebarOverviewRow({ teams }: { teams: number }): React.JSX.Element | null {
+export function TeamSidebarOverviewRow({
+  teams,
+  othersAsk
+}: {
+  teams: number
+  /** Another project than the one shown has an open question. */
+  othersAsk: boolean
+}): React.JSX.Element | null {
   const open = useTeamSidebarStore((s) => s.overview)
   const asks = useOpenGameOwnerQuestionCount()
-  const othersAsk = useOtherProjectQuestions().length > 0
   if (teams < 2 && !othersAsk && !open) {
     return null
   }

@@ -35,9 +35,16 @@ export function gitCheckOf(args: {
 const standalone = (detected: readonly TuiAgent[]): TuiAgent[] =>
   detected.filter((agent) => agent !== 'claude-agent-teams')
 
-export function agentsCheckOf(detected: readonly TuiAgent[] | null): OnboardingCheck {
+/** No list yet: still reading, or (`failed`) an SSH or paired host that did not answer, which never waits forever. */
+const unreadAgentsCheck = (failed: boolean): OnboardingCheck =>
+  failed ? { kind: 'unknown' } : { kind: 'checking' }
+
+export function agentsCheckOf(
+  detected: readonly TuiAgent[] | null,
+  failed = false
+): OnboardingCheck {
   if (detected === null) {
-    return { kind: 'checking' }
+    return unreadAgentsCheck(failed)
   }
   const agents = standalone(detected)
   return agents.length > 0
@@ -45,9 +52,12 @@ export function agentsCheckOf(detected: readonly TuiAgent[] | null): OnboardingC
     : { kind: 'fail', reason: 'no-agent' }
 }
 
-export function claudeCheckOf(detected: readonly TuiAgent[] | null): OnboardingCheck {
+export function claudeCheckOf(
+  detected: readonly TuiAgent[] | null,
+  failed = false
+): OnboardingCheck {
   if (detected === null) {
-    return { kind: 'checking' }
+    return unreadAgentsCheck(failed)
   }
   return detected.includes('claude')
     ? { kind: 'ok', detail: null }
@@ -91,7 +101,9 @@ export function onboardingAgentOf(
 /** The open project's machine, read live: its preflight for git and its detected agents. */
 export function useOnboardingReadiness(): OnboardingReadiness {
   const worktreeId = useAppStore((s) => s.activeWorktreeId)
-  const { detectedIds } = useDetectedAgents(useAgentDetectionTargetForWorktree(worktreeId))
+  const detection = useDetectedAgents(useAgentDetectionTargetForWorktree(worktreeId))
+  const { detectedIds, detectionFailed } = detection
+  const refreshAgents = detection.refresh
   const checked = useAppStore((s) => s.preflightStatusChecked)
   const git = useAppStore((s) => s.preflightStatus?.git)
   const refresh = useAppStore((s) => s.refreshPreflightStatus)
@@ -104,11 +116,15 @@ export function useOnboardingReadiness(): OnboardingReadiness {
   return useMemo(
     () => ({
       git: gitCheckOf({ checked, git }),
-      agents: agentsCheckOf(detectedIds),
-      claude: claudeCheckOf(detectedIds),
+      agents: agentsCheckOf(detectedIds, detectionFailed),
+      claude: claudeCheckOf(detectedIds, detectionFailed),
       agent: onboardingAgentOf(detectedIds, preferred === 'blank' ? null : preferred),
-      retry: () => void refresh({ force: true })
+      retry: () => {
+        void refresh({ force: true })
+        // Why caught: a host that still does not answer shows through detectionFailed.
+        refreshAgents().catch(() => undefined)
+      }
     }),
-    [checked, git, detectedIds, preferred, refresh]
+    [checked, git, detectedIds, detectionFailed, preferred, refresh, refreshAgents]
   )
 }

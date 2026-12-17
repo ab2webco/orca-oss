@@ -8,8 +8,9 @@ import { useNewTabAgentAccounts } from './use-new-tab-agent-accounts'
 import { useNewTabTeamActions } from './use-new-tab-team-actions'
 import { useNewTabTeamMenu } from './use-new-tab-team-menu'
 import {
+  teamProjectLeadBlocksStart,
   useTeamProjectLead,
-  useWorktreeProjectName
+  useWorktreeProject
 } from '@/components/team-sidebar/team-project-lead'
 import { TeamProjectLeadItems } from '@/components/team-sidebar/team-project-lead-items'
 import { refreshTeamSidebarLeads } from '@/components/team-sidebar/use-team-sidebar-leads'
@@ -38,13 +39,17 @@ export function NewTabMenuSections(props: NewTabMenuSectionsProps): React.JSX.El
   const actions = useNewTabTeamActions({ worktreeId, groupId, menu, onFocusTerminal })
   const { state } = menu
   const team = state.kind === 'lead-live' || state.kind === 'lead-closed' ? state : null
-  const projectLead = useTeamProjectLead(useWorktreeProjectName(worktreeId))
+  const projectLead = useTeamProjectLead(useWorktreeProject(worktreeId))
   // Why read now: the menu mounts on open, and another host may have started a lead since the poll.
   useEffect(() => refreshTeamSidebarLeads(), [])
   // Why another host counts: its lead is this project's lead too (ORCA-1783, D8).
   const elsewhere = state.kind === 'no-team' && projectLead.kind !== 'none' ? projectLead : null
-  // Why: a lead live, kept or restoring means the project has a team, so no second one.
-  const hiddenAgents = state.kind === 'no-team' && !elsewhere ? NO_HIDDEN : TEAM_COVERED
+  // Why: a lead live, kept or restoring means the project has a team, so no second one; a host
+  // that did not answer is unknown, so the team launcher stays beside its note.
+  const hiddenAgents =
+    state.kind === 'no-team' && !(elsewhere && teamProjectLeadBlocksStart(elsewhere))
+      ? NO_HIDDEN
+      : TEAM_COVERED
   const teamAccount = useMemo(
     () =>
       agentRowAccountOf({

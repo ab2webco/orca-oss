@@ -14,9 +14,10 @@ vi.mock('@/lib/launch-agent-in-new-tab', () => ({
 }))
 let projectLead: TeamProjectLead = { kind: 'none' }
 vi.mock('@/components/team-sidebar/team-project-lead', () => ({
-  useWorktreeProjectName: () => 'orca-oss',
+  useWorktreeProject: () => ({ name: 'orca-oss', repoId: 'repo-orca', leadHostId: 'local' }),
   useTeamProjectLead: () => projectLead
 }))
+vi.mock('@/lib/use-local-host-name', () => ({ useLocalHostName: () => 'Studio' }))
 vi.mock('@/components/team-sidebar/TeamSidebarLeads', () => ({
   selectTeamSidebarLead: vi.fn()
 }))
@@ -59,14 +60,29 @@ describe('useStartTeam: one lead per project across hosts (ORCA-1783)', () => {
     )
   })
 
-  it('refuses on a guess while a host has not answered, and starts when asked to anyway', () => {
-    projectLead = { kind: 'unread', hosts: ['mac-mini'] }
-    const start = renderHook(() => useStartTeam()).result.current!
-    start('lead', null)
+  it('names this machine as the person renamed it when the lead runs here', () => {
+    projectLead = { kind: 'lead', lead: { ...LEAD, hostId: 'local', hostLabel: null } }
+    renderHook(() => useStartTeam()).result.current!('lead', null)
+    expect(toast.info).toHaveBeenCalledWith(
+      'orca-oss already has a lead on Studio',
+      expect.anything()
+    )
+  })
+
+  it('waits while a host has not answered yet', () => {
+    projectLead = { kind: 'checking' }
+    renderHook(() => useStartTeam()).result.current!('lead', null)
     expect(launchAgentInNewTab).not.toHaveBeenCalled()
-    expect(toast.warning).toHaveBeenCalledTimes(1)
-    start('lead', null, { anyway: true })
+    expect(toast.info).toHaveBeenCalledWith('Checking the other hosts…')
+  })
+
+  it('starts the lead when a host did not answer, and names that host', () => {
+    projectLead = { kind: 'unread', hosts: ['mac-mini', 'imac'] }
+    renderHook(() => useStartTeam()).result.current!('lead', null)
     expect(launchAgentInNewTab).toHaveBeenCalledTimes(1)
+    expect(toast.info).toHaveBeenCalledWith(
+      'mac-mini, imac did not answer, so a lead there would not show'
+    )
   })
 
   it('control: starts the lead when no host runs one, and setup is never refused', () => {

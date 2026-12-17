@@ -20,7 +20,7 @@ import { openWorkspaceCreationComposerWithTourHandoff } from '@/components/conte
 import { useStartTeam } from '@/components/team-panel/use-start-team'
 import { useTeamSidebarStore } from './team-sidebar-store'
 import { TeamStartLeadMenuItem } from './team-start-lead'
-import type { TeamProjectLead } from './team-project-lead'
+import { teamProjectLeadBlocksStart, type TeamProjectLead } from './team-project-lead'
 import { TeamProjectLeadItems } from './team-project-lead-items'
 import { refreshTeamSidebarLeads } from './use-team-sidebar-leads'
 
@@ -120,15 +120,16 @@ export function TeamSidebarAddMenu({
         {open && !project && leadWorktreeId && groupId ? (
           <TeamGroup worktreeId={leadWorktreeId} groupId={groupId} />
         ) : null}
-        {!project && !leadWorktreeId && projectLead.kind !== 'none' ? (
-          <TeamProjectLeadItems projectLead={projectLead} className={ROW} iconClassName={ICON} />
-        ) : null}
-        {!project && !leadWorktreeId && projectLead.kind === 'none' ? (
+        {!project && !leadWorktreeId && !teamProjectLeadBlocksStart(projectLead) ? (
           <TeamStartLeadMenuItem
             className={ROW}
             iconClassName={ICON}
             onStart={startTeam ? (accountId) => startTeam('lead', accountId) : null}
           />
+        ) : null}
+        {/* Why after Start on no answer: an unanswering host is unknown, so it adds a note, not a block. */}
+        {!project && !leadWorktreeId && projectLead.kind !== 'none' ? (
+          <TeamProjectLeadItems projectLead={projectLead} className={ROW} iconClassName={ICON} />
         ) : null}
         {project ? null : (
           <DropdownMenuItem className={ROW} onSelect={() => openTaskPage()}>

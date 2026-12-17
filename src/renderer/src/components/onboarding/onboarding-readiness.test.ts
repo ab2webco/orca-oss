@@ -35,6 +35,17 @@ describe('first run readiness (ORCA-1783)', () => {
     expect(claudeCheckOf(['codex', 'claude'])).toEqual(ok)
   })
 
+  it('shows an SSH or paired host whose agents could not be read as unchecked, never as checking forever', () => {
+    expect(agentsCheckOf(null, true)).toEqual({ kind: 'unknown' })
+    expect(claudeCheckOf(null, true)).toEqual({ kind: 'unknown' })
+    // A list that arrived wins over an earlier failed probe.
+    expect(claudeCheckOf(['claude'], true)).toEqual(ok)
+    // An unread host is no proof that the agent is missing, so the choice can go on.
+    const unread = { kind: 'unknown' } as const
+    expect(modeCheckOf('team', { git: ok, agents: unread, claude: unread })).toEqual(ok)
+    expect(modeCheckOf('agent', { git: ok, agents: unread, claude: unread })).toEqual(ok)
+  })
+
   it('asks for a choice first, then what that choice needs', () => {
     const missing = { kind: 'fail', reason: 'no-agent' } as const
     const noGit = { kind: 'fail', reason: 'no-git' } as const

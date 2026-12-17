@@ -22458,16 +22458,12 @@
     "projectLead": {
       "refused": "{{project}} already has a lead on {{host}}",
       "goTo": "Go to the lead",
-      "unreadRefused": "Could not check whether another host runs a lead for {{project}}",
       "where": "{{name}} on {{host}}",
       "checking": "Checking the other hosts…",
       "checkAgain": "Check the hosts again",
       "unread": "{{hosts}} did not answer",
-      "unreadTitle": "{{hosts}} did not answer",
-      "unreadLine": "It may run the lead of {{project}}. Starting one here could make a second lead.",
-      "unreadLineNoProject": "It may run this project’s lead. Starting one here could make a second lead.",
-      "checkAgainShort": "Check again",
-      "startAnyway": "Start here anyway"
+      "startedUnread": "{{hosts}} did not answer, so a lead there would not show",
+      "checkAgainShort": "Check again"
     }
   },
   "rightSidebar": {

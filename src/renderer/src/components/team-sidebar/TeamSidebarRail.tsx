@@ -14,15 +14,16 @@ import { TeamSidebarRailTasks } from './TeamSidebarRailTasks'
 import { RailBadge, RailButton } from './team-sidebar-rail-button'
 import { useTeamSidebarQuestions } from './use-team-sidebar-questions'
 import { useTeamSidebarRailEntries } from './use-team-sidebar-rail-entries'
-import { useOtherProjectQuestions } from './team-sidebar-overview-row'
+import { useOtherProjectQuestions } from './use-other-project-questions'
 import { useOpenGameOwnerQuestionCount } from '@/components/game-inbox/use-other-game-inbox-groups'
 
 /** The open owner questions on the Team icon, this project's and every other's; mounted only while a lead runs, so no read starts without one. */
 function TeamNeedsYouBadge(): React.JSX.Element | null {
   const { section } = useTeamPanelModel({ background: true })
   const team = section.kind === 'ready' && section.value.kind === 'team' ? section.value : null
-  const { questions } = useTeamSidebarQuestions(team?.lead.worktreeId ?? null)
-  const others = useOtherProjectQuestions().length
+  const leadWorktreeId = team?.lead.worktreeId ?? null
+  const { questions } = useTeamSidebarQuestions(leadWorktreeId)
+  const others = useOtherProjectQuestions(leadWorktreeId).length
   return <RailBadge count={questions.length + others} tone="attention" />
 }
 

@@ -2,7 +2,7 @@ import React from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import { useAppStore } from '@/store'
 import { useProjectSettingLayers } from '@/components/team-panel/team-panel-setting-layers'
-import { ChevronRight, CircleAlert, Crown, FolderPlus, Loader2, RefreshCw } from 'lucide-react'
+import { ChevronRight, CircleAlert, Crown, FolderPlus, Loader2 } from 'lucide-react'
 import { translate } from '@/i18n/i18n'
 import { Button } from '@/components/ui/button'
 import type { TeamSidebarLeadRow } from './team-sidebar-leads'
@@ -16,70 +16,36 @@ import { cn } from '@/lib/utils'
 import { useLocalHostName } from '@/lib/use-local-host-name'
 import { StatusDot } from '@/components/StatusDot'
 import type { TeamSidebarProjectRow } from './use-team-sidebar-projects'
-import type { TeamProjectLead } from './team-project-lead'
+import { teamProjectLeadBlocksStart, type TeamProjectLead } from './team-project-lead'
 import { refreshTeamSidebarLeads } from './use-team-sidebar-leads'
 
-/**
- * A host that may run this project's lead did not answer: no second lead starts on a guess, and
- * the person can check again or start here knowingly (ORCA-1783).
- */
-function TeamSidebarLeadUnread({
-  projectName,
-  hosts,
-  onStartAnyway
-}: {
-  projectName: string | null
-  hosts: readonly string[]
-  onStartAnyway: (() => void) | null
-}): React.JSX.Element {
+const NO_HOSTS: readonly string[] = []
+
+/** A host that did not answer: unknown, not a lead, so Start stays beside this note (ORCA-1783). */
+function TeamSidebarUnreadNote({ hosts }: { hosts: readonly string[] }): React.JSX.Element {
   return (
-    <div className="px-3 py-2">
-      <div
-        data-team-sidebar-lead-unread={hosts.join(',')}
-        data-team-sidebar-notice=""
-        className="flex flex-col gap-2 rounded-lg border border-border bg-muted/30 p-3"
-      >
-        <div className="flex min-w-0 items-start gap-2">
-          <CircleAlert
-            className={cn('mt-px size-4 shrink-0', statusToneTextClass('attention'))}
-            aria-hidden="true"
-          />
-          <p className="min-w-0 text-[13px] font-medium text-foreground [overflow-wrap:anywhere]">
-            {translate('teamSidebar.projectLead.unreadTitle', '{{hosts}} did not answer', {
-              hosts: hosts.join(', ')
-            })}
-          </p>
-        </div>
-        <p className="text-xs text-muted-foreground">
-          {projectName
-            ? translate(
-                'teamSidebar.projectLead.unreadLine',
-                'It may run the lead of {{project}}. Starting one here could make a second lead.',
-                { project: projectName }
-              )
-            : translate(
-                'teamSidebar.projectLead.unreadLineNoProject',
-                'It may run this project’s lead. Starting one here could make a second lead.'
-              )}
-        </p>
-        <div className="flex flex-wrap items-center gap-1.5">
-          <Button type="button" size="xs" onClick={() => refreshTeamSidebarLeads()}>
-            <RefreshCw className="size-3.5" aria-hidden="true" />
-            {translate('teamSidebar.projectLead.checkAgainShort', 'Check again')}
-          </Button>
-          <Button
-            type="button"
-            size="xs"
-            variant="outline"
-            data-team-sidebar-start-anyway=""
-            disabled={!onStartAnyway}
-            onClick={() => onStartAnyway?.()}
-          >
-            {translate('teamSidebar.projectLead.startAnyway', 'Start here anyway')}
-          </Button>
-        </div>
-      </div>
-    </div>
+    <p
+      data-team-sidebar-lead-unread={hosts.join(',')}
+      className={cn('flex items-start gap-1.5 text-xs', statusToneTextClass('attention'))}
+    >
+      <CircleAlert className="mt-px size-3.5 shrink-0" aria-hidden="true" />
+      <span className="min-w-0 [overflow-wrap:anywhere]">
+        {translate(
+          'teamSidebar.projectLead.startedUnread',
+          '{{hosts}} did not answer, so a lead there would not show',
+          { hosts: hosts.join(', ') }
+        )}{' '}
+        <Button
+          type="button"
+          variant="link"
+          size="xs"
+          className="h-auto px-0 align-baseline"
+          onClick={() => refreshTeamSidebarLeads()}
+        >
+          {translate('teamSidebar.projectLead.checkAgainShort', 'Check again')}
+        </Button>
+      </span>
+    </p>
   )
 }
 
@@ -97,7 +63,8 @@ export function TeamSidebarNoLead({
   startControl = null,
   onSetUp,
   onSelectLead,
-  workingHere = 0
+  workingHere = 0,
+  unreadHosts = NO_HOSTS
 }: {
   projectName: string | null
   /** The project's lead on any host; with one, Start is never offered. */
@@ -114,6 +81,8 @@ export function TeamSidebarNoLead({
   onSelectLead: (row: TeamSidebarLeadRow) => void
   /** Agents working in this project with no lead; the owner chose the count alone (ORCA-1757). */
   workingHere?: number
+  /** Hosts that did not answer whether they run this project's lead. */
+  unreadHosts?: readonly string[]
 }): React.JSX.Element {
   const localHostName = useLocalHostName()
   if (projectLead) {
@@ -194,6 +163,7 @@ export function TeamSidebarNoLead({
                 })}
           </p>
         ) : null}
+        {unreadHosts.length > 0 ? <TeamSidebarUnreadNote hosts={unreadHosts} /> : null}
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
           {startControl ?? (
             <Button type="button" size="xs" disabled={!onStart} onClick={() => onStart?.()}>
@@ -243,17 +213,15 @@ export function TeamSidebarNoLeadConnected({
   projectLead,
   projectLeadState,
   onStart,
-  onStartAnyway,
   onSetUp,
   onSelectLead
 }: {
   /** The Projects rows, whose live count says how many agents work here. */
   projectRows: readonly TeamSidebarProjectRow[]
   projectLead: TeamSidebarLeadRow | null
-  /** Every host's answer about this project's lead; Start shows only once it is `none`. */
+  /** Every host's answer about this project's lead; Start waits only for a lead or a read still out. */
   projectLeadState: TeamProjectLead
   onStart: StartLead | null
-  onStartAnyway: (() => void) | null
   onSetUp: (() => void) | null
   onSelectLead: (row: TeamSidebarLeadRow) => void
 }): React.JSX.Element {
@@ -270,17 +238,8 @@ export function TeamSidebarNoLeadConnected({
   const now = useNow(1_000)
   // Why the onboarding's check: one rule says when a started lead is late enough to call failed.
   const start = leadCheckOf({ hasLead: false, hasWorkspace: true, startedAt, now })
-  if (!projectLead && projectLeadState.kind === 'unread') {
-    return (
-      <TeamSidebarLeadUnread
-        projectName={project.name}
-        hosts={projectLeadState.hosts}
-        onStartAnyway={onStartAnyway}
-      />
-    )
-  }
-  // Why not Start while a host has not answered: it may run this project's lead (ORCA-1783).
-  const startable = projectLeadState.kind === 'none' ? onStart : null
+  // Why not Start while a read is out: the host may run this project's lead (ORCA-1783).
+  const startable = teamProjectLeadBlocksStart(projectLeadState) ? null : onStart
   if (!projectLead && (start.kind === 'checking' || start.kind === 'fail')) {
     return (
       <TeamSidebarLeadStarting
@@ -301,6 +260,7 @@ export function TeamSidebarNoLeadConnected({
       onSetUp={onSetUp}
       onSelectLead={onSelectLead}
       workingHere={projectRows.find((row) => row.name === project.name)?.working ?? 0}
+      unreadHosts={projectLeadState.kind === 'unread' ? projectLeadState.hosts : []}
     />
   )
 }

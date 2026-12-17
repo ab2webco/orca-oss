@@ -36,10 +36,11 @@ import { TeamSidebarNoLeadConnected } from './team-sidebar-no-lead'
 import { TeamSidebarAgents } from './team-sidebar-sections'
 import { TeamSidebarProjectsSection } from './team-sidebar-projects'
 import { TeamSidebarWorkingNow } from './team-sidebar-working-now'
-import { TeamSidebarOverviewRow, useOtherProjectQuestions } from './team-sidebar-overview-row'
+import { TeamSidebarOverviewRow } from './team-sidebar-overview-row'
+import { useOtherProjectQuestions } from './use-other-project-questions'
 import { openTeamsOverview } from './teams-home-open'
 import { useTeamSidebarProjectRows, type TeamSidebarProjectRow } from './use-team-sidebar-projects'
-import { useTeamProjectLead, useWorktreeProjectName } from './team-project-lead'
+import { useTeamProjectLead, useWorktreeProject } from './team-project-lead'
 
 /** A project with a lead opens its team; one without opens its newest workspace (ORCA-1757). */
 function selectTeamSidebarProject(row: TeamSidebarProjectRow): void {
@@ -85,7 +86,7 @@ function TeamView({
   const leadWorktreeId = team.lead.worktreeId
   const read = useTeamSidebarQuestions(leadWorktreeId)
   const questions = read.questions
-  const otherQuestions = useOtherProjectQuestions()
+  const otherQuestions = useOtherProjectQuestions(leadWorktreeId)
   const homeVisible = useLeadHomeVisible()
   const inboxVisible = useTeamInboxVisible()
   const queue = teamQueueEntriesOf(team)
@@ -206,7 +207,8 @@ export function TeamSidebarBody(): React.JSX.Element {
   // Why: the workspace's host may run no team while the project's lead runs on another (ORCA-1652).
   const projectLead = team ? null : teamSidebarProjectLead(leads)
   const activeWorktreeId = useAppStore((s) => s.activeWorktreeId)
-  const projectLeadState = useTeamProjectLead(useWorktreeProjectName(activeWorktreeId))
+  const projectLeadState = useTeamProjectLead(useWorktreeProject(activeWorktreeId))
+  const othersAsk = useOtherProjectQuestions(team?.lead.worktreeId ?? null).length > 0
 
   let body: React.JSX.Element
   if (team) {
@@ -238,7 +240,6 @@ export function TeamSidebarBody(): React.JSX.Element {
           projectRows={projectRows}
           projectLead={projectLead}
           onStart={startTeam ? (accountId) => startTeam('lead', accountId) : null}
-          onStartAnyway={startTeam ? () => startTeam('lead', null, { anyway: true }) : null}
           projectLeadState={projectLeadState}
           onSetUp={startTeam ? () => startTeam('setup') : null}
           onSelectLead={selectTeamSidebarLead}
@@ -264,7 +265,7 @@ export function TeamSidebarBody(): React.JSX.Element {
         />
       </div>
       <div className="worktree-sidebar-scrollbar min-h-0 flex-1 overflow-y-auto pb-3">
-        <TeamSidebarOverviewRow teams={leads.length} />
+        <TeamSidebarOverviewRow teams={leads.length} othersAsk={othersAsk} />
         <TeamSidebarWorkingNow
           rows={projectRows}
           live={live}

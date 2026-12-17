@@ -190,9 +190,15 @@ export function OnboardingGuidedSetup({
                 : translate('onboarding.lead.ok', 'Running')
             }
             todoText={
-              account.local
-                ? translate('onboarding.lead.on', 'On {{account}}', { account: accountName })
-                : undefined
+              lead.unreadHosts.length > 0
+                ? translate(
+                    'teamSidebar.projectLead.startedUnread',
+                    '{{hosts}} did not answer, so a lead there would not show',
+                    { hosts: lead.unreadHosts.join(', ') }
+                  )
+                : account.local
+                  ? translate('onboarding.lead.on', 'On {{account}}', { account: accountName })
+                  : undefined
             }
             action={
               lead.start ? (

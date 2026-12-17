@@ -143,6 +143,7 @@ export function OnboardingReadinessPreview({
         }
         fixLabel={fix}
         onFix={openAgentSettings}
+        onRetry={readiness.retry}
       />
       {mode === 'team' ? (
         <OnboardingCheckRow
@@ -152,6 +153,7 @@ export function OnboardingReadinessPreview({
           okText={translate('onboarding.readiness.gitOk', 'Installed')}
           fixLabel={fix}
           onFix={openAgentSettings}
+          onRetry={readiness.retry}
         />
       ) : null}
     </section>

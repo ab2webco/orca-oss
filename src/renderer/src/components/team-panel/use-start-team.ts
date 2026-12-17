@@ -3,10 +3,10 @@ import { toast } from 'sonner'
 import { useAppStore } from '@/store'
 import { translate } from '@/i18n/i18n'
 import { launchAgentInNewTab } from '@/lib/launch-agent-in-new-tab'
-import { localHostDisplayLabel } from '@/lib/local-host-display-label'
+import { useLocalHostName } from '@/lib/use-local-host-name'
 import {
   useTeamProjectLead,
-  useWorktreeProjectName,
+  useWorktreeProject,
   type TeamProjectLead
 } from '@/components/team-sidebar/team-project-lead'
 import { selectTeamSidebarLead } from '@/components/team-sidebar/TeamSidebarLeads'
@@ -20,23 +20,20 @@ const PROMPT: Record<TeamStartStep, string> = {
   setup: '/orca-game:setup'
 }
 
-/** `anyway`: the person chose to start here although a host could not say whether it runs a lead. */
-export type StartTeamOptions = { anyway?: boolean }
+export type StartTeam = (step: TeamStartStep, claudeAccountId?: string | null) => void
 
-export type StartTeam = (
-  step: TeamStartStep,
-  claudeAccountId?: string | null,
-  options?: StartTeamOptions
-) => void
-
-/** Why a lead start is refused: the project's lead on another host, or a host that did not answer. */
-function refuseSecondLead(projectName: string, projectLead: TeamProjectLead): boolean {
+/** Why a lead start is refused: the project's lead on any host, or a host still answering. */
+function refuseSecondLead(
+  projectName: string,
+  projectLead: TeamProjectLead,
+  localHostName: string
+): boolean {
   if (projectLead.kind === 'lead') {
     const { lead } = projectLead
     toast.info(
       translate('teamSidebar.projectLead.refused', '{{project}} already has a lead on {{host}}', {
         project: projectName,
-        host: lead.hostLabel ?? localHostDisplayLabel()
+        host: lead.hostLabel ?? localHostName
       }),
       {
         action: {
@@ -47,17 +44,24 @@ function refuseSecondLead(projectName: string, projectLead: TeamProjectLead): bo
     )
     return true
   }
-  if (projectLead.kind === 'unread' || projectLead.kind === 'checking') {
-    toast.warning(
-      translate(
-        'teamSidebar.projectLead.unreadRefused',
-        'Could not check whether another host runs a lead for {{project}}',
-        { project: projectName }
-      )
-    )
+  if (projectLead.kind === 'checking') {
+    toast.info(translate('teamSidebar.projectLead.checking', 'Checking the other hosts…'))
     return true
   }
   return false
+}
+
+/** A host that did not answer is unknown, not a lead: the start goes on, and says which host it could not see. */
+function noteUnreadHosts(projectLead: TeamProjectLead): void {
+  if (projectLead.kind === 'unread') {
+    toast.info(
+      translate(
+        'teamSidebar.projectLead.startedUnread',
+        '{{hosts}} did not answer, so a lead there would not show',
+        { hosts: projectLead.hosts.join(', ') }
+      )
+    )
+  }
 }
 
 /**
@@ -69,23 +73,19 @@ export function useStartTeam(): StartTeam | null {
   const groupId = useAppStore((s) =>
     s.activeWorktreeId ? (s.activeGroupIdByWorktree[s.activeWorktreeId] ?? null) : null
   )
-  const projectName = useWorktreeProjectName(worktreeId)
-  const projectLead = useTeamProjectLead(projectName)
+  const project = useWorktreeProject(worktreeId)
+  const projectLead = useTeamProjectLead(project)
+  const localHostName = useLocalHostName()
   const start = useCallback(
-    (
-      step: TeamStartStep,
-      claudeAccountId: string | null = null,
-      options: StartTeamOptions = {}
-    ) => {
+    (step: TeamStartStep, claudeAccountId: string | null = null) => {
       if (!worktreeId || !groupId) {
         return
       }
       // Why here: every Start in the window passes through this one call (ORCA-1783, D8).
       if (
         step === 'lead' &&
-        !options.anyway &&
-        projectName &&
-        refuseSecondLead(projectName, projectLead)
+        project &&
+        refuseSecondLead(project.name, projectLead, localHostName)
       ) {
         return
       }
@@ -100,6 +100,7 @@ export function useStartTeam(): StartTeam | null {
       })
       if (result && step === 'lead') {
         useLeadStartPending.getState().mark(worktreeId)
+        noteUnreadHosts(projectLead)
       }
       if (!result) {
         toast.error(
@@ -111,7 +112,7 @@ export function useStartTeam(): StartTeam | null {
         )
       }
     },
-    [groupId, projectLead, projectName, worktreeId]
+    [groupId, localHostName, projectLead, project, worktreeId]
   )
   return worktreeId && groupId ? start : null
 }

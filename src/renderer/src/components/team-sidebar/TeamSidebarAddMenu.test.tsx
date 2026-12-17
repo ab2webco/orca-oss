@@ -89,13 +89,23 @@ describe('Team header + with the project lead on another host', () => {
     expect(refreshTeamSidebarLeads).toHaveBeenCalledTimes(1)
   })
 
-  it('a host that did not answer offers a check, not a Start', () => {
+  // Why (ORCA-1783 C1): a host that did not answer is unknown, not a lead, so Start stays.
+  it('a host that did not answer keeps Start and offers a check beside it', () => {
     openMenu({ kind: 'unread', hosts: ['mac-mini'] })
-    expect(screen.queryByText('Start the lead')).toBeNull()
     expect(screen.getByText('mac-mini did not answer')).toBeTruthy()
     refreshTeamSidebarLeads.mockClear()
     fireEvent.click(screen.getByText('Check the hosts again'))
     expect(refreshTeamSidebarLeads).toHaveBeenCalledTimes(1)
+    cleanup()
+    openMenu({ kind: 'unread', hosts: ['mac-mini'] })
+    fireEvent.click(screen.getByRole('button', { name: 'Start the lead' }))
+    expect(startTeam).toHaveBeenCalledWith('lead', null)
+  })
+
+  it('shows Start disabled while a host has not answered yet', () => {
+    openMenu({ kind: 'checking' })
+    expect(screen.queryByRole('button', { name: 'Start the lead' })).toBeNull()
+    expect(screen.getByText('Checking the other hosts…')).toBeTruthy()
   })
 
   it('control: with no lead anywhere, Start the lead runs', () => {

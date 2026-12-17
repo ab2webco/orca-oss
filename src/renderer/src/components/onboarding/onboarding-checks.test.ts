@@ -134,8 +134,7 @@ describe('leadCheckOf with the project lead on another host (ORCA-1783)', () => 
     })
   })
 
-  it('a host that did not answer is a check it could not make, never a Start', () => {
-    expect(leadCheckOf({ ...base, leadUnread: true })).toEqual({ kind: 'unknown' })
+  it('with no lead seen anywhere, Start is the next step', () => {
     expect(leadCheckOf(base)).toEqual({ kind: 'todo' })
   })
 })
