@@ -23,10 +23,15 @@ import {
 
 // Why 30 s: game.leads is each host's in-memory registry, as cheap as the sidebar crown's poll.
 const LEADS_REFRESH_MS = 30_000
+// Why soon: a host restoring a lead after a restart names it once its pane is back, within seconds.
+const RESTORING_REREAD_MS = 2_000
 
 type LeadsByHost = Readonly<Record<string, readonly TeamSidebarLeadListing[]>>
 type TeamsByHost = Readonly<Record<string, readonly GameLeadTeamCount[] | null>>
-/** How a host's last leads read went: `failed` keeps its earlier list, which may now be wrong. */
+/**
+ * How a host's last leads read went: `failed` keeps its earlier list, which may now be wrong, and a
+ * host still restoring a lead after a restart stays `pending`, since it cannot yet say who leads.
+ */
 export type TeamLeadReadState = 'pending' | 'ok' | 'failed'
 type ReadsByHost = Readonly<Record<string, TeamLeadReadState>>
 
@@ -56,17 +61,24 @@ const poll: {
   timer: ReturnType<typeof setInterval> | null
 } = { users: 0, key: null, hostIds: [], timer: null }
 
-function readLeadsOf(hostIds: readonly ExecutionHostId[]): void {
+function readLeadsOf(
+  hostIds: readonly ExecutionHostId[],
+  only: readonly ExecutionHostId[] = hostIds
+): void {
   // Why drop a read of a replaced host set: its hosts may no longer hold any project here.
   const current = (): boolean => poll.hostIds === hostIds
-  for (const hostId of hostIds) {
+  for (const hostId of only) {
     readTeamLeadRoster(gameInboxTargetOf(hostId))
       .then((roster) => {
         if (current()) {
+          const restoring = roster.restoring.length > 0
           useLeadsByHostStore.setState((s) => ({
             byHost: { ...s.byHost, [hostId]: roster.leads },
-            readsByHost: { ...s.readsByHost, [hostId]: 'ok' }
+            readsByHost: { ...s.readsByHost, [hostId]: restoring ? 'pending' : 'ok' }
           }))
+          if (restoring) {
+            setTimeout(() => current() && readLeadsOf(hostIds, [hostId]), RESTORING_REREAD_MS)
+          }
         }
       })
       // Why keep the last list: one failed read of a paired host does not erase its lead.

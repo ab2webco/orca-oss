@@ -166,6 +166,15 @@ describe('useTeamSidebarLeads', () => {
     expect(projectLead).toEqual({ kind: 'unread', hosts: ['m1'] })
   })
 
+  // Why (ORCA-1783): right after a restart the host lists no lead yet, only the one it restores.
+  it('keeps a host restoring its lead after a restart as checking, not as running no lead', async () => {
+    rosters.set('local', { leads: [], restoring: ['tab-lead:leaf'] })
+
+    const projectLead = await projectLeadFor([{ id: 'cineco' }])
+
+    expect(projectLead).toEqual({ kind: 'checking' })
+  })
+
   it('reads a host older than game.leads as running no lead, not as unread', async () => {
     rosterErrors.set(
       '314f0257',
