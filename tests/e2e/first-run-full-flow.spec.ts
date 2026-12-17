@@ -463,11 +463,15 @@ test('a first run reaches every new view with no old screen, dead end or console
       )
       .toBe('second-app')
     // The team follows the open project: second-app has no lead yet, so it says how to start one,
-    // and the other project's lead stays one click away.
+    // and the other project's lead reads in its own workspace card, under demo-app (ORCA-1783).
     await expect(body).toContainText('No lead in second-app')
-    const leadRows = body.locator('[data-workspaces-leads] [data-team-sidebar-lead]')
-    await expect(leadRows).toHaveCount(1, { timeout: 45_000 })
-    await expect(leadRows.first()).toContainText('demo-app')
+    const demoLead = body.locator(
+      `[data-worktree-id="${leadWorktreeId}"] [data-worktree-card-lead]`
+    )
+    await expect(demoLead).toHaveCount(1, { timeout: 45_000 })
+    await expect(demoLead).toContainText('Alfred')
+    const leadsApart = body.locator('[data-workspaces-leads]')
+    await expect(leadsApart).toHaveCount(0)
 
     // A second lead starts in second-app: its workspace's own row names it, the other stays above.
     await ensureTerminalVisible(orcaPage)
@@ -500,13 +504,14 @@ test('a first run reaches every new view with no old screen, dead end or console
     await expect(
       body.locator(`[data-worktree-id="${secondWorktreeId}"] [data-sidebar-team-row="lead"]`)
     ).toBeVisible({ timeout: 45_000 })
-    // The open project's lead is its workspace's own row, never twice; the other lead stays above.
-    await expect(leadRows).toHaveCount(1)
-    await expect(leadRows).toContainText('demo-app')
+    // The open project's lead is its workspace's own row, never twice; the other stays in its card.
+    await expect(body.locator('[data-worktree-card-lead]')).toHaveCount(1)
+    await expect(demoLead).toContainText('Alfred')
+    await expect(leadsApart).toHaveCount(0)
     await capturePanel(orcaPage, 'flow-8-two-leads', testInfo)
 
     // Back on the first project from its lead row; a member host that went offline says so.
-    await leadRows.filter({ hasText: 'demo-app' }).click()
+    await demoLead.click()
     await expect
       .poll(() =>
         orcaPage.evaluate(() => {
