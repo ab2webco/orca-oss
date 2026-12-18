@@ -3,7 +3,7 @@
  * each header says why. Inside a tier the order is frozen; a project moves only when its tier does.
  */
 
-import type { Page } from '@stablyai/playwright-test'
+import type { ElectronApplication, Page } from '@stablyai/playwright-test'
 import type { StoreApi } from 'zustand'
 import type { SidebarTeamRoster } from '../../src/renderer/src/components/sidebar/sidebar-team-roster'
 import type { TeamLeadCard, TeamMemberCard } from '../../src/shared/team-panel-model-types'
@@ -11,6 +11,7 @@ import type { AgentStatusEntry } from '../../src/shared/agent-status-types'
 import { test, expect } from './helpers/orca-app'
 import { waitForActiveWorktree, waitForSessionReady } from './helpers/store'
 import { writeSettings } from './helpers/settings-write'
+import { keepSeededReviews } from './helpers/seeded-review-hold'
 
 declare global {
   // oxlint-disable-next-line typescript-eslint/consistent-type-definitions -- declaration merging requires interface
@@ -129,7 +130,8 @@ async function seedSidebar(page: Page): Promise<void> {
 }
 
 /** Live hook rows (a question, running agents) and the failing PR, as the app stores them. */
-async function seedSignals(page: Page): Promise<void> {
+async function seedSignals(app: ElectronApplication, page: Page): Promise<void> {
+  await keepSeededReviews(app, page)
   await page.evaluate((prefix) => {
     const store = window.__store!
     const now = Date.now()
@@ -299,6 +301,7 @@ async function reasonColors(page: Page, name: string) {
 }
 
 test('active projects sort Needs you first, frozen inside a tier, with the reason on each header', async ({
+  electronApp,
   orcaPage
 }, testInfo) => {
   test.setTimeout(240_000)
@@ -308,7 +311,7 @@ test('active projects sort Needs you first, frozen inside a tier, with the reaso
   await orcaPage.setViewportSize({ width: 1440, height: 900 })
   await setTheme(orcaPage, 'dark')
   await seedSidebar(orcaPage)
-  await seedSignals(orcaPage)
+  await seedSignals(electronApp, orcaPage)
 
   // 08:00 — tiers in order; the seeded repo's own project is Rest, last by its activity.
   await expect
