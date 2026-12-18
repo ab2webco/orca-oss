@@ -7,6 +7,14 @@
       "webDescription": "Vuelva a cargar el cliente web o vuelva a conectarse al servidor Orca Lab vinculado."
     }
   },
+  "windowClose": {
+    "title": "¿Cerrar la ventana?",
+    "description": "Las terminales de esta ventana siguen en ejecución, incluidos los agentes. Termínelas, o manténgalas corriendo en segundo plano y volverán cuando se reabra la ventana.",
+    "pairedHostNote": "Los miembros del equipo en hosts emparejados siguen trabajando en ambos casos.",
+    "cancel": "Cancelar",
+    "keepRunning": "Mantenerlas corriendo",
+    "endSessions": "Terminar sesiones y cerrar"
+  },
   "githubChecks": {
     "retrying": "Reintentando…"
   },

@@ -34,6 +34,14 @@
       "failed": "The browser page stopped unexpectedly. Retry to restore it."
     }
   },
+  "windowClose": {
+    "title": "Close window?",
+    "description": "Terminals in this window are still running, including any agents. End them, or keep them running in the background and they come back when the window reopens.",
+    "pairedHostNote": "Team members on paired hosts keep working either way.",
+    "cancel": "Cancel",
+    "keepRunning": "Keep running",
+    "endSessions": "End sessions and close"
+  },
   "githubChecks": {
     "retrying": "Retrying…"
   },
