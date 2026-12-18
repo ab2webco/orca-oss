@@ -9,6 +9,7 @@ import os from 'node:os'
 import path from 'node:path'
 import type { Page } from '@stablyai/playwright-test'
 import { test, expect } from './helpers/orca-app'
+import { worktreeRowSurface } from './worktree-row-locators'
 import {
   ensureTerminalVisible,
   getActiveTabId,
@@ -234,7 +235,7 @@ test('the last Claude tab closed with X stays closed when the workspace opens ag
     // The developer opens the workspace again right away from its sidebar row: the same
     // activation a click runs, racing the close's asynchronous PTY kill.
     if (afterClose.activeWorktreeId !== worktreeId) {
-      await orcaPage.getByText('main', { exact: true }).first().click()
+      await worktreeRowSurface(orcaPage, worktreeId).click()
       await expect.poll(() => getActiveWorktreeId(orcaPage)).toBe(worktreeId)
     }
     const newTab = orcaPage.getByRole('button', { name: 'New tab' }).first()
