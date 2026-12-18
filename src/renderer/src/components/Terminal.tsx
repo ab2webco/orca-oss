@@ -179,6 +179,12 @@ import { useContextualTour } from './contextual-tours/use-contextual-tour'
 import { openTabBarEntry, type TabCreateEntryArgs } from './tab-bar/tab-create-entry-action'
 import { closeTerminalTab } from './terminal/terminal-tab-actions'
 import { translate } from '@/i18n/i18n'
+import WindowCloseDialog from './window-close/WindowCloseDialog'
+import {
+  collectWindowCloseTerminalTargets,
+  endWindowCloseTerminalSessions,
+  hasRunningWindowCloseTerminals
+} from './window-close/window-close-terminal-sessions'
 import { getRuntimeEnvironmentIdForWorktree } from '@/lib/worktree-runtime-owner'
 import { getResolvedExecutionHostIdForWorktree } from '@/lib/resolved-worktree-execution-host'
 import { browserWorkspaceHasRemoteOwner } from '@/runtime/remote-browser-tab-ownership'
@@ -489,8 +495,12 @@ function Terminal(): React.JSX.Element | null {
     closeDialogDebounceTimersRef.current.add(timer)
   }, [])
 
-  // Window close confirmation, shown for local terminals with running children (SSH terminals detach/persist via the relay).
-  const [windowCloseDialogOpen, setWindowCloseDialogOpen] = useState(false)
+  // Window close confirmation: running local/SSH terminals are ended or kept by choice (ORCA-1806).
+  const [windowCloseDialog, setWindowCloseDialog] = useState<{
+    tabIds: string[]
+    hasPairedHostTerminals: boolean
+  } | null>(null)
+  const [windowCloseEnding, setWindowCloseEnding] = useState(false)
 
   // Why: defer confirmWindowClose() while tabs are dirty — the beforeunload guard preventDefault()s, so an immediate confirm leaves the window open with no UI.
   const windowCloseAfterDirtyRef = useRef<{ isQuitting: boolean } | null>(null)
@@ -508,28 +518,18 @@ function Terminal(): React.JSX.Element | null {
   const proceedToNativeWindowClose = useCallback(
     (isQuitting: boolean) => {
       if (!isQuitting) {
-        const state = useAppStore.getState()
-        const localPtyIds = Object.entries(state.tabsByWorktree).flatMap(
-          ([worktreeId, worktreeTabs]) => {
-            const connectionId = getConnectionId(worktreeId)
-            if (connectionId !== null) {
-              return []
+        const targets = collectWindowCloseTerminalTargets(useAppStore.getState())
+        if (targets.ptyIds.length > 0) {
+          void hasRunningWindowCloseTerminals(targets.ptyIds).then((running) => {
+            if (running) {
+              setWindowCloseDialog({
+                tabIds: targets.tabIds,
+                hasPairedHostTerminals: targets.hasPairedHostTerminals
+              })
+            } else {
+              confirmNativeWindowClose()
             }
-            return worktreeTabs
-              .flatMap((tab) => state.ptyIdsByTabId[tab.id] ?? [])
-              .filter((ptyId) => !isRemoteRuntimePtyId(ptyId))
-          }
-        )
-        if (localPtyIds.length > 0) {
-          void Promise.all(localPtyIds.map((id) => window.api.pty.hasChildProcesses(id))).then(
-            (results) => {
-              if (results.some(Boolean)) {
-                setWindowCloseDialogOpen(true)
-              } else {
-                confirmNativeWindowClose()
-              }
-            }
-          )
+          })
           return
         }
       }
@@ -2691,51 +2691,25 @@ function Terminal(): React.JSX.Element | null {
         </DialogContent>
       </Dialog>
 
-      {/* Window close confirmation dialog */}
-      <Dialog
-        open={windowCloseDialogOpen}
-        onOpenChange={(open) => {
-          if (!open) {
-            setWindowCloseDialogOpen(false)
-          }
+      <WindowCloseDialog
+        open={windowCloseDialog !== null}
+        hasPairedHostTerminals={windowCloseDialog?.hasPairedHostTerminals ?? false}
+        ending={windowCloseEnding}
+        onCancel={() => setWindowCloseDialog(null)}
+        onKeepRunning={() => {
+          setWindowCloseDialog(null)
+          confirmNativeWindowClose()
         }}
-      >
-        <DialogContent className="max-w-sm" showCloseButton={false}>
-          <DialogHeader>
-            <DialogTitle className="text-sm">
-              {translate('auto.components.Terminal.2fa9c69ff3', 'Close Window?')}
-            </DialogTitle>
-            <DialogDescription className="text-xs">
-              {translate(
-                'auto.components.Terminal.7958465754',
-                'There are local terminals with running processes. Close the window anyway?'
-              )}
-            </DialogDescription>
-          </DialogHeader>
-          <DialogFooter className="gap-2">
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => setWindowCloseDialogOpen(false)}
-            >
-              {translate('auto.components.Terminal.f82e9f02df', 'Cancel')}
-            </Button>
-            <Button
-              type="button"
-              variant="destructive"
-              size="sm"
-              autoFocus
-              onClick={() => {
-                setWindowCloseDialogOpen(false)
-                confirmNativeWindowClose()
-              }}
-            >
-              {translate('auto.components.Terminal.73768427cf', 'Close')}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+        onEndSessions={() => {
+          const tabIds = windowCloseDialog?.tabIds ?? []
+          setWindowCloseEnding(true)
+          void endWindowCloseTerminalSessions(tabIds).finally(() => {
+            setWindowCloseEnding(false)
+            setWindowCloseDialog(null)
+            confirmNativeWindowClose()
+          })
+        }}
+      />
     </div>
   )
 }

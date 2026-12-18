@@ -14,6 +14,9 @@ const DANGEROUS_CATALOG_KEYS = new Set(['__proto__', 'prototype', 'constructor']
 // listed in plugin-translatable-chrome.ts and stay translatable.
 const PROTECTED_TRANSLATION_ROOT = 'auto.components.settings.'
 const PROTECTED_TRANSLATION_MODULE = /^plugin/i
+// Why: a pack that swapped the window-close dialog's "End sessions" and "Keep running"
+// labels would make the safe-looking button end every agent in the window (ORCA-1806).
+const PROTECTED_TRANSLATION_SUBTREES: readonly string[] = ['windowClose']
 
 export type PluginLanguagePackRegistration = {
   id: `plugin:${string}`
@@ -85,6 +88,13 @@ function isCatalogObject(value: unknown): value is Record<string, unknown> {
 }
 
 function protectedTranslation(path: string): boolean {
+  if (
+    PROTECTED_TRANSLATION_SUBTREES.some(
+      (subtree) => path === subtree || path.startsWith(`${subtree}.`)
+    )
+  ) {
+    return true
+  }
   if (!path.startsWith(PROTECTED_TRANSLATION_ROOT)) {
     return false
   }
