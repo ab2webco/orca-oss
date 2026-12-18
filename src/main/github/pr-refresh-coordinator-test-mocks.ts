@@ -11,6 +11,7 @@ export type PRRefreshCoordinatorMocks = {
   noteRepositoryRateLimitSpendMock: Mock
   repositoryRateLimitGuardMock: Mock
   spendsSharedGitHubComQuotaMock: Mock
+  repoHasRemoteMock: Mock
 }
 
 // Why: every coordinator suite registers its own `vi.mock` factories (hoisting
@@ -26,7 +27,8 @@ export function createPRRefreshCoordinatorMocks(): PRRefreshCoordinatorMocks {
     getRateLimitMock: vi.fn(),
     noteRepositoryRateLimitSpendMock: vi.fn(),
     repositoryRateLimitGuardMock: vi.fn(),
-    spendsSharedGitHubComQuotaMock: vi.fn()
+    spendsSharedGitHubComQuotaMock: vi.fn(),
+    repoHasRemoteMock: vi.fn()
   }
 }
 
@@ -74,6 +76,14 @@ export function rateLimitModuleMock(mocks: PRRefreshCoordinatorMocks): RateLimit
   }
 }
 
+export type RepoRemotePresenceModuleMock = { repoHasRemote: Mock }
+
+export function repoRemotePresenceModuleMock(
+  mocks: PRRefreshCoordinatorMocks
+): RepoRemotePresenceModuleMock {
+  return { repoHasRemote: mocks.repoHasRemoteMock }
+}
+
 export type IpcUiModuleMock = { sendToTrustedUIRenderer: Mock }
 
 export function ipcUiModuleMock(mocks: PRRefreshCoordinatorMocks): IpcUiModuleMock {
@@ -94,7 +104,8 @@ export function resetPRRefreshCoordinatorMocks(mocks: PRRefreshCoordinatorMocks)
     getRateLimitMock,
     noteRepositoryRateLimitSpendMock,
     repositoryRateLimitGuardMock,
-    spendsSharedGitHubComQuotaMock
+    spendsSharedGitHubComQuotaMock,
+    repoHasRemoteMock
   } = mocks
   vi.resetModules()
   vi.useFakeTimers()
@@ -131,4 +142,6 @@ export function resetPRRefreshCoordinatorMocks(mocks: PRRefreshCoordinatorMocks)
     }
   ])
   getRateLimitMock.mockResolvedValue({ ok: true })
+  repoHasRemoteMock.mockReset()
+  repoHasRemoteMock.mockResolvedValue(true)
 }
