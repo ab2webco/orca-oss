@@ -6,6 +6,7 @@ import { liveInjectedClaudePtyAccounts } from '../../../claude-accounts/live-pty
 import type { RuntimeRpcResponse } from '../../../../shared/runtime-rpc-envelope'
 import {
   GAME_MEMBER_MCP_GRANT_RUNTIME_CAPABILITY,
+  GAME_MEMBER_PERMISSION_RUNTIME_CAPABILITY,
   ORCHESTRATION_FEDERATION_GAME_EFFORT_PLAN_PUSH_RUNTIME_CAPABILITY,
   ORCHESTRATION_FEDERATION_GAME_EFFORT_PLAN_RUNTIME_CAPABILITY,
   ORCHESTRATION_FEDERATION_GAME_MEMBER_RUNTIME_CAPABILITY,
@@ -328,6 +329,33 @@ describe('federated game members across versions', () => {
 
     expect(response).toMatchObject({ ok: false, error: { code: 'capability_unsupported' } })
     expect(JSON.stringify(response)).toContain(GAME_MEMBER_MCP_GRANT_RUNTIME_CAPABILITY)
+    expect(attachParams).toHaveLength(0)
+    expect(workerRuntime.createManagedWorktree).not.toHaveBeenCalled()
+  })
+
+  it("carries a member's no-push permission to a host that applies it (ORCA-1670)", async () => {
+    const response = await homeDispatcher.dispatch(
+      startRequest(createHomeTask().id, { game: true, memberPermission: 'no-push' })
+    )
+
+    expect(response).toMatchObject({ ok: true, result: { state: 'ready' } })
+    expect(attachParams[0]).toMatchObject({ game: true, memberPermission: 'no-push' })
+    expect(workerRuntime.createManagedWorktree).toHaveBeenCalledWith(
+      expect.objectContaining({ orchestrationGameMember: true, memberPermission: 'no-push' })
+    )
+  })
+
+  it('refuses no-push for a host older than it, rather than start a member able to push', async () => {
+    workerCapabilities = workerCapabilities.filter(
+      (capability) => capability !== GAME_MEMBER_PERMISSION_RUNTIME_CAPABILITY
+    )
+
+    const response = await homeDispatcher.dispatch(
+      startRequest(createHomeTask().id, { game: true, memberPermission: 'no-push' })
+    )
+
+    expect(response).toMatchObject({ ok: false, error: { code: 'capability_unsupported' } })
+    expect(JSON.stringify(response)).toContain(GAME_MEMBER_PERMISSION_RUNTIME_CAPABILITY)
     expect(attachParams).toHaveLength(0)
     expect(workerRuntime.createManagedWorktree).not.toHaveBeenCalled()
   })

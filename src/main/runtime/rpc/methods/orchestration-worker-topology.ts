@@ -1,3 +1,4 @@
+import type { GameMemberPermissionGrant } from '../../../../shared/orchestrator-game-member-permission'
 import { workerTabTitleOf } from '../../../../shared/orchestration-worker-tab-title'
 import type { AgentLaunchPreferences } from '../../../../shared/agent-session-host-authority'
 import type { TuiAgent } from '../../../../shared/tui-agent'
@@ -54,10 +55,14 @@ export function requireWorkerAuthority(runtime: OrcaRuntimeService, terminalHand
   }
 }
 
-/** What a game member's start asks of the runtime: its member render and any MCP grant. */
-export const gameMemberStartOf = (mcpGrant: string[] | undefined) => ({
+/** What a game member's start asks of the runtime: its member render, any MCP grant and permission. */
+export const gameMemberStartOf = (start: {
+  mcpGrant?: string[]
+  memberPermission?: GameMemberPermissionGrant
+}) => ({
   orchestrationGameMember: true as const,
-  ...(mcpGrant ? { memberMcpGrant: mcpGrant } : {})
+  ...(start.mcpGrant ? { memberMcpGrant: start.mcpGrant } : {}),
+  ...(start.memberPermission ? { memberPermission: start.memberPermission } : {})
 })
 
 export async function createExistingWorktreeWorkerTerminal(args: {
@@ -73,6 +78,7 @@ export async function createExistingWorktreeWorkerTerminal(args: {
   /** A member `orca game launch` started. */
   gameMember?: boolean
   mcpGrant?: string[]
+  memberPermission?: GameMemberPermissionGrant
   effects: WorkerEffect[]
 }): Promise<{ handle: string; warning?: string }> {
   const terminal = await args.runtime.createTerminal(`id:${args.worktreeId}`, {
@@ -81,7 +87,7 @@ export async function createExistingWorktreeWorkerTerminal(args: {
     // configured launcher instead of executing the raw id.
     startupAgent: args.agent,
     orchestrationWorker: true,
-    ...(args.gameMember ? gameMemberStartOf(args.mcpGrant) : {}),
+    ...(args.gameMember ? gameMemberStartOf(args) : {}),
     ...(args.launchPreferences ? { launchPreferences: args.launchPreferences } : {}),
     // Why `local`: this path runs the member on the Orca that creates it (ORCA-1094).
     title: workerTabTitleOf({ displayName: args.displayName, taskId: args.taskId, host: 'local' }),
@@ -141,6 +147,7 @@ export async function createWorkerWorktree(args: {
     from: string
     game?: boolean
     mcpGrant?: string[]
+    memberPermission?: GameMemberPermissionGrant
   }
   agent: TuiAgent
   launchPreferences?: AgentLaunchPreferences
@@ -169,7 +176,7 @@ export async function createWorkerWorktree(args: {
     createdWithAgent: args.agent,
     startupAgent: args.agent,
     orchestrationWorker: true,
-    ...(params.game ? gameMemberStartOf(params.mcpGrant) : {}),
+    ...(params.game ? gameMemberStartOf(params) : {}),
     ...(args.launchPreferences ? { startupLaunchPreferences: args.launchPreferences } : {}),
     activate: false,
     lineage: {

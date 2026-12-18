@@ -6,6 +6,8 @@ import {
 import { formatSetupQueue, type GameSetupQueue } from './orchestrator-game-setup-queue'
 import { RuntimeClientError } from '../runtime-client'
 import type { GameMemberMcpGrantReceipt } from './orchestrator-game-launch-mcp'
+import { gamePermissionNoteOf } from './orchestrator-game-launch-permission'
+import type { GameMemberPermissionGrant } from '../../shared/orchestrator-game-member-permission'
 
 export type GameLaunchResult = GameGlobalLoginLaunch & {
   ticket: string
@@ -32,6 +34,8 @@ export type GameLaunchResult = GameGlobalLoginLaunch & {
   folder?: string
   /** What `--mcp` granted and what the member's config has that it left out (ORCA-1669). */
   mcp?: GameMemberMcpGrantReceipt
+  /** What `--permission`, or a reviewer's default, denies the member (ORCA-1670). */
+  permission?: GameMemberPermissionGrant
 }
 
 export const formatGameLaunch = (launched: GameLaunchResult): string => {
@@ -44,7 +48,7 @@ export const formatGameLaunch = (launched: GameLaunchResult): string => {
   const what = launched.setupQueue
     ? formatSetupQueue(launched.setupQueue, who)
     : `member ${launched.dispatchId} [${launched.state}] ${who}`
-  return `${launched.ticket}${launched.name ? ` (${launched.name})` : ''}: ${what}${launched.accountWhy ? `\n${launched.accountWhy}` : ''}${launched.globalLogin ? `\n${gameGlobalLoginNoteOf(launched)}` : ''}${launched.lastError ? `\n${launched.lastError}` : ''}${unnestedNoteOf(launched)}${deadHookNotesOf(launched)}${folderNoteOf(launched)}${mcpNoteOf(launched)}`
+  return `${launched.ticket}${launched.name ? ` (${launched.name})` : ''}: ${what}${launched.accountWhy ? `\n${launched.accountWhy}` : ''}${launched.globalLogin ? `\n${gameGlobalLoginNoteOf(launched)}` : ''}${launched.lastError ? `\n${launched.lastError}` : ''}${unnestedNoteOf(launched)}${deadHookNotesOf(launched)}${folderNoteOf(launched)}${mcpNoteOf(launched)}${gamePermissionNoteOf(launched.permission)}`
 }
 
 const mcpNoteOf = ({ mcp }: GameLaunchResult): string =>

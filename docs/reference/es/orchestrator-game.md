@@ -889,7 +889,7 @@ orchestratorGame:
   `icon` y `pin`.
 
 ## El líder del proyecto: `orchestratorGame.orchestrator`
-<!-- sourceHash: 1b039839ed6ca96d -->
+<!-- sourceHash: c61d7da85a5eced5 -->
 
 Un líder es una sesión que coordina y nunca trabaja un ticket: cada ticket va a un miembro en su
 propio worktree y pestaña, que reporta de vuelta mediante la orquestación de Orca. Las claves se
@@ -1078,6 +1078,22 @@ lanzamiento con `mcp_grant_refused`, nombrando la clave, y nunca lanza al miembr
 servidores; un `--mcp` explícito sigue eligiendo. Un miembro Codex no se restringe. La concesión se guarda en
 el registro del miembro, así que un relanzamiento o una reanudación la aplican otra vez;
 `game.memberMcpGrant` la lee y la cambia.
+
+A un miembro Claude se le puede negar hacer push y merge (ORCA-1670): `game launch --permission no-push`
+mantiene el modo de aprobación de su host y añade un argumento `--disallowedTools=<reglas>`
+([`orchestrator-game-member-permission.ts`](../../../src/shared/orchestrator-game-member-permission.ts)).
+Las reglas cubren `git push` (también `git -C <dir> push`), `gh pr merge`, `gh pr review` y
+`gh pr comment` (también con `-R`), las llamadas de merge y enqueue de `gh api`, y `glab mr merge`,
+`approve` y `note`. Claude las rechaza incluso con `--dangerously-skip-permissions`; también atrapa un
+comando compuesto y un prefijo `env`. Es una lista de denegación, no un sandbox: `bash -c '…'` o un
+script que el miembro escriba sigue corriendo. El revisor Claude de un ticket (`game review`, clave
+`<TICKET>-REVIEW`, también al moverlo o relanzarlo) recibe `no-push` por defecto, porque su brief ya le
+prohíbe hacer push, aprobar y hacer merge; `--permission default` lo arranca como antes. Un agente que no
+es Claude, o un Orca demasiado viejo para aplicarlo aquí o en el host emparejado
+(`game.member-permission.v1`), se rechaza antes de arrancar nada, nunca se lanza pudiendo hacer push. El
+argumento va en los args del agente del miembro, así que llega a un miembro SSH y a un pane despertado.
+Se guarda en el registro del miembro, así que un relanzamiento o una reanudación lo aplican otra vez; una
+reanudación rechaza un valor guardado que este Orca no puede leer.
 
 Un líder lanza miembros solo en su propio proyecto (ORCA-1156): su propio repo, o un repo cuyo remoto
 git lista `memberRepos` (una URL o `host/org/repo`). `game launch --repo`, `game wave --repo` y un

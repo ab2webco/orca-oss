@@ -6,6 +6,7 @@ import {
 import { gameEffortPlanOf } from '../../../../shared/orchestrator-game-effort-plan'
 import { GAME_MCP_SERVER_NAME_MAX } from '../../../../shared/orchestrator-game-member-mcp'
 import { GAME_MCP_GRANT_MAX } from '../../../../shared/orchestrator-game-member-mcp-grant'
+import { GAME_MEMBER_PERMISSIONS } from '../../../../shared/orchestrator-game-member-permission'
 import { OptionalFiniteNumber, OptionalString, requiredString } from '../schemas'
 
 export const OptionalWorkerLaunchPreference = z
@@ -45,6 +46,12 @@ export const OptionalMcpGrant = z
   .max(GAME_MCP_GRANT_MAX)
   .optional()
 
+// Why optional and never `default`: only `game launch` sends it, for a member it narrows (ORCA-1670).
+export const OptionalMemberPermission = z
+  .enum(GAME_MEMBER_PERMISSIONS)
+  .exclude(['default'])
+  .optional()
+
 export const WorkerStartParams = z.object({
   task: requiredString('Missing --task'),
   on: OptionalString,
@@ -79,6 +86,7 @@ export const WorkerStartParams = z.object({
   game: z.boolean().optional(),
   gameEffortPlan: OptionalCarriedGameEffortPlan,
   mcpGrant: OptionalMcpGrant,
+  memberPermission: OptionalMemberPermission,
   // Why optional: an older CLI omits it and starts at once, as before (ORCA-746).
   setupAdmission: z.enum(['queue']).optional()
 })

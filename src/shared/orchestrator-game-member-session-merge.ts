@@ -49,6 +49,7 @@ export function mergeGameMemberSession(
       launchedAt: now,
       ...patch,
       mcpGrant: patch.mcpGrant ?? undefined,
+      permission: patch.permission ?? undefined,
       ticket,
       runId: patch.runId,
       taskId: patch.taskId,
@@ -57,7 +58,14 @@ export function mergeGameMemberSession(
     return [...members, added].slice(-GAME_MEMBER_SESSIONS_MAX)
   }
   // Why keep launchedAt: a relaunch on the same task is the same member's work.
-  const { launchedAt: _launchedAt, ticket: _ticket, effortPlan, mcpGrant, ...changes } = patch
+  const {
+    launchedAt: _launchedAt,
+    ticket: _ticket,
+    effortPlan,
+    mcpGrant,
+    permission,
+    ...changes
+  } = patch
   // Why: a relaunch re-seeds the kind's plan, which must never replace the one the lead wrote.
   const keepsPlan =
     !effortPlan ||
@@ -68,8 +76,10 @@ export function mergeGameMemberSession(
   }
   const grantChanged =
     mcpGrant !== undefined && JSON.stringify(mcpGrant) !== JSON.stringify(current.mcpGrant ?? null)
+  const permissionChanged = permission !== undefined && permission !== (current.permission ?? null)
   const changed =
     grantChanged ||
+    permissionChanged ||
     (Object.keys(changes) as (keyof typeof changes)[]).some(
       (key) => changes[key] !== undefined && changes[key] !== current[key]
     )
@@ -79,12 +89,15 @@ export function mergeGameMemberSession(
   const defined = Object.fromEntries(
     Object.entries(changes).filter((entry) => entry[1] !== undefined)
   )
-  const { mcpGrant: _dropped, ...kept } = current
+  const { mcpGrant: savedGrant, permission: savedPermission, ...kept } = current
   const next = members.slice()
   next[index] = {
-    ...(mcpGrant === null ? kept : current),
+    ...kept,
+    ...(mcpGrant === null || !savedGrant ? {} : { mcpGrant: savedGrant }),
+    ...(permission === null || !savedPermission ? {} : { permission: savedPermission }),
     ...defined,
     ...(mcpGrant ? { mcpGrant } : {}),
+    ...(permission ? { permission } : {}),
     updatedAt: now
   }
   return next

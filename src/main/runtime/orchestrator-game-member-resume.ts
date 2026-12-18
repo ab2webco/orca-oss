@@ -1,5 +1,6 @@
 import {
   hasUnreadableMcpGrant,
+  hasUnreadableMemberPermission,
   type GameMemberResumeOutcome,
   type GameMemberResumeTarget,
   type GameMemberSession
@@ -39,7 +40,8 @@ const targetOf = (member: GameMemberSession, retryOf: string | null): GameMember
   accountId: member.accountId,
   account: member.account,
   ...(retryOf ? { retryOf } : {}),
-  ...(member.mcpGrant ? { mcpGrant: member.mcpGrant } : {})
+  ...(member.mcpGrant ? { mcpGrant: member.mcpGrant } : {}),
+  ...(member.permission ? { permission: member.permission } : {})
 })
 
 // Why: worker-start takes a ready task, or a failed or blocked one as a retry of its latest dispatch.
@@ -100,7 +102,13 @@ export class GameMemberResume {
           ticket,
           reason: `${ticket}'s saved MCP grant was written by a newer Orca or is damaged, and resuming would start it on every server; update Orca, or free it with \`orca game resume-members ${ticket} --discard\``
         }
-      : null
+      : hasUnreadableMemberPermission(read.kept, ticket)
+        ? {
+            outcome: 'missing',
+            ticket,
+            reason: `${ticket}'s saved --permission was written by a newer Orca or is damaged, and resuming would let it push and merge; update Orca, or free it with \`orca game resume-members ${ticket} --discard\``
+          }
+        : null
     const status = this.deps.statusOf(member.taskId)
     const done = status.task === 'completed' || status.latestDispatch === 'completed'
     if (member.adoptedPaneKey) {

@@ -78,6 +78,7 @@ async function startOnTask(
           agent: member.agent ?? 'claude',
           ...accountPinOf(member),
           ...(member.mcpGrant ? { mcpGrant: member.mcpGrant } : {}),
+          ...(member.permission ? { memberPermission: member.permission } : {}),
           // Why only without a worktree: only a new worktree runs setup.
           ...(member.worktreeId ? {} : setupAdmissionOf(await runtimeCapabilitiesOf(client))),
           game: true

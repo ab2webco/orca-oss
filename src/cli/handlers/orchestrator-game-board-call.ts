@@ -7,6 +7,7 @@ import {
   type GameHostStartBlock
 } from '../../shared/orchestrator-game-host-start-block'
 import type { GameEffortPlan } from '../../shared/orchestrator-game-effort-plan'
+import type { GameMemberPermissionGrant } from '../../shared/orchestrator-game-member-permission'
 import type { GameAgent, OrchestratorGameState } from '../../shared/orchestrator-game-state'
 import type { GameDropTarget } from '../../shared/orchestrator-game-dropped-agents'
 import { ticketOfMember } from '../../shared/orchestrator-game-fleet-verbs'
@@ -109,10 +110,12 @@ export async function readGameHostStartBlocks(
 /** Saves what the lead needs to resume a member after a restart; never fails the launch it rides on. */
 export async function recordGameMember(
   client: Client,
-  member: { ticket: string; effortPlan?: GameEffortPlan; mcpGrant?: string[] | null } & Record<
-    string,
-    string | string[] | GameEffortPlan | null | undefined
-  >
+  member: {
+    ticket: string
+    effortPlan?: GameEffortPlan
+    mcpGrant?: string[] | null
+    permission?: GameMemberPermissionGrant | null
+  } & Record<string, string | string[] | GameEffortPlan | null | undefined>
 ): Promise<void> {
   await client.call('game.memberRecord', { ...gameBoardCaller(), member }).catch(() => undefined)
 }

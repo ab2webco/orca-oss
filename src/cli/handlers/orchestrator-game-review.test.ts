@@ -131,10 +131,12 @@ describe('orca game review', () => {
       worktree: 'new-child',
       name: 'cin-12-review',
       baseBranch: 'origin/ana/cin-12',
-      claudeAccountId: 'acct_cy'
+      claudeAccountId: 'acct_cy',
+      // ORCA-1670: Claude denies the reviewer push and merge, as its brief asks.
+      memberPermission: 'no-push'
     })
     expect(paramsOf(calls, 'game.memberRecord')).toMatchObject({
-      member: { ticket: 'CIN-12-REVIEW' }
+      member: { ticket: 'CIN-12-REVIEW', permission: 'no-push' }
     })
     expect(paramsOf(calls, 'game.reviewStarted')).toEqual({
       url: PR_URL,

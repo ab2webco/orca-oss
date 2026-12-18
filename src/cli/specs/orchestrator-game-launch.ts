@@ -8,7 +8,7 @@ export const GAME_LAUNCH_COMMAND_SPEC: CommandSpec = {
   path: ['game', 'launch'],
   summary: "Start one member for a ticket in its own worktree, as this project's lead",
   usage:
-    'orca game launch <ticket> [--repo <selector>] [--on <host>] [--prompt <task>] [--agent <id>] [--account <email|id>] [--model <id>] [--effort <level>] [--kind <audit|implement|review|captures|bug-fix|feature|live-check>] [--phase <name:model:effort:why> ...] [--skip-mcp-check] [--past-pr-cap <why>] [--past-busy <why>] [--past-start-block <why>] [--json]',
+    'orca game launch <ticket> [--repo <selector>] [--on <host>] [--prompt <task>] [--agent <id>] [--account <email|id>] [--model <id>] [--effort <level>] [--kind <audit|implement|review|captures|bug-fix|feature|live-check>] [--phase <name:model:effort:why> ...] [--skip-mcp-check] [--mcp <names|none>] [--permission no-push|default] [--past-pr-cap <why>] [--past-busy <why>] [--past-start-block <why>] [--json]',
   allowedFlags: [
     ...GLOBAL_FLAGS,
     'ticket',

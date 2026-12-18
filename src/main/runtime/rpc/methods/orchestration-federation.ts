@@ -62,7 +62,7 @@ export const ORCHESTRATION_FEDERATION_ATTACH_METHODS: RpcMethod[] = [
       }
       const memberAccount = await attachAccountOfParams({ runtime, agent, params })
       const setupSlot = await claimFederatedSetupSlot({ runtime, params, createsWorktree })
-      const gameMember = params.game ? gameMemberStartOf(params.mcpGrant) : {}
+      const gameMember = params.game ? gameMemberStartOf(params) : {}
 
       const db = runtime.getOrchestrationDb()
       db.createRemoteDispatchAttachment({
