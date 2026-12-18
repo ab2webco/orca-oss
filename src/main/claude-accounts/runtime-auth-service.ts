@@ -62,6 +62,7 @@ import {
   organizationIdentifiesOneAccount
 } from './claude-refresh-chain-ownership'
 import { buildInheritedVaultSettings } from './vault-settings-inheritance'
+import { ensureVaultClaudeMdImport, ensureVaultRulesLink } from './vault-global-instructions'
 import {
   deleteActiveClaudeKeychainCredentialsStrict,
   readActiveClaudeKeychainCredentials,
@@ -1416,10 +1417,14 @@ export class ClaudeRuntimeAuthService {
   // settings.json, preserving every existing key (theme, skipDangerousModePermissionPrompt,
   // and a custom-endpoint vault's env token). A WSL vault takes only managed compaction.
   private ensureInjectedHostInstrumentation(account: ClaudeManagedAccount): void {
+    // Why: `~` in the import is the home of whichever host runs the CLI, so a WSL vault gets it too.
+    ensureVaultClaudeMdImport(account.managedAuthPath)
     if (account.managedAuthRuntime === 'wsl') {
       this.ensureWslVaultCompaction(account)
       return
     }
+    // Why host only: a link made from Windows does not resolve inside a WSL distro.
+    ensureVaultRulesLink(account.managedAuthPath, homedir())
     // Why: `/resume` and `claude -c` read only the launching account's projects/,
     // so without one shared store the user's history is split per account.
     this.linkTranscriptsWhenUniverseQuiet(account.managedAuthPath)
