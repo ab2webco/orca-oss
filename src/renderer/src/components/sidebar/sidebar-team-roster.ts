@@ -22,13 +22,16 @@ export type SidebarTeamRoster = {
   /** The lead's hosts with their slots; a remote host header reads its `N of M` here. */
   machines: readonly TeamMachine[] | null
   look: GamePanelLook
+  /** The whole last read team, for the members, faces and queue the lead's card nests (ORCA-1783). */
+  team: TeamPanelGameModel | null
 }
 
 // Why a sidebar store: the roster is published by SidebarTeamRosterSync from the Team panel's shared poller.
 export const useSidebarTeamRosterStore = create<SidebarTeamRoster>(() => ({
   model: null,
   machines: null,
-  look: 'game'
+  look: 'game',
+  team: null
 }))
 
 // Why: E2E seeds a member's account limit here, the only renderer source for one (ORCA-1216 §4).

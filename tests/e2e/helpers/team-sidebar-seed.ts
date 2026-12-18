@@ -181,6 +181,41 @@ export async function captureWindow(page: Page, name: string, testInfo: TestInfo
   }
 }
 
+/** The widths the owner reads the list's heading, search and filters at (ORCA-1783). */
+export const PROJECTS_HEADER_WIDTHS = [280, 340, 420] as const
+
+/** The one list's heading, filters, team block and first workspaces, at each width and theme. */
+export async function captureProjectsHeader(
+  page: Page,
+  name: string,
+  testInfo: TestInfo
+): Promise<void> {
+  if (!CAPTURE) {
+    return
+  }
+  await page.mouse.move(1200, 600)
+  for (const width of PROJECTS_HEADER_WIDTHS) {
+    await page.evaluate((w) => window.__store!.getState().setSidebarWidth(w), width)
+    for (const theme of THEMES) {
+      await setTheme(page, theme)
+      const panel = (await page.locator('[data-worktree-sidebar-root]').boundingBox())!
+      const team = await page.locator('[data-workspaces-team]').boundingBox()
+      const top = team ? team.y + team.height : panel.y + 120
+      await page.screenshot({
+        animations: 'disabled',
+        clip: {
+          x: panel.x,
+          y: panel.y,
+          width: panel.width,
+          height: Math.min(panel.height, top - panel.y + 160)
+        },
+        path: testInfo.outputPath(`${name}-${width}-${theme}.png`)
+      })
+    }
+  }
+  await page.evaluate(() => window.__store!.getState().setSidebarWidth(280))
+}
+
 /** The right sidebar's min, default and max widths; 4000 asks for the most the window allows. */
 export const RIGHT_PANEL_WIDTHS = [
   { label: 'min', width: 220 },

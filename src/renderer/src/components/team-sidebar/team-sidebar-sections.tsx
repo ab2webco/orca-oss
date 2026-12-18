@@ -43,13 +43,16 @@ const NO_SHORTCUTS: readonly SectionShortcut[] = []
 export function TeamSidebarSectionLabel({
   title,
   count,
-  shortcuts = NO_SHORTCUTS
+  shortcuts = NO_SHORTCUTS,
+  action = null
 }: {
   title: string
   /** A number, or `12 of 55` while a filter is on. */
   count?: number | string
   /** The section's shortcuts: the first one's keys at the right, every one named in its tooltip. */
   shortcuts?: readonly SectionShortcut[]
+  /** One compact control at the heading's right, such as Projects' host filter. */
+  action?: React.ReactNode
 }): React.JSX.Element {
   const shown = shortcuts.filter(
     (item): item is { combo: ShortcutKeyComboDetails; title: string } => item.combo !== undefined
@@ -75,6 +78,7 @@ export function TeamSidebarSectionLabel({
           </TooltipContent>
         </Tooltip>
       ) : null}
+      {action}
     </h3>
   )
 }
@@ -152,6 +156,7 @@ function AgentRowButton({
 export function TeamSidebarAgents({
   lead,
   showLead,
+  heading = true,
   groups,
   look,
   now,
@@ -163,6 +168,8 @@ export function TeamSidebarAgents({
   lead: TeamLeadCard
   /** False when the Leads block above already lists this lead. */
   showLead: boolean
+  /** False under the lead's own workspace, whose card already names the team. */
+  heading?: boolean
   groups: readonly TeamSidebarHostGroup[]
   look: GamePanelLook
   now: number
@@ -177,12 +184,14 @@ export function TeamSidebarAgents({
   const homePaneKey = useAgentHomePaneKey()
   return (
     <section data-team-sidebar-section="team">
-      <TeamSidebarSectionLabel
-        title={translate('teamSidebar.rail.team', 'Team')}
-        count={memberCount}
-        shortcuts={showLead ? goToLead : NO_SHORTCUTS}
-      />
-      <div className="flex flex-col px-1">
+      {heading ? (
+        <TeamSidebarSectionLabel
+          title={translate('teamSidebar.rail.team', 'Team')}
+          count={memberCount}
+          shortcuts={showLead ? goToLead : NO_SHORTCUTS}
+        />
+      ) : null}
+      <div className={cn('flex flex-col', heading && 'px-1')}>
         {showLead ? (
           <AgentRowButton
             row={{ role: 'lead', card: lead }}

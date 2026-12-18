@@ -8,6 +8,9 @@ export type OnboardingFailReason =
   | 'no-usable-account'
   | 'tracker-signed-out'
   | 'lead-did-not-start'
+  | 'no-git'
+  | 'no-agent'
+  | 'no-claude'
 
 /**
  * One live requirement of the first run (ORCA-1652). `unknown` is a read that failed: it is never
@@ -78,9 +81,14 @@ export function leadCheckOf(args: {
   hasWorkspace: boolean
   startedAt: number | null
   now: number
+  /** The host the project's lead already runs on, when it is not this workspace's (ORCA-1783). */
+  leadElsewhere?: string | null
 }): OnboardingCheck {
   if (args.hasLead) {
     return { kind: 'ok', detail: null }
+  }
+  if (args.leadElsewhere) {
+    return { kind: 'ok', detail: args.leadElsewhere }
   }
   if (!args.hasWorkspace) {
     return { kind: 'fail', reason: 'no-workspace' }

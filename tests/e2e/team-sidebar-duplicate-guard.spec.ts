@@ -297,10 +297,10 @@ test.describe('Team layout duplicate guard (ORCA-1652)', () => {
         async () => {
           await showTeamView(orcaPage)
           await expect(teamRows(orcaPage)).toHaveCount(0)
-          // Why none: the Workspace board's one home is the Workspaces header (ORCA-1652).
+          // Why one: the board's one home is the list header, and the team shares that list (ORCA-1783).
           await expect(
             orcaPage.locator('[data-worktree-sidebar-root] [data-workspace-board-trigger]')
-          ).toHaveCount(0)
+          ).toHaveCount(1)
         },
         'left'
       )
@@ -432,7 +432,6 @@ test.describe('Team layout duplicate guard (ORCA-1652)', () => {
         'Workspaces view (project rows)',
         async () => {
           await orcaPage.locator('[data-team-sidebar-rail] [data-team-rail="workspaces"]').click()
-          await expect(teamView(orcaPage)).toHaveCount(0)
           // Why: the open project's lead draws as its worktree's team row; Leads must not repeat it.
           await expect(orcaPage.locator('[data-worktree-card-team-content]').first()).toBeVisible()
           await expect(

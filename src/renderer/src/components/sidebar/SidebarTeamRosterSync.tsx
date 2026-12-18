@@ -3,17 +3,21 @@ import { useAppStore } from '@/store'
 import { useGameLeadHandles } from '@/components/team-panel/game-lead-handles'
 import { useTeamPanelModel } from '@/components/team-panel/use-team-panel-model'
 import { useTeamPanelLook } from '@/components/team-panel/use-team-panel-look'
+import { useTeamSidebarLeadRowsStore } from '@/components/team-sidebar/use-team-sidebar-leads'
 import { useSidebarTeamRosterStore } from './sidebar-team-roster'
 import { useSidebarDeliveredSync } from './use-sidebar-delivered-sync'
 import type { TeamPanelGameModel } from '../../../../shared/team-panel-model-types'
 
 /**
  * Feeds the sidebar's V30 rows from the Team panel's own game.state poller (ORCA-1149).
- * Why gated twice: no agent means no lead, so no game.leads read; no live lead means no game.state read.
+ * Why gated twice: no agent and no registered lead means no game.leads read; no live lead means no
+ * game.state read.
  */
 export function SidebarTeamRosterSync(): React.JSX.Element | null {
   const hasAgent = useAppStore((s) => s.agentStatusByPaneKey.size > 0)
-  return hasAgent ? <LeadWatch /> : null
+  // Why the registry too: a lead that never reported a status has no entry, yet it leads (ORCA-1783).
+  const hasLead = useTeamSidebarLeadRowsStore((s) => s.rows.length > 0)
+  return hasAgent || hasLead ? <LeadWatch /> : null
 }
 
 function LeadWatch(): React.JSX.Element | null {
@@ -47,12 +51,16 @@ function RosterSubscriber(): React.JSX.Element | null {
   useEffect(() => {
     useSidebarTeamRosterStore.setState({ look })
   }, [look])
-  useEffect(() => () => useSidebarTeamRosterStore.setState({ model: null, machines: null }), [])
+  useEffect(
+    () => () => useSidebarTeamRosterStore.setState({ model: null, machines: null, team: null }),
+    []
+  )
   // Why keep the last team: as with the roster, a loading read must not empty the Delivered group.
   const [kept, setKept] = useState<TeamPanelGameModel | null>(team)
   useEffect(() => {
     if (team) {
       setKept(team)
+      useSidebarTeamRosterStore.setState({ team })
     }
   }, [team])
   return kept ? <DeliveredSync team={kept} /> : null

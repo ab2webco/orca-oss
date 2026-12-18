@@ -53,7 +53,7 @@ describe('buildNotificationOptions in the UI language', () => {
       repoLabel: 'team-repo',
       ownerQuestion: 'Merge now?'
     })
-    expect(options.title).toBe('team-repo: el líder te pregunta')
+    expect(options.title).toBe('team-repo: el lead te pregunta')
     expect(options.body).toBe('Merge now?')
   })
 

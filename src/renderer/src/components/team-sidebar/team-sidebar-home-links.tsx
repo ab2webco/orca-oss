@@ -3,7 +3,7 @@ import { ChevronRight, CircleHelp, GitMerge } from 'lucide-react'
 import { translate } from '@/i18n/i18n'
 import { cn } from '@/lib/utils'
 
-export const LINK =
+const LINK =
   'mx-2 flex min-w-0 items-center gap-2 rounded-md px-2 py-1.5 text-left text-xs hover:bg-worktree-sidebar-accent focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring'
 
 function HomeLink({
@@ -40,16 +40,28 @@ function HomeLink({
  */
 export function TeamSidebarNeedsYouLine({
   questions,
+  elsewhere = false,
   onOpen
 }: {
   questions: readonly { question: string }[]
+  /** The questions are other projects', so the line says so and opens All teams (ORCA-1783). */
+  elsewhere?: boolean
   onOpen: () => void
 }): React.JSX.Element | null {
   if (questions.length === 0) {
     return null
   }
-  const count =
-    questions.length === 1
+  const count = elsewhere
+    ? questions.length === 1
+      ? translate('teamSidebar.agent.needsYouElsewhereOne', '1 needs you in another project')
+      : translate(
+          'teamSidebar.agent.needsYouElsewhereMany',
+          '{{count}} need you in other projects',
+          {
+            count: questions.length
+          }
+        )
+    : questions.length === 1
       ? translate('teamSidebar.agent.needsYouOne', '1 needs you')
       : translate('teamSidebar.agent.needsYouMany', '{{count}} need you', {
           count: questions.length
@@ -59,7 +71,7 @@ export function TeamSidebarNeedsYouLine({
       {/* Why w-full: a button sizes to its text, and the question must truncate inside the panel. */}
       <button
         type="button"
-        data-team-sidebar-needs-you-line=""
+        data-team-sidebar-needs-you-line={elsewhere ? 'elsewhere' : ''}
         onClick={onOpen}
         title={questions[0].question}
         className={cn(LINK, 'mx-0 w-full')}

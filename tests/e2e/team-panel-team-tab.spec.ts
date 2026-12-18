@@ -36,7 +36,7 @@ const COPY = {
   },
   es: {
     answer: 'Responder en la Bandeja',
-    // Why not Líder: an unnamed lead keeps the name it first had across a language switch
+    // Why Lead: an unnamed lead keeps the name it first had across a language switch
     // (ORCA-1304; team-panel-lead-one-name.spec.ts).
     lead: 'Lead',
     open: /^Abrir (la )?terminal( de .+)?$/,

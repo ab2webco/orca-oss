@@ -14,13 +14,22 @@ import { TeamSidebarRailTasks } from './TeamSidebarRailTasks'
 import { RailBadge, RailButton } from './team-sidebar-rail-button'
 import { useTeamSidebarQuestions } from './use-team-sidebar-questions'
 import { useTeamSidebarRailEntries } from './use-team-sidebar-rail-entries'
+import { useOtherProjectQuestions } from './use-other-project-questions'
+import { useOpenGameOwnerQuestionCount } from '@/components/game-inbox/use-other-game-inbox-groups'
 
-/** The open owner questions on the Team icon; mounted only while a lead runs, so no read starts without one. */
+/** The open owner questions on the Workspaces icon, this project's and every other's; mounted only while a lead runs, so no read starts without one. */
 function TeamNeedsYouBadge(): React.JSX.Element | null {
   const { section } = useTeamPanelModel({ background: true })
   const team = section.kind === 'ready' && section.value.kind === 'team' ? section.value : null
-  const { questions } = useTeamSidebarQuestions(team?.lead.worktreeId ?? null)
-  return <RailBadge count={questions.length} tone="attention" />
+  const leadWorktreeId = team?.lead.worktreeId ?? null
+  const { questions } = useTeamSidebarQuestions(leadWorktreeId)
+  const others = useOtherProjectQuestions(leadWorktreeId).length
+  return <RailBadge count={questions.length + others} tone="attention" />
+}
+
+/** With no lead here, the questions other projects' leads ask, read from the window's shared list (ORCA-1783). */
+function OtherProjectsNeedYouBadge(): React.JSX.Element | null {
+  return <RailBadge count={useOpenGameOwnerQuestionCount()} tone="attention" />
 }
 
 /** A rail entry the person can hide from its right-click menu, as the old nav rows could. */
@@ -46,15 +55,14 @@ export function TeamSidebarRail(): React.JSX.Element {
   const shown = new Map(entries.filter((entry) => entry.pinned).map((entry) => [entry.id, entry]))
   const activityUnread = useActivityUnreadCount(shown.has('activity'), 'sidebar-badge')
   const mobileBadge = useMobileSidebarOnboardingBadge(shown.has('mobile'))
-  const [teamShortcut] = useShortcutKeyComboDetails('team.showTeam')
   const [workspacesShortcut] = useShortcutKeyComboDetails('team.showWorkspaces')
   const shortcutOf: Record<string, ReturnType<typeof useShortcutKeyComboDetails>[number]> = {
-    team: teamShortcut,
     workspaces: workspacesShortcut
   }
   const badgeOf = (id: string): React.ReactNode => {
-    if (id === 'team') {
-      return hasLead ? <TeamNeedsYouBadge /> : null
+    // Why on Workspaces: the one list holds every team, so what needs you counts there (ORCA-1783).
+    if (id === 'workspaces') {
+      return hasLead ? <TeamNeedsYouBadge /> : <OtherProjectsNeedYouBadge />
     }
     if (id === 'activity') {
       return <RailBadge count={activityUnread} tone="neutral" />

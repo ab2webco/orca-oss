@@ -50,11 +50,14 @@ export function sidebarTeamRowLines(
   row: SidebarTeamRow,
   options: SidebarTeamRowLineOptions
 ): SidebarTeamRowLines {
+  const activity = sidebarTeamRowActivity(row)
+  // Why: with the lead's Home open its member rows already say what each agent does (ORCA-1652);
+  // a lead waiting on the person still says so, as the Team view's lead row did (ORCA-1783).
+  const leadAsks = row.role === 'lead' && activity.asks
   return {
-    // Why: with the lead's Home open its member rows already say what each agent does (ORCA-1652).
     activity:
-      !options.leadHomeOpen && options.properties.includes('inline-agents')
-        ? sidebarTeamRowActivity(row)
+      leadAsks || (!options.leadHomeOpen && options.properties.includes('inline-agents'))
+        ? activity
         : null,
     extra: row.role === 'member' ? extraOf(row, options) : null
   }

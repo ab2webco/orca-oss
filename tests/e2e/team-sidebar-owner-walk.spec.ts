@@ -74,7 +74,7 @@ async function expectRailView(page: Page, id: string): Promise<void> {
   }
 }
 
-type Projects = { lead: string; plain: string }
+type Projects = { plain: string }
 
 async function walk(
   page: Page,
@@ -84,7 +84,7 @@ async function walk(
 ): Promise<void> {
   const rail = page.locator('[data-team-sidebar-rail]')
   const body = page.locator('[data-team-sidebar]')
-  await rail.locator('[data-team-rail="team"]').click()
+  await rail.locator('[data-team-rail="workspaces"]').click()
   await expect(body).toBeVisible()
   const agents = body.locator('[data-team-sidebar-agent]')
   await expect
@@ -124,26 +124,27 @@ async function walk(
   await expectRightTab(page, 'agent', `${round}: member Home after the UI save`)
   await captureRightPanel(page, `${round}-member-home`, testInfo)
 
-  // (3) The lead's project opens its team; a project with no lead, its files.
-  await clickTeamSidebarProject(body, projects.lead)
+  // (3) The lead's row in its card opens its team; a project with no lead, its files.
+  const leadRow = body.locator('[data-sidebar-team-row="lead"]').first()
+  await leadRow.click()
   await expectRightTab(page, 'agent', `${round}: lead's project`)
   await expect(home).toHaveAttribute('data-agent-home-role', 'lead')
   await clickTeamSidebarProject(body, projects.plain)
   await expectRightTab(page, 'explorer', `${round}: project Files`)
   await expect(rightSidebar(page).getByText('package.json').first()).toBeVisible()
-  // Why back to the lead's project: the rail views below read the selected project's team.
-  await clickTeamSidebarProject(body, projects.lead)
-  await expectRightTab(page, 'agent', `${round}: back to the lead's project`)
+  // Why back to the lead: the rail views below read the open lead's team.
+  await leadRow.click()
+  await expectRightTab(page, 'agent', `${round}: back to the lead`)
 
   // (4) Every icon on the rail opens its view.
   const ids = await rail
     .locator('[data-team-rail]')
     .evaluateAll((buttons) => buttons.map((b) => (b as HTMLElement).dataset.teamRail ?? ''))
-  for (const id of ids.filter((one) => !['team', 'more', 'help', 'settings'].includes(one))) {
+  for (const id of ids.filter((one) => !['more', 'help', 'settings'].includes(one))) {
     await rail.locator(`[data-team-rail="${id}"]`).click()
     await expectRailView(page, id)
   }
-  await rail.locator('[data-team-rail="team"]').click()
+  await rail.locator('[data-team-rail="workspaces"]').click()
   await expect(body).toBeVisible()
 }
 
@@ -157,13 +158,7 @@ test('the right sidebar and rail open what the owner selects, also after a reloa
   await writeSettings(orcaPage, { uiLanguage: 'en' })
   await startLead(electronApp, orcaPage)
   await setTeamSidebarSeed(electronApp, { agents: SMALL_TEAM, project: QUEUE })
-  const projects: Projects = {
-    lead: await orcaPage.evaluate(() => {
-      const state = window.__store!.getState()
-      return state.getKnownWorktreeById(state.activeWorktreeId!)!.repoId
-    }),
-    plain: await addProjectWithoutLead(orcaPage)
-  }
+  const projects: Projects = { plain: await addProjectWithoutLead(orcaPage) }
 
   await walk(orcaPage, 'fresh', projects, testInfo)
 

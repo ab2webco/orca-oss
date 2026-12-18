@@ -9,10 +9,26 @@ import {
   DropdownMenuTrigger
 } from '@/components/ui/dropdown-menu'
 import type { NewTabTeamMenuState } from './new-tab-team-menu-state'
+import type { TeamProjectLead } from '@/components/team-sidebar/team-project-lead'
+import type * as TeamProjectLeadModule from '@/components/team-sidebar/team-project-lead'
+import type { TeamSidebarLeadRow } from '@/components/team-sidebar/team-sidebar-leads'
 import { NewTabMenuSections } from './NewTabMenuSections'
 
 let teamState: NewTabTeamMenuState = { kind: 'no-team' }
+let projectLead: TeamProjectLead = { kind: 'none' }
 const hiddenAgentsSeen: unknown[] = []
+
+vi.mock('@/components/team-sidebar/team-project-lead', async (importOriginal) => ({
+  ...(await importOriginal<typeof TeamProjectLeadModule>()),
+  useWorktreeProject: () => null,
+  useTeamProjectLead: () => projectLead
+}))
+vi.mock('@/components/team-sidebar/team-project-lead-items', () => ({
+  TeamProjectLeadItems: () => <div role="menuitem">Go to the project lead</div>
+}))
+vi.mock('@/components/team-sidebar/use-team-sidebar-leads', () => ({
+  refreshTeamSidebarLeads: vi.fn()
+}))
 
 vi.mock('./use-new-tab-agent-accounts', () => ({
   useNewTabAgentAccounts: () => ({
@@ -73,6 +89,7 @@ const order = (): string[] =>
 
 beforeEach(() => {
   teamState = { kind: 'no-team' }
+  projectLead = { kind: 'none' }
   hiddenAgentsSeen.length = 0
 })
 afterEach(cleanup)
@@ -95,6 +112,29 @@ describe('NewTabMenuSections', () => {
     expect(order()).toEqual(['New terminal', 'Go to lead · Alfred', 'Claude'])
     expect(screen.getByText('Team')).toBeTruthy()
     expect(hiddenAgentsSeen.at(-1)).toEqual(['claude-agent-teams'])
+  })
+
+  // Why (ORCA-1783): the one list has no Team + menu, so this menu alone must refuse a second lead.
+  it("offers the project's lead on another host and no second team beside it", () => {
+    projectLead = {
+      kind: 'lead',
+      lead: {
+        key: 'ssh:mini:lead',
+        hostId: 'ssh:mini',
+        hostLabel: 'mac-mini'
+      } as TeamSidebarLeadRow
+    }
+    renderSections()
+
+    expect(screen.getByText('Go to the project lead')).toBeTruthy()
+    expect(hiddenAgentsSeen.at(-1)).toEqual(['claude-agent-teams'])
+  })
+
+  it('keeps the team launcher while a host that did not answer leaves the lead unknown', () => {
+    projectLead = { kind: 'unread', hosts: ['mac-mini'] }
+    renderSections()
+
+    expect(hiddenAgentsSeen.at(-1)).toEqual([])
   })
 
   it('offers no team rows and no second team while the lead restores', () => {

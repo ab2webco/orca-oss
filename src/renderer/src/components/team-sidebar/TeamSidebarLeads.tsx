@@ -1,17 +1,17 @@
 import React, { useMemo } from 'react'
-import { Crown } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { translate } from '@/i18n/i18n'
 import { useAppStore } from '@/store'
-import { TeamStatusMark } from '@/components/team-panel/TeamStatusMark'
-import { teamAgeLabel, teamAgeText } from '@/components/team-panel/team-card-text'
 import type { TeamStatus } from '../../../../shared/team-panel-model-types'
+import { LOCAL_EXECUTION_HOST_ID } from '../../../../shared/execution-host'
 import {
+  isLeadWorkspaceListed,
   teamSidebarLeadName,
-  teamSidebarLeadStatus,
   workspacesLeadRows,
   type TeamSidebarLeadRow
 } from './team-sidebar-leads'
+import { leadRowStatus, TeamSidebarLeadRowBody, useLeadPaneNews } from './team-sidebar-lead-row'
+import { useSidebarListedWorktreesStore } from '@/components/sidebar/sidebar-listed-worktrees'
 import {
   ROW_BUTTON,
   ROW_CURRENT,
@@ -22,6 +22,7 @@ import { useNow } from '@/components/dashboard/useNow'
 import { useSidebarTeamRosterStore } from '@/components/sidebar/sidebar-team-roster'
 import { useTeamSidebarLeads } from './use-team-sidebar-leads'
 import { selectTeamSidebarRow } from './team-sidebar-follow'
+import { teamsHomeWithOpenTeam } from './teams-home-model'
 
 export const selectTeamSidebarLead = (row: TeamSidebarLeadRow): void =>
   selectTeamSidebarRow({ kind: 'lead', paneKey: row.paneKey ?? '', worktreeId: row.worktreeId })
@@ -39,16 +40,8 @@ function LeadRow({
   now: number
   onSelect: (row: TeamSidebarLeadRow) => void
 }): React.JSX.Element {
-  const paneState = useAppStore((s) =>
-    row.paneKey ? (s.agentStatusByPaneKey[row.paneKey]?.state ?? null) : null
-  )
-  const status = teamSidebarLeadStatus(row, paneState, row.current ? openTeamStatus : null)
-  const detail = [
-    row.hostLabel,
-    row.unproven ? translate('teamSidebar.leads.unproven', 'Not shown running') : null
-  ].filter((part): part is string => part !== null)
-  const ageLabel = row.since !== null ? teamAgeLabel(row.since, now) : undefined
-  const button = (
+  const news = useLeadPaneNews(row.paneKey, now)
+  return (
     <button
       type="button"
       data-team-sidebar-lead={row.key}
@@ -56,58 +49,46 @@ function LeadRow({
       onClick={() => onSelect(row)}
       className={cn(ROW_BUTTON, 'flex flex-col py-0.5', row.current && ROW_CURRENT)}
     >
-      <span className="flex h-6 w-full min-w-0 items-center gap-[7px] text-[12.5px]">
-        <span className="grid w-3.5 shrink-0 place-items-center">
-          {status ? <TeamStatusMark status={status} /> : null}
-        </span>
-        <Crown className="size-3 shrink-0 text-foreground" aria-hidden="true" />
-        <span className="flex min-w-0 flex-1 items-center truncate">
-          <b className="truncate font-medium text-foreground">{row.projectName}</b>
-          <span className="ml-1.5 truncate text-[11.5px] text-muted-foreground">
-            {teamSidebarLeadName(row, openLeadName) ?? translate('teamPanel.lead.badge', 'Lead')}
-          </span>
-        </span>
-        <span
-          title={ageLabel}
-          aria-label={ageLabel}
-          className="shrink-0 text-[11px] tabular-nums text-muted-foreground"
-        >
-          {row.since !== null ? teamAgeText(row.since, now) : null}
-        </span>
-      </span>
-      {detail.length > 0 ? (
-        <span className="-mt-1 truncate pl-[42px] text-[11.5px] leading-4 text-muted-foreground">
-          {detail.join(' · ')}
-        </span>
-      ) : null}
+      <TeamSidebarLeadRowBody
+        row={row}
+        status={leadRowStatus(row, news, row.current ? openTeamStatus : null)}
+        title={row.projectName}
+        role={teamSidebarLeadName(row, openLeadName) ?? translate('teamPanel.lead.badge', 'Lead')}
+        noNewsSince={news.noNewsSince}
+        now={now}
+      />
     </button>
   )
-  return button
 }
 
 /** Every project's lead, above everything else, as upstream lists its Bots first (ORCA-1652). */
 export function TeamSidebarLeads({
-  rows,
+  rows: leadRows,
   openTeamStatus,
   openLeadName,
+  openMembers = null,
   now,
   onSelect
 }: {
   rows: readonly TeamSidebarLeadRow[]
   openTeamStatus: TeamStatus | null
+  /** The open team's member cards, which count it live where its host's registry lags. */
+  openMembers?: readonly { status: TeamStatus }[] | null
   /** The open team's lead name, as its card shows it; null when no team is open. */
   openLeadName: string | null
   now: number
   onSelect: (row: TeamSidebarLeadRow) => void
 }): React.JSX.Element | null {
   const goToLead = useGoToLeadShortcut()
+  const rows = useMemo(() => teamsHomeWithOpenTeam(leadRows, openMembers), [leadRows, openMembers])
   if (rows.length === 0) {
     return null
   }
   return (
     <section data-team-sidebar-section="leads">
       <TeamSidebarSectionLabel
-        title={translate('teamSidebar.leads.title', 'Leads')}
+        // Why "Other": the open project's lead is its workspace's own row in the list (ORCA-1783).
+        title={translate('teamSidebar.leads.title', 'Other leads')}
         count={rows.length}
         shortcuts={goToLead}
       />
@@ -127,23 +108,38 @@ export function TeamSidebarLeads({
   )
 }
 
-/** The Workspaces view's Leads block: the other projects' leads above the workspace list. */
-export function WorkspacesLeads(): React.JSX.Element | null {
+/** The Workspaces view's Leads block: the leads whose workspace the list does not draw, above it. */
+export function WorkspacesLeads({
+  excludeKey = null
+}: {
+  /** The open project's lead on another host, which the row above already names. */
+  excludeKey?: string | null
+}): React.JSX.Element | null {
   const all = useTeamSidebarLeads()
   const now = useNow(30_000)
   const openTeamStatus = useSidebarTeamRosterStore((s) => s.model?.lead.status ?? null)
   const openLeadName = useSidebarTeamRosterStore((s) => s.model?.lead.name ?? null)
   // Why: the open project's lead already draws as its worktree's team row below (ORCA-1652).
-  const listedLead = useSidebarTeamRosterStore((s) => s.model?.lead.paneKey ?? null)
-  const rows = useMemo(() => workspacesLeadRows(all, listedLead), [all, listedLead])
+  const listedPaneKey = useSidebarTeamRosterStore((s) => s.model?.lead.paneKey ?? null)
+  const listedWorktreeId = useSidebarTeamRosterStore((s) => s.model?.lead.worktreeId ?? null)
+  const hostId = useAppStore((s) => s.activeWorkspaceExecutionHostId ?? LOCAL_EXECUTION_HOST_ID)
+  // Why: another project's lead draws in its own workspace card, under its project (ORCA-1783).
+  const listedWorkspaces = useSidebarListedWorktreesStore((s) => s.sources)
+  const rows = useMemo(
+    () =>
+      workspacesLeadRows(
+        all,
+        listedPaneKey === null
+          ? null
+          : { paneKey: listedPaneKey, worktreeId: listedWorktreeId, hostId }
+      ).filter((row) => row.key !== excludeKey && !isLeadWorkspaceListed(row, listedWorkspaces)),
+    [all, excludeKey, hostId, listedPaneKey, listedWorktreeId, listedWorkspaces]
+  )
   if (rows.length === 0) {
     return null
   }
   return (
-    <div
-      data-workspaces-leads=""
-      className="shrink-0 border-b border-worktree-sidebar-border pb-1.5"
-    >
+    <div data-workspaces-leads="" className="shrink-0 pb-1">
       <TeamSidebarLeads
         rows={rows}
         openTeamStatus={openTeamStatus}

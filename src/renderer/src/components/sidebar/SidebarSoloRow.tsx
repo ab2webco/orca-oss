@@ -8,6 +8,7 @@ import type { DashboardAgentRow } from '@/components/dashboard/useDashboardData'
 import { DashboardAgentRowTrailingControls } from '@/components/dashboard/DashboardAgentRowTrailingControls'
 import type { TeamPullRequest } from '../../../../shared/team-panel-model-types'
 import { sidebarSoloActivityRow } from './sidebar-solo-row'
+import { agentNoNewsSince, quietRowStatus, SidebarRowAge } from './sidebar-row-age'
 import type { SidebarTeamRowLines } from './sidebar-team-row-lines'
 
 export type SidebarSoloRowProps = {
@@ -39,7 +40,8 @@ export const SidebarSoloRow = React.memo(function SidebarSoloRow({
   sendTargetDisabledReason,
   onSendTargetClick
 }: SidebarSoloRowProps): React.JSX.Element {
-  const status = sidebarSoloActivityRow(agent.entry).status
+  const noNewsSince = agentNoNewsSince(agent.entry, now)
+  const status = quietRowStatus(sidebarSoloActivityRow(agent.entry).status, noNewsSince)
   const ciTone = pr ? statusToneOfCi(pr) : null
   const KindIcon = pr ? GitPullRequest : GitBranch
   const paneKey = agent.paneKey
@@ -94,10 +96,18 @@ export const SidebarSoloRow = React.memo(function SidebarSoloRow({
         >
           {name}
         </b>
-        <span data-team-row-part="age" className="shrink-0 text-[11px] tabular-nums">
+        {noNewsSince !== null ? (
+          <SidebarRowAge since={null} noNewsSince={noNewsSince} now={now} />
+        ) : null}
+        <span
+          data-team-row-part={noNewsSince !== null ? 'actions' : 'age'}
+          className="shrink-0 text-[11px] tabular-nums"
+        >
           <DashboardAgentRowTrailingControls
             paneKey={paneKey}
-            relativeTimestamp={teamAgeText(agent.entry.stateStartedAt, now) || null}
+            relativeTimestamp={
+              noNewsSince !== null ? null : teamAgeText(agent.entry.stateStartedAt, now) || null
+            }
             expanded={false}
             hideExpand
             sendTargetStatus={sendTargetStatus}

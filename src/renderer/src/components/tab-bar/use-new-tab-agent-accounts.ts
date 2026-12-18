@@ -11,7 +11,26 @@ import type { NewTabTeamMemberOnAccount } from '../../../../shared/new-tab-accou
 import { newTabAgentProvidersOf } from './new-tab-agent-providers'
 import type { QuickLaunchAgentAccounts } from './QuickLaunchButton'
 
-/** The + menu's account context for this worktree; reads the accounts once per menu open. */
+type ManagedAccountSettings = {
+  claudeManagedAccounts?: readonly { id: string }[]
+  codexManagedAccounts?: readonly { id: string }[]
+  activeClaudeManagedAccountId?: string | null
+  activeCodexManagedAccountId?: string | null
+} | null
+
+/** Which managed accounts exist and which are active, as one string that changes when they do. */
+export function managedAccountsKeyOf(settings: ManagedAccountSettings | undefined): string {
+  const ids = (accounts: readonly { id: string }[] | undefined): string =>
+    (accounts ?? []).map((account) => account.id).join(',')
+  return [
+    ids(settings?.claudeManagedAccounts),
+    settings?.activeClaudeManagedAccountId ?? '',
+    ids(settings?.codexManagedAccounts),
+    settings?.activeCodexManagedAccountId ?? ''
+  ].join('|')
+}
+
+/** The + menu's account context for this worktree; reads the accounts again when they change. */
 export function useNewTabAgentAccounts(worktreeId: string): QuickLaunchAgentAccounts {
   const target = useAgentDetectionTargetForWorktree(worktreeId)
   const activeRuntimeEnvironmentId = useAppStore((s) => s.settings?.activeRuntimeEnvironmentId)
@@ -20,6 +39,7 @@ export function useNewTabAgentAccounts(worktreeId: string): QuickLaunchAgentAcco
   const claudePin = useAppStore((s) => s.getKnownWorktreeById(worktreeId)?.claudeAccountId ?? null)
   const codexPin = useAppStore((s) => s.getKnownWorktreeById(worktreeId)?.codexAccountId ?? null)
   const members = useTeamPanelMembers()
+  const accountsKey = useAppStore((s) => managedAccountsKeyOf(s.settings))
   const [snapshot, setSnapshot] = useState<ProviderAccountsSnapshot | null>(null)
 
   useEffect(() => {
@@ -38,7 +58,8 @@ export function useNewTabAgentAccounts(worktreeId: string): QuickLaunchAgentAcco
     return () => {
       live = false
     }
-  }, [local, activeRuntimeEnvironmentId])
+    // Why the key: Start lead stays mounted atop the one list, so an account added in Settings must re-read.
+  }, [local, activeRuntimeEnvironmentId, accountsKey])
 
   return useMemo(() => {
     const onAccounts: NewTabTeamMemberOnAccount[] = members.flatMap((member) =>

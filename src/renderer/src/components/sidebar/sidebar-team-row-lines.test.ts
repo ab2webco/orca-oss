@@ -100,6 +100,16 @@ describe('sidebarTeamRowLines (V30 drawLeft)', () => {
     expect(lines.extra).not.toBeNull()
   })
 
+  it('keeps a waiting lead saying so with its Home open, as the Team view lead row did', () => {
+    const asking: TeamLeadCard = { ...lead, status: 'attention', ownerAsk: { ticket: null } }
+    const lines = sidebarTeamRowLines(
+      { role: 'lead', card: asking },
+      { ...base, leadHomeOpen: true, properties: [] }
+    )
+    expect(lines.activity?.asks).toBe(true)
+    expect(lines.activity?.text).toContain('Waiting for you')
+  })
+
   it('drops the activity line when the card display hides agent activity', () => {
     const lines = sidebarTeamRowLines(
       { role: 'member', card: member() },

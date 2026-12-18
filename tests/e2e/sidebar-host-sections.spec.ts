@@ -164,7 +164,11 @@ test.describe('host sections without a host filter (ORCA-1181)', () => {
 
     const sections = await readHostSections(orcaPage)
     testInfo.annotations.push({ type: 'host sections', description: JSON.stringify(sections) })
-    expect(sections.map((section) => section.label)).toEqual(['Este equipo', 'm1', 'orca-contabo'])
+    expect(sections.map((section) => section.label)).toEqual([
+      'Esta computadora',
+      'm1',
+      'orca-contabo'
+    ])
     const [local, m1, contabo] = sections
 
     // Every host names the repo, never a path, even with the same path on two hosts.
@@ -285,7 +289,7 @@ test.describe('host sections without a host filter (ORCA-1181)', () => {
     const options = panel.locator('[data-slot="command-item"]')
     // Why the optional SSH: an SSH project keeps its transport chip beside the name.
     await expect(options.filter({ hasText: 'orca-oss' })).toHaveText([
-      /^orca-oss · Este equipo$/,
+      /^orca-oss · Esta computadora$/,
       /^orca-oss · orca-contabo(SSH)?$/
     ])
     await orcaPage.screenshot({

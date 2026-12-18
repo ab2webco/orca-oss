@@ -9,6 +9,13 @@ import {
 } from '@/components/team-panel/use-team-panel-model'
 import { refreshGameLeadHandles } from '@/components/team-panel/game-lead-handles'
 import { useStartTeam } from '@/components/team-panel/use-start-team'
+import { useLocalHostName } from '@/lib/use-local-host-name'
+import {
+  teamProjectLeadBlocksStart,
+  useTeamProjectLead,
+  useWorktreeProject
+} from '@/components/team-sidebar/team-project-lead'
+import { refreshTeamSidebarLeads } from '@/components/team-sidebar/use-team-sidebar-leads'
 import { useLeadStart } from '@/components/team-sidebar/team-start-lead'
 import { rememberLeadAccount } from '@/components/team-sidebar/team-lead-account-memory'
 import type { LeadAccountStart } from '@/components/team-sidebar/team-lead-account-start'
@@ -214,30 +221,49 @@ export type GuidedLead = {
   /** Starts the lead on the picked account; null with no workspace to start it in. */
   start: ((claudeAccountId: string | null) => void) | null
   retry: () => void
+  /** Hosts that did not answer whether they run this project's lead; they note, never block. */
+  unreadHosts: readonly string[]
 }
 
-/** Starting the lead: green once the project's team reads a live lead, red when none shows in time. */
+/**
+ * Starting the lead: green once the project's team reads a live lead, here or on another host (then
+ * no second one is offered), red when none shows in time.
+ */
 export function useGuidedLead(now: number): GuidedLead {
   const hasLead = useTeamPanelKind() === 'team'
   const startTeam = useStartTeam()
+  const worktreeId = useAppStore((s) => s.activeWorktreeId)
+  const projectLead = useTeamProjectLead(useWorktreeProject(worktreeId))
+  const localHostName = useLocalHostName()
   const [startedAt, setStartedAt] = useState<number | null>(null)
+  const startable = teamProjectLeadBlocksStart(projectLead) ? null : startTeam
   const start = useMemo(
     () =>
-      startTeam
+      startable
         ? (claudeAccountId: string | null) => {
             setStartedAt(Date.now())
-            startTeam('lead', claudeAccountId)
+            startable('lead', claudeAccountId)
           }
         : null,
-    [startTeam]
+    [startable]
   )
+  const leadElsewhere =
+    projectLead.kind === 'lead' ? (projectLead.lead.hostLabel ?? localHostName) : null
   return {
-    check: leadCheckOf({ hasLead, hasWorkspace: startTeam !== null, startedAt, now }),
+    check: leadCheckOf({
+      hasLead,
+      hasWorkspace: startTeam !== null,
+      startedAt,
+      now,
+      leadElsewhere
+    }),
     start,
+    unreadHosts: projectLead.kind === 'unread' ? projectLead.hosts : [],
     retry: () => {
       setStartedAt(null)
       refreshGameLeadHandles()
       refreshTeamPanelModel()
+      refreshTeamSidebarLeads()
     }
   }
 }

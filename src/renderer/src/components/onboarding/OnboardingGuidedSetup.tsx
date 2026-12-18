@@ -13,10 +13,16 @@ import {
   useGuidedTracker
 } from './onboarding-guided-sources'
 import {
-  ONBOARDING_STEPS,
   onboardingStepCanAdvance,
-  type OnboardingStepId
+  onboardingStepsOf,
+  type OnboardingStepId,
+  type OnboardingWorkMode
 } from './onboarding-steps'
+import { onboardingStepCopy } from './onboarding-step-copy'
+import { modeCheckOf, useOnboardingReadiness } from './onboarding-readiness'
+import { OnboardingModeChoice, OnboardingReadinessPreview } from './OnboardingModeStep'
+import { getAgentLabel } from '@/lib/agent-catalog'
+import { launchAgentInNewTab } from '@/lib/launch-agent-in-new-tab'
 import {
   useProjectTree,
   useSystemLoginQuota,
@@ -43,45 +49,6 @@ const PROVIDER_NAMES: Record<string, string> = {
   gitlab: 'GitLab'
 }
 
-const DONE = ONBOARDING_STEPS.length
-
-function stepCopy(step: OnboardingStepId): { title: string; text: string } {
-  switch (step) {
-    case 'project':
-      return {
-        title: translate('onboarding.step.project.title', 'Which project will the team work on?'),
-        text: translate(
-          'onboarding.step.project.text',
-          'Members work in their own workspace of this project, one per task.'
-        )
-      }
-    case 'account':
-      return {
-        title: translate('onboarding.step.account.title', 'Which account runs the lead?'),
-        text: translate(
-          'onboarding.step.account.text',
-          'The lead talks with you and launches members. Pick the account with the most room.'
-        )
-      }
-    case 'tracker':
-      return {
-        title: translate('onboarding.step.tracker.title', 'Where does the work come from?'),
-        text: translate(
-          'onboarding.step.tracker.text',
-          'With a tracker the lead takes tickets from its board. It is optional.'
-        )
-      }
-    case 'lead':
-      return {
-        title: translate('onboarding.step.lead.title', 'Start your lead'),
-        text: translate(
-          'onboarding.step.lead.text',
-          'It opens in the Team panel and waits for what you want done.'
-        )
-      }
-  }
-}
-
 /**
  * The first run, one question per screen: each step's answer is prefilled from what Orca detects,
  * checked live, and previewed on the right; a red required check keeps Next shut (ORCA-1652).
@@ -89,6 +56,8 @@ function stepCopy(step: OnboardingStepId): { title: string; text: string } {
 export function OnboardingGuidedSetup({
   step: moved,
   onStepChange: setMoved,
+  mode: picked,
+  onModeChange,
   onCustomize,
   onDone,
   onLater
@@ -96,6 +65,9 @@ export function OnboardingGuidedSetup({
   /** The step the person moved to; null until they move. */
   step: number | null
   onStepChange: (step: number) => void
+  /** One agent or a team, as the person picked; null until they pick. */
+  mode: OnboardingWorkMode | null
+  onModeChange: (mode: OnboardingWorkMode) => void
   onCustomize: () => void
   onDone: () => void
   onLater: () => void
@@ -111,13 +83,21 @@ export function OnboardingGuidedSetup({
   const systemQuota = useSystemLoginQuota()
   const columns = useTrackerColumns(tracker.provider, tracker.project)
   const settingsReady = useAppStore((s) => s.settings !== null)
+  const worktreeId = useAppStore((s) => s.activeWorktreeId)
+  const readiness = useOnboardingReadiness()
+  // Why a running lead picks team: a reopened run with its team at work has already chosen.
+  const mode = picked ?? (lead.check.kind === 'ok' ? 'team' : null)
+  const steps = onboardingStepsOf(mode)
+  const DONE = steps.length
+  const agentName = readiness.agent ? getAgentLabel(readiness.agent) : null
   const checks: Record<OnboardingStepId, OnboardingCheck> = {
+    mode: modeCheckOf(mode, readiness),
     project: project.check,
     account: account.check,
     tracker: tracker.check,
     lead: lead.check
   }
-  const allPass = ONBOARDING_STEPS.every((step) => onboardingStepCanAdvance(step, checks[step]))
+  const allPass = steps.every((step) => onboardingStepCanAdvance(step, checks[step]))
   // Why null until moved: a reopened run whose steps all pass lands on All set, not step 1.
   const index = moved ?? (allPass && settingsReady ? DONE : 0)
   const providerName = tracker.provider
@@ -133,6 +113,19 @@ export function OnboardingGuidedSetup({
 
   const rowOf = (step: OnboardingStepId, trailing: React.ReactNode = null): React.JSX.Element => {
     switch (step) {
+      case 'mode':
+        return (
+          <OnboardingCheckRow
+            id="mode"
+            label={translate('onboarding.mode.label', 'How you work')}
+            check={checks.mode}
+            okText={
+              mode === 'agent'
+                ? translate('onboarding.mode.agent.title', 'One agent')
+                : translate('onboarding.mode.team.title', 'A team')
+            }
+          />
+        )
       case 'project':
         return (
           <OnboardingCheckRow
@@ -189,11 +182,23 @@ export function OnboardingGuidedSetup({
             id="lead"
             label={translate('onboarding.lead.label', 'Lead')}
             check={lead.check}
-            okText={translate('onboarding.lead.ok', 'Running')}
+            okText={
+              lead.check.kind === 'ok' && lead.check.detail
+                ? translate('onboarding.lead.okOn', 'Running on {{host}}', {
+                    host: lead.check.detail
+                  })
+                : translate('onboarding.lead.ok', 'Running')
+            }
             todoText={
-              account.local
-                ? translate('onboarding.lead.on', 'On {{account}}', { account: accountName })
-                : undefined
+              lead.unreadHosts.length > 0
+                ? translate(
+                    'teamSidebar.projectLead.startedUnread',
+                    '{{hosts}} did not answer, so a lead there would not show',
+                    { hosts: lead.unreadHosts.join(', ') }
+                  )
+                : account.local
+                  ? translate('onboarding.lead.on', 'On {{account}}', { account: accountName })
+                  : undefined
             }
             action={
               lead.start ? (
@@ -215,6 +220,19 @@ export function OnboardingGuidedSetup({
   // Why one card per step: the answer carries its own check, so nothing is said twice.
   const stepBodyOf = (step: OnboardingStepId): React.JSX.Element => {
     switch (step) {
+      case 'mode':
+        return (
+          <OnboardingModeChoice
+            mode={mode}
+            onPick={(next) => {
+              // Why pin the step: with every check green, an unmoved run lands on All set.
+              if (moved === null) {
+                setMoved(index)
+              }
+              onModeChange(next)
+            }}
+          />
+        )
       case 'project':
         return rowOf('project', project.check.kind === 'ok' ? <AddAnotherProject /> : null)
       case 'account':
@@ -238,6 +256,8 @@ export function OnboardingGuidedSetup({
 
   const previewOf = (step: OnboardingStepId): React.JSX.Element => {
     switch (step) {
+      case 'mode':
+        return <OnboardingReadinessPreview mode={mode} readiness={readiness} />
       case 'project':
         return <ProjectPreview tree={tree} />
       case 'account':
@@ -251,13 +271,13 @@ export function OnboardingGuidedSetup({
     }
   }
 
-  const step = index < DONE ? ONBOARDING_STEPS[index] : null
+  const step = index < DONE ? steps[index] : null
   const canAdvance = step ? onboardingStepCanAdvance(step, checks[step]) : allPass
   const counter = translate('onboarding.guided.counter', '{{current}} of {{total}}', {
     current: Math.min(index + 1, DONE),
     total: DONE
   })
-  const copy = step ? stepCopy(step) : null
+  const copy = step ? onboardingStepCopy(step, mode) : null
 
   return (
     <div
@@ -266,7 +286,7 @@ export function OnboardingGuidedSetup({
       className="flex min-h-0 flex-1 flex-col"
     >
       <div className="flex shrink-0 items-center gap-3">
-        <span className="text-xs font-medium uppercase tracking-[0.18em] text-muted-foreground">
+        <span className="text-xs font-medium text-muted-foreground">
           {translate('onboarding.guided.eyebrow', 'Welcome to Orca Lab')}
         </span>
         <span className="flex-1" />
@@ -312,13 +332,19 @@ export function OnboardingGuidedSetup({
             {translate('onboarding.guided.readyTitle', 'All set')}
           </h1>
           <p className="mt-3 text-[15px] leading-relaxed text-muted-foreground">
-            {translate(
-              'onboarding.guided.readySubtitle',
-              'Every step checked. Your lead is running and ready for work.'
-            )}
+            {mode === 'agent'
+              ? translate(
+                  'onboarding.guided.readySubtitleAgent',
+                  'Every step checked. {{agent}} opens in this project.',
+                  { agent: agentName ?? '' }
+                )
+              : translate(
+                  'onboarding.guided.readySubtitle',
+                  'Every step checked. Your lead is running and ready for work.'
+                )}
           </p>
           <div className="mt-6 flex max-w-2xl flex-col gap-2">
-            {ONBOARDING_STEPS.map((one) => (
+            {steps.map((one) => (
               <React.Fragment key={one}>{rowOf(one)}</React.Fragment>
             ))}
           </div>
@@ -353,8 +379,20 @@ export function OnboardingGuidedSetup({
             {translate('onboarding.guided.next', 'Next')}
           </Button>
         ) : (
-          <Button data-onboarding-done="" disabled={!allPass} onClick={onDone}>
-            {translate('onboarding.guided.done', 'Start working')}
+          <Button
+            data-onboarding-done={mode ?? ''}
+            disabled={!allPass}
+            onClick={() => {
+              // Why here: One agent's run ends by opening that agent where the person works.
+              if (mode === 'agent' && readiness.agent && worktreeId) {
+                launchAgentInNewTab({ agent: readiness.agent, worktreeId })
+              }
+              onDone()
+            }}
+          >
+            {mode === 'agent' && agentName
+              ? translate('onboarding.guided.doneAgent', 'Open {{agent}}', { agent: agentName })
+              : translate('onboarding.guided.done', 'Start working')}
           </Button>
         )}
       </div>

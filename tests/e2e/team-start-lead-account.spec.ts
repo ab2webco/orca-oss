@@ -44,7 +44,14 @@ async function seedAccounts(
       resetDescription: null
     })
     const now = Date.now()
+    const settings = store.getState().settings!
     store.setState({
+      // Why settings too: adding an account in Settings changes them, which makes Start read again.
+      settings: {
+        ...settings,
+        claudeManagedAccounts: rows.map((row) => ({ ...row, label: row.email })),
+        activeClaudeManagedAccountId: rows[0].id
+      },
       rateLimits: {
         ...store.getState().rateLimits,
         inactiveClaudeAccounts: rows.map((row) => ({
@@ -65,9 +72,8 @@ async function seedAccounts(
   }, accounts)
 }
 
-/** The Start control reads the accounts when it mounts, so the Team view is drawn again. */
+/** Start stays mounted atop the one list; the seeded accounts alone must make it read them again. */
 async function redrawTeamView(page: Page) {
-  await page.locator('[data-team-sidebar-rail] [data-team-rail="workspaces"]').click()
   const left = await showTeamView(page)
   const block = left.locator('[data-team-sidebar-no-lead]')
   await expect(block).toBeVisible()

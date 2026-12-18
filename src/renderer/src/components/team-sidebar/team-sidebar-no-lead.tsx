@@ -13,9 +13,126 @@ import { statusToneTextClass } from '@/components/status-tone'
 import { useLeadStartPending } from '@/components/team-panel/lead-start-pending'
 import { leadCheckOf } from '@/components/onboarding/onboarding-checks'
 import { cn } from '@/lib/utils'
-import { localHostDisplayLabel } from '@/lib/local-host-display-label'
+import { useLocalHostName } from '@/lib/use-local-host-name'
 import { StatusDot } from '@/components/StatusDot'
 import type { TeamSidebarProjectRow } from './use-team-sidebar-projects'
+import { teamProjectLeadBlocksStart, type TeamProjectLead } from './team-project-lead'
+import { refreshTeamSidebarLeads } from './use-team-sidebar-leads'
+import { TeamSidebarProjectSettings } from './team-sidebar-project-settings'
+
+const NO_HOSTS: readonly string[] = []
+
+/** A host that did not answer: unknown, not a lead, so Start stays beside this note (ORCA-1783). */
+function TeamSidebarUnreadNote({ hosts }: { hosts: readonly string[] }): React.JSX.Element {
+  return (
+    <p
+      data-team-sidebar-lead-unread={hosts.join(',')}
+      className={cn('flex items-start gap-1.5 text-xs', statusToneTextClass('attention'))}
+    >
+      <CircleAlert className="mt-px size-3.5 shrink-0" aria-hidden="true" />
+      <span className="min-w-0 [overflow-wrap:anywhere]">
+        {translate(
+          'teamSidebar.projectLead.startedUnread',
+          '{{hosts}} did not answer, so a lead there would not show',
+          { hosts: hosts.join(', ') }
+        )}{' '}
+        <Button
+          type="button"
+          variant="link"
+          size="xs"
+          className="h-auto px-0 align-baseline"
+          onClick={() => refreshTeamSidebarLeads()}
+        >
+          {translate('teamSidebar.projectLead.checkAgainShort', 'Check again')}
+        </Button>
+      </span>
+    </p>
+  )
+}
+
+/** No project at all: the one thing to do is add one, never a lead for a project that is not there. */
+function NoProjectNotice({ onAddProject }: { onAddProject: () => void }): React.JSX.Element {
+  return (
+    <div className="px-3 py-2">
+      <div
+        data-team-sidebar-no-project=""
+        data-team-sidebar-notice=""
+        className="flex flex-col items-start gap-2 rounded-lg border border-border bg-muted/30 p-3"
+      >
+        <p className="text-[13px] font-medium text-foreground">
+          {translate('teamSidebar.noProject.title', 'No projects yet')}
+        </p>
+        <Button type="button" size="xs" onClick={onAddProject}>
+          <FolderPlus className="size-3.5" aria-hidden="true" />
+          {translate('teamSidebar.noProject.add', 'Add project')}
+        </Button>
+      </div>
+    </div>
+  )
+}
+
+/** No lead in the open project: its name and Start on one line, the unanswered hosts under it. */
+function CompactNoLead({
+  projectName,
+  startControl,
+  onStart,
+  configured,
+  onSetUp,
+  unreadHosts
+}: {
+  projectName: string | null
+  startControl: React.ReactNode
+  onStart: (() => void) | null
+  configured: boolean
+  onSetUp: (() => void) | null
+  unreadHosts: readonly string[]
+}): React.JSX.Element {
+  return (
+    <div
+      data-team-sidebar-no-lead="compact"
+      data-team-sidebar-notice=""
+      className="flex min-w-0 flex-col gap-1 px-4 pb-1.5 pt-1"
+    >
+      <div className="flex min-w-0 items-center gap-2">
+        <Crown className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
+        {/* Why wrap: a long repo name must read whole, never cut at its end. */}
+        <p className="min-w-0 flex-1 text-xs text-muted-foreground [overflow-wrap:anywhere]">
+          {projectName
+            ? translate('teamSidebar.noLead.title', 'No lead in {{project}}', {
+                project: projectName
+              })
+            : translate('teamSidebar.empty.title', 'No lead in this project')}
+        </p>
+        {/* Why here: with no lead there is no lead Home header to carry the project's game settings. */}
+        <TeamSidebarProjectSettings />
+        {startControl ?? (
+          <Button
+            type="button"
+            size="xs"
+            variant="outline"
+            disabled={!onStart}
+            onClick={() => onStart?.()}
+          >
+            {translate('teamSidebar.noLead.start', 'Start lead')}
+          </Button>
+        )}
+      </div>
+      {configured ? null : (
+        <Button
+          type="button"
+          variant="link"
+          size="xs"
+          className="h-auto self-start px-0 pl-5.5 text-muted-foreground"
+          disabled={!onSetUp}
+          onClick={() => onSetUp?.()}
+        >
+          {translate('teamSidebar.noLead.setUp', 'Set up project')}
+        </Button>
+      )}
+      {unreadHosts.length > 0 ? <TeamSidebarUnreadNote hosts={unreadHosts} /> : null}
+    </div>
+  )
+}
 
 /**
  * The Team view when this workspace's host runs no team: the project's lead on another host, which a
@@ -31,7 +148,9 @@ export function TeamSidebarNoLead({
   startControl = null,
   onSetUp,
   onSelectLead,
-  workingHere = 0
+  workingHere = 0,
+  unreadHosts = NO_HOSTS,
+  compact = false
 }: {
   projectName: string | null
   /** The project's lead on any host; with one, Start is never offered. */
@@ -48,10 +167,15 @@ export function TeamSidebarNoLead({
   onSelectLead: (row: TeamSidebarLeadRow) => void
   /** Agents working in this project with no lead; the owner chose the count alone (ORCA-1757). */
   workingHere?: number
-}): React.JSX.Element {
+  /** Hosts that did not answer whether they run this project's lead. */
+  unreadHosts?: readonly string[]
+  /** Atop the one list: one line with Start, never a card over every workspace (ORCA-1783). */
+  compact?: boolean
+}): React.JSX.Element | null {
+  const localHostName = useLocalHostName()
   if (projectLead) {
     const name = projectLead.label ?? translate('teamSidebar.noLead.unnamed', 'The lead')
-    const host = projectLead.hostLabel ?? localHostDisplayLabel()
+    const host = projectLead.hostLabel ?? localHostName
     return (
       <section data-team-sidebar-section="project-lead">
         <TeamSidebarSectionLabel
@@ -75,22 +199,19 @@ export function TeamSidebarNoLead({
     )
   }
   if (!hasProject) {
+    // Why in the one list too: with no project the list below it has nothing to say (ORCA-1783).
+    return <NoProjectNotice onAddProject={onAddProject} />
+  }
+  if (compact) {
     return (
-      <div className="px-3 py-2">
-        <div
-          data-team-sidebar-no-project=""
-          data-team-sidebar-notice=""
-          className="flex flex-col items-start gap-2 rounded-lg border border-border bg-muted/30 p-3"
-        >
-          <p className="text-[13px] font-medium text-foreground">
-            {translate('teamSidebar.noProject.title', 'No projects yet')}
-          </p>
-          <Button type="button" size="xs" onClick={onAddProject}>
-            <FolderPlus className="size-3.5" aria-hidden="true" />
-            {translate('teamSidebar.noProject.add', 'Add project')}
-          </Button>
-        </div>
-      </div>
+      <CompactNoLead
+        projectName={projectName}
+        startControl={startControl}
+        onStart={onStart}
+        configured={configured}
+        onSetUp={onSetUp}
+        unreadHosts={unreadHosts}
+      />
     )
   }
   return (
@@ -127,6 +248,7 @@ export function TeamSidebarNoLead({
                 })}
           </p>
         ) : null}
+        {unreadHosts.length > 0 ? <TeamSidebarUnreadNote hosts={unreadHosts} /> : null}
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
           {startControl ?? (
             <Button type="button" size="xs" disabled={!onStart} onClick={() => onStart?.()}>
@@ -174,19 +296,25 @@ function useActiveProject(): { repoId: string | null; name: string | null } {
 export function TeamSidebarNoLeadConnected({
   projectRows,
   projectLead,
+  projectLeadState,
   onStart,
   onSetUp,
-  onSelectLead
+  onSelectLead,
+  compact = false
 }: {
   /** The Projects rows, whose live count says how many agents work here. */
   projectRows: readonly TeamSidebarProjectRow[]
   projectLead: TeamSidebarLeadRow | null
+  /** Every host's answer about this project's lead; Start waits only for a lead or a read still out. */
+  projectLeadState: TeamProjectLead
   onStart: StartLead | null
   onSetUp: (() => void) | null
   onSelectLead: (row: TeamSidebarLeadRow) => void
-}): React.JSX.Element {
+  compact?: boolean
+}): React.JSX.Element | null {
   const project = useActiveProject()
   const hasProject = useAppStore((s) => s.repos.length > 0)
+  const hasFolderWorkspace = useAppStore((s) => s.folderWorkspaces.length > 0)
   const openModal = useAppStore((s) => s.openModal)
   const { layers, read } = useProjectSettingLayers(project.repoId, { background: true })
   // Why unread counts as set up: offering Set up for a beat, then hiding it, reads as a glitch.
@@ -198,11 +326,17 @@ export function TeamSidebarNoLeadConnected({
   const now = useNow(1_000)
   // Why the onboarding's check: one rule says when a started lead is late enough to call failed.
   const start = leadCheckOf({ hasLead: false, hasWorkspace: true, startedAt, now })
+  // Why not Start while a read is out: the host may run this project's lead (ORCA-1783).
+  const startable = teamProjectLeadBlocksStart(projectLeadState) ? null : onStart
+  if (compact && !hasProject && hasFolderWorkspace) {
+    // Why nothing: folder workspaces fill the list below, and its header keeps Add project.
+    return null
+  }
   if (!projectLead && (start.kind === 'checking' || start.kind === 'fail')) {
     return (
       <TeamSidebarLeadStarting
         failed={start.kind === 'fail'}
-        retry={<TeamStartLeadButton onStart={onStart} />}
+        retry={<TeamStartLeadButton onStart={startable} />}
       />
     )
   }
@@ -213,11 +347,17 @@ export function TeamSidebarNoLeadConnected({
       hasProject={hasProject}
       onAddProject={() => openModal('add-repo')}
       configured={configured}
-      onStart={onStart ? () => onStart(null) : null}
-      startControl={projectLead ? null : <TeamStartLeadButton onStart={onStart} />}
+      onStart={startable ? () => startable(null) : null}
+      startControl={
+        projectLead ? null : (
+          <TeamStartLeadButton onStart={startable} variant={compact ? 'outline' : undefined} />
+        )
+      }
       onSetUp={onSetUp}
       onSelectLead={onSelectLead}
       workingHere={projectRows.find((row) => row.name === project.name)?.working ?? 0}
+      unreadHosts={projectLeadState.kind === 'unread' ? projectLeadState.hosts : []}
+      compact={compact}
     />
   )
 }

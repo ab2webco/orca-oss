@@ -33,11 +33,15 @@ import { useSidebarSectionRows } from './worktree-list/listing/use-section-rows'
 import { useSidebarProjectActivityInputs } from './worktree-list/listing/use-project-urgency-inputs'
 import { useSidebarWorktreeFilters } from './worktree-list/listing/use-filters'
 import { useSidebarWorktreeSelection } from './worktree-list/navigation/use-selection'
+import { usePublishListedWorktrees } from './sidebar-listed-worktrees'
+import { useWithoutNestedTeamMembers } from './sidebar-team-nesting'
 import { useSidebarWorktreeSortOrder } from './worktree-list/listing/use-sort-order'
 import { useAgentStatusGroupByWorktree } from './worktree-list/listing/agent-status-group-source'
 import { useVisibleSidebarWorktrees } from './worktree-list/listing/use-visible-worktrees'
 import { useWorktreeStatusMutations } from './worktree-list/drag/use-status-mutations'
 import { SidebarHiddenFiltersLine } from './SidebarHiddenFiltersLine'
+import { scopedFilterRepoIds, useSidebarListScopeStore } from './sidebar-list-scope-store'
+import { clearSidebarListScope } from './sidebar-list-scope'
 
 type WorktreeListProps = {
   scrollOffsetRef: React.MutableRefObject<number>
@@ -104,12 +108,27 @@ const WorktreeList = React.memo(function WorktreeList({
   )
 
   const agentSendTargetWorktreeId = useAgentSendTargetWorktreeId()
-  const { filterState, hasFilters, clearFilters } = useSidebarWorktreeFilters()
+  const chosenFilters = useSidebarWorktreeFilters()
+  // Why merged in: the filter row's chips, host and search narrow this same list (ORCA-1783).
+  const scopeRepoIds = useSidebarListScopeStore((s) => s.repoIds)
+  const filterState = useMemo(
+    () => ({
+      ...chosenFilters.filterState,
+      filterRepoIds: scopedFilterRepoIds(chosenFilters.filterState.filterRepoIds, scopeRepoIds)
+    }),
+    [chosenFilters.filterState, scopeRepoIds]
+  )
+  const hasFilters = chosenFilters.hasFilters || scopeRepoIds !== null
+  const chosenClear = chosenFilters.clearFilters
+  const clearFilters = useCallback(() => {
+    chosenClear()
+    clearSidebarListScope()
+  }, [chosenClear])
   const sortedIds = useSidebarWorktreeSortOrder({ allWorktrees, repoMap, sortBy })
   // Why component state: revealing hidden rows is a glance for this session, never persisted or synced.
   const [revealHiddenByFilters, setRevealHiddenByFilters] = useState(false)
   const {
-    visibleWorktrees,
+    visibleWorktrees: filteredWorktrees,
     hiddenByFilters,
     revealedHiddenWorktreeIds,
     pairedDeviceIdsByEnvironment
@@ -133,6 +152,7 @@ const WorktreeList = React.memo(function WorktreeList({
     () => setRevealHiddenByFilters((revealed) => !revealed),
     []
   )
+  const visibleWorktrees = useWithoutNestedTeamMembers(filteredWorktrees)
   const agentStatusByWorktree = useAgentStatusGroupByWorktree(groupBy, visibleWorktrees)
   const effectiveCollapsedGroups = useEffectiveCollapsedGroups({
     collapsedGroups,
@@ -241,6 +261,7 @@ const WorktreeList = React.memo(function WorktreeList({
     [openModal]
   )
 
+  usePublishListedWorktrees(selection.renderedWorktreeIds)
   useSidebarRevealRequests({
     groupBy,
     renderedSidebarRowKeys: rowModel.renderedSidebarRowKeys,
@@ -259,7 +280,13 @@ const WorktreeList = React.memo(function WorktreeList({
     externalWorktreeCards.importedWorktreesByRepo.size === 0
   // Why: when active filters hide every row, the Clear Filters empty state must win over Project Group headers.
   if (rowModel.rows.length === 0 || filtersHideAllRows) {
-    return <SidebarWorktreeListEmptyState hasFilters={hasFilters} onClearFilters={clearFilters} />
+    return (
+      <SidebarWorktreeListEmptyState
+        hasFilters={hasFilters}
+        onClearFilters={clearFilters}
+        noProjects={repos.length === 0 && folderWorkspaces.length === 0}
+      />
+    )
   }
 
   return (

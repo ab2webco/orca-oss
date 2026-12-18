@@ -94,13 +94,14 @@ async function rendererView(page: Page, child: string, lead: string): Promise<Re
   )
 }
 
-/** The live-member count the lead's card folds its members into (ORCA-1652), or null. */
-async function leadTeamCount(page: Page, lead: string): Promise<string | null> {
+/** The live members nested in the lead's card (ORCA-1783), or null while that card is not drawn. */
+async function leadMemberCount(page: Page, lead: string): Promise<number | null> {
   await page.locator('[data-team-sidebar-rail] [data-team-rail="workspaces"]').click()
-  return page
-    .locator(`[data-worktree-id="${lead}"] [data-sidebar-team-count]`)
-    .textContent({ timeout: 1_000 })
-    .catch(() => null)
+  const card = page.locator(`[data-worktree-id="${lead}"]`)
+  if ((await card.count()) === 0) {
+    return null
+  }
+  return card.locator('[data-sidebar-team-members] [data-team-sidebar-agent]').count()
 }
 
 async function snapshot(page: Page, client: RuntimeClient, ids: Ids): Promise<Snapshot> {
@@ -253,11 +254,11 @@ test('a freed member stays nested under its lead in the sidebar after Orca resta
       )
       .toEqual(['ORCA-9001', 'ORCA-9002'])
     await expect
-      .poll(() => leadTeamCount(page, ids.lead), {
+      .poll(() => leadMemberCount(page, ids.lead), {
         timeout: 60_000,
-        message: "the lead's card never counted both live members before the stop"
+        message: "the lead's card never nested both live members before the stop"
       })
-      .toContain('2 members')
+      .toBe(2)
     note('after start', await snapshot(page, client, ids))
 
     // Free A exactly as `orca game stop ORCA-9001` does.
@@ -276,7 +277,7 @@ test('a freed member stays nested under its lead in the sidebar after Orca resta
       .toBe(false)
 
     const before = await snapshot(page, client, ids)
-    const beforeCount = await leadTeamCount(page, ids.lead)
+    const beforeCount = await leadMemberCount(page, ids.lead)
     note('before restart (after free)', before)
     await page.screenshot({ path: testInfo.outputPath('freed-lineage-before.png') })
 
@@ -305,10 +306,8 @@ test('a freed member stays nested under its lead in the sidebar after Orca resta
       )
       .toBe(true)
     // Why poll the row, not assert once: lineage hydrates after the worktree list.
-    // Why 1: after the restart the freed A lists as delivered under the lead, and only B is counted.
-    await expect
-      .poll(() => leadTeamCount(second.page, ids.lead), { timeout: 60_000 })
-      .toContain('1 member')
+    // Why 1: after the restart the freed A lists as delivered under the lead, and only B nests live.
+    await expect.poll(() => leadMemberCount(second.page, ids.lead), { timeout: 60_000 }).toBe(1)
     // Settle: give lineage hydration and any startup pruning a chance to land.
     await second.page.waitForTimeout(5_000)
     const secondClient = new RuntimeClient(session.userDataDir, 30_000, null, null)
@@ -317,7 +316,7 @@ test('a freed member stays nested under its lead in the sidebar after Orca resta
     note('persisted after restart', persistedOf(session.userDataDir, ids))
     await second.page.screenshot({ path: testInfo.outputPath('freed-lineage-after.png') })
 
-    expect(beforeCount, 'freed A counted under the lead before restart').toContain('2 members')
+    expect(beforeCount, 'freed A nested under the lead before restart').toBe(2)
     expect(after.a.mainEdge?.parentWorktreeId, 'A edge after restart').toBe(ids.lead)
     expect(after.a.renderer.nestedInLeadRow, 'freed A nested after restart').toBe(true)
   } finally {
