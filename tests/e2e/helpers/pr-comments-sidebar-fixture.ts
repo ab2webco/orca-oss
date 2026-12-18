@@ -1,4 +1,4 @@
-import type { Page } from '@stablyai/playwright-test'
+import type { ElectronApplication, Page } from '@stablyai/playwright-test'
 import type { PRComment } from '../../../src/shared/github/comment-types'
 import type { PRInfo } from '../../../src/shared/github/pull-request-types'
 
@@ -43,6 +43,19 @@ export const FIXTURE_COMMENTS: PRComment[] = [
     isResolved: true
   }
 ]
+
+/**
+ * The seeded repo has no remote, so the real PR refresh coordinator answers "no PR" and clears the
+ * PR this fixture seeds (ORCA-1801). Call it before seeding so only the fixture answers.
+ */
+export async function stubPRRefreshCoordinator(app: ElectronApplication): Promise<void> {
+  await app.evaluate(({ ipcMain }) => {
+    ipcMain.removeHandler('gh:enqueuePRRefresh')
+    ipcMain.handle('gh:enqueuePRRefresh', () => ({ kind: 'queued' }))
+    ipcMain.removeHandler('gh:reportVisiblePRRefreshCandidates')
+    ipcMain.handle('gh:reportVisiblePRRefreshCandidates', () => true)
+  })
+}
 
 /** Seed an open PR on e2e-secondary with mixed comment triage states for sidebar tests. */
 export async function seedPRCommentsSidebarFixture(page: Page): Promise<PRCommentsSidebarSeed> {

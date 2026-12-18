@@ -1,7 +1,10 @@
 import type { Locator } from '@stablyai/playwright-test'
 import { test, expect } from './helpers/orca-app'
 import { openChecks } from './helpers/source-control-ai-generation'
-import { seedPRCommentsSidebarFixture } from './helpers/pr-comments-sidebar-fixture'
+import {
+  seedPRCommentsSidebarFixture,
+  stubPRRefreshCoordinator
+} from './helpers/pr-comments-sidebar-fixture'
 import { waitForActiveWorktree, waitForSessionReady } from './helpers/store'
 
 async function visibleTextX(card: Locator, text: string): Promise<number> {
@@ -43,7 +46,8 @@ async function expectOpenTextNotShiftedLeft(
 }
 
 test.describe('PR comments sidebar cards view', () => {
-  test.beforeEach(async ({ orcaPage }) => {
+  test.beforeEach(async ({ orcaPage, electronApp }) => {
+    await stubPRRefreshCoordinator(electronApp)
     await waitForSessionReady(orcaPage)
     await waitForActiveWorktree(orcaPage)
   })
