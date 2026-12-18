@@ -36,9 +36,28 @@ export function collectWindowCloseTerminalTargets(
   return { tabIds, ptyIds, hasPairedHostTerminals }
 }
 
-export async function hasRunningWindowCloseTerminals(ptyIds: readonly string[]): Promise<boolean> {
+/** How long the window X waits on one terminal's process probe before asking anyway. */
+export const WINDOW_CLOSE_PROBE_WAIT_MS = 2_000
+
+export async function hasRunningWindowCloseTerminals(
+  ptyIds: readonly string[],
+  deps: {
+    hasChildProcesses?: (ptyId: string) => Promise<boolean>
+    probeWaitMs?: number
+  } = {}
+): Promise<boolean> {
+  const probe =
+    deps.hasChildProcesses ?? ((ptyId: string) => window.api.pty.hasChildProcesses(ptyId))
+  const waitMs = deps.probeWaitMs ?? WINDOW_CLOSE_PROBE_WAIT_MS
   const results = await Promise.all(
-    ptyIds.map((ptyId) => window.api.pty.hasChildProcesses(ptyId).catch(() => false))
+    ptyIds.map((ptyId) =>
+      // Why a timeout counts as running: a stalled SSH relay answers only after 30 s, and
+      // asking beats silently detaching sessions the user meant to end.
+      Promise.race([
+        probe(ptyId).catch(() => false),
+        new Promise<boolean>((resolve) => setTimeout(() => resolve(true), waitMs))
+      ])
+    )
   )
   return results.some(Boolean)
 }
