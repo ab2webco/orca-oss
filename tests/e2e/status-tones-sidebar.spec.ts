@@ -12,6 +12,7 @@ import { expect, test } from './helpers/orca-app'
 import { ensureTerminalVisible, switchToWorktree, waitForSessionReady } from './helpers/store'
 import { waitForPaneIdentitySnapshot } from './helpers/terminal'
 import { writeSettings } from './helpers/settings-write'
+import { keepSeededReviews } from './helpers/seeded-review-hold'
 
 type AgentRow = { name: string; state: 'working' | 'blocked' | 'done'; tone: string }
 
@@ -81,7 +82,12 @@ async function seedAgent(page: Page, worktreeId: string, row: AgentRow): Promise
   )
 }
 
-async function seedReview(page: Page, row: (typeof REVIEW_ROWS)[number]): Promise<void> {
+async function seedReview(
+  app: ElectronApplication,
+  page: Page,
+  row: (typeof REVIEW_ROWS)[number]
+): Promise<void> {
+  await keepSeededReviews(app, page)
   await page.evaluate((review) => {
     const store = window.__store!
     const state = store.getState()
@@ -172,7 +178,7 @@ test('worktree states reach the sidebar in their status tones', async ({
   const reviewIds: string[] = []
   for (const row of REVIEW_ROWS) {
     reviewIds.push(await createWorktree(orcaPage, row.name))
-    await seedReview(orcaPage, row)
+    await seedReview(electronApp, orcaPage, row)
   }
   await switchToWorktree(orcaPage, reviewIds[0]!)
   await orcaPage.evaluate((id) => window.__store!.getState().markWorktreeUnread(id), unreadId)

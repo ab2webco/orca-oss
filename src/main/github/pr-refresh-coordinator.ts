@@ -18,6 +18,7 @@ import {
   NO_REVIEW_REFRESH_INTERVAL_MS
 } from '../source-control/hosted-review-refresh-pacing'
 import { recordCoalescedCrashBreadcrumb } from '../crash-reporting/crash-breadcrumb-store'
+import { repoHasRemote } from '../git/repo-remote-presence'
 import { sendToTrustedUIRenderer } from '../ipc/ui'
 
 type QueueEntry = {
@@ -420,9 +421,14 @@ function removeQueuedAliasForInvalidCandidate(key: string, alias: GitHubPRRefres
  * Advances the visible-key error backoff and returns the earliest retry time.
  * Why: only visible keys auto-retry, so callers must gate on `isVisibleKey` first.
  */
-function nextVisibleErrorRetryAt(key: string): number {
+function nextVisibleErrorRetryAt(key: string, outcome: PRRefreshOutcome): number {
   const failures = (errorBackoff.get(key)?.failures ?? 0) + 1
-  const retryAt = Date.now() + lookupBackoffDelayMs(failures)
+  // Why: without a gh session no retry can succeed until the person logs in, so wait like a branch with no review (ORCA-1801).
+  const delayMs =
+    outcome.kind === 'upstream-error' && outcome.errorType === 'auth'
+      ? NO_REVIEW_REFRESH_INTERVAL_MS
+      : lookupBackoffDelayMs(failures)
+  const retryAt = Date.now() + delayMs
   errorBackoff.set(key, { failures, retryAt })
   return retryAt
 }
@@ -459,7 +465,7 @@ function scheduleVisibleFollowUp(
   }
   if (outcome.kind === 'upstream-error') {
     // Why: reuse the retry time already computed for the broadcast so the same failure isn't counted twice against the backoff.
-    const retryAt = options?.plannedRetryAt ?? nextVisibleErrorRetryAt(key)
+    const retryAt = options?.plannedRetryAt ?? nextVisibleErrorRetryAt(key, outcome)
     setVisibleFollowUp({
       key,
       candidate,
@@ -499,6 +505,14 @@ function scheduleVisibleFollowUp(
     windowId
   })
   scheduleDrain(Math.max(0, dueAt - Date.now()))
+}
+
+async function hasNoRemote(candidate: GitHubPRRefreshCandidate): Promise<boolean> {
+  return (
+    (await repoHasRemote(
+      githubRepoContext(candidate.repoPath, candidate.connectionId, candidate.localGitOptions)
+    )) === false
+  )
 }
 
 function refreshIntervalForCandidate(candidate: GitHubPRRefreshCandidate): number {
@@ -724,6 +738,22 @@ async function drainQueue(): Promise<void> {
         broadcast({ aliases, reason: next.reason, status: 'skipped', skippedReason: 'fresh' })
         continue
       }
+      if (isBackground(next.reason) && (await hasNoRemote(next.candidate))) {
+        // Why: no remote means no PR on any host; answer without gh so the key gets the no-review interval (ORCA-1801).
+        const outcome: PRRefreshOutcome = { kind: 'no-pr', fetchedAt: Date.now() }
+        outcomeObserver?.(next.candidate, outcome)
+        noteManualRetryGate(next.key, outcome)
+        broadcast({ aliases, reason: next.reason, outcome })
+        scheduleVisibleFollowUp(
+          next.key,
+          next.candidate,
+          outcome,
+          next.priority,
+          aliases,
+          next.windowId
+        )
+        continue
+      }
       const requestSequence = nextSequence()
       const requestStartedAt = Date.now()
       broadcast(
@@ -791,7 +821,7 @@ async function drainQueue(): Promise<void> {
       let plannedRetryAt: number | undefined
       let broadcastOutcome = outcome
       if (outcome.kind === 'upstream-error' && isVisibleKey(next.key)) {
-        plannedRetryAt = nextVisibleErrorRetryAt(next.key)
+        plannedRetryAt = nextVisibleErrorRetryAt(next.key, outcome)
         broadcastOutcome = withErrorSchedule(outcome, plannedRetryAt)
       }
       outcomeObserver?.(next.candidate, outcome)
@@ -1005,7 +1035,7 @@ export async function refreshPRNow(candidate: GitHubPRRefreshCandidate): Promise
   let plannedRetryAt: number | undefined
   let broadcastOutcome = outcome
   if (outcome.kind === 'upstream-error' && isVisibleKey(key)) {
-    plannedRetryAt = nextVisibleErrorRetryAt(key)
+    plannedRetryAt = nextVisibleErrorRetryAt(key, outcome)
     broadcastOutcome = withErrorSchedule(outcome, plannedRetryAt)
   }
   outcomeObserver?.(candidate, outcome)

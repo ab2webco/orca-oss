@@ -1,5 +1,6 @@
 import type { HostedReviewInfo } from '../../shared/hosted-review'
 import { assertRemoteUrlReadable } from '../git/remote-url-probe'
+import { repoHasRemote } from '../git/repo-remote-presence'
 import { getForgeProviderForRepository, type ForgeProviderId } from './forge-provider'
 import { withHostedReviewBranchCache } from './hosted-review-branch-cache'
 import {
@@ -75,6 +76,15 @@ export async function getHostedReviewForBranch(
       ...(input.onStaleAnswer ? { onStaleAnswer: input.onStaleAnswer } : {})
     },
     async () => {
+      const remoteContext = {
+        repoPath: input.repoPath,
+        connectionId: input.connectionId,
+        ...getHostedReviewLocalGitOptions(input)
+      }
+      // Why: with no remote no provider can match; skip probing all five of them on every pass (ORCA-1801).
+      if ((await repoHasRemote(remoteContext)) === false) {
+        return null
+      }
       const provider = await getForgeProviderForRepository({
         repoPath: input.repoPath,
         connectionId: input.connectionId,
@@ -85,11 +95,7 @@ export async function getHostedReviewForBranch(
         // was killed on its deadline (or lost its relay) would otherwise be
         // cached as a definitive "no review" for the whole no-review interval.
         // Throwing keeps it on the cache's failure path instead (P1-D).
-        await assertRemoteUrlReadable({
-          repoPath: input.repoPath,
-          connectionId: input.connectionId,
-          ...getHostedReviewLocalGitOptions(input)
-        })
+        await assertRemoteUrlReadable(remoteContext)
         return null
       }
       return provider.getReviewForBranch({

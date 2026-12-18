@@ -5,13 +5,14 @@
  * history (game.history) and lineage, nested inside the lead's card in the real sidebar.
  */
 
-import type { Page } from '@stablyai/playwright-test'
+import type { ElectronApplication, Page } from '@stablyai/playwright-test'
 import { test, expect } from './helpers/orca-app'
 import { emitCodexHookStatus, readHookEndpoint } from './helpers/agent-hook-endpoint'
 import { createStdinLoggingAgent } from './helpers/game-member-stdin-agent'
 import { ensureTerminalVisible, waitForActiveWorktree, waitForSessionReady } from './helpers/store'
 import { waitForActivePaneHookDescriptor, waitForActivePanePtyId } from './helpers/terminal'
 import { writeSettings } from './helpers/settings-write'
+import { keepSeededReviews } from './helpers/seeded-review-hold'
 import { RuntimeClient } from '../../src/cli/runtime-client'
 import type { RuntimeTerminalListResult } from '../../src/shared/runtime-types'
 import { worktreeRow } from './worktree-row-locators'
@@ -91,9 +92,11 @@ async function createBareWorktree(page: Page, client: RuntimeClient, name: strin
 // Why seeded: E2E has no PR provider, so each freed branch's review is put in the card's cache;
 // fetchedAt in the future keeps the 60 s cache from refetching it to nothing mid-test.
 async function seedReviews(
+  app: ElectronApplication,
   page: Page,
   freed: readonly (Freed & { branch: string; worktreeId: string })[]
 ) {
+  await keepSeededReviews(app, page)
   await page.evaluate((rows) => {
     const store = window.__store!
     const state = store.getState()
@@ -266,7 +269,7 @@ test('freed members stay under their lead as Entregados, by ticket, PR and state
         character: 'Peach'
       }
     })
-    await seedReviews(orcaPage, freed)
+    await seedReviews(electronApp, orcaPage, freed)
     // Why the reselect: opening the member worktrees moved the active one off the lead.
     await orcaPage.evaluate(
       (id) => window.__store!.getState().setActiveWorktree(id),

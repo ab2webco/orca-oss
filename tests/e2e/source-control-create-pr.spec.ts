@@ -1,5 +1,6 @@
-import type { Locator, Page } from '@stablyai/playwright-test'
+import type { ElectronApplication, Locator, Page } from '@stablyai/playwright-test'
 import { test, expect } from './helpers/orca-app'
+import { keepSeededReviews } from './helpers/seeded-review-hold'
 import { waitForActiveWorktree, waitForSessionReady } from './helpers/store'
 import type { CreateHostedReviewResult } from '../../src/shared/hosted-review'
 
@@ -99,9 +100,11 @@ function getCreatePRComposerSubmitButton(page: Page): Locator {
 }
 
 async function seedCreatePREligibleBranch(
+  app: ElectronApplication,
   page: Page,
   options: { createResult?: CreateHostedReviewResult } = {}
 ): Promise<{ branch: string; worktreeId: string }> {
+  await keepSeededReviews(app, page)
   return page.evaluate(async ({ createResult }) => {
     const store = window.__store
     if (!store) {
@@ -210,8 +213,11 @@ test.describe('Source Control create pull request', () => {
     await waitForActiveWorktree(orcaPage)
   })
 
-  test('creates the pull request from the Source Control primary action', async ({ orcaPage }) => {
-    const { branch, worktreeId } = await seedCreatePREligibleBranch(orcaPage)
+  test('creates the pull request from the Source Control primary action', async ({
+    electronApp,
+    orcaPage
+  }) => {
+    const { branch, worktreeId } = await seedCreatePREligibleBranch(electronApp, orcaPage)
     await openSourceControl(orcaPage, worktreeId)
     await forceCreatePREligibleStatus(orcaPage, worktreeId, branch)
 
@@ -258,10 +264,11 @@ test.describe('Source Control create pull request', () => {
   })
 
   test('surfaces create failures without clearing the pull request composer', async ({
+    electronApp,
     orcaPage
   }) => {
     const failureMessage = 'Create PR failed: GitHub API rate limit exceeded'
-    const { branch, worktreeId } = await seedCreatePREligibleBranch(orcaPage, {
+    const { branch, worktreeId } = await seedCreatePREligibleBranch(electronApp, orcaPage, {
       createResult: {
         ok: false,
         code: 'unknown',

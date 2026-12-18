@@ -13,6 +13,8 @@ vi.mock('../source-control/forge-provider', async (importOriginal) => ({
     getReviewForBranch: forge.getReviewForBranch
   }))
 }))
+// Why: the real gate spawns git in a dir that is no repo, and the fake clock spends the review budget meanwhile (ORCA-1801).
+vi.mock('../git/repo-remote-presence', () => ({ repoHasRemote: vi.fn(async () => true) }))
 
 import { OrcaRuntimeService } from './orca-runtime'
 import type { GameProjectWorkCache } from './orchestrator-game-project-work'

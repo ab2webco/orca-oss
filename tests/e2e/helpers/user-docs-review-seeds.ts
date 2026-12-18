@@ -1,4 +1,5 @@
-import type { Page } from '@stablyai/playwright-test'
+import type { ElectronApplication, Page } from '@stablyai/playwright-test'
+import { keepSeededReviews } from './seeded-review-hold'
 import { ensureTerminalVisible, switchToWorktree } from './store'
 import { waitForPaneIdentitySnapshot } from './terminal'
 
@@ -88,11 +89,13 @@ type SeededChecks = { conclusion: 'success' | 'failure'; mergeStateStatus: 'BLOC
 
 /** Seeds a fictitious open PR (#42 on lumen/lumen-app) with three checks, then opens Checks. */
 export async function seedOpenPullRequest(
+  app: ElectronApplication,
   page: Page,
   worktreeId: string,
   branch: string,
   seeded: SeededChecks
 ): Promise<void> {
+  await keepSeededReviews(app, page)
   await page.evaluate(
     ({ worktreeId, branch, seeded }) => {
       const store = window.__store!

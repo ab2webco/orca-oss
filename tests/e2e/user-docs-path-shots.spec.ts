@@ -363,7 +363,7 @@ test.describe('One agent: its state, the checks and the merge', () => {
           GIT_COMMITTER_EMAIL: 'team@example.com'
         }
       })
-      await seedOpenPullRequest(page, feed.id, 'offline-feed', {
+      await seedOpenPullRequest(electronApp, page, feed.id, 'offline-feed', {
         conclusion: 'failure',
         mergeStateStatus: 'BLOCKED'
       })
@@ -382,7 +382,7 @@ test.describe('One agent: its state, the checks and the merge', () => {
         return { x, y, width: WINDOW.width - x, height: end.y + end.height + 16 - y }
       })
 
-      await seedOpenPullRequest(page, feed.id, 'offline-feed', {
+      await seedOpenPullRequest(electronApp, page, feed.id, 'offline-feed', {
         conclusion: 'success',
         mergeStateStatus: 'CLEAN'
       })
