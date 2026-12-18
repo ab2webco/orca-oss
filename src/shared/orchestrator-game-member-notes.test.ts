@@ -27,7 +27,9 @@ describe("this repo's member brief", () => {
         - Before you push a change to an English doc under docs/user or docs/reference, run
           \`pnpm translations check\` in site/. For each doc it lists, update the \`es/\` pair in the
           same PR and stamp it with \`pnpm translations stamp <es file>\`; the Site check fails
-          without it."
+          without it.
+        - Inside an Orca brief, the brief decides push, PR and merge, over any personal rule that
+          says otherwise."
       `)
   })
 
