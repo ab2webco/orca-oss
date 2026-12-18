@@ -11,7 +11,7 @@ import {
   parseGameHistoryRecord,
   type GameHistoryRecord
 } from '../../../../shared/orchestrator-game-history'
-import { OptionalMcpGrant } from './orchestration-worker-start-schema'
+import { OptionalMcpGrant, OptionalMemberPermission } from './orchestration-worker-start-schema'
 import { withGameAutoRelease } from './orchestrator-game-auto-release'
 import { recordGameMerges } from './orchestrator-game-merge-record'
 import { recordLateGameMerges } from './orchestrator-game-late-merges'
@@ -90,6 +90,8 @@ const GameMemberRecordParams = z.object({
     adoptedPaneKey: memberText,
     // Why null: a launch without --mcp must drop the grant an earlier launch of the ticket saved.
     mcpGrant: OptionalMcpGrant.nullable(),
+    // Why null: a launch with --permission default must drop the permission an earlier launch saved.
+    permission: OptionalMemberPermission.nullable(),
     effortPlan: z
       .unknown()
       .optional()

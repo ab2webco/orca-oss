@@ -3,9 +3,6 @@ import { printResult } from '../format'
 import { RuntimeClientError } from '../runtime-client'
 import { isDevCliInvocation, resolveCoordinatorTerminalHandle } from './orchestration'
 import { gamePausedRefusalOf } from './orchestrator-game-paused-refusal'
-import { gameFleetReportOf } from '../../shared/orchestrator-game-fleet-verbs'
-import { gameHostRefusalOf } from '../../shared/orchestrator-game-host-load'
-import { openPrCapRefusalOf } from '../../shared/orchestrator-game-open-prs'
 import { DEFAULT_GAME_LEAD, renderGameLaunchPrompt } from '../../shared/orchestrator-game-lead'
 import { withGameMemberNotes } from '../../shared/orchestrator-game-member-notes'
 import {
@@ -42,16 +39,15 @@ import type {
   WorkerStartResult
 } from './orchestrator-game-launch-types'
 import { checkGameMemberMcpServers, gameLaunchMcpGrantOf } from './orchestrator-game-launch-mcp'
+import {
+  gameLaunchPermissionOf,
+  gameMemberNarrowingOf
+} from './orchestrator-game-launch-permission'
 import { memberWorktreeParamsOf } from './orchestrator-game-launch-worktree'
 import { checkGameMemberRepoScope } from './orchestrator-game-launch-repo-scope'
 import { forgetOnRefusal } from './orchestrator-game-launch-refusal'
 import { recordGameStartOutcome } from './orchestrator-game-launch-outcome'
-import {
-  launchBusyRefusalOf,
-  launchLowDiskWarningOf,
-  refuseStartBlockedHost,
-  refuseUnlessPast
-} from './orchestrator-game-launch-gates'
+import { checkGameLaunchHostGates } from './orchestrator-game-launch-gates'
 import { readCallerGameState, recordGameMember } from './orchestrator-game-board-call'
 import { refuseWhileStopped } from './orchestrator-game-hold'
 import { gameLessonBriefFor, withGameLessons } from './orchestrator-game-lessons-call'
@@ -144,6 +140,8 @@ async function startGameMember(
   })
   const from = await resolveCoordinatorTerminalHandle(args.flags, args.cwd, client)
   const capabilities = await runtimeCapabilitiesOf(client)
+  const permission = gameLaunchPermissionOf(ticket, choice.agent, overrides, capabilities)
+  const narrowing = gameMemberNarrowingOf(mcp, permission)
   const itemTitle = item?.title ?? ''
   const model = gameMemberModelParamsOf(choice, overrides, itemTitle, capabilities)
   const seed = gameKindEffortPlanSeedOf(choice.agent, model, overrides, itemTitle, args.leadPlan)
@@ -188,8 +186,7 @@ async function startGameMember(
     accountId: memberAccount.account?.id,
     account: memberAccount.account?.email,
     lastState: 'launching',
-    // Why null without --mcp: a relaunch of the ticket must not keep an earlier launch's grant.
-    mcpGrant: mcp ? mcp.granted : null,
+    ...narrowing.record,
     ...seed
   })
   const createsWorktree = where.worktree === 'new-child' || where.worktree === 'new-top-level'
@@ -213,7 +210,7 @@ async function startGameMember(
     from,
     devMode: isDevCliInvocation(),
     ...setupAdmissionOf(capabilities),
-    ...(mcp ? { mcpGrant: mcp.granted } : {}),
+    ...narrowing.start,
     game: true
   }
   start.asked = true
@@ -250,7 +247,7 @@ async function startGameMember(
     ...(hostAccount ? { account: hostAccount.email } : {}),
     ...(args.remote && hostGlobalLogin ? remoteGlobalLoginOf(args.remote.on, hostGlobalLogin) : {}),
     ...(folder ? { folder } : {}),
-    ...(mcp ? { mcp } : {}),
+    ...narrowing.result,
     ...started
   }
   return recordGameStartOutcome(client, launched, args.remote?.on ?? null, state)
@@ -276,25 +273,7 @@ export const ORCHESTRATOR_GAME_LAUNCH_HANDLERS: Record<string, CommandHandler> =
       throw new RuntimeClientError('invalid_argument', `${ticket} is ${formatSetupQueue(queued)}.`)
     }
     gameLaunchChoiceOf(overrides, response.result.lead ?? DEFAULT_GAME_LEAD)
-    const fleet = gameFleetReportOf(response.result)
-    const refusal = gameHostRefusalOf(fleet.hosts ?? [], fleet, remote?.on ?? null, ticket)
-    if (refusal) {
-      throw new RuntimeClientError('cap_reached', refusal)
-    }
-    refuseUnlessPast(flags, openPrCapRefusalOf(response.result, ticket), {
-      flag: 'past-pr-cap',
-      label: 'Launching past the open-PR cap'
-    })
-    refuseUnlessPast(
-      flags,
-      launchBusyRefusalOf(response.result, fleet.hosts, remote?.on ?? null, ticket),
-      { flag: 'past-busy', label: 'Launching on a busy host' }
-    )
-    await refuseStartBlockedHost(flags, client, fleet.hosts, remote?.on ?? null, ticket)
-    const lowDisk = launchLowDiskWarningOf(response.result, fleet.hosts, remote?.on ?? null, ticket)
-    if (lowDisk) {
-      console.error(lowDisk)
-    }
+    await checkGameLaunchHostGates({ flags, client, state: response.result, ticket, remote })
     const launched = await launchGameMember({
       client,
       state: response.result,

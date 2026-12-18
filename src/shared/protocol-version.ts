@@ -118,6 +118,8 @@ export const GAME_MEMBER_MCP_SERVERS_ACCOUNT_INPUTS_RUNTIME_CAPABILITY =
   'game.member-mcp-servers-account-inputs.v1' as const
 // Why: an older runtime strips `mcpGrant` from a start, so its member would load every server it has (ORCA-1669).
 export const GAME_MEMBER_MCP_GRANT_RUNTIME_CAPABILITY = 'game.member-mcp-grant.v1' as const
+// Why: an older runtime strips `memberPermission` from a start, so its member could push and merge (ORCA-1670).
+export const GAME_MEMBER_PERMISSION_RUNTIME_CAPABILITY = 'game.member-permission.v1' as const
 // Why: an older host's strict worker_done envelope refuses a reviewer's `review` field (ORCA-1516).
 export const ORCHESTRATION_WORKER_DONE_REVIEW_RUNTIME_CAPABILITY =
   'orchestration.worker-done-review.v1' as const
@@ -306,6 +308,7 @@ export const RUNTIME_CAPABILITIES = [
   GAME_MEMBER_MCP_SERVERS_ALLOWED_RUNTIME_CAPABILITY,
   GAME_MEMBER_MCP_SERVERS_ACCOUNT_INPUTS_RUNTIME_CAPABILITY,
   GAME_MEMBER_MCP_GRANT_RUNTIME_CAPABILITY,
+  GAME_MEMBER_PERMISSION_RUNTIME_CAPABILITY,
   ORCHESTRATION_WORKER_DONE_REVIEW_RUNTIME_CAPABILITY,
   ORCHESTRATION_CONTRACT_RUNTIME_CAPABILITY,
   BROWSER_SCREENCAST_RUNTIME_CAPABILITY,

@@ -1,6 +1,7 @@
 import type { RuntimeStatus } from '../../../../shared/runtime-types'
 import {
   GAME_MEMBER_MCP_GRANT_RUNTIME_CAPABILITY,
+  GAME_MEMBER_PERMISSION_RUNTIME_CAPABILITY,
   ORCHESTRATION_CONTRACT_RUNTIME_CAPABILITY,
   ORCHESTRATION_FEDERATION_CONTROL_MAIL_PROTOCOL_VERSION,
   ORCHESTRATION_FEDERATION_CONTROL_MAIL_RUNTIME_CAPABILITY,
@@ -34,6 +35,7 @@ export type FederatedWorkerNegotiation = {
     setupAdmission?: 'queue'
     gameEffortPlan?: WorkerStartInput['gameEffortPlan']
     mcpGrant?: string[]
+    memberPermission?: WorkerStartInput['memberPermission']
   }
   /** An older host drops the lead's scene, so it is read only for a host that keeps it. */
   carriesGameScene: boolean
@@ -77,6 +79,16 @@ export function negotiateFederatedWorkerStart(args: {
       'capability_unsupported',
       `Connected server ${serverName} cannot limit a member's MCP servers (${GAME_MEMBER_MCP_GRANT_RUNTIME_CAPABILITY}); update Orca there, or launch without --mcp. No effects were applied.`,
       { capability: GAME_MEMBER_MCP_GRANT_RUNTIME_CAPABILITY }
+    )
+  }
+  if (
+    params.memberPermission &&
+    !capabilities.includes(GAME_MEMBER_PERMISSION_RUNTIME_CAPABILITY)
+  ) {
+    throw new OrchestrationError(
+      'capability_unsupported',
+      `Connected server ${serverName} cannot deny a member push and merge (${GAME_MEMBER_PERMISSION_RUNTIME_CAPABILITY}); update Orca there, launch it on another host, or pass --permission default. No effects were applied.`,
+      { capability: GAME_MEMBER_PERMISSION_RUNTIME_CAPABILITY }
     )
   }
   if (
@@ -168,7 +180,8 @@ export function negotiateFederatedWorkerStart(args: {
           capabilities.includes(ORCHESTRATION_FEDERATION_GAME_EFFORT_PLAN_RUNTIME_CAPABILITY)
             ? { gameEffortPlan: params.gameEffortPlan }
             : {}),
-          ...(params.mcpGrant ? { mcpGrant: params.mcpGrant } : {})
+          ...(params.mcpGrant ? { mcpGrant: params.mcpGrant } : {}),
+          ...(params.memberPermission ? { memberPermission: params.memberPermission } : {})
         }
       : {},
     carriesGameScene:

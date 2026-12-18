@@ -788,6 +788,12 @@ import {
 } from '../claude-accounts/member-mcp-grant-file'
 import { listOrcaMcpServers } from '../orca-mcp-servers-store'
 import { claudeMcpGrantArgsOf } from '../../shared/orchestrator-game-member-mcp-grant'
+import {
+  withMemberPermissionAgentArgs,
+  type GameMemberPermissionGrant
+} from '../../shared/orchestrator-game-member-permission'
+import { assertMemberPermissionCarried } from '../claude/orchestrator-game-member-permission-launch'
+import { resolveStartupShell } from '../../shared/tui-agent-startup-shell'
 import { buildOrchestratorGameState } from './orchestrator-game-state-builder'
 import { orcaGameAppearanceOf } from './orchestrator-game-appearance'
 import { withCallerOwnRow } from './orchestrator-game-lead-own-row'
@@ -2108,6 +2114,8 @@ type TerminalCreateOptions = {
   orchestrationGameMember?: boolean
   /** The only MCP servers a game member's Claude loads (ORCA-1669). */
   memberMcpGrant?: string[]
+  /** What a game member's Claude is denied beyond its host's approval mode (ORCA-1670). */
+  memberPermission?: GameMemberPermissionGrant
   launchPreferences?: AgentLaunchPreferences
   /** A pane launch's own CLI args; null runs none, omission keeps Settings' defaults. */
   agentArgsOverride?: string | null
@@ -24998,7 +25006,8 @@ export class OrcaRuntimeService {
     launchPreferences?: AgentLaunchPreferences,
     gameMember?: OrchestratorGameMemberLaunch | null,
     /** Set for every game member, also one that gets no game (SSH, mod off). */
-    orchestrationGameMember?: boolean
+    orchestrationGameMember?: boolean,
+    memberPermission?: GameMemberPermissionGrant
   ): { agent: TuiAgent; startup: WorktreeStartupLaunch; followup?: WorktreeStartupFollowup } {
     if (!this.store) {
       throw new Error('runtime_unavailable')
@@ -25021,7 +25030,11 @@ export class OrcaRuntimeService {
       agent,
       prompt: prompt ?? '',
       cmdOverrides: settings.agentCmdOverrides ?? {},
-      agentArgs: resolveTuiAgentLaunchArgs(agent, settings.agentDefaultArgs),
+      agentArgs: withMemberPermissionAgentArgs(
+        resolveTuiAgentLaunchArgs(agent, settings.agentDefaultArgs),
+        memberPermission,
+        resolveStartupShell(agentLaunchPlatform, queuedShell)
+      ),
       agentEnv: gameMemberAgentEnvOf(
         agent,
         resolveTuiAgentLaunchEnv(agent, settings.agentDefaultEnv),
@@ -25480,6 +25493,8 @@ export class OrcaRuntimeService {
     orchestrationGameMember?: boolean
     /** The only MCP servers the startup member's Claude loads (ORCA-1669). */
     memberMcpGrant?: string[]
+    /** What the startup member's Claude is denied beyond its host's approval mode (ORCA-1670). */
+    memberPermission?: GameMemberPermissionGrant
     startupLaunchPreferences?: AgentLaunchPreferences
     startupPrompt?: string
     pendingFirstAgentMessageRename?: boolean
@@ -25544,7 +25559,8 @@ export class OrcaRuntimeService {
             args.startupPrompt,
             args.startupLaunchPreferences,
             gameMember,
-            args.orchestrationGameMember
+            args.orchestrationGameMember,
+            args.memberPermission
           )
         : null
     const startupCommand = args.startup ? undefined : agentStartup?.startup.command
@@ -25552,6 +25568,10 @@ export class OrcaRuntimeService {
       agent: args.startupAgent ?? 'none',
       command: startupCommand,
       member: gameMember
+    })
+    assertMemberPermissionCarried(args.startup ? undefined : args.memberPermission, {
+      agent: args.startupAgent ?? 'none',
+      command: startupCommand
     })
     const draftStartup =
       !args.startup && !agentStartup && args.startupDraft
@@ -29244,14 +29264,22 @@ export class OrcaRuntimeService {
     const isRemote = workspace.repo ? repoIsRemote(workspace.repo) : Boolean(workspace.connectionId)
     const sessionOptions =
       opts.agentSessionOptions ?? this.toAgentSessionOptions(opts.launchPreferences)
+    const shell = resolveLocalWindowsAgentStartupShell({
+      platform,
+      isRemote,
+      terminalWindowsShell: settings.terminalWindowsShell
+    })
     const builtPlan = buildAgentStartupPlan({
       agent,
       prompt: '',
       cmdOverrides: settings.agentCmdOverrides ?? {},
-      agentArgs:
+      agentArgs: withMemberPermissionAgentArgs(
         opts.agentArgsOverride !== undefined
           ? (opts.agentArgsOverride ?? '')
           : resolveTuiAgentLaunchArgs(agent, settings.agentDefaultArgs),
+        opts.memberPermission,
+        resolveStartupShell(platform, shell)
+      ),
       agentEnv: gameMemberAgentEnvOf(
         agent,
         resolveTuiAgentLaunchEnv(agent, settings.agentDefaultEnv),
@@ -29262,11 +29290,7 @@ export class OrcaRuntimeService {
       // Why here too: a member relaunched into an existing worktree starts through this path.
       sessionOptionsUnpinned: opts.launchPreferences?.unpinned === true,
       platform,
-      shell: resolveLocalWindowsAgentStartupShell({
-        platform,
-        isRemote,
-        terminalWindowsShell: settings.terminalWindowsShell
-      }),
+      shell,
       isRemote,
       allowEmptyPromptLaunch: true
     })
@@ -29289,6 +29313,10 @@ export class OrcaRuntimeService {
       agent,
       command: startupPlan?.launchCommand,
       member
+    })
+    assertMemberPermissionCarried(opts.memberPermission, {
+      agent,
+      command: startupPlan?.launchCommand
     })
     if (!startupPlan) {
       // Why: an explicit agent that yields no plan would otherwise spawn a bare
@@ -29390,6 +29418,7 @@ export class OrcaRuntimeService {
       claudeAccountId?: string
       orchestrationGameMember?: boolean
       memberMcpGrant?: string[]
+      memberPermission?: GameMemberPermissionGrant
     } = {}
   ): Promise<RuntimeEnsureAgentSessionResult> {
     if (request.kind === 'automatic') {
@@ -29430,10 +29459,13 @@ export class OrcaRuntimeService {
       agent: request.agent,
       providerSession: identity.providerSession,
       cmdOverrides: settings.agentCmdOverrides ?? {},
-      agentArgs:
+      agentArgs: withMemberPermissionAgentArgs(
         request.agentArgs !== undefined
           ? request.agentArgs
           : resolveTuiAgentLaunchArgs(request.agent, settings.agentDefaultArgs),
+        launchAccount.memberPermission,
+        resolveStartupShell(platform, shell)
+      ),
       agentEnv: gameMemberAgentEnvOf(
         request.agent,
         resolveTuiAgentLaunchEnv(request.agent, settings.agentDefaultEnv),
@@ -29466,6 +29498,10 @@ export class OrcaRuntimeService {
       agent: request.agent,
       command: startup.launchCommand,
       member
+    })
+    assertMemberPermissionCarried(launchAccount.memberPermission, {
+      agent: request.agent,
+      command: startup.launchCommand
     })
     if (workspace.connectionId) {
       await this.markRemoteWorkspaceTrustedForAgent(
@@ -33272,7 +33308,8 @@ export class OrcaRuntimeService {
       accountId: member.accountId,
       presentation: 'background',
       gameMember: true,
-      ...(member.mcpGrant ? { mcpGrant: member.mcpGrant } : {})
+      ...(member.mcpGrant ? { mcpGrant: member.mcpGrant } : {}),
+      ...(member.permission ? { memberPermission: member.permission } : {})
     })
   }
 
@@ -33312,6 +33349,7 @@ export class OrcaRuntimeService {
     presentation: 'focused' | 'background'
     gameMember?: boolean
     mcpGrant?: string[]
+    memberPermission?: GameMemberPermissionGrant
   }): Promise<string> {
     const { handle } = (
       await this.ensureAgentSession(
@@ -33332,7 +33370,8 @@ export class OrcaRuntimeService {
         {
           ...(args.accountId ? { claudeAccountId: args.accountId } : {}),
           ...(args.gameMember ? { orchestrationGameMember: true } : {}),
-          ...(args.mcpGrant ? { memberMcpGrant: args.mcpGrant } : {})
+          ...(args.mcpGrant ? { memberMcpGrant: args.mcpGrant } : {}),
+          ...(args.memberPermission ? { memberPermission: args.memberPermission } : {})
         }
       )
     ).terminal

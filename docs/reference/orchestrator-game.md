@@ -1013,6 +1013,21 @@ naming the key, and never launches the member on every server; an explicit `--mc
 member is not narrowed. The grant is saved on the member's record, so a relaunch or a resume applies it
 again; `game.memberMcpGrant` reads and sets it.
 
+A Claude member can be denied pushing and merging (ORCA-1670): `game launch --permission no-push` keeps its
+host's approval mode and adds one `--disallowedTools=<rules>` argument
+([`orchestrator-game-member-permission.ts`](../../src/shared/orchestrator-game-member-permission.ts)). The
+rules cover `git push` (also `git -C <dir> push`), `gh pr merge`, `gh pr review` and `gh pr comment`
+(also with `-R`), the `gh api` merge and enqueue calls, and `glab mr merge`, `approve` and `note`. Claude
+refuses them even under `--dangerously-skip-permissions`; a compound command and an `env` prefix are
+caught too. It is a deny-list, not a sandbox: `bash -c '…'` or a script the member writes still runs.
+A ticket's Claude reviewer (`game review`, key `<TICKET>-REVIEW`, on a move or a relaunch too) gets
+`no-push` by default, since its brief already forbids pushing, approving and merging;
+`--permission default` starts it as before. A non-Claude agent, or an Orca too old to apply it here or on
+the paired host (`game.member-permission.v1`), is refused before anything starts, never launched able to
+push. The argument rides the member's agent args, so it reaches an SSH member and a woken pane. It is
+saved on the member's record, so a relaunch or a resume applies it again; a resume refuses a saved value
+this Orca cannot read.
+
 A lead launches members only into its own project (ORCA-1156): its own repo, or a repo whose git
 remote `memberRepos` lists (a URL or `host/org/repo`). `game launch --repo`, `game wave --repo` and a
 move with `--on <host> --repo` read, before they reserve a name or create anything, the lead's repo
