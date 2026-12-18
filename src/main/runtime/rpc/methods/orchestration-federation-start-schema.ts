@@ -4,6 +4,7 @@ import { OptionalFiniteNumber, OptionalString, requiredString } from '../schemas
 import {
   OptionalCarriedGameEffortPlan,
   OptionalMcpGrant,
+  OptionalMemberPermission,
   OptionalWorkerLaunchPreference,
   OptionalWorkerModelChosenBy
 } from './orchestration-worker-start-schema'
@@ -61,6 +62,8 @@ export const FederationAttachStartParams = z.object({
   gameEffortPlan: OptionalCarriedGameEffortPlan,
   // Why optional: the home sends it only to a host advertising the member-mcp-grant capability.
   mcpGrant: OptionalMcpGrant,
+  // Why optional: the home sends it only to a host advertising the member-permission capability.
+  memberPermission: OptionalMemberPermission,
   // Why optional: the home sends it only to a host advertising the member-account capability.
   account: z.string().min(1).max(320).optional(),
   // Why optional: sent with `auto` only to a host advertising the member-account-allowed capability.

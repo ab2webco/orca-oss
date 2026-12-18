@@ -5,7 +5,6 @@ import { DISPATCH_INPUT_WRITTEN_UNPROVEN } from '../../../../shared/dispatch-del
 import { recordTurnAcceptanceInBackground } from '../../orchestration/dispatch-turn-acceptance'
 import { AGENT_COMPOSER_READY_TIMEOUT_MS } from '../../agent-composer-readiness'
 import { defineMethod, type RpcContext, type RpcMethod } from '../core'
-import { OrchestrationError } from '../../orchestration/orchestration-error'
 import type { OrcaRuntimeService } from '../../orca-runtime'
 import { startQueuedFederatedWorker } from './orchestration-federated-worker-queue'
 import { workerDispatchInputOf } from './orchestration-worker-dispatch-input'
@@ -34,6 +33,7 @@ import {
   type WorkerSetupSlot
 } from './orchestration-worker-setup-queue'
 import {
+  assertWorkerStartNarrowsNewMember,
   requireWorkerStartTask,
   resolveExistingWorkerWorktree,
   resolveLocalWorkerTopology,
@@ -56,9 +56,7 @@ async function startWorker(
   admittedSlot?: WorkerSetupSlot
 ): Promise<unknown> {
   const { db, run, task } = requireWorkerStartTask(params, runtime)
-  if (params.mcpGrant && params.terminal) {
-    throw new OrchestrationError('invalid_argument', '--mcp cannot narrow a running terminal.')
-  }
+  assertWorkerStartNarrowsNewMember(params)
 
   if (params.on) {
     return startQueuedFederatedWorker({
@@ -174,6 +172,7 @@ async function startWorker(
         codexAccountId: params.codexAccountId,
         ...(params.game ? { gameMember: true } : {}),
         ...(params.mcpGrant ? { mcpGrant: params.mcpGrant } : {}),
+        ...(params.memberPermission ? { memberPermission: params.memberPermission } : {}),
         effects
       })
       terminalHandle = terminal.handle

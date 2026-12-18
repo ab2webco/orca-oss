@@ -2,6 +2,10 @@
 
 import { gameEffortPlanOf, type GameEffortPlan } from './orchestrator-game-effort-plan'
 import { GAME_MCP_GRANT_MAX } from './orchestrator-game-member-mcp-grant'
+import {
+  isGameMemberPermissionGrant,
+  type GameMemberPermissionGrant
+} from './orchestrator-game-member-permission'
 import { GAME_MEMBER_TEXT_MAX } from './orchestrator-game-member-session-merge'
 import { savedWorktreeId, savedWorktreeIdFields } from './orchestrator-game-member-worktree-id'
 
@@ -35,12 +39,16 @@ export type GameMemberSession = {
   effortPlan?: GameEffortPlan
   /** The only MCP servers the member's Claude loads, reapplied on relaunch and resume; absent: all (ORCA-1669). */
   mcpGrant?: string[]
+  /** What the member's Claude is denied, reapplied on relaunch and resume; absent: its host's mode (ORCA-1670). */
+  permission?: GameMemberPermissionGrant
 }
 
-/** `mcpGrant: null` drops the saved grant. */
-export type GameMemberSessionPatch = { ticket: string; mcpGrant?: string[] | null } & Partial<
-  Omit<GameMemberSession, 'ticket' | 'updatedAt' | 'mcpGrant'>
->
+/** `mcpGrant: null` drops the saved grant, and `permission: null` the saved permission. */
+export type GameMemberSessionPatch = {
+  ticket: string
+  mcpGrant?: string[] | null
+  permission?: GameMemberPermissionGrant | null
+} & Partial<Omit<GameMemberSession, 'ticket' | 'updatedAt' | 'mcpGrant' | 'permission'>>
 
 /** Keys a newer Orca added that this one does not know; a rewrite puts them back where they were. */
 export type GameMemberSessionsKept = {
@@ -93,7 +101,8 @@ function parseMember(raw: unknown): GameMemberSession | null {
     worktreeId: savedWorktreeId(member.worktreeId, raw.fullWorktreeId, TEXT_MAX),
     ...(isText(raw.adoptedPaneKey) ? { adoptedPaneKey: raw.adoptedPaneKey } : {}),
     ...(effortPlan ? { effortPlan } : {}),
-    ...(mcpGrant ? { mcpGrant } : {})
+    ...(mcpGrant ? { mcpGrant } : {}),
+    ...(isGameMemberPermissionGrant(raw.permission) ? { permission: raw.permission } : {})
   }
 }
 
@@ -113,6 +122,15 @@ export function hasUnreadableMcpGrant(
   ticket: string
 ): boolean {
   const raw = kept?.members[ticket.toUpperCase()]?.mcpGrant
+  return raw !== undefined && raw !== null
+}
+
+/** Whether the file holds a `permission` for this ticket that this Orca cannot read; resuming without it would widen the member. */
+export function hasUnreadableMemberPermission(
+  kept: GameMemberSessionsKept | undefined,
+  ticket: string
+): boolean {
+  const raw = kept?.members[ticket.toUpperCase()]?.permission
   return raw !== undefined && raw !== null
 }
 
@@ -146,7 +164,8 @@ const knownKeysOf = (member: GameMemberSession): ReadonlySet<string> =>
   new Set([
     ...MEMBER_KEYS,
     ...(member.effortPlan ? ['effortPlan'] : []),
-    ...(member.mcpGrant ? ['mcpGrant'] : [])
+    ...(member.mcpGrant ? ['mcpGrant'] : []),
+    ...(member.permission ? ['permission'] : [])
   ])
 const FILE_KEYS: ReadonlySet<string> = new Set(['version', 'members'])
 
@@ -226,6 +245,8 @@ export type GameMemberResumeTarget = Pick<
   retryOf?: string
   /** The MCP servers the relaunch is limited to (ORCA-1669). */
   mcpGrant?: string[]
+  /** What the relaunch's Claude is denied (ORCA-1670). */
+  permission?: GameMemberPermissionGrant
 }
 
 /** `resumed`: its conversation runs again in `terminal`; `relaunch`: start a new agent on its task. */

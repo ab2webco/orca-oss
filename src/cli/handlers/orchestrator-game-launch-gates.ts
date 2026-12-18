@@ -9,6 +9,9 @@ import {
   type GameHostLoad
 } from '../../shared/orchestrator-game-host-load'
 import { gameHostStartBlockRefusalOf } from '../../shared/orchestrator-game-host-start-block'
+import { gameFleetReportOf } from '../../shared/orchestrator-game-fleet-verbs'
+import { gameHostRefusalOf } from '../../shared/orchestrator-game-host-load'
+import { openPrCapRefusalOf } from '../../shared/orchestrator-game-open-prs'
 import type { CommandHandler } from '../dispatch'
 import { readGameHostStartBlocks } from './orchestrator-game-board-call'
 
@@ -93,4 +96,34 @@ export async function refuseStartBlockedHost(
       label: 'Starting on a host that stalled its last start'
     }
   )
+}
+
+/** `game launch`'s host, open-PR, busy and start-block gates, and its low-disk warning, before any name or task. */
+export async function checkGameLaunchHostGates(args: {
+  flags: ReadonlyMap<string, string | boolean>
+  client: Client
+  state: OrchestratorGameState
+  ticket: string
+  remote: { on: string } | null
+}): Promise<void> {
+  const { flags, client, state, ticket } = args
+  const on = args.remote?.on ?? null
+  const fleet = gameFleetReportOf(state)
+  const refusal = gameHostRefusalOf(fleet.hosts ?? [], fleet, on, ticket)
+  if (refusal) {
+    throw new RuntimeClientError('cap_reached', refusal)
+  }
+  refuseUnlessPast(flags, openPrCapRefusalOf(state, ticket), {
+    flag: 'past-pr-cap',
+    label: 'Launching past the open-PR cap'
+  })
+  refuseUnlessPast(flags, launchBusyRefusalOf(state, fleet.hosts, on, ticket), {
+    flag: 'past-busy',
+    label: 'Launching on a busy host'
+  })
+  await refuseStartBlockedHost(flags, client, fleet.hosts, on, ticket)
+  const lowDisk = launchLowDiskWarningOf(state, fleet.hosts, on, ticket)
+  if (lowDisk) {
+    console.error(lowDisk)
+  }
 }

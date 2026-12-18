@@ -9,6 +9,11 @@ import {
   parseGameMcpGrant
 } from '../../shared/orchestrator-game-member-mcp-grant'
 import {
+  GAME_MEMBER_PERMISSIONS,
+  parseGameMemberPermission,
+  type GameMemberPermission
+} from '../../shared/orchestrator-game-member-permission'
+import {
   GAME_PLAYBOOKS,
   parseGameLaunchKind,
   type GamePlaybook
@@ -46,6 +51,8 @@ export type GameLaunchFlags = {
   playbook?: GamePlaybook
   /** `--mcp`: the only MCP servers the member loads; `[]` for `none` (ORCA-1669). */
   mcpGrant?: string[]
+  /** `--permission`: what the member may do beyond its host's approval mode (ORCA-1670). */
+  permission?: GameMemberPermission
 }
 
 /** What one member runs on: the flags over the project lead config. */
@@ -111,13 +118,23 @@ export function parseGameLaunchFlags(flags: Map<string, string | boolean>): Game
       `--mcp must be none or up to ${GAME_MCP_GRANT_MAX} MCP server names separated by commas.`
     )
   }
+  const permissionText = flagText(flags, 'permission')
+  const permission =
+    permissionText === undefined ? undefined : parseGameMemberPermission(permissionText)
+  if (permission === null) {
+    throw new RuntimeClientError(
+      'invalid_argument',
+      `--permission must be ${GAME_MEMBER_PERMISSIONS.join(' or ')}.`
+    )
+  }
   return {
     ...(agent === undefined ? {} : { agent }),
     ...(model === undefined ? {} : { model }),
     ...(effort === undefined ? {} : { effort }),
     ...(account === undefined ? {} : { account }),
     ...kind,
-    ...(mcpGrant === undefined ? {} : { mcpGrant })
+    ...(mcpGrant === undefined ? {} : { mcpGrant }),
+    ...(permission === undefined ? {} : { permission })
   }
 }
 

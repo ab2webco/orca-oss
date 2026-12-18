@@ -2,7 +2,8 @@ import { ORCHESTRATOR_GAME_LAUNCH_HANDLERS } from './orchestrator-game-launch'
 import type { RuntimeClient } from '../runtime-client'
 import {
   ORCHESTRATION_WORKER_LAUNCH_PREFERENCES_RUNTIME_CAPABILITY,
-  ORCHESTRATION_WORKER_SETUP_QUEUE_RUNTIME_CAPABILITY
+  ORCHESTRATION_WORKER_SETUP_QUEUE_RUNTIME_CAPABILITY,
+  GAME_MEMBER_PERMISSION_RUNTIME_CAPABILITY
 } from '../../shared/protocol-version'
 
 /** Shared state, client and launch call for the `orca game launch` handler tests. */
@@ -75,7 +76,8 @@ export function fakeClient(
     'status.get': {
       capabilities: [
         ORCHESTRATION_WORKER_LAUNCH_PREFERENCES_RUNTIME_CAPABILITY,
-        ORCHESTRATION_WORKER_SETUP_QUEUE_RUNTIME_CAPABILITY
+        ORCHESTRATION_WORKER_SETUP_QUEUE_RUNTIME_CAPABILITY,
+        GAME_MEMBER_PERMISSION_RUNTIME_CAPABILITY
       ]
     },
     'orchestration.runCurrent': { run },

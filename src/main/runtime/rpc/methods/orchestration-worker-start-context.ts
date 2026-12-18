@@ -25,6 +25,19 @@ export function requireWorkerStartTask(params: WorkerStartInput, runtime: OrcaRu
   return { db, run, task }
 }
 
+/** A grant or permission narrows only a game member this start creates; a running terminal keeps what it has. */
+export function assertWorkerStartNarrowsNewMember(params: WorkerStartInput): void {
+  if (params.mcpGrant && params.terminal) {
+    throw new OrchestrationError('invalid_argument', '--mcp cannot narrow a running terminal.')
+  }
+  if (params.memberPermission && (params.terminal || !params.game)) {
+    throw new OrchestrationError(
+      'invalid_argument',
+      '--permission narrows only a game member Orca starts, not a running terminal.'
+    )
+  }
+}
+
 /** The agent and, for a new worktree, the coordinator's worktree it is created from. */
 export async function resolveLocalWorkerTopology(
   params: WorkerStartInput,
