@@ -3025,7 +3025,8 @@ void app.whenReady().then(async () => {
           claudeConfigDir: (accountId) =>
             hostClaudeChatConfigDir(store!.getSettings(), accountId, () =>
               claudeRuntimeAuth!.getRuntimeConfigDir()
-            )
+            ),
+          userDataPath: () => app.getPath('userData')
         }
       : null
   )

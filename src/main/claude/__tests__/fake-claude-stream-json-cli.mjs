@@ -1,5 +1,6 @@
 // A stand-in Claude CLI for SDK tests: answers control requests, and answers each user message with
 // a result whose text is a JSON report of its launch env and argv, or the message itself (ECHO).
+import { spawnSync } from 'node:child_process'
 import { createInterface } from 'node:readline'
 
 const emit = (frame) => process.stdout.write(`${JSON.stringify(frame)}\n`)
@@ -109,7 +110,12 @@ const report = () => ({
   claudeConfigDir: process.env.CLAUDE_CONFIG_DIR ?? null,
   anthropicApiKey: process.env.ANTHROPIC_API_KEY ?? null,
   claudeCodeSessionId: process.env.CLAUDE_CODE_SESSION_ID ?? null,
-  entrypoint: process.env.CLAUDE_CODE_ENTRYPOINT ?? null
+  entrypoint: process.env.CLAUDE_CODE_ENTRYPOINT ?? null,
+  // The pkill a Bash tool call would run with this env (ORCA-1799).
+  pkill:
+    process.platform === 'win32'
+      ? null
+      : spawnSync('/bin/sh', ['-c', 'command -v pkill'], { encoding: 'utf8' }).stdout.trim() || null
 })
 
 function emitResult(result) {

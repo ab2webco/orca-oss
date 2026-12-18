@@ -1,17 +1,23 @@
+import {
+  KILL_GUARD_PROTECTED_AWK,
+  killGuardAgentProcessNames
+} from './kill-pattern-guard-protected-awk'
+
 // The pkill/killall guard (ORCA-1785). It sits first on an Orca PTY's PATH, beside the gh wrapper,
 // so it reaches every agent's shell. It asks the real matcher what the same arguments hit (pgrep,
 // or macOS's killall -s dry run), takes one ps snapshot, and refuses when a hit is Orca's own:
 //   the PTY host (the first ancestor without a tty above the pane's tty-holding root, else the
 //   nearest ancestor whose executable lies in an Electron app on disk) and its parent,
 //   every process of that app (its .app bundle, or an install dir holding resources.pak),
-//   and each pane's terminal wrapper: a tty-holding child of the host or of an app process.
+//   each pane's terminal wrapper: a tty-holding child of the host or of an app process,
+//   the pane shell macOS's login wrapper runs, and every agent CLI Orca runs (ORCA-1799).
 // It refuses, too, when it cannot check: the safe form, pgrep then kill, always works. Only
 // macOS and Linux are checked; elsewhere (Git Bash) the real tool runs unchanged.
 
 export const KILL_PATTERN_GUARD_TOOLS = ['pkill', 'killall'] as const
 
 // Why no ${...} anywhere: this is a template literal, and every shell expansion here stays $name.
-export const POSIX_KILL_PATTERN_GUARD = String.raw`#!/bin/sh
+const GUARD_TEMPLATE = String.raw`#!/bin/sh
 case $0 in
   */killall|killall) tool=killall ;;
   *) tool=pkill ;;
@@ -39,6 +45,7 @@ case $os in
 esac
 pgrep_bin=$(PATH=$clean command -v pgrep || true)
 proc_root=/proc
+agent_names='@AGENT_NAMES@'
 
 refuse() {
   {
@@ -209,31 +216,14 @@ if [ -z "$host_pid" ]; then
 fi
 
 protected=$(printf '%s\n' "$table" | awk -v matched="$matched" -v host="$host_pid" \
-  -v hostparent="$host_parent" -v root="$root" '
-  BEGIN { n = split(matched, list, " "); for (i = 1; i <= n; i++) want[list[i]] = 1 }
-  {
-    cmd = $0
-    sub(/^[ \t]*[0-9]+[ \t]+[0-9]+[ \t]+[^ \t]+[ \t]*/, "", cmd)
-    pp[$1] = $2; tt[$1] = $3; line[$1] = cmd; rows++; order[rows] = $1
-  }
-  END {
-    for (r = 1; r <= rows; r++) {
-      p = order[r]
-      if (!(p in want)) continue
-      entry = "  " p " " substr(line[p], 1, 110)
-      parent = pp[p]
-      own_parent = parent == host || (root != "" && (parent in line) && index(line[parent], root) == 1)
-      if (tt[p] !~ /^[?-]+$/ && own_parent) { panes++; pane[panes] = entry; continue }
-      hit = p == host || (p == hostparent && hostparent > 1) || (root != "" && index(line[p], root) == 1)
-      if (hit) { own++; app[own] = entry }
-    }
-    if (panes + own == 0) exit
-    print "  " (panes + 0) " terminal pane wrapper(s) and " (own + 0) " Orca process(es), among them:"
-    for (i = 1; i <= panes && i <= 4; i++) print pane[i]
-    for (i = 1; i <= own && i <= 6 - (panes < 4 ? panes : 4); i++) print app[i]
-  }')
+  -v hostparent="$host_parent" -v root="$root" -v caller="$PPID" -v agentnames="$agent_names" '@PROTECTED_AWK@')
 if [ -n "$protected" ]; then
-  refuse "its pattern also matches Orca's own processes or terminal panes, and would close them." "$protected"
+  refuse "its pattern also matches Orca's own processes, terminal panes or agents, and would close them." "$protected"
 fi
 exec "$real" "$@"
 `
+
+// Why replacer functions: a replacement string reads $& and $' as patterns, and awk is full of $.
+export const POSIX_KILL_PATTERN_GUARD = GUARD_TEMPLATE.replace('@AGENT_NAMES@', () =>
+  killGuardAgentProcessNames().join(' ')
+).replace('@PROTECTED_AWK@', () => KILL_GUARD_PROTECTED_AWK)

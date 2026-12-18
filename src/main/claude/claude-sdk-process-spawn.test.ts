@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { ChildProcessWithoutNullStreams } from 'node:child_process'
 import { query } from '@anthropic-ai/claude-agent-sdk'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { UnsafeWindowsBatchArgumentsError } from '../../shared/windows-batch-spawn'
 import { claudeSdkLaunchEnv } from './claude-sdk-launch-env'
 import { createClaudeSdkProcessSpawn, type ClaudeSdkSpawner } from './claude-sdk-process-spawn'
@@ -17,6 +17,7 @@ type FakeCliReport = {
   anthropicApiKey: string | null
   claudeCodeSessionId: string | null
   entrypoint: string | null
+  pkill: string | null
 }
 
 function recordingSpawner(): {
@@ -59,7 +60,8 @@ describe('createClaudeSdkProcessSpawn', () => {
         CLAUDE_CODE_SESSION_ID: 'parent-session',
         FAKE_CLAUDE_STDERR: 'warming up\n'
       },
-      { envPatch: { CLAUDE_CONFIG_DIR: vault }, stripAuthEnv: true }
+      { envPatch: { CLAUDE_CONFIG_DIR: vault }, stripAuthEnv: true },
+      { userDataPath: cwd }
     )
     const spawner = createClaudeSdkProcessSpawn()
     const session = query({
@@ -86,6 +88,9 @@ describe('createClaudeSdkProcessSpawn', () => {
     expect(report.entrypoint).toBe('sdk-ts')
     expect(report.argv).toEqual(expect.arrayContaining(['--input-format', 'stream-json']))
     expect(spawner.stderrTail()).toContain('warming up')
+    if (process.platform !== 'win32') {
+      expect(report.pkill).toBe(join(cwd, 'orca-gh-pr-cap', 'posix', 'pkill'))
+    }
   })
 
   it('routes a Windows .cmd shim through cmd.exe and keeps a native binary direct', () => {
@@ -132,10 +137,21 @@ describe('createClaudeSdkProcessSpawn', () => {
 })
 
 describe('claudeSdkLaunchEnv', () => {
+  it('leaves a Windows chat PATH alone, since only POSIX shells have the kill guard', () => {
+    const applyShims = vi.fn(() => true)
+    claudeSdkLaunchEnv(
+      { Path: 'C:\\bin' },
+      { envPatch: {}, stripAuthEnv: false },
+      { userDataPath: 'C:\\orca', platform: 'win32', applyShims }
+    )
+    expect(applyShims).not.toHaveBeenCalled()
+  })
+
   it('keeps auth env when the account does not strip it', () => {
     const env = claudeSdkLaunchEnv(
       { ANTHROPIC_API_KEY: 'sk-user', CLAUDECODE: '1', UNSET: undefined },
-      { envPatch: {}, stripAuthEnv: false }
+      { envPatch: {}, stripAuthEnv: false },
+      { userDataPath: null }
     )
     expect(env).toEqual({ ANTHROPIC_API_KEY: 'sk-user' })
   })

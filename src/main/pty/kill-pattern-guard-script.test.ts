@@ -309,6 +309,52 @@ describe.skipIf(process.platform === 'win32')('the pkill/killall guard (ORCA-178
     expect(result.log).toBe('')
   })
 
+  it("refuses a pattern that matches an agent in another pane, and passes the caller's own probe (ORCA-1799)", () => {
+    const tree = MAC_TREE.concat(
+      { pid: 63, ppid: 61, tty: 'ttys002', comm: 'claude', args: 'claude --model opus' },
+      { pid: 64, ppid: 61, tty: 'ttys002', comm: 'node', args: 'node /usr/local/bin/gemini' },
+      { pid: 58, ppid: 52, tty: '??', comm: 'claude', args: '/Users/me/.local/bin/claude -p probe' }
+    )
+    const { run } = setup(tree)
+    const claude = run('pkill', '-f', 'claude')
+    expect(claude.status).toBe(1)
+    expect(claude.stderr).toContain('plus 1 agent session(s) Orca runs')
+    expect(claude.stderr).toMatch(/^ {2}63 claude --model opus$/m)
+    expect(claude.stderr).not.toMatch(/^ {2}58 /m)
+    expect(claude.log).toBe('')
+    expect(run('killall', 'claude').status).toBe(1)
+    expect(run('pkill', '-f', 'bin/gemini').stderr).toMatch(
+      /^ {2}64 node \/usr\/local\/bin\/gemini$/m
+    )
+    expect(run('pkill', '-f', 'claude -p probe')).toMatchObject({
+      status: 0,
+      log: 'pkill|-f|claude -p probe|'
+    })
+  })
+
+  it('refuses a pattern that matches a Claude chat Orca runs with no terminal (ORCA-1799)', () => {
+    const tree = MAC_TREE.concat({
+      pid: 57,
+      ppid: 40,
+      tty: '??',
+      comm: 'claude',
+      args: '/Users/me/.local/bin/claude --output-format stream-json'
+    })
+    const result = setup(tree).run('pkill', '-f', 'stream-json')
+    expect(result.status).toBe(1)
+    expect(result.stderr).toMatch(/^ {2}57 \/Users\/me\/.local\/bin\/claude/m)
+    expect(result.log).toBe('')
+  })
+
+  it("refuses killall of the pane shells macOS's login wrapper runs (ORCA-1799)", () => {
+    const result = setup(MAC_TREE).run('killall', 'zsh')
+    expect(result.status).toBe(1)
+    expect(result.stderr).toContain('2 terminal pane wrapper(s)')
+    expect(result.stderr).toMatch(/^ {2}51 -\/bin\/zsh -l$/m)
+    expect(result.stderr).toMatch(/^ {2}61 -\/bin\/zsh -l$/m)
+    expect(result.log).toBe('')
+  })
+
   it('leaves Git Bash on Windows unchanged', () => {
     const { run } = setup(MAC_TREE, 'MINGW64_NT-10.0-19045')
     expect(run('pkill', '-f', 'next start', '-f', '3147')).toMatchObject({
@@ -343,6 +389,7 @@ describe.skipIf(process.platform === 'win32')('the pkill/killall guard (ORCA-178
     expect(desktop.run('killall', 'orca (renderer)').status).toBe(1)
     expect(desktop.run('killall', 'bash').stderr).toContain('1 terminal pane wrapper(s)')
     expect(desktop.run('pkill', '-f', 'next start').log).toBe('pkill|-f|next start|')
+    expect(desktop.run('pkill', '-x', 'claude').stderr).toMatch(/^ {2}52 claude$/m)
 
     // psmisc killall signals whatever runs a file given by path, whatever its name or args.
     writeFileSync(join(dir, 'orca'), '')
@@ -369,5 +416,7 @@ describe.skipIf(process.platform === 'win32')('the pkill/killall guard (ORCA-178
     )
     expect(relay.run('pkill', '-f', 'relay.js').status).toBe(1)
     expect(relay.run('pkill', '-f', 'api.js').log).toBe('pkill|-f|api.js|')
+    // An SSH pane's agent sits under the relay, so the relay's panes keep the same agent check.
+    expect(relay.run('pkill', '-x', 'claude').stderr).toMatch(/^ {2}52 claude$/m)
   })
 })

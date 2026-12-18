@@ -70,6 +70,7 @@ describe('agentSession.create and the Claude account', () => {
         }),
         repoConnectionId: () => null,
         claudeCommandOverride: () => null,
+        userDataPath: () => null,
         claudeConfigDir: () => null
       },
       {}

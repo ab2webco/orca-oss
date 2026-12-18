@@ -24,6 +24,7 @@ function harness(opts: { ssh?: boolean; path?: string; worktreePath?: string } =
     prepareClaudeAuth: vi.fn(),
     repoConnectionId,
     claudeCommandOverride: () => null,
+    userDataPath: () => null,
     claudeConfigDir: () => null
   }
   const codexServices: CodexChatServices = {

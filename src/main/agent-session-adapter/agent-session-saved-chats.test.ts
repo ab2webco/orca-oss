@@ -261,6 +261,7 @@ describe('host-owned chat tabs', () => {
         prepareClaudeAuth: vi.fn(),
         repoConnectionId: () => null,
         claudeCommandOverride: () => null,
+        userDataPath: () => null,
         claudeConfigDir
       } as AgentSessionAdapterServices)
       const tabs = new AgentSessionTabInventory()
