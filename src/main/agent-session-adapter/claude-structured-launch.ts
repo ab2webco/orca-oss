@@ -13,6 +13,8 @@ export type AgentSessionAdapterServices = {
   claudeCommandOverride: () => string | null
   /** The config dir a chat on this account (null: no pin) launches with, or null when it cannot. */
   claudeConfigDir: (accountId: string | null) => string | null
+  /** Orca's userData dir, where the PTY shims a chat's shell needs live (ORCA-1799). */
+  userDataPath: () => string | null
 }
 
 let services: AgentSessionAdapterServices | null = null
@@ -94,7 +96,7 @@ export async function resolveClaudeStructuredLaunch(
         error instanceof Error ? error.message : String(error)
       )
     })
-  const env = claudeSdkLaunchEnv(baseEnv, account)
+  const env = claudeSdkLaunchEnv(baseEnv, account, { userDataPath: adapter.userDataPath() })
   const cli = resolveClaudeCliPath(adapter.claudeCommandOverride(), env.PATH)
   if (!cli) {
     throw new StructuredChatUnavailableError(

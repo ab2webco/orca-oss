@@ -1,4 +1,5 @@
-import { chmodSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { spawnSync } from 'node:child_process'
+import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -10,6 +11,7 @@ import {
   whenAgentSessionAdapterServicesAttach,
   type AgentSessionAdapterServices
 } from './claude-structured-launch'
+import { POSIX_KILL_PATTERN_GUARD } from '../pty/kill-pattern-guard-script'
 
 const dirs: string[] = []
 afterEach(() => {
@@ -37,6 +39,7 @@ function adapter(
     })),
     repoConnectionId: () => null,
     claudeCommandOverride: () => null,
+    userDataPath: () => null,
     claudeConfigDir: () => null,
     ...overrides
   }
@@ -64,6 +67,33 @@ describe('resolveClaudeStructuredLaunch', () => {
     expect(launch.pathToClaudeCodeExecutable.startsWith(bin)).toBe(true)
     expect(launch.options?.settingSources).toEqual(['user', 'project', 'local'])
   })
+
+  it.skipIf(process.platform === 'win32')(
+    "puts Orca's pkill and killall guard first on the chat's PATH, as in a pane (ORCA-1799)",
+    async () => {
+      const bin = binDirWithClaude()
+      const userData = mkdtempSync(join(tmpdir(), 'orca-user-data-'))
+      dirs.push(userData)
+
+      const launch = await resolveClaudeStructuredLaunch(
+        { path: '/repo/wt', repoId: 'r1' },
+        adapter({ userDataPath: () => userData }),
+        { PATH: `${bin}:/usr/bin:/bin` }
+      )
+
+      const shimDir = join(userData, 'orca-gh-pr-cap', 'posix')
+      expect(launch.env.PATH).toBe(`${shimDir}:${bin}:/usr/bin:/bin`)
+      for (const tool of ['pkill', 'killall']) {
+        const found = spawnSync('/bin/sh', ['-c', `command -v ${tool}`], {
+          env: launch.env,
+          encoding: 'utf8'
+        })
+        expect(found.stdout.trim()).toBe(join(shimDir, tool))
+        expect(readFileSync(join(shimDir, tool), 'utf8')).toBe(POSIX_KILL_PATTERN_GUARD)
+      }
+      expect(launch.pathToClaudeCodeExecutable).toBe(join(bin, 'claude'))
+    }
+  )
 
   it('keeps an SSH worktree on its terminal chat', async () => {
     await expect(
@@ -101,6 +131,7 @@ describe('whenAgentSessionAdapterServicesAttach', () => {
       prepareClaudeAuth: vi.fn(),
       repoConnectionId: () => null,
       claudeCommandOverride: () => null,
+      userDataPath: () => null,
       claudeConfigDir: () => null
     } as unknown as AgentSessionAdapterServices
     const early = vi.fn()
