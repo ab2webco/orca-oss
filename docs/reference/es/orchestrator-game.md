@@ -889,7 +889,7 @@ orchestratorGame:
   `icon` y `pin`.
 
 ## El líder del proyecto: `orchestratorGame.orchestrator`
-<!-- sourceHash: 8e01d76bc6f031ff -->
+<!-- sourceHash: a3d26745e333f734 -->
 
 Un líder es una sesión que coordina y nunca trabaja un ticket: cada ticket va a un miembro en su
 propio worktree y pestaña, que reporta de vuelta mediante la orquestación de Orca. Las claves se
@@ -1592,9 +1592,10 @@ matches …` (ORCA-866).
   pregunta a la persona con una owner question si arranca un líder nuevo, e imprime una línea
   `alert` con la ruta del handoff y el id de la pregunta. Ante un sí el watch corre
   `orca game rotate-lead`. Una cuenta desconocida nunca lo dispara. Con `freshLeadAtLimit: auto` el
-  watch anota la rotación en las decisiones del proyecto (`game decision list`), así la sección
-  Inherited del líder nuevo la lista, y rota justo después del handoff; una rotación que sale bien no
-  deja ninguna owner question pendiente (ORCA-1809). Una que falla deja el motivo en el Inbox de la
+  watch anota el intento en las decisiones del proyecto (`game decision list`), así la sección
+  Inherited del líder nuevo lo lista, y rota justo después del handoff; una rotación que sale bien no
+  deja ninguna owner question pendiente (ORCA-1809). Si ningún líder nuevo tomó el liderazgo, una
+  segunda decisión lo dice con el motivo, una vez por conversación. Una que falla deja el motivo en el Inbox de la
   persona, como una owner question de una sola opción, OK: el aviso del propio host cuando la pestaña
   nueva nunca tomó el liderazgo, si no el del watch
   ([`orchestrator-game-compaction-limit.ts`](../../../src/cli/handlers/orchestrator-game-compaction-limit.ts)).

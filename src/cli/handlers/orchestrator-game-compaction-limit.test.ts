@@ -257,7 +257,7 @@ describe('the lead watch at the compaction limit (ORCA-1338)', () => {
     expect(decisions).toEqual([
       expect.objectContaining({
         decision:
-          "The lead's conversation reached 2 compactions, at its limit of 2. Orca started a fresh lead by itself, as freshLeadAtLimit is auto.",
+          "The lead's conversation reached 2 compactions, at its limit of 2. Orca tries to start a fresh lead by itself, as freshLeadAtLimit is auto.",
         evidence: 'Handoff: /handoffs/project.md'
       })
     ])
@@ -270,6 +270,50 @@ describe('the lead watch at the compaction limit (ORCA-1338)', () => {
     ])
 
     expect([rotations.length, asked]).toEqual([1, []])
+  })
+
+  it('records a refused rotation as not done, once, and tells the person in the Inbox', async () => {
+    const atLimit = leadState(
+      { sessionId: 's-1', count: 2 },
+      { compactionLimit: 2, freshLeadAtLimit: 'auto' }
+    )
+
+    const { rotations, asked, decisions } = await watch([atLimit, atLimit, atLimit], new Map(), {
+      hasDecisions: true,
+      rotation: { rotated: false, reason: 'unsent', lead: null }
+    })
+
+    const refused =
+      "Not rotated: text is typed in this lead's input box. Send or clear it, then run orca game rotate-lead again."
+    expect(rotations).toHaveLength(1)
+    expect(decisions.map((one) => one.decision)).toEqual([
+      expect.stringContaining('Orca tries to start a fresh lead by itself'),
+      `No fresh lead took over: ${refused}`
+    ])
+    expect(asked).toEqual([
+      expect.objectContaining({
+        question: `The lead's conversation reached 2 compactions, at its limit of 2. ${refused}`,
+        options: ['OK']
+      })
+    ])
+  })
+
+  it('records no failure when the fresh lead took over but the old pane keeps typed text', async () => {
+    const { decisions, asked } = await watch(
+      [leadState({ sessionId: 's-1', count: 2 }, { compactionLimit: 2, freshLeadAtLimit: 'auto' })],
+      new Map(),
+      { hasDecisions: true, rotation: { rotated: false, reason: 'unsent', lead: 'term_new' } }
+    )
+
+    expect(decisions).toHaveLength(1)
+    expect(asked).toEqual([
+      expect.objectContaining({
+        question: expect.stringContaining(
+          'The fresh lead term_new took over, but this pane stays open'
+        ),
+        options: ['OK']
+      })
+    ])
   })
 
   it('says why in the Inbox when the request to rotate fails under auto', async () => {

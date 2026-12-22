@@ -49,8 +49,11 @@ export function compactionLimitAlertsOf(
 const messageOf = (error: unknown): string =>
   (error instanceof Error ? error.message : String(error)).replace(/\s+/g, ' ').trim()
 
-/** The lead's line for a rotation, whether it rotated, and whether the host already told the person. */
-type RotationLine = { line: string; rotated: boolean; ownerTold: boolean }
+/**
+ * The lead's line for a rotation; `rotated` once the old pane closes, `tookOver` also when a fresh lead
+ * took over but text typed in the old pane keeps it open; `ownerTold` once the host told the person.
+ */
+type RotationLine = { line: string; rotated: boolean; tookOver: boolean; ownerTold: boolean }
 
 // Why a failed request is a line, not a retry: it can fail after the new tab opened, and a retry opens another.
 const rotationLineOf = (client: RuntimeClient): Promise<RotationLine> =>
@@ -58,11 +61,14 @@ const rotationLineOf = (client: RuntimeClient): Promise<RotationLine> =>
     (rotation) => ({
       line: leadRotationLineOf(rotation),
       rotated: rotation?.rotated === true,
+      tookOver:
+        rotation?.rotated === true || (rotation?.reason === 'unsent' && rotation.lead !== null),
       ownerTold: rotation?.rotated === false && rotation.ownerTold === true
     }),
     (error: unknown) => ({
       line: `Could not rotate the lead (${messageOf(error)}): run orca game rotate-lead.`,
       rotated: false,
+      tookOver: false,
       ownerTold: false
     })
   )
@@ -81,15 +87,15 @@ const ask = (client: RuntimeClient, one: Ask): Promise<{ id: string } | { error:
   )
 
 /** Best effort: an older host has no decision trail, and a failed record must not hold the rotation. */
-const recordAutoRotation = (
+const recordDecision = (
   client: RuntimeClient,
-  alert: GameLeadAlert,
+  decision: string,
   path: string | null
 ): Promise<unknown> =>
   client
     .call('game.decisionAdd', {
       ...gameBoardCaller(),
-      decision: `${alert.line} Orca started a fresh lead by itself, as freshLeadAtLimit is auto.`,
+      decision,
       ...(path === null ? {} : { evidence: `Handoff: ${path}` })
     })
     .catch(() => null)
@@ -113,9 +119,17 @@ export async function actOnCompactionLimit(
     path === null ? 'Could not write the handoff: run orca game handoff.' : `Handoff: ${path}.`
   const context = path === null ? {} : { context: `Handoff: ${path}` }
   if (state.lead?.freshLeadAtLimit === 'auto') {
-    // Why before the rotation: the fresh lead prints the latest decisions as it registers, so it can tell the person.
-    await recordAutoRotation(client, alert, path)
+    // Why an attempt, before the rotation: the fresh lead prints the latest decisions as it registers.
+    await recordDecision(
+      client,
+      `${alert.line} Orca tries to start a fresh lead by itself, as freshLeadAtLimit is auto.`,
+      path
+    )
     const rotated = await rotationLineOf(client)
+    // Why a second record: the trail must not read as a rotation that was refused or failed.
+    if (!rotated.tookOver) {
+      await recordDecision(client, `No fresh lead took over: ${rotated.line}`, path)
+    }
     // Why only a failure asks: a rotation the person chose Automatic for needs no answer (ORCA-1809).
     if (!rotated.rotated && !rotated.ownerTold) {
       await ask(client, { question: `${alert.line} ${rotated.line}`, options: ['OK'], ...context })

@@ -1478,9 +1478,10 @@ matches …` (ORCA-866).
   a restarted watch does not repeat it: it writes the handoff as `game handoff` does, asks the person
   with an owner question whether to start a fresh lead, and prints one `alert` line with the
   handoff's path and the question id. On a yes the watch runs `orca game rotate-lead`. An unknown
-  count never triggers it. With `freshLeadAtLimit: auto` the watch records the rotation in the
+  count never triggers it. With `freshLeadAtLimit: auto` the watch records the attempt in the
   project's decisions (`game decision list`), so the fresh lead's Inherited section lists it, and
   rotates right after the handoff; a rotation that succeeds leaves no owner question pending (ORCA-1809).
+  When no fresh lead took over, a second decision says so with the reason, once per conversation.
   One that fails puts why in the person's Inbox, as an owner question with one option, OK: the
   host's own notice when the new tab never took over, else the watch's
   ([`orchestrator-game-compaction-limit.ts`](../../src/cli/handlers/orchestrator-game-compaction-limit.ts)).
