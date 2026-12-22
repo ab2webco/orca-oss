@@ -96,6 +96,7 @@ import {
 import { startOrchestrationAtLaunch } from './runtime/orchestration/orchestration-startup'
 import { callRuntimeEnvironment } from './ipc/runtime-environment-transport-routing'
 import { listEnvironments, resolveEnvironment } from '../shared/runtime-environment-store'
+import { probeCheckoutRemoteKeyWithin } from './repo-checkout-remote-probe'
 import { getPreferredPairingOffer } from '../shared/runtime-environments'
 import { OrcaRuntimeRpcServer } from './runtime/runtime-rpc'
 import {
@@ -2462,14 +2463,6 @@ void app.whenReady().then(async () => {
 
   const activeOrcaProfile = ensureActiveOrcaProfile()
   store = new Store({ dataFile: activeOrcaProfile.dataFile })
-  try {
-    // Why: a paired host's setup could stamp this computer's own project as that host's (ORCA-1808).
-    store.repairPairedHostRepoRecords(
-      listEnvironments(app.getPath('userData')).map(({ id, name }) => ({ id, name }))
-    )
-  } catch (error) {
-    console.warn('[repos] paired-host record repair skipped:', error)
-  }
   await store.unsealProtectedSecrets((settings) => {
     applyElectronProxySettings(settings).catch(() => {
       console.warn('[settings] failed to apply network proxy settings')
@@ -2497,6 +2490,14 @@ void app.whenReady().then(async () => {
   logStartupMilestone('store-loaded')
   // Why: apply initial fallback WSL distro from store settings for global git/CLI calls.
   setDefaultWslDistroOverride(store.getSettings().terminalWindowsWslDistro ?? null)
+  // Why after git setup: a paired host's setup could stamp this computer's own project as that
+  // host's (ORCA-1808), and the repair asks git whether the checkout is on this disk.
+  await store
+    .repairPairedHostRepoRecords({
+      environments: listEnvironments(app.getPath('userData')).map(({ id, name }) => ({ id, name })),
+      probeCheckoutRemoteKey: probeCheckoutRemoteKeyWithin(3000)
+    })
+    .catch((error: unknown) => console.warn('[repos] paired-host record repair skipped:', error))
   // Why configure before any hook install: the shared statusline script is generated at boot
   // install and on vault pinning, and both must honor the persisted item choice.
   configureClaudeStatusLineItemsSource(() => store?.getSettings().claudeStatusLineItems)

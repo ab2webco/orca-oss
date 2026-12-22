@@ -369,10 +369,13 @@ import {
 import { migrateWorktreeIdentity as migrateWorktreeIdentityOperation } from '../tracking-repos/worktree-identity-migration'
 import {
   relinkStaleHostRepos as relinkStaleHostReposOperation,
-  repairPairedHostRepoRecords as repairPairedHostRepoRecordsOperation,
   type HostCatalogRepo,
-  type SavedRuntimeEnvironment
+  type PairedHostRepoRepair
 } from '../tracking-repos/paired-host-repo-repair'
+import {
+  runPairedHostRepoRepair,
+  type PairedHostRepairRunOptions
+} from '../tracking-repos/paired-host-repo-repair-run'
 import {
   updateSettings as updateSettingsOperation,
   type SettingsMutationOperations
@@ -2448,13 +2451,15 @@ export class Store {
   }
 
   /** Load-time repair of this computer's projects a paired host's setup stamped (ORCA-1808). */
-  repairPairedHostRepoRecords(environments: readonly SavedRuntimeEnvironment[]): boolean {
-    const changed = repairPairedHostRepoRecordsOperation(this.state, environments)
-    if (changed) {
+  async repairPairedHostRepoRecords(
+    options: Omit<PairedHostRepairRunOptions, 'dataFile'>
+  ): Promise<PairedHostRepoRepair[]> {
+    const plan = await runPairedHostRepoRepair(this.state, { ...options, dataFile: this.dataFile })
+    if (plan.length > 0) {
       this.syncProjectHostSetupCompatibilityState()
       this.scheduleSave()
     }
-    return changed
+    return plan
   }
 
   relinkStaleHostRepos(
