@@ -12157,7 +12157,13 @@
           "accountsDefault": "Orca's account",
           "accountsAuto": "Most free quota",
           "accountsDefaultOption": "Orca's",
-          "accountsAutoOption": "Most free"
+          "accountsAutoOption": "Most free",
+          "compactionLimit": "Compaction limit",
+          "compactionLimitInvalid": "Enter a whole number from 1 to {{value0}}.",
+          "freshLeadAtLimit": "At the compaction limit",
+          "freshLeadAtLimitText": "When the lead's conversation reaches the limit, Automatic starts a fresh lead from its handoff by itself; Ask me asks you first.",
+          "freshLeadAuto": "Automatic",
+          "freshLeadOffer": "Ask me"
         },
         "OrchestratorGameOpenLinksSetting": {
           "orca": "Orca",

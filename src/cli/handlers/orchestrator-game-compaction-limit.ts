@@ -49,18 +49,20 @@ export function compactionLimitAlertsOf(
 const messageOf = (error: unknown): string =>
   (error instanceof Error ? error.message : String(error)).replace(/\s+/g, ' ').trim()
 
-/** The lead's line for a rotation, and whether the host already put it in the person's Inbox. */
-type RotationLine = { line: string; ownerTold: boolean }
+/** The lead's line for a rotation, whether it rotated, and whether the host already told the person. */
+type RotationLine = { line: string; rotated: boolean; ownerTold: boolean }
 
 // Why a failed request is a line, not a retry: it can fail after the new tab opened, and a retry opens another.
 const rotationLineOf = (client: RuntimeClient): Promise<RotationLine> =>
   requestLeadRotation(client).then(
     (rotation) => ({
       line: leadRotationLineOf(rotation),
+      rotated: rotation?.rotated === true,
       ownerTold: rotation?.rotated === false && rotation.ownerTold === true
     }),
     (error: unknown) => ({
       line: `Could not rotate the lead (${messageOf(error)}): run orca game rotate-lead.`,
+      rotated: false,
       ownerTold: false
     })
   )
@@ -78,9 +80,23 @@ const ask = (client: RuntimeClient, one: Ask): Promise<{ id: string } | { error:
     (error: unknown) => ({ error: messageOf(error) })
   )
 
+/** Best effort: an older host has no decision trail, and a failed record must not hold the rotation. */
+const recordAutoRotation = (
+  client: RuntimeClient,
+  alert: GameLeadAlert,
+  path: string | null
+): Promise<unknown> =>
+  client
+    .call('game.decisionAdd', {
+      ...gameBoardCaller(),
+      decision: `${alert.line} Orca started a fresh lead by itself, as freshLeadAtLimit is auto.`,
+      ...(path === null ? {} : { evidence: `Handoff: ${path}` })
+    })
+    .catch(() => null)
+
 /**
  * Writes the handoff, then under `offer` asks the person whether to start a fresh lead, and under
- * `auto` rotates at once and tells the person. Returns the lead's one line.
+ * `auto` rotates at once with no question; only a failed rotation reaches the person's Inbox.
  */
 export async function actOnCompactionLimit(
   client: RuntimeClient,
@@ -97,9 +113,11 @@ export async function actOnCompactionLimit(
     path === null ? 'Could not write the handoff: run orca game handoff.' : `Handoff: ${path}.`
   const context = path === null ? {} : { context: `Handoff: ${path}` }
   if (state.lead?.freshLeadAtLimit === 'auto') {
+    // Why before the rotation: the fresh lead prints the latest decisions as it registers, so it can tell the person.
+    await recordAutoRotation(client, alert, path)
     const rotated = await rotationLineOf(client)
-    // Why the result unread: the person is told best-effort; the rotation already happened or said why not.
-    if (!rotated.ownerTold) {
+    // Why only a failure asks: a rotation the person chose Automatic for needs no answer (ORCA-1809).
+    if (!rotated.rotated && !rotated.ownerTold) {
       await ask(client, { question: `${alert.line} ${rotated.line}`, options: ['OK'], ...context })
     }
     return { line: `${alert.line} ${handoff} ${rotated.line}`, question: null }

@@ -27,6 +27,7 @@ type HostOpts = {
   rotateFails?: boolean
   askFails?: boolean
   rotation?: Record<string, unknown>
+  hasDecisions?: boolean
 }
 
 function fakeHost(
@@ -38,6 +39,7 @@ function fakeHost(
   const asked: unknown[] = []
   const saved: string[] = []
   const rotations: unknown[] = []
+  const decisions: Record<string, unknown>[] = []
   let left = waits
   const queue = [...states]
   const client = {
@@ -81,6 +83,12 @@ function fakeHost(
             ok: true,
             result: opts.rotation ?? { rotated: true, lead: 'term_new', closed: 'term_lead' }
           }
+        case 'game.decisionAdd':
+          if (!opts.hasDecisions) {
+            throw new RuntimeClientError('method_not_found', method)
+          }
+          decisions.push(params)
+          return { ok: true, result: { decision: { id: 'dec_1' } } }
         case 'game.fleetWait':
           if (left-- <= 0) {
             throw END
@@ -91,7 +99,7 @@ function fakeHost(
       }
     }
   } as unknown as RuntimeClient
-  return { client, asked, saved, rotations }
+  return { client, asked, saved, rotations, decisions }
 }
 
 function fakeDeps() {
@@ -237,14 +245,48 @@ describe('the lead watch at the compaction limit (ORCA-1338)', () => {
     expect(rotations).toEqual([])
   })
 
-  it('rotates at once under freshLeadAtLimit: auto, and tells the person instead of asking', async () => {
-    const { rotations, asked, lines } = await watch([
+  it('rotates at once under freshLeadAtLimit: auto and leaves no question pending (ORCA-1809)', async () => {
+    const { rotations, asked, decisions, lines } = await watch(
+      [leadState({ sessionId: 's-1', count: 2 }, { compactionLimit: 2, freshLeadAtLimit: 'auto' })],
+      new Map(),
+      { hasDecisions: true }
+    )
+
+    expect(rotations).toHaveLength(1)
+    expect(asked).toEqual([])
+    expect(decisions).toEqual([
+      expect.objectContaining({
+        decision:
+          "The lead's conversation reached 2 compactions, at its limit of 2. Orca started a fresh lead by itself, as freshLeadAtLimit is auto.",
+        evidence: 'Handoff: /handoffs/project.md'
+      })
+    ])
+    expect(lines[0]).toContain('Rotated: the fresh lead term_new')
+  })
+
+  it('rotates under auto on a host with no decision trail', async () => {
+    const { rotations, asked } = await watch([
       leadState({ sessionId: 's-1', count: 2 }, { compactionLimit: 2, freshLeadAtLimit: 'auto' })
     ])
 
-    expect(rotations).toHaveLength(1)
-    expect(asked).toEqual([expect.objectContaining({ options: ['OK'] })])
-    expect(lines[0]).toContain('Rotated: the fresh lead term_new')
+    expect([rotations.length, asked]).toEqual([1, []])
+  })
+
+  it('says why in the Inbox when the request to rotate fails under auto', async () => {
+    const { asked } = await watch(
+      [leadState({ sessionId: 's-1', count: 2 }, { compactionLimit: 2, freshLeadAtLimit: 'auto' })],
+      new Map(),
+      { rotateFails: true }
+    )
+
+    expect(asked).toEqual([
+      expect.objectContaining({
+        question: expect.stringContaining(
+          "Could not rotate the lead (Only the project's live lead can rotate it)"
+        ),
+        options: ['OK']
+      })
+    ])
   })
 
   it("tells the lead why the new tab did not take over, and leaves the person's notice to the host (ORCA-1607)", async () => {

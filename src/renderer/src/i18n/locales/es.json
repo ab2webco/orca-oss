@@ -12028,7 +12028,13 @@
           "accountsDefault": "La cuenta de Orca",
           "accountsAuto": "La de más cuota libre",
           "accountsDefaultOption": "De Orca",
-          "accountsAutoOption": "Más libre"
+          "accountsAutoOption": "Más libre",
+          "compactionLimit": "Límite de compactaciones",
+          "compactionLimitInvalid": "Escribe un número entero del 1 al {{value0}}.",
+          "freshLeadAtLimit": "Al llegar al límite de compactaciones",
+          "freshLeadAtLimitText": "Cuando la conversación del líder llega al límite, Automático inicia por sí solo un líder nuevo desde su traspaso; Preguntarme te pregunta antes.",
+          "freshLeadAuto": "Automático",
+          "freshLeadOffer": "Preguntarme"
         },
         "OrchestratorGameOpenLinksSetting": {
           "orca": "Orca",

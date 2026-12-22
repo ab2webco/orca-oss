@@ -1,4 +1,3 @@
-import { useState } from 'react'
 import type { GlobalSettings } from '../../../../shared/global-settings-types'
 import {
   resolveOrchestratorGameLead,
@@ -7,12 +6,10 @@ import {
 import { gameLeadSourceOf } from '../../../../shared/orchestrator-game-lead-source'
 import {
   GAME_LEAD_CAP_MAX,
-  parseGameLead,
   type OrchestratorGameLead
 } from '../../../../shared/orchestrator-game-lead'
 import { withOrchestratorGameProjectLead } from '../../../../shared/orchestrator-game-settings-updates'
-import { Input } from '../ui/input'
-import { SettingsRow, SettingsSubsectionHeader } from './SettingsFormControls'
+import { SettingsSubsectionHeader } from './SettingsFormControls'
 import {
   orchestratorGameModeLabels,
   orchestratorGameSourceLabel
@@ -20,13 +17,17 @@ import {
 import { translate } from '@/i18n/i18n'
 import { InheritableSegmentedRow } from './InheritableSettingRow'
 import { useGameHostProfile } from './use-game-host-profile'
+import { LeadCompactionLimitRows } from './OrchestratorGameLeadLimitRows'
+import { LeadTextRow, type LeadField } from './OrchestratorGameLeadTextRow'
+
+export { LeadTextRow } from './OrchestratorGameLeadTextRow'
 
 type GameSettings = Pick<GlobalSettings, 'orchestratorGame' | 'orchestratorGameProjects'>
-type LeadTextKey = 'cap' | 'label' | 'agent' | 'model' | 'effort'
-type LeadField = { key: LeadTextKey; label: string; invalid: string }
+type LeadTextKey = Exclude<LeadField['key'], 'compactionLimit'>
+type LeadTextField = LeadField & { key: LeadTextKey }
 
 /** The lead's name, which the Names section shows beside the members' (ORCA-1304). */
-export const leadNameField = (): LeadField => ({
+export const leadNameField = (): LeadTextField => ({
   key: 'label',
   label: translate('auto.components.settings.OrchestratorGameLeadSetting.label', 'Lead name'),
   invalid: translate(
@@ -36,7 +37,7 @@ export const leadNameField = (): LeadField => ({
 })
 
 /** The lead's model, which onboarding's Customize edits too (ORCA-1652). */
-export const leadModelField = (): LeadField => ({
+export const leadModelField = (): LeadTextField => ({
   key: 'model',
   label: translate('auto.components.settings.OrchestratorGameLeadSetting.model', 'Model'),
   invalid: translate(
@@ -45,7 +46,7 @@ export const leadModelField = (): LeadField => ({
   )
 })
 
-const fields = (): LeadField[] => [
+const fields = (): LeadTextField[] => [
   {
     key: 'cap',
     label: translate('auto.components.settings.OrchestratorGameLeadSetting.cap', 'Member cap'),
@@ -76,78 +77,6 @@ const fields = (): LeadField[] => [
 
 const notSet = (): string =>
   translate('auto.components.settings.OrchestratorGameLeadSetting.notSet', 'Not set')
-
-// Why: a typed cap is text; anything but digits stays a string so the parser refuses it.
-const rawOf = (key: LeadTextKey, text: string): string | number =>
-  key === 'cap' && /^\d+$/.test(text) ? Number(text) : text
-
-export function LeadTextRow({
-  field,
-  stored,
-  description,
-  placeholder,
-  onCommit
-}: {
-  field: LeadField
-  stored: string
-  description: string
-  placeholder: string
-  onCommit: (value: OrchestratorGameLead[LeadTextKey] | undefined) => void
-}): React.JSX.Element {
-  const [draft, setDraft] = useState(stored)
-  const [isInvalid, setIsInvalid] = useState(false)
-  const commit = (): void => {
-    const text = draft.trim()
-    if (text === stored) {
-      setIsInvalid(false)
-      return
-    }
-    if (text === '') {
-      setIsInvalid(false)
-      onCommit(undefined)
-      return
-    }
-    const value = parseGameLead({ [field.key]: rawOf(field.key, text) }).value?.[field.key]
-    setIsInvalid(value === undefined)
-    if (value !== undefined) {
-      onCommit(value)
-    }
-  }
-
-  return (
-    <SettingsRow
-      label={field.label}
-      description={
-        <>
-          {description}
-          {isInvalid ? (
-            <span role="alert" className="block text-destructive">
-              {field.invalid}
-            </span>
-          ) : null}
-        </>
-      }
-      control={
-        <Input
-          aria-label={field.label}
-          aria-invalid={isInvalid}
-          value={draft}
-          placeholder={placeholder}
-          inputMode={field.key === 'cap' ? 'numeric' : undefined}
-          spellCheck={false}
-          className="h-8 w-40 text-xs md:text-xs"
-          onChange={(event) => setDraft(event.currentTarget.value)}
-          onBlur={commit}
-          onKeyDown={(event) => {
-            if (event.key === 'Enter') {
-              commit()
-            }
-          }}
-        />
-      }
-    />
-  )
-}
 
 /** The project lead's overrides for this machine; launchPrompt, pushPrompt and rules stay in orca.yaml. */
 export function ProjectOrchestratorGameLeadSetting({
@@ -338,6 +267,14 @@ export function ProjectOrchestratorGameLeadSetting({
           />
         )
       })}
+      <LeadCompactionLimitRows
+        layers={layers}
+        below={below}
+        lead={lead}
+        inherited={inherited}
+        stored={stored}
+        set={set}
+      />
       <p className="text-xs text-muted-foreground">
         {translate(
           'auto.components.settings.OrchestratorGameLeadSetting.yamlOnly',

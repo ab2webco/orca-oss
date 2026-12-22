@@ -262,4 +262,56 @@ describe('ProjectOrchestratorGameLeadSetting', () => {
     expect(view.container.textContent).toContain('Used only with a model')
     view.unmount()
   })
+
+  it('asks first by default and picks Automatic for this project on this machine (ORCA-1809)', () => {
+    const updates: Partial<GlobalSettings>[] = []
+    const view = render({}, undefined, updates)
+
+    expect(view.container.textContent).toContain('At the compaction limit')
+    expect(view.container.textContent).toContain('Ask me · default')
+    expect(view.container.textContent).toContain('3 · default')
+    click(view.container, '[aria-label="At the compaction limit"] button', 'Automatic')
+    expect(updates).toEqual([
+      { orchestratorGameProjects: { repo1: { orchestrator: { freshLeadAtLimit: 'auto' } } } }
+    ])
+    view.unmount()
+  })
+
+  it("shows orca.yaml's Automatic as applied, and this machine's Ask me over it", () => {
+    const fromYaml = render({}, { orchestrator: { freshLeadAtLimit: 'auto', compactionLimit: 5 } })
+    expect(fromYaml.container.textContent).toContain('Automatic · from orca.yaml')
+    expect(fromYaml.container.textContent).toContain('5 · from orca.yaml')
+    expect(fromYaml.container.textContent).not.toContain('Ask me · ')
+    fromYaml.unmount()
+
+    const updates: Partial<GlobalSettings>[] = []
+    const local = render(
+      { orchestratorGameProjects: { repo1: { orchestrator: { freshLeadAtLimit: 'offer' } } } },
+      { orchestrator: { freshLeadAtLimit: 'auto' } },
+      updates
+    )
+    expect(local.container.textContent).toContain('Ask me · this machine')
+    click(
+      local.container,
+      '[data-slot="game-row-source"] button',
+      'Reset to Automatic (from orca.yaml)'
+    )
+    expect(updates).toEqual([{ orchestratorGameProjects: {} }])
+    local.unmount()
+  })
+
+  it('sets the compaction limit on this machine and refuses one out of range', () => {
+    const updates: Partial<GlobalSettings>[] = []
+    const view = render({}, undefined, updates)
+
+    commit(field(view.container, 'Compaction limit'), '51')
+    expect(view.container.querySelector('[role="alert"]')?.textContent).toBe(
+      'Enter a whole number from 1 to 50.'
+    )
+    commit(field(view.container, 'Compaction limit'), '5')
+    expect(updates).toEqual([
+      { orchestratorGameProjects: { repo1: { orchestrator: { compactionLimit: 5 } } } }
+    ])
+    view.unmount()
+  })
 })
