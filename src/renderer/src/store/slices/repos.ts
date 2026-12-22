@@ -1300,6 +1300,23 @@ function getFolderWorkspaceCatalogReplacementIdentities(
   return replacedIdentities
 }
 
+// Why: this computer may hold a paired host's record under an id that host no longer lists (ORCA-1808).
+function relinkLocalCopiesForHost(hostId: string, hostRepos: readonly Repo[]): void {
+  const catalog = hostRepos.map((repo) => ({
+    id: repo.id,
+    path: repo.path,
+    canonicalKey: repo.gitRemoteIdentity?.canonicalKey ?? null
+  }))
+  // Why: a re-link failure must never cost the person the host's catalog.
+  try {
+    window.api.repos
+      ?.relinkForHost?.({ hostId, catalog })
+      ?.catch((error: unknown) => console.warn('[repos] paired-host re-link failed:', error))
+  } catch (error) {
+    console.warn('[repos] paired-host re-link failed:', error)
+  }
+}
+
 async function fetchRepoCatalogForTarget(
   target: ReturnType<typeof getActiveRuntimeTarget>
 ): Promise<FetchedRepoCatalog> {
@@ -1313,6 +1330,9 @@ async function fetchRepoCatalogForTarget(
           })
         ).repos
   const repos = fetchedRepos.map((repo) => repoWithFetchedOwner(repo, target))
+  if (target.kind !== 'local') {
+    relinkLocalCopiesForHost(getRuntimeTargetHostId(target), repos)
+  }
   return {
     repos,
     projectHostSetupCompatibility: await fetchProjectHostSetupCompatibility(target, repos),

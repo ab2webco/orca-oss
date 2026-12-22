@@ -8610,6 +8610,40 @@ describe('OrcaRuntimeService', () => {
     }
   })
 
+  it("does not stamp this computer's own project with a paired host set up at the same path (ORCA-1808)", async () => {
+    const repos: Record<string, unknown>[] = [
+      {
+        id: 'repo-local-1',
+        path: '/workspace',
+        displayName: 'workspace',
+        badgeColor: 'blue',
+        addedAt: 1,
+        kind: 'folder'
+      }
+    ]
+    const runtimeStore = {
+      ...store,
+      getRepos: () => [...repos] as never,
+      addRepo: (repo: Record<string, unknown>) => {
+        repos.push(repo)
+      },
+      getRepo: (id: string) => repos.find((repo) => repo.id === id) as never,
+      getAllWorktreeMeta: () => ({ 'repo-local-1::/workspace': { hostId: 'local' } }) as never,
+      updateRepo: (id: string, updates: Record<string, unknown>) => {
+        const index = repos.findIndex((repo) => repo.id === id)
+        repos[index] = { ...repos[index], ...updates }
+        return repos[index] as never
+      }
+    }
+    const runtime = new OrcaRuntimeService(runtimeStore as never)
+
+    const repo = await runtime.addRepo('/workspace', 'folder', 'runtime:koombea')
+
+    expect(repos).toHaveLength(2)
+    expect(repo.id).not.toBe('repo-local-1')
+    expect(repos[0]).not.toHaveProperty('executionHostId')
+  })
+
   it('keeps project clone setup on the cloned host-qualified repo', async () => {
     const destination = await mkdtemp(join(tmpdir(), 'orca-runtime-project-clone-'))
     const clonePath = join(destination, 'orca')

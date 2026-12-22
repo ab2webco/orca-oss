@@ -3,8 +3,10 @@ import { useAppStore } from '@/store'
 import { useNow } from '@/components/dashboard/useNow'
 import { useGameInboxAppState } from '@/components/game-inbox/game-inbox-app-state'
 import { getRepoExecutionHostId, LOCAL_EXECUTION_HOST_ID } from '../../../../shared/execution-host'
+import { translate } from '@/i18n/i18n'
 import { teamSidebarProjects } from './team-sidebar-model'
 import { useTeamSidebarHostLabel } from './team-sidebar-host-label'
+import { teamSidebarRepoHostResolver } from './team-sidebar-repo-host'
 import type { TeamSidebarLeadRow } from './team-sidebar-leads'
 import {
   teamSidebarLiveOf,
@@ -73,6 +75,8 @@ export function useTeamSidebarProjectRows(leads: readonly TeamSidebarLeadRow[]):
 } {
   const repos = useAppStore((s) => s.repos)
   const worktreesByRepo = useAppStore((s) => s.worktreesByRepo)
+  const environments = useAppStore((s) => s.runtimeEnvironments)
+  const catalogLoaded = useAppStore((s) => s.runtimeEnvironmentCatalogHydrated)
   const hostLabelOf = useTeamSidebarHostLabel()
   const now = useNow(LIVE_REFRESH_MS)
   const selectSignature = useMemo(() => liveSignatureSelector(now), [now])
@@ -80,18 +84,24 @@ export function useTeamSidebarProjectRows(leads: readonly TeamSidebarLeadRow[]):
   const live = useMemo(() => liveOfSignature(signature), [signature])
   const questions = useQuestionsByProject()
   const projects = useMemo(() => {
+    const hostOf = teamSidebarRepoHostResolver(environments, catalogLoaded)
     const withHosts = repos.map((repo) => {
-      const hostId = getRepoExecutionHostId(repo)
+      const { hostId, linked } = hostOf(getRepoExecutionHostId(repo))
+      const label = hostLabelOf(hostId)
       return {
         id: repo.id,
         displayName: repo.displayName,
         hostId,
-        hostLabel: hostLabelOf(hostId),
+        hostLabel: linked
+          ? label
+          : translate('teamSidebar.projects.hostNotLinked', '{{host}} (not linked)', {
+              host: label
+            }),
         local: hostId === LOCAL_EXECUTION_HOST_ID
       }
     })
     return teamSidebarProjects(withHosts, worktreesByRepo)
-  }, [hostLabelOf, repos, worktreesByRepo])
+  }, [catalogLoaded, environments, hostLabelOf, repos, worktreesByRepo])
   const rows = useMemo(
     () =>
       projects.map((project): TeamSidebarProjectRow => {

@@ -23,7 +23,26 @@ import {
 } from '../format'
 import { getOptionalStringFlag, getRequiredStringFlag } from '../flags'
 import { resolveRepoPathArgument } from '../repo-path-arguments'
-import { RuntimeClientError } from '../runtime-client'
+import { getDefaultUserDataPath, RuntimeClientError } from '../runtime-client'
+import { listEnvironments } from '../runtime/environments'
+import { parseExecutionHostId } from '../../shared/execution-host'
+
+// Why: this computer's runtime would register its own folder under that paired host (ORCA-1808).
+function assertHostIsNotPairedEnvironment(hostId: string, isRemote: boolean): void {
+  const host = parseExecutionHostId(hostId)
+  if (isRemote || host?.kind !== 'runtime') {
+    return
+  }
+  const environment = listEnvironments(getDefaultUserDataPath()).find(
+    (one) => one.id === host.environmentId || one.name === host.environmentId
+  )
+  if (environment) {
+    throw new RuntimeClientError(
+      'invalid_argument',
+      `${hostId} is the paired host "${environment.name}". Set the project up on that host: orca --environment ${environment.name} project <command> --host local ...`
+    )
+  }
+}
 
 function getOptionalRepoKind(flags: Map<string, string | boolean>): RepoKind | undefined {
   const kind = getOptionalStringFlag(flags, 'kind')
@@ -61,6 +80,7 @@ export const PROJECT_HANDLERS: Record<string, CommandHandler> = {
       kind: getOptionalRepoKind(flags),
       displayName: getOptionalStringFlag(flags, 'display-name')
     }
+    assertHostIsNotPairedEnvironment(args.hostId, client.isRemote)
     const result = await client.call<{ result: ProjectHostSetupResult }>(
       'projectHostSetup.setupExistingFolder',
       args
@@ -81,6 +101,7 @@ export const PROJECT_HANDLERS: Record<string, CommandHandler> = {
       ),
       displayName: getOptionalStringFlag(flags, 'display-name')
     }
+    assertHostIsNotPairedEnvironment(args.hostId, client.isRemote)
     const result = await client.call<{ result: ProjectHostSetupResult }>(
       'projectHostSetup.clone',
       args
@@ -104,6 +125,7 @@ export const PROJECT_HANDLERS: Record<string, CommandHandler> = {
       setupState: getOptionalSetupState(flags),
       setupMethod: getOptionalIndependentSetupMethod(flags)
     }
+    assertHostIsNotPairedEnvironment(args.hostId, client.isRemote)
     const result = await client.call<{ result: ProjectHostSetupCreateResult }>(
       'projectHostSetup.create',
       args

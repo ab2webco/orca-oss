@@ -612,4 +612,30 @@ describe('repos:add + repos:clone', () => {
 
     expect(existsSync(replacementFile)).toBe(true)
   })
+
+  it("clones for this computer when a paired host's project sits at the same path (ORCA-1808)", async () => {
+    const destination = await createTempRoot()
+    const paired = {
+      id: 'paired-repo',
+      path: join(destination, 'orca'),
+      displayName: 'orca',
+      badgeColor: '#8b5cf6',
+      addedAt: 1,
+      kind: 'git',
+      executionHostId: 'runtime:koombea'
+    }
+    mockStore.getRepos.mockReturnValue([paired])
+
+    const result = await handlers.get('repos:clone')!(null, {
+      url: 'https://example.com/orca.git',
+      destination
+    })
+
+    expect(gitSpawnMock).toHaveBeenCalled()
+    expect(mockStore.addRepo).toHaveBeenCalledWith(
+      expect.objectContaining({ path: join(destination, 'orca'), kind: 'git' })
+    )
+    expect(result).not.toEqual(paired)
+    expect(mockStore.updateRepo).not.toHaveBeenCalledWith('paired-repo', expect.anything())
+  })
 })

@@ -291,6 +291,11 @@ function alignRepoWithRequestedProject(
   return buildProjectHostSetupResult(store, repo)
 }
 
+// Why: a paired host's project at the same path is that computer's checkout, so it never dedupes a local add (ORCA-1808).
+function isThisComputersRepo(repo: Repo): boolean {
+  return getRepoExecutionHostId(repo) === LOCAL_EXECUTION_HOST_ID
+}
+
 async function addLocalRepoFromPath(
   store: Store,
   path: string,
@@ -308,7 +313,10 @@ async function addLocalRepoFromPath(
   const pathKey = normalizeRuntimePathForComparison(path)
   const existing = store
     .getRepos()
-    .find((repo) => !repo.connectionId && normalizeRuntimePathForComparison(repo.path) === pathKey)
+    .find(
+      (repo) =>
+        isThisComputersRepo(repo) && normalizeRuntimePathForComparison(repo.path) === pathKey
+    )
   if (existing) {
     return { repo: existing, alreadyExisted: true }
   }
@@ -319,7 +327,8 @@ async function addLocalRepoFromPath(
       .getRepos()
       .find(
         (repo) =>
-          !repo.connectionId && normalizeRuntimePathForComparison(repo.path) === resolvedPathKey
+          isThisComputersRepo(repo) &&
+          normalizeRuntimePathForComparison(repo.path) === resolvedPathKey
       )
     if (existingAfterRootResolve) {
       return { repo: existingAfterRootResolve, alreadyExisted: true }
@@ -339,7 +348,7 @@ async function addLocalRepoFromPath(
         .getRepos()
         .find(
           (repo) =>
-            !repo.connectionId &&
+            isThisComputersRepo(repo) &&
             !isFolderRepo(repo) &&
             normalizeRuntimePathForComparison(repo.path) === mainRepoKey
         )
@@ -1298,6 +1307,7 @@ export function registerRepoHandlers(mainWindow: BrowserWindow, store: Store): v
   ipcMain.removeHandler('repos:add')
   ipcMain.removeHandler('repos:remove')
   ipcMain.removeHandler('repos:removeForHost')
+  ipcMain.removeHandler('repos:relinkForHost')
   ipcMain.removeHandler('repos:reorder')
   ipcMain.removeHandler('repos:reorderForHost')
   ipcMain.removeHandler('repos:update')
@@ -1765,7 +1775,9 @@ export function registerRepoHandlers(mainWindow: BrowserWindow, store: Store): v
             .getRepos()
             .find(
               (repo) =>
-                (repo.connectionId ?? null) === (args.connectionId ?? null) &&
+                (args.connectionId
+                  ? repo.connectionId === args.connectionId
+                  : isThisComputersRepo(repo)) &&
                 normalizeRuntimePathForComparison(repo.path) === normalizedImportRepoPath
             )
           const group = groupResolver.getGroupForRepo(repoPath)
@@ -1932,7 +1944,7 @@ export function registerRepoHandlers(mainWindow: BrowserWindow, store: Store): v
       const targetPath = join(parentPath, name)
 
       // Dedup by path so a double-click on Create doesn't make two entries for one folder (first of three dedup checks).
-      const existing = store.getRepos().find((r) => r.path === targetPath)
+      const existing = store.getRepos().find((r) => isThisComputersRepo(r) && r.path === targetPath)
       if (existing) {
         emitRepoAdded('folder_picker', true, repoKind === 'git')
         return { repo: existing }
@@ -1987,7 +1999,9 @@ export function registerRepoHandlers(mainWindow: BrowserWindow, store: Store): v
               : undefined
           const isEexist = code === 'EEXIST' || (err instanceof Error && /EEXIST/.test(err.message))
           if (isEexist) {
-            const raceWinner = store.getRepos().find((r) => r.path === targetPath)
+            const raceWinner = store
+              .getRepos()
+              .find((r) => isThisComputersRepo(r) && r.path === targetPath)
             if (raceWinner) {
               return { repo: raceWinner }
             }
@@ -2032,7 +2046,9 @@ export function registerRepoHandlers(mainWindow: BrowserWindow, store: Store): v
       }
 
       // Why: ipcMain.handle doesn't serialize calls, so re-check dedup here to close the race between the first check and addRepo.
-      const raceWinner = store.getRepos().find((r) => r.path === targetPath)
+      const raceWinner = store
+        .getRepos()
+        .find((r) => isThisComputersRepo(r) && r.path === targetPath)
       if (raceWinner) {
         // Why: don't rm even if we made the dir — the race winner owns it; leaking an empty folder beats deleting a dir in use.
         emitRepoAdded('folder_picker', true, repoKind === 'git')
@@ -2107,6 +2123,25 @@ export function registerRepoHandlers(mainWindow: BrowserWindow, store: Store): v
     invalidateAuthorizedRootsCache()
     notifyReposChanged(mainWindow)
   })
+
+  ipcMain.handle(
+    'repos:relinkForHost',
+    (
+      _event,
+      args: { hostId: string; catalog: { id: string; path: string; canonicalKey: string | null }[] }
+    ) => {
+      const host = parseExecutionHostId(normalizeExecutionHostId(args?.hostId))
+      if (host?.kind !== 'runtime' || !Array.isArray(args.catalog)) {
+        throw new Error(`Invalid host ID: ${args?.hostId}`)
+      }
+      const result = store.relinkStaleHostRepos(host.id, args.catalog)
+      if (result.changed) {
+        invalidateAuthorizedRootsCache()
+        notifyReposChanged(mainWindow)
+      }
+      return result
+    }
+  )
 
   // Why: forget a project on one execution host without disturbing the same repo id on other hosts (SSH-workspace forget flow).
   ipcMain.handle(
@@ -2435,7 +2470,7 @@ export function registerRepoHandlers(mainWindow: BrowserWindow, store: Store): v
         await pendingAbortCleanupByPath.get(clonePathKey)
         const existingAfterPendingClone = store
           .getRepos()
-          .find((r) => getClonePathComparisonKey(r.path) === clonePathKey)
+          .find((r) => isThisComputersRepo(r) && getClonePathComparisonKey(r.path) === clonePathKey)
         if (existingAfterPendingClone && !isFolderRepo(existingAfterPendingClone)) {
           // Why: clone_url always produces a git repo.
           emitRepoAdded('clone_url', true, true)
@@ -2549,7 +2584,9 @@ export function registerRepoHandlers(mainWindow: BrowserWindow, store: Store): v
           // Why: check after clone (path didn't exist before); reuse+upgrade a folder repo clone landed into instead of duplicating.
           const existing = store
             .getRepos()
-            .find((r) => getClonePathComparisonKey(r.path) === clonePathKey)
+            .find(
+              (r) => isThisComputersRepo(r) && getClonePathComparisonKey(r.path) === clonePathKey
+            )
           if (existing) {
             if (isFolderRepo(existing)) {
               const updated = store.updateRepo(existing.id, {

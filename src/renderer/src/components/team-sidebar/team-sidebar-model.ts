@@ -59,6 +59,8 @@ export type TeamSidebarProject = {
   /** The repo a click opens: the one holding latestWorktreeId, else this computer's. */
   repoId: string
   repoIds: string[]
+  /** This computer's repo of the project; null when it is not set up here (ORCA-1808). */
+  localRepoId: string | null
   name: string
   workspaceCount: number
   /** The workspace a click opens; null when the project has none loaded. */
@@ -126,10 +128,12 @@ function projectOf(
   const worktrees = repos.flatMap((repo) =>
     (worktreesByRepo[repo.id] ?? []).map((one) => ({ ...one, hostId: repo.hostId }))
   )
+  const localRepoId = repos.find((repo) => repo.local)?.id ?? null
   return {
     key: name,
-    repoId: opened?.repoId ?? (repos.find((repo) => repo.local) ?? repos[0]).id,
+    repoId: opened?.repoId ?? localRepoId ?? repos[0].id,
     repoIds: repos.map((repo) => repo.id),
+    localRepoId,
     name,
     workspaceCount: counted.reduce((sum, one) => sum + one.count, 0),
     latestWorktreeId: opened?.worktree.id ?? null,

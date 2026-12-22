@@ -22364,7 +22364,9 @@
       "showTabs": "Mostrar pestañas de agentes",
       "hideTabs": "Ocultar pestañas de agentes",
       "tabsOne": "1 pestaña",
-      "tabsMany": "{{count}} pestañas"
+      "tabsMany": "{{count}} pestañas",
+      "addHere": "Agregar en esta computadora",
+      "hostNotLinked": "{{host}} (sin vincular)"
     },
     "leads": {
       "unproven": "No se ve en ejecución",

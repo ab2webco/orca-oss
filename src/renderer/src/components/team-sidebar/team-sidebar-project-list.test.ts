@@ -18,6 +18,7 @@ function project(
     key: name,
     repoId: `r-${name}`,
     repoIds: [`r-${name}`],
+    localRepoId: `r-${name}`,
     name,
     workspaceCount: 1,
     latestWorktreeId: null,

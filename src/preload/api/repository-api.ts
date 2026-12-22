@@ -38,6 +38,11 @@ export type RepositoryApi = {
   remove: (args: { repoId: string }) => Promise<void>
   // Forget a project on one execution host only, leaving the same repo id on other hosts intact.
   removeForHost: (args: { repoId: string; hostId: string }) => Promise<void>
+  // Re-link this computer's copies of a paired host's projects to the ids that host now lists (ORCA-1808).
+  relinkForHost: (args: {
+    hostId: string
+    catalog: { id: string; path: string; canonicalKey: string | null }[]
+  }) => Promise<{ changed: boolean; unlinkedRepoIds: string[] }>
   reorder: (args: { orderedIds: string[] }) => Promise<{ status: 'applied' | 'rejected' }>
   reorderForHost: (args: {
     orderedIds: string[]

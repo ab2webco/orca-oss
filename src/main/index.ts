@@ -2462,6 +2462,14 @@ void app.whenReady().then(async () => {
 
   const activeOrcaProfile = ensureActiveOrcaProfile()
   store = new Store({ dataFile: activeOrcaProfile.dataFile })
+  try {
+    // Why: a paired host's setup could stamp this computer's own project as that host's (ORCA-1808).
+    store.repairPairedHostRepoRecords(
+      listEnvironments(app.getPath('userData')).map(({ id, name }) => ({ id, name }))
+    )
+  } catch (error) {
+    console.warn('[repos] paired-host record repair skipped:', error)
+  }
   await store.unsealProtectedSecrets((settings) => {
     applyElectronProxySettings(settings).catch(() => {
       console.warn('[settings] failed to apply network proxy settings')
