@@ -21,7 +21,10 @@ import { localHostDisplayLabel } from '@/lib/local-host-display-label'
 import { translate } from '@/i18n/i18n'
 import { TeamBuildingResizeHandle } from './TeamBuildingResizeHandle'
 import { OFFICE3D_HEIGHT_KEY, office3dDefaultHeight } from './team-office3d-height'
-import { Scene3dStewardLine, useScene3dSteward } from './Scene3dStewardLine'
+import { Scene3dStewardLine, scene3dLineAnchorOf, useScene3dSteward } from './Scene3dStewardLine'
+import type { Office3dLeadSays } from './team-office3d-lead-visit'
+import { teamSceneLeadLineText } from './team-scene-lead-line-text'
+import type { TeamSceneSpeech } from './TeamSceneBubbles'
 import { DIORAMA_CAMERA_BAND } from './DioramaCameraButtons'
 import { useTeamSceneHeight } from './team-scene-compact'
 
@@ -134,6 +137,16 @@ export function TeamSceneOffice3d({
       }
     })
     setFull(stage.full)
+    const leadLine = (said: Office3dLeadSays | null): TeamSceneSpeech | null => {
+      const name = said && input.members.find((m) => m.key === said.key)?.name
+      return said && name
+        ? {
+            key: 'lead',
+            text: teamSceneLeadLineText(said.reason, name),
+            anchor: scene3dLineAnchorOf(said)
+          }
+        : null
+    }
     let raf = 0,
       last = 0,
       visible = true
@@ -144,7 +157,7 @@ export function TeamSceneOffice3d({
       }
       last = now
       stage.draw(now / 1000)
-      showSteward(stage.steward(), stage.height)
+      showSteward(stage.steward(), stage.height, leadLine(stage.lead()))
       el.dataset.sceneSteward = stage.stewardWhere()
     }
     const watch = new IntersectionObserver(([entry]) => {
@@ -152,7 +165,7 @@ export function TeamSceneOffice3d({
     })
     watch.observe(el)
     stage.draw(reduced ? 1.3 : performance.now() / 1000)
-    showSteward(stage.steward(), stage.height)
+    showSteward(stage.steward(), stage.height, leadLine(stage.lead()))
     el.dataset.sceneSteward = stage.stewardWhere()
     // Under reduced motion nothing animates, so a camera move paints its own still frame.
     redraw.current = reduced

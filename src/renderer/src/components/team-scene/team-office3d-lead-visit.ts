@@ -1,0 +1,102 @@
+import * as THREE from 'three'
+import type {
+  Office3dHoldNote,
+  Office3dRound
+} from '../../../../shared/team-scene/team-office3d-trip'
+import type { DioramaFigure } from './team-diorama-figures'
+
+/** Where the lead's line goes while it talks to a member, and for whom and why. */
+export type Office3dLeadSays = {
+  key: string
+  reason: Office3dHoldNote['reason']
+  x: number
+  top: number
+  feet: number
+}
+
+// Why turn and turn about: the lead speaks, then the member answers, so the visit reads as an
+// exchange and not a figure standing by a desk (owner, ORCA-1692).
+const TURN = 1.2
+// Why how far round: a seated member faces its desk; turning all the way would put its back to us.
+const TURN_TOWARD = 0.7
+const FOLDER = 0xd9b26a
+
+/**
+ * The lead's visit to a member's desk in the 3D Office: its line, the member turning to answer, and
+ * for a new member the folder passing from the lead's hand to the member's halfway through.
+ */
+export function office3dLeadVisit(args: {
+  world: THREE.Object3D
+  lead: DioramaFigure
+  round: Office3dRound
+  members: ReadonlyMap<string, DioramaFigure>
+}): {
+  tick: (t: number) => void
+  says: (camera: THREE.Camera, size: { width: number; height: number }) => Office3dLeadSays | null
+} {
+  const { lead, round, members } = args
+  const folder = new THREE.Mesh(
+    new THREE.BoxGeometry(0.3, 0.03, 0.22),
+    new THREE.MeshLambertMaterial({ color: FOLDER })
+  )
+  folder.name = 'office3d-folder'
+  folder.visible = false
+  args.world.add(folder)
+  let note: Office3dHoldNote | null = null
+  const hold = (arm: THREE.Object3D) => {
+    arm.rotation.set(-1.25, 0, 0)
+    arm.add(folder)
+    folder.position.set(0, -0.42, 0.06)
+    folder.visible = true
+  }
+  const tick = (t: number) => {
+    const step = round.steps.find((s) => t >= s.start && t < s.start + s.dur)
+    note = step?.kind === 'hold' && step.note ? step.note : null
+    folder.visible = false
+    const member = note ? members.get(note.key) : undefined
+    if (!step || !note || !member) {
+      return
+    }
+    const p = lead.g.position
+    const m = member.g.position
+    const toward = Math.atan2(p.x - m.x, p.z - m.z)
+    const facing = Math.PI + Math.atan2(Math.sin(toward - Math.PI), Math.cos(toward - Math.PI))
+    member.g.rotation.y = Math.PI + (facing - Math.PI) * TURN_TOWARD
+    lead.g.rotation.y = Math.atan2(m.x - p.x, m.z - p.z)
+    const k = (t - step.start) / step.dur
+    if (note.reason === 'joined') {
+      hold(k < 0.5 ? lead.arms[1]! : member.arms[0]!)
+      return
+    }
+    const answering = Math.floor((t - step.start) / TURN) % 2 === 1
+    if (answering) {
+      lead.arms[1]!.rotation.set(0, 0, 0)
+      member.arms[0]!.rotation.set(-1 - Math.abs(Math.sin(t * 4)) * 0.4, 0, 0.2)
+      member.head.rotation.x = Math.sin(t * 5) * 0.12
+    }
+  }
+  const head = new THREE.Vector3()
+  const says = (camera: THREE.Camera, size: { width: number; height: number }) => {
+    if (!note || !lead.g.visible) {
+      return null
+    }
+    lead.g.updateMatrixWorld(true)
+    const top = lead.head
+      .getWorldPosition(head)
+      .setY(head.y + 0.45 * lead.g.scale.y)
+      .project(camera)
+    const feet = lead.g.getWorldPosition(new THREE.Vector3()).project(camera)
+    if (Math.abs(feet.x) > 1 || Math.abs(feet.y) > 1) {
+      return null
+    }
+    const yOf = (ndc: number) => Math.round(((1 - ndc) / 2) * size.height)
+    return {
+      key: note.key,
+      reason: note.reason,
+      x: Math.round(((top.x + 1) / 2) * size.width),
+      top: yOf(top.y),
+      feet: yOf(feet.y)
+    }
+  }
+  return { tick, says }
+}

@@ -21117,6 +21117,11 @@
         "noPrompt": "Its screen shows no prompt line; open its terminal to check."
       },
       "modelWhenIdle": "Switches once its turn ends"
+    },
+    "leadVisit": {
+      "joined": "Welcome, {{name}}. Here is your brief.",
+      "ciRed": "{{name}}, your CI is red. Let's look.",
+      "asked": "{{name}}, I saw your question."
     }
   },
   "claudeDeadHooks": {

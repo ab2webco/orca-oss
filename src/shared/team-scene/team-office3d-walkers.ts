@@ -35,8 +35,9 @@ export {
 const WALK = OFFICE3D_WALK
 const JUMP = OFFICE3D_JUMP
 const DOOR = OFFICE3D_EXIT
-const TALK = 3.4
-const GIVE = 1.1
+// Why these floors: the owner could not read the visit's line in the time it held (ORCA-1692).
+const TALK = 4.5
+const GIVE = 3.5
 const HOME_PAUSE = 4.5
 
 /** The lead's desk in its office, and the way out of the office to the aisle. */

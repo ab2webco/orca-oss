@@ -21104,6 +21104,11 @@
         "noPrompt": "Su pantalla no muestra la línea de entrada; abre su terminal para revisar."
       },
       "modelWhenIdle": "Cambia cuando termine su turno"
+    },
+    "leadVisit": {
+      "joined": "Bienvenido, {{name}}. Aquí tienes tu encargo.",
+      "ciRed": "{{name}}, tu CI está en rojo. Veámoslo.",
+      "asked": "{{name}}, vi tu pregunta."
     }
   },
   "claudeDeadHooks": {

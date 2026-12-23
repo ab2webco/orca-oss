@@ -67,6 +67,21 @@ describe('the 3D Office lift', () => {
 })
 
 describe("the 3D Office lead's round", () => {
+  // Owner, ORCA-1692: the lead's line could not be read in the time it held.
+  it("holds a red CI talk at least 4.5 s and a new member's hand-over at least 3.5 s, noted for the line", () => {
+    const round = office3dLeadRoundOf({
+      layout: building(),
+      needs: ['c'],
+      visits: ['a'],
+      pace: 'normal'
+    })
+    const notes = round.steps.flatMap((s) => (s.kind === 'hold' && s.note ? [s] : []))
+    expect(notes.find((s) => s.note!.key === 'c')).toMatchObject({ note: { reason: 'ciRed' } })
+    expect(notes.find((s) => s.note!.key === 'c')!.dur).toBeGreaterThanOrEqual(4.5)
+    expect(notes.find((s) => s.note!.key === 'a')).toMatchObject({ note: { reason: 'joined' } })
+    expect(notes.find((s) => s.note!.key === 'a')!.dur).toBeGreaterThanOrEqual(3.5)
+  })
+
   it('talks first, one lift trip per floor, then hands its folders, then sits at its desk', () => {
     const round = office3dLeadRoundOf({
       layout: building(),
