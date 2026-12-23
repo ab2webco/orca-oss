@@ -41,6 +41,8 @@ export type DioramaStage = {
   /** The steward's line and where its head is, while it stands by a member. */
   steward: () => Scene3dStewardSays | null
   stewardWhere: () => Scene3dStewardWhere
+  /** The lead's line for its first seconds by a member who asked, else null. */
+  lead: () => { key: string; x: number; top: number; feet: number } | null
 }
 
 /** The canvas's WebGL renderer, or null where WebGL does not open (hardware acceleration off). */
@@ -256,6 +258,7 @@ export function dioramaStage(
     },
     steward: () => steward?.says(fit.camera, { width: args.width, height: fit.height }) ?? null,
     stewardWhere: () => steward?.where() ?? '',
+    lead: () => lead.says(fit.camera, { width: args.width, height: fit.height }),
     // Why the sun too: its shadow map lives outside the world, and leaked on every rebuild.
     dispose: () => {
       kit.dispose(world)

@@ -23,7 +23,9 @@ import { useTeamSceneStatusColors } from './team-scene-status-colors'
 import { useTeamSceneDioramaLook } from './use-team-scene-style'
 import { useDioramaCameraInput } from './use-diorama-camera-input'
 import { TeamBuildingResizeHandle } from './TeamBuildingResizeHandle'
-import { Scene3dStewardLine, useScene3dSteward } from './Scene3dStewardLine'
+import { Scene3dStewardLine, scene3dLineAnchorOf, useScene3dSteward } from './Scene3dStewardLine'
+import { teamSceneLeadLineText } from './team-scene-lead-line-text'
+import type { TeamSceneSpeech } from './TeamSceneBubbles'
 import { DIORAMA_CAMERA_BAND } from './DioramaCameraButtons'
 import { useTeamSceneHeight } from './team-scene-compact'
 import { localHostDisplayLabel } from '@/lib/local-host-display-label'
@@ -143,9 +145,19 @@ export function TeamSceneDiorama({
         offline: translate('teamPanel.machines.offline', 'Offline')
       }
     })
+    const leadLine = (said: ReturnType<typeof stage.lead>): TeamSceneSpeech | null => {
+      const name = said && input.members.find((m) => m.key === said.key)?.name
+      return said && name
+        ? {
+            key: 'lead',
+            text: teamSceneLeadLineText('asked', name),
+            anchor: scene3dLineAnchorOf(said)
+          }
+        : null
+    }
     const draw = (t: number) => {
       stage.draw(t)
-      showSteward(stage.steward(), stage.height)
+      showSteward(stage.steward(), stage.height, leadLine(stage.lead()))
       el.dataset.sceneSteward = stage.stewardWhere()
     }
     setFitted(stage.fitted)
