@@ -312,6 +312,26 @@ export function teamOffice3dLayoutOf(
 /** Where a seat's sitter stands for the lead to talk to it: just behind the chair, in the aisle. */
 // Why on the chair's left: the camera sits to the right and in front, so a lead behind or right
 // of the chair was drawn over its sitter.
+/**
+ * Where a visitor stands by `seat`: on its left, unless a member sits on that side and the right
+ * is free, so the visitor never stands in front of another member (owner, ORCA-1692).
+ */
+export function office3dStandBeside(
+  seat: Office3dSeat,
+  seats: readonly Office3dSeat[]
+): Office3dPoint {
+  const near = (side: number) =>
+    seats.some(
+      (s) =>
+        s !== seat &&
+        s.kind === 'member' &&
+        (s.x - seat.x) * side > 0 &&
+        Math.abs(s.x - seat.x) < SEAT_PITCH + 0.1
+    )
+  const side = near(-1) && !near(1) ? 1 : -1
+  return [seat.x + side * 0.9, OFFICE3D_SEAT_Z + 1.25]
+}
+
 export const office3dStandBehind = (seat: Office3dSeat): Office3dPoint => [
   seat.x - 0.9,
   OFFICE3D_SEAT_Z + 1.25

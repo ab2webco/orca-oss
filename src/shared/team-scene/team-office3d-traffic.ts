@@ -103,7 +103,10 @@ export function office3dTrafficRead(
   const busyUntil = traffic.lead.steps
     .filter((s) => !(s.kind === 'hold' && s.pose === 'desk'))
     .reduce((end, s) => Math.max(end, s.start + s.dur), now)
-  const start = Math.max(now, busyUntil)
+  // Why after the newcomers sit: they walk in from the lobby and ride up, and a welcome at an empty
+  // desk read as the lead greeting nobody (owner, ORCA-1692).
+  const arrivals = brief.map((key) => traffic.members.get(key)?.plan.steps.at(-1)?.start ?? now)
+  const start = Math.max(now, busyUntil, ...arrivals)
   const trip = office3dLeadRoundOf({
     layout,
     needs: talk,

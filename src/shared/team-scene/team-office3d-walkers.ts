@@ -14,6 +14,7 @@ import {
   OFFICE3D_LIFT,
   OFFICE3D_SEAT_Z,
   OFFICE3D_WING_WIDTH,
+  office3dStandBeside,
   office3dStandBehind,
   type Office3dLayout,
   type Office3dPoint
@@ -36,6 +37,7 @@ const WALK = OFFICE3D_WALK
 const JUMP = OFFICE3D_JUMP
 const DOOR = OFFICE3D_EXIT
 // Why these floors: the owner could not read the visit's line in the time it held (ORCA-1692).
+// Why unscaled by pace: a faster pace hurries the walks, never the reading (owner, ORCA-1692).
 const TALK = 4.5
 const GIVE = 3.5
 const HOME_PAUSE = 4.5
@@ -88,27 +90,30 @@ export function office3dLeadRoundOf(args: {
       wait: 'desk'
     }
   })
-  const placeOf = (key: string): { floor: number; stand: Office3dPoint } | null => {
+  const placeOf = (
+    key: string
+  ): { floor: number; stand: Office3dPoint; face: Office3dPoint } | null => {
     for (const [i, f] of floors.entries()) {
       const seat = f.seats.find((s) => s.key === key)
       if (seat) {
-        return f.reachable ? { floor: i, stand: office3dStandBehind(seat) } : null
+        const stand = office3dStandBeside(seat, f.seats)
+        return f.reachable ? { floor: i, stand, face: [seat.x, OFFICE3D_SEAT_Z] } : null
       }
     }
     return null
   }
   // Why grouped: one lift trip per floor, floors in the order their first asker comes.
-  const trips = new Map<number, { key: string; stand: Office3dPoint }[]>()
+  const trips = new Map<number, { key: string; stand: Office3dPoint; face: Office3dPoint }[]>()
   for (const key of args.needs) {
     const place = placeOf(key)
     if (place) {
-      trips.set(place.floor, [...(trips.get(place.floor) ?? []), { key, stand: place.stand }])
+      trips.set(place.floor, [...(trips.get(place.floor) ?? []), { key, ...place }])
     }
   }
   for (const [toFloor, stands] of trips) {
-    for (const { key, stand } of stands) {
+    for (const { key, stand, face } of stands) {
       trip.goTo(toFloor, stand)
-      trip.hold('talk', TALK * holdScale, [stand[0] + 0.9, OFFICE3D_SEAT_Z], {
+      trip.hold('talk', TALK, face, {
         key,
         reason: 'ciRed'
       })
@@ -118,7 +123,7 @@ export function office3dLeadRoundOf(args: {
     const place = placeOf(key)
     if (place && !args.needs.includes(key)) {
       trip.goTo(place.floor, place.stand)
-      trip.hold('give', GIVE * holdScale, [place.stand[0] + 0.9, OFFICE3D_SEAT_Z], {
+      trip.hold('give', GIVE, place.face, {
         key,
         reason: 'joined'
       })

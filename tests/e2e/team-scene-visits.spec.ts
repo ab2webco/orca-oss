@@ -64,17 +64,38 @@ test('the 3D Office plays a new member, a red CI and the steward on another floo
     const shoot = (name: string) => stage.screenshot({ path: testInfo.outputPath(`${name}.png`) })
     const bubble = stage.locator('[data-scene-bubble="lead"]')
 
+    // Why in the page: polling from the test starts its clock late, so it measured 2999 ms of a 3.5 s
+    // hold. The page logs each change of the lead's line with its own clock.
+    await canvas.evaluate((el) => {
+      const log: { value: string; at: number }[] = []
+      Object.assign(window, { __leadSays: log })
+      const read = () => el.getAttribute('data-office3d-lead-says') ?? ''
+      log.push({ value: read(), at: performance.now() })
+      new MutationObserver(() => {
+        if (read() !== log.at(-1)!.value) {
+          log.push({ value: read(), at: performance.now() })
+        }
+      }).observe(el, { attributes: true, attributeFilter: ['data-office3d-lead-says'] })
+    })
+    const heldMs = (reason: string) =>
+      canvas.evaluate((_, why) => {
+        const log = (window as unknown as { __leadSays: { value: string; at: number }[] })
+          .__leadSays
+        const i = log.findIndex((e) => e.value.startsWith(`${why}:`))
+        return i !== -1 && log[i + 1] ? log[i + 1]!.at - log[i]!.at : -1
+      }, reason)
+
     // 1. A new member with a long name joins: the lead brings its folder and says its name.
     const joined = [...base(), { name: LONG, state: 'working' }]
     await seedOfficeTeam(electronApp, { members: joined })
     await expect(canvas).toHaveAttribute('data-office3d-lead-says', /^joined:/, { timeout: 90_000 })
     await expect(bubble).toContainText(LONG_CHARACTER)
-    const since = Date.now()
     await shoot('visit-1-joined')
     await expect(canvas).toHaveAttribute('data-office3d-lead-says', '', {
       timeout: 30_000
     })
-    expect(Date.now() - since).toBeGreaterThanOrEqual(3_000)
+    // The product holds a welcome 3.5 s; a frame of slack.
+    expect(await heldMs('joined')).toBeGreaterThanOrEqual(3_400)
 
     // 2. Mario's CI goes red: the lead walks over, says so, and Mario turns to answer.
     const red = joined.map((m) =>
@@ -90,6 +111,8 @@ test('the 3D Office plays a new member, a red CI and the steward on another floo
     await expect(canvas).toHaveAttribute('data-office3d-lead-says', '', {
       timeout: 30_000
     })
+    // The product holds a talk 4.5 s; a frame of slack.
+    expect(await heldMs('ciRed')).toBeGreaterThanOrEqual(4_400)
 
     // 3. The steward raises Yoshi on the gpu-box floor: out of its office, down, the lift, and back.
     const now = Date.now()
