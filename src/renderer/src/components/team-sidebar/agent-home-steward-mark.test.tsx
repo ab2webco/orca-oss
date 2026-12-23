@@ -149,8 +149,20 @@ describe('AgentHomeStewardMark', () => {
     expect(steps[1]).toMatch(
       /editing code · Sonnet 5\.5 · medium → Opus 5\.5 · high \(not applied\)$/
     )
-    // The last applied change is the one its hover names.
+    expect(changes.textContent).not.toContain('next turn')
+    // The last applied change is the one its hover names; one not applied draws no arrow.
     expect(mark.getAttribute('aria-label')).toContain('↑ Up to Sonnet 5.5 · medium')
+  })
+
+  it('draws no arrow on its face for a recent move that was not applied', () => {
+    const mark = face(
+      render({
+        ...RAISED,
+        steps: [{ ...RAISED.steps[0]!, applied: false }]
+      })
+    )!
+    expect(mark.querySelector('[data-team-steward-mark]')).toBeNull()
+    expect(mark.getAttribute('aria-label')).toBe('Orca steward: No change yet')
   })
 
   // Why both: the face is a tooltip around a popover trigger, and either could keep the other shut.

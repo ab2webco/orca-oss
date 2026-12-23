@@ -60,6 +60,9 @@ describe('AgentHomeLeadDetail', () => {
     const container = await render({ paneKey: 'tab-1:lead', subagents: [] })
 
     expect(container.querySelector('[data-team-subagent]')).toBeNull()
-    expect(container.querySelector('[data-agent-home-lead-helpers]')?.childElementCount).toBe(0)
+    const wrapper = container.querySelector('[data-agent-home-lead-helpers]')
+    expect(wrapper?.childElementCount).toBe(0)
+    // Why: empty, the wrapper is display none, so it takes no space or padding in the Home.
+    expect(wrapper?.className).toContain('empty:hidden')
   })
 })
