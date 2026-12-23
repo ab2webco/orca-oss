@@ -63,8 +63,12 @@ const isAuthorOf = (agent: GameAgent, target: GameReviewTarget): agent is GameRe
   if (!ticket || !review || (review.state !== 'open' && review.state !== 'draft')) {
     return false
   }
-  // Why: a member can sit on a branch another member left; a PR naming that ticket is theirs (R1, R2).
-  if (otherTicketsIn([currentBranchOf(agent) ?? '', review.title ?? ''], ticket).length > 0) {
+  // Why: a member can sit on a branch another member left; a PR naming only that ticket is theirs (R1, R2).
+  const texts = [currentBranchOf(agent) ?? '', review.title ?? '']
+  if (
+    otherTicketsIn(texts, ticket).length > 0 &&
+    !texts.some((text) => ticketsInText(text).includes(ticket))
+  ) {
     return false
   }
   return 'ticket' in target

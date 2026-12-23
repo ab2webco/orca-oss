@@ -415,6 +415,25 @@ describe("game review counts a left branch's PR only for the member its ticket n
     )
   })
 
+  it('still takes a current-branch PR whose title names its own ticket and another one', async () => {
+    const both = {
+      ...PR_43_REVIEW,
+      number: 41,
+      title: 'fix (CIN-12, CIN-13)',
+      url: PR_41,
+      headSha: HEAD_41
+    }
+
+    for (const target of ['41', 'CIN-12']) {
+      const { client, calls } = leadOrca(leadState([author({ review: both })]), {
+        'id:repo1::/wt/cin-12': []
+      })
+      await review(client, target)
+      expect(paramsOf(calls, 'orchestration.workerStart')).toMatchObject({ name: 'cin-12-review' })
+      expect(paramsOf(calls, 'game.reviewStarted')).toMatchObject({ url: PR_41, headSha: HEAD_41 })
+    }
+  })
+
   it('still takes a current-branch PR that names no ticket, from the state or read again', async () => {
     const tidy = { ...PR_43_REVIEW, number: 41, title: 'chore: tidy', url: PR_41, headSha: HEAD_41 }
     const onSpike = { id: 'repo1::/wt/cin-12', branch: 'ana/spike', displayName: 'CIN-12' }
