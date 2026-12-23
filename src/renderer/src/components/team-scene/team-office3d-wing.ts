@@ -171,7 +171,9 @@ export function office3dBalconyStair(
   x: number,
   rise: number
 ): void {
-  for (let s = 0; s < 18; s++) {
+  // Why the top step left out: at the balcony's own height it lay on its floor like a stray plate
+  // (lead review, ORCA-1692); the balcony floor is the landing.
+  for (let s = 0; s < 17; s++) {
     const a = -Math.PI / 2 + (s / 17) * Math.PI * 2.5
     const step = k.mesh(
       k.box(0.5, 0.06, 0.26),
