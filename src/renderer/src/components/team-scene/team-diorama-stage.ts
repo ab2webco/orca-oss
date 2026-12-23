@@ -1,3 +1,4 @@
+import { dioramaStewardBoatsAway } from '../../../../shared/team-scene/team-diorama-steward-trips'
 import * as THREE from 'three'
 import type { DioramaPlotView } from '../../../../shared/team-scene/team-diorama-actions'
 import type { DioramaCue } from '../../../../shared/team-scene/team-diorama-cues'
@@ -126,7 +127,10 @@ export function dioramaStage(
     cues,
     lite,
     pace: args.pace,
-    stands
+    stands,
+    boatAway: args.steward
+      ? dioramaStewardBoatsAway(args.steward.visits, args.steward.readAt ?? -Infinity)
+      : []
   })
   const cast = dioramaCast(kit, world, {
     layout,
@@ -159,6 +163,7 @@ export function dioramaStage(
     : null
   ticks.push(...(steward ? [steward.tick] : []))
   if (steward) {
+    lead.shareBoats(steward.round)
     figures.set('steward', steward.figure.g)
   }
   const mark = scene3dHoverMark(world, args.status.working)

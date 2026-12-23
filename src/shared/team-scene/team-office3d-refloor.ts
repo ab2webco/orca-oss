@@ -114,7 +114,8 @@ export function office3dRefloor(
   }
   for (const { m } of members) {
     m.plan = refloor(m.plan)
-    m.slot = m.slot ? { ...m.slot, floor: f(m.slot.floor) } : null
+    // Why none on a gone floor: renumbered, its seat became one on the floor below (ORCA-1692).
+    m.slot = m.slot && !gone(m.slot.floor) ? { ...m.slot, floor: f(m.slot.floor) } : null
   }
   if (!cut) {
     return
@@ -122,7 +123,8 @@ export function office3dRefloor(
 
   const { speed } = dioramaPaceOf(pace)
   const top = layout.floors.length - 1
-  const end = office3dCabCut(cab, now, Math.min(top, Math.max(0, cabAt)), speed)
+  // Why f: cabAt was read on the old floors, and the rides it carries on from are now renumbered.
+  const end = office3dCabCut(cab, now, Math.min(top, Math.max(0, f(cabAt))), speed)
   // Riders of the ride under way arrive when the cab now does, and wait in it for the doors.
   const rideOn = (plan: Office3dRound) => {
     const step = stepAt(plan, now)
@@ -153,7 +155,7 @@ export function office3dRefloor(
   }
   if (traffic.steward && stewardAway) {
     traffic.steward = stewardHome(traffic.steward, now)
-    traffic.stewardTrips = []
+    traffic.stewardWaiting = []
   }
   if (traffic.lead && leadReplan) {
     rideOn(traffic.lead)

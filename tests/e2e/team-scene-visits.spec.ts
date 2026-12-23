@@ -144,8 +144,8 @@ test('the 3D Office plays a new member, a red CI and the steward on another floo
   }
 })
 
-// ORCA-1692: the owner asked for a real crossing at full size: the Figures steward walks to its boat,
-// rows to Yoshi's island on gpu-box, tells it, and rows back to its post. Record with ORCA_E2E_RECORD_VIDEO=1.
+// ORCA-1692: the owner asked for a real crossing at full size: the Figures steward boards the boat at
+// the home pier, rows to Yoshi's island on gpu-box, tells it, and rows back to its post. Record with ORCA_E2E_RECORD_VIDEO=1.
 test('the Figures steward rows to a member on another island and back', async ({
   electronApp,
   orcaPage

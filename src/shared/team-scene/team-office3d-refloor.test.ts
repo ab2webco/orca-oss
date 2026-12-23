@@ -188,7 +188,7 @@ describe('the 3D steward when a floor goes away (ORCA-1692)', () => {
       }
     }
     expect(traffic.steward!.steps.every((s) => s.start + s.dur <= mid + 1)).toBe(true)
-    expect(traffic.stewardTrips).toEqual([])
+    expect(traffic.stewardWaiting).toEqual([])
   })
 })
 

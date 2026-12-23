@@ -95,4 +95,16 @@ describe('the 3D Office lead and steward visiting neighbouring desks', () => {
       })
     }
   }
+
+  // Review C1: the lead's talk at b waits behind its talk at c; a steward move for a lands inside it.
+  for (let at = 12; at <= 40; at += 2) {
+    it(`the lead's talk at b delayed, the steward moving a at ${at}: never in one another`, () => {
+      const traffic = office3dTraffic()
+      office3dTrafficRead(traffic, layout, team([], []), 0, 'normal')
+      office3dTrafficRead(traffic, layout, team(['c'], []), 10, 'normal')
+      office3dTrafficRead(traffic, layout, team(['c', 'b'], []), 11, 'normal')
+      office3dTrafficRead(traffic, layout, team(['c', 'b'], ['a']), at, 'normal')
+      expect(closestTalking(traffic, 0, 200)).toBeGreaterThan(1.2)
+    })
+  }
 })

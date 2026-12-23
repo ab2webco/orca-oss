@@ -159,6 +159,11 @@ export function office3dCabCut(
   if (going) {
     end = now + office3dRideDur(at, going.to, speed)
     const shut = going.shut === undefined ? undefined : end + door + ALIGHT / speed
+    // Why the part ridden kept: the cab is drawn from the ride before, so a ride starting only now
+    // left it standing on the last floor it reached until now, then jumped to where it was.
+    if (going.start < now) {
+      rides.push({ from: going.from, to: at, start: going.start, end: now })
+    }
     rides.push({ ...going, from: at, start: now, end, shut })
   } else if (opening) {
     // Why a ride that goes nowhere: it holds those doors open until whoever is in them is out.

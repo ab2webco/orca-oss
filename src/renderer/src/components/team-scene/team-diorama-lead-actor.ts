@@ -2,6 +2,10 @@ import { FIGURES_LEAD_LOOK } from '../../../../shared/team-scene/team-scene-memb
 import type * as THREE from 'three'
 import { scene3dHeadOf } from './team-scene3d-head'
 import { dioramaAskerOf, type DioramaCue } from '../../../../shared/team-scene/team-diorama-cues'
+import {
+  dioramaBoatRowsOf,
+  type DioramaBoatAway
+} from '../../../../shared/team-scene/team-diorama-boat-turns'
 import type { DioramaLayout, DioramaPoint } from '../../../../shared/team-scene/team-diorama-layout'
 import { dioramaBoatAt, dioramaLeadAt } from '../../../../shared/team-scene/team-diorama-lead-at'
 import {
@@ -44,14 +48,18 @@ export function dioramaLeadActor(
     pace: DioramaPace
     /** Where each member stands on its plot, so the lead talks to it there. */
     stands?: ReadonlyMap<string, DioramaPoint>
+    /** When the steward, set out first, has a column's boat away: the lead waits for it. */
+    boatAway?: readonly DioramaBoatAway[]
   }
 ): {
   figure: DioramaFigure
   tick: (t: number) => void
   /** The height of what it rests on: the ground, or the boat's deck while it rows. */
   ground: () => number
-  /** Its trip, so the steward's boat keeps out of its way. */
+  /** Its trip, so the steward takes turns with it for each column's boat. */
   round: DioramaLeadRound
+  /** The steward's rows: each boat is drawn where whoever last rowed it left it. */
+  shareBoats: (rows: DioramaLeadRound) => void
   /** Its line for the first seconds by a member who asked, with the member's key. */
   says: (
     camera: THREE.Camera,
@@ -69,7 +77,8 @@ export function dioramaLeadActor(
     water: dioramaWaterGrid(layout),
     trip,
     pace: args.pace,
-    stands: args.stands
+    stands: args.stands,
+    boatAway: args.boatAway
   })
   const boats = Object.entries(layout.homeDocks).map(([column, dock]) => ({
     column: Number(column),
@@ -80,10 +89,14 @@ export function dioramaLeadActor(
   let yaw = 0
   let ground = 0
   let lastT: number | null = null
+  let rows = round
+  const shareBoats = (other: DioramaLeadRound) => {
+    rows = dioramaBoatRowsOf(round, [other])
+  }
   const tick = (t: number) => {
     mage?.(t)
     for (const b of boats) {
-      const at = dioramaBoatAt(round, b.column, b.home, t)
+      const at = dioramaBoatAt(rows, b.column, b.home, t)
       b.boat.place(at.at, at.heading, t, at.moving)
     }
     const at = dioramaLeadAt(round, t)
@@ -123,5 +136,5 @@ export function dioramaLeadActor(
     now = t
     tick(t)
   }
-  return { figure: lead, tick: ticked, ground: () => ground, round, says: said }
+  return { figure: lead, tick: ticked, ground: () => ground, round, shareBoats, says: said }
 }

@@ -1,4 +1,5 @@
 import { DIORAMA_GATE, type DioramaLayout, type DioramaPoint } from './team-diorama-layout'
+import { dioramaBoatFreeAt, type DioramaBoatAway } from './team-diorama-boat-turns'
 import type { DioramaGrid } from './team-diorama-nav'
 import type { DioramaRoadNet } from './team-diorama-roads'
 import { dioramaTalkSpotOf, dioramaTripOf } from './team-diorama-trip'
@@ -84,8 +85,12 @@ export function dioramaLeadRoundOf(args: {
   pace: DioramaPace
   /** Where each member stands as its state draws it; a plot's default stand otherwise. */
   stands?: ReadonlyMap<string, DioramaPoint>
+  /** When the steward, which set out first, has a column's boat away: the lead waits for it. */
+  boatAway?: readonly DioramaBoatAway[]
 }): DioramaLeadRound {
   const { layout, roads, water, pace, trip } = args
+  // Why only those set out before this trip: a later one gave way to it, so the trip stays as laid.
+  const stewardAway = (args.boatAway ?? []).filter((a) => a.start <= trip.start)
   const { speed, jump } = dioramaPaceOf(pace)
   const first = trip.before ? dioramaLeadRoundOf({ ...args, trip: trip.before }) : null
   const arrived = first ? first.steps.at(-1)!.start : LONG_AGO
@@ -144,6 +149,11 @@ export function dioramaLeadRoundOf(args: {
       const outbound = island === toIsland
       const [setOff, landAt] = outbound ? [dock, island.dock!] : [island.dock!, dock]
       plan.walk(here, setOff.end)
+      const free = outbound ? dioramaBoatFreeAt(stewardAway, island.column, plan.now(), 0) : 0
+      if (free > plan.now()) {
+        const hold = { at: setOff.end, face: null, pose: 'idle' as const, start: plan.now() }
+        plan.push({ kind: 'hold', ...hold, dur: free - plan.now() })
+      }
       plan.board(setOff.end, setOff.boat, true)
       plan.row(island.column, setOff.boat, landAt.boat)
       plan.board(landAt.end, landAt.boat, false)

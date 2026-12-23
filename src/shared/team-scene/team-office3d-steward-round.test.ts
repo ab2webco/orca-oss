@@ -127,8 +127,11 @@ describe("the steward's trip in the 3D Office", () => {
     office3dTrafficRead(traffic, six, team(keys), 1, 'normal')
     const told = () =>
       traffic.steward!.steps.flatMap((s) => (s.kind === 'hold' && s.note?.key ? [s.note.key] : []))
-    expect(told()).toEqual(['d', 'e', 'f'])
-    // d is under way and e, f wait; two more moves: the oldest waiting one, e, gives way.
+    const waiting = () => traffic.stewardWaiting.map((w) => w.key)
+    // d is under way; e and f wait, and have booked nothing.
+    expect(told()).toEqual(['d'])
+    expect(waiting()).toEqual(['e', 'f'])
+    // Two more moves: the oldest waiting one, e, gives way.
     office3dTrafficRead(
       traffic,
       six,
@@ -141,7 +144,8 @@ describe("the steward's trip in the 3D Office", () => {
       2,
       'normal'
     )
-    expect(told()).toEqual(['d', 'f', 'a', 'b'])
+    expect(told()).toEqual(['d'])
+    expect(waiting()).toEqual(['f', 'a', 'b'])
   })
 
   it('gives back the cab rides of the visits it drops, so no ride carries nobody', () => {

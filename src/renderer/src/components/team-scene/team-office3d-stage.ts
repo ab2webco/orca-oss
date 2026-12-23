@@ -11,6 +11,7 @@ import {
 import type { TeamSceneInput } from '../../../../shared/team-scene/team-scene-types'
 import type { TeamSceneStatusColors } from './team-scene-painter-marks'
 import type { Office3dTraffic } from '../../../../shared/team-scene/team-office3d-traffic'
+import { office3dStewardDue } from '../../../../shared/team-scene/team-office3d-steward-traffic'
 import { dioramaFitCamera } from './team-diorama-camera'
 import { dioramaAim, dioramaLeadZoom, type DioramaView } from './team-diorama-view'
 import { office3dCameraAims } from './team-office3d-follow'
@@ -214,6 +215,9 @@ export function office3dStage(
   }
 
   if (args.traffic) {
+    const traffic = args.traffic
+    // Why first: a waiting steward visit books its rides the frame its turn comes, before any draws.
+    ticks.unshift((t) => office3dStewardDue(traffic, layout, t, args.pace))
     ticks.push(...office3dLeavers(world, args.traffic, drawn, here))
     ticks.push(office3dRally(kit, world, layout, here))
   }

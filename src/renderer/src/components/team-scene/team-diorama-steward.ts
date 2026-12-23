@@ -1,20 +1,18 @@
 import * as THREE from 'three'
 import type { DioramaLayout, DioramaPoint } from '../../../../shared/team-scene/team-diorama-layout'
-import { dioramaBoatAt, dioramaLeadAt } from '../../../../shared/team-scene/team-diorama-lead-at'
+import { dioramaBoatAwayOf } from '../../../../shared/team-scene/team-diorama-boat-turns'
+import { dioramaLeadAt } from '../../../../shared/team-scene/team-diorama-lead-at'
 import type {
   DioramaLeadRound,
   DioramaPace
 } from '../../../../shared/team-scene/team-diorama-lead-round'
 import { dioramaWalkGrid, dioramaWaterGrid } from '../../../../shared/team-scene/team-diorama-nav'
 import { dioramaRoadNet } from '../../../../shared/team-scene/team-diorama-roads'
-import {
-  dioramaStewardHomeMooringOf,
-  dioramaStewardRoundOf
-} from '../../../../shared/team-scene/team-diorama-steward-round'
+import { dioramaStewardTripsOf } from '../../../../shared/team-scene/team-diorama-steward-trips'
 import { FIGURES_STEWARD_LOOK } from '../../../../shared/team-scene/team-scene-member-looks'
 import type { Scene3dStewardVisits } from '../../../../shared/team-scene/team-scene3d-steward'
 import type { TeamSceneStewardMove } from '../../../../shared/team-scene/team-scene-types'
-import { DIORAMA_BOAT_DECK, DIORAMA_BOAT_SEAT, dioramaBoat } from './team-diorama-boats'
+import { DIORAMA_BOAT_DECK, DIORAMA_BOAT_SEAT } from './team-diorama-boats'
 import { dioramaFigure, type DioramaFigure } from './team-diorama-figures'
 import type { DioramaKit } from './team-diorama-kit'
 import { DIORAMA_SIT_LIFT, poseDioramaFigure } from './team-diorama-poses'
@@ -26,7 +24,7 @@ const STEWARD_FACES: DioramaPoint = [0.4, 2.6]
 
 /**
  * The Orca steward in Figures (ORCA-1386, owner ORCA-1692): busy at its post on the home island
- * while the team has one; for each move it walks, and rows its own boat to another island, to the
+ * while the team has one; for each move it walks, and rows the column's boat to another island, to the
  * member, shows its raise or lower with its line, and comes back the same way, at full size.
  */
 export function dioramaSteward(
@@ -38,7 +36,7 @@ export function dioramaSteward(
     pace: DioramaPace
     lite: boolean
     stands?: ReadonlyMap<string, DioramaPoint>
-    /** The lead's trip, so the two boats are never out on one column at once. */
+    /** The lead's trip, so the two take turns with each column's one boat. */
     lead: DioramaLeadRound
   }
 ): {
@@ -51,6 +49,8 @@ export function dioramaSteward(
   leg: () => string
   /** 'open' while its boat is in the middle of a row, clear of both berths; '' otherwise. */
   water: () => string
+  /** Its trips, whose rows move the boats the lead's actor draws. */
+  round: DioramaLeadRound
 } {
   const { layout, visits } = args
   const figure = dioramaFigure(kit, FIGURES_STEWARD_LOOK, { lite: args.lite })
@@ -61,59 +61,34 @@ export function dioramaSteward(
   const post = home ? dioramaWalkGrid(layout).spot(STEWARD_POST) : null
   const roads = dioramaRoadNet(layout)
   const water = dioramaWaterGrid(layout)
-  const leadRows = args.lead.steps.flatMap((s) =>
-    s.kind === 'row' ? [{ column: s.column, start: s.start, dur: s.dur }] : []
-  )
   const leadEnd = args.lead.steps.at(-1)
   const leadSpots = leadEnd?.kind === 'hold' ? [leadEnd.at] : []
-  // Why written back: the visits outlive this stage, and the next read queues after the trip's end.
-  let ready = -Infinity
   const trips = post
-    ? visits.visits.flatMap((visit) => {
-        const start = Math.max(visit.start, ready)
-        const trip = dioramaStewardRoundOf({
+    ? dioramaStewardTripsOf(
+        visits.visits,
+        {
           layout,
           roads,
           water,
           pace: args.pace,
           post,
-          key: visit.key,
-          start,
           stands: args.stands,
-          leadRows,
+          leadAway: dioramaBoatAwayOf(args.lead, layout),
           leadSpots
-        })
-        if (!trip) {
-          visit.end = visit.start
-          return []
-        }
-        Object.assign(visit, { start, end: trip.end })
-        ready = trip.end
-        return [{ visit, ...trip }]
-      })
+        },
+        visits.readAt ?? -Infinity
+      )
     : []
-  const rows = {
-    steps: trips.flatMap((one) => one.round.steps),
+  const round = {
+    steps: trips.flatMap((one) => one.round.steps).filter((s) => s.kind === 'row'),
     total: Infinity
   }
-  const boats = layout.islands.flatMap((isl) => {
-    const dock = layout.homeDocks[isl.column]
-    if (isl.home || !dock || !isl.dock) {
-      return []
-    }
-    const home = dioramaStewardHomeMooringOf(dock, isl.dock.boat).boat
-    return [{ column: isl.column, home, boat: dioramaBoat(kit, world) }]
-  })
   let told: TeamSceneStewardMove | null = null
   let visiting = false
   let leg = ''
   let afloat = ''
   const head = new THREE.Vector3()
   const tick = (t: number) => {
-    for (const b of boats) {
-      const at = dioramaBoatAt(rows, b.column, b.home, t)
-      b.boat.place(at.at, at.heading, t, at.moving)
-    }
     told = null
     const trip = trips.find((one) => t >= one.visit.start && t < one.end)
     visiting = trip !== undefined
@@ -135,7 +110,7 @@ export function dioramaSteward(
     }
     const at = dioramaLeadAt(trip.round, t)
     figure.g.position.set(at.at[0], 0, at.at[1])
-    // Why the lead's boat heights: it steps down onto its own deck and sits as the lead does.
+    // Why the lead's boat heights: it steps down onto the deck and sits as the lead does.
     const ground = at.aboard * DIORAMA_BOAT_DECK
     const standing = ground - DIORAMA_SIT_LIFT * figure.g.scale.y
     figure.baseY = at.pose === 'sit' ? standing + (DIORAMA_BOAT_SEAT - standing) * at.seat : ground
@@ -185,6 +160,7 @@ export function dioramaSteward(
     focus: () => (visiting ? figure.g.position : null),
     where: () => (visiting ? 'visit' : figure.g.visible ? 'post' : ''),
     leg: () => leg,
-    water: () => afloat
+    water: () => afloat,
+    round
   }
 }

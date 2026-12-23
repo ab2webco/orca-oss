@@ -18,9 +18,16 @@ export type Scene3dStewardVisit = {
   start: number
   /** When its trip ends, where a stage planned a longer one than the walk, as a crossing by boat. */
   end?: number
+  /** In Figures, when it has its column's boat away, from setting out: the lead waits for it. */
+  boat?: { column: number; start: number; end: number }
 }
 const endOf = (v: Scene3dStewardVisit): number => v.end ?? v.start + VISIT
-export type Scene3dStewardVisits = { last: TeamSceneInput | null; visits: Scene3dStewardVisit[] }
+export type Scene3dStewardVisits = {
+  last: TeamSceneInput | null
+  visits: Scene3dStewardVisit[]
+  /** When the team was last read: a trip begun by then carries on unchanged. */
+  readAt?: number
+}
 
 export const scene3dStewardVisits = (): Scene3dStewardVisits => ({ last: null, visits: [] })
 
@@ -37,6 +44,7 @@ export function scene3dStewardRead(
     e.kind === 'stewarded' ? [{ key: e.key, move: e.move }] : []
   )
   state.last = input
+  state.readAt = now
   const live = state.visits.filter((v) => endOf(v) > now)
   const playing = live.filter((v) => v.start <= now)
   const waiting = [...live.filter((v) => v.start > now), ...moves].slice(-QUEUE_MAX)

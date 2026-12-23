@@ -401,7 +401,7 @@ describe('the Orca steward on a 3D stage (ORCA-1386)', () => {
   })
 
   // Owner, ORCA-1692: it grew in beside a member on another island and shrank away.
-  it('in Figures, rows its own boat to a member on another island and back, at full size', () => {
+  it("in Figures, rows the island's boat to a member on another island and back, at full size", () => {
     const layout = teamDioramaLayoutOf([
       {
         key: '',
