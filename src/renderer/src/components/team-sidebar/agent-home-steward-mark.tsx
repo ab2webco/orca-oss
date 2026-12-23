@@ -70,7 +70,7 @@ export function AgentHomeStewardMark({
                 <span
                   data-team-steward-mark={move?.lift}
                   aria-hidden
-                  className="font-mono text-[10px] leading-none text-foreground"
+                  className="font-mono text-[11px] leading-none text-foreground"
                 >
                   {arrow}
                 </span>
@@ -91,7 +91,6 @@ export function AgentHomeStewardMark({
           </p>
         </TooltipContent>
       </Tooltip>
-      {/* Why bottom-end and w-64: it opens inside the panel, whole even at its narrowest. */}
       <PopoverContent
         side="bottom"
         align="end"

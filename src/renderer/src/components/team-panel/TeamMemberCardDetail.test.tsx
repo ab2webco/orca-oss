@@ -158,8 +158,10 @@ describe('TeamMemberCardDetail', () => {
       'editing code (Orca steward)'
     )
     // No loose steward line in the card: its face in the Home header opens the moves (owner, ORCA-1692).
+    expect(container.querySelector('[data-team-steward-fold]')).toBeNull()
+    expect(container.querySelector('[data-team-steward-folded]')).toBeNull()
     expect(container.querySelector('[data-team-steward-step]')).toBeNull()
-    expect(container.textContent).not.toContain('Steward ·')
+    expect(container.textContent).not.toMatch(/\bSteward\b/)
   })
 
   it('cuts a long branch in the middle, keeping the ticket part whole', async () => {

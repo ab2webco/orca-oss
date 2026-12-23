@@ -291,6 +291,33 @@ describe('createPixelPainter', () => {
     }
   })
 
+  it.each([20, 24])(
+    'at a 2x screen draws every %i px face with even columns, whole and inside its tile',
+    (size) => {
+      const painter = createPixelPainter({ scene: QUEST_SCENE, light: NOON, colors: COLORS })
+      for (const role of ['member', 'lead', 'steward'] as const) {
+        const r = recordingContext()
+        Object.assign(r.g, { getTransform: () => ({ a: 2 }) })
+        painter.portrait!(r.g, { role, key: role, characterKey: null, name: role }, size)
+        const [image, x, y, width, height] = r.calls.find((c) => c.name === 'drawImage')!.args as [
+          HTMLCanvasElement,
+          number,
+          number,
+          number,
+          number
+        ]
+        const column = (width / image.width) * 2
+        expect(Number.isInteger(column), `${role} ${column}`).toBe(true)
+        expect(column, role).toBeGreaterThanOrEqual(2)
+        expect(Number.isInteger(x * 2) && Number.isInteger(y * 2), role).toBe(true)
+        expect(x, role).toBeGreaterThanOrEqual(0)
+        expect(x + width, role).toBeLessThanOrEqual(size)
+        expect(y + height, role).toBeLessThanOrEqual(size)
+        expect(width, role).toBeGreaterThanOrEqual(size * 0.75)
+      }
+    }
+  )
+
   const hexOf = (n: number): string => `#${n.toString(16).padStart(6, '0')}`
   const look = QUEST_SCENE.looks.working
   const site = (stage: 0 | 1 | 2 | 3 | 4, broken = false) => ({
