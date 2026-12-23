@@ -183,6 +183,13 @@ export function TeamSceneOffice3d({
     // The machines' floors: the shared lobby is not one.
     el.dataset.office3dFloors = String(layout.floors.filter((f) => !f.lobby).length)
     el.dataset.office3dAdvisors = String(layout.floors.filter((f) => f.controlRoom).length)
+    // The steward's office, for specs: beside Jev's room, alone on the balcony, or none (ORCA-1692).
+    const stewardFloor = layout.floors.find((f) => f.stewardOffice)
+    el.dataset.office3dStewardOffice = stewardFloor
+      ? stewardFloor.controlRoom
+        ? 'shared'
+        : 'alone'
+      : ''
     // The lift's highest floor from now on, for specs: never past the top one (ORCA-1374).
     el.dataset.office3dLiftTop = String(
       office3dCabHighest(traffic.current.cab, performance.now() / 1000)
