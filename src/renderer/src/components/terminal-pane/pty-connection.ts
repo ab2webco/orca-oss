@@ -5122,7 +5122,7 @@ export function connectPanePty(
       const entry = state.agentStatusByPaneKey.get(cacheKey)
       const sleepingRecordEntry = getSleepingRecordForPane(state)
       const sleepingRecord = sleepingRecordEntry?.record
-      if (isLegacyWorkerAutomaticResumeBlocked()) {
+      if (isLegacyWorkerAutomaticResumeBlocked() || sleepingRecord?.automaticResumeHeld) {
         return null
       }
       const useLiveEntry = entry && entry.state !== 'done'

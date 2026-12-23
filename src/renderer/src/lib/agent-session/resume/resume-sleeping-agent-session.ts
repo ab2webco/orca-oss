@@ -232,8 +232,9 @@ export function resumeSleepingAgentSessionsForWorktree(
   const validWorktreeRecords = worktreeRecords.filter(
     (record) => !isInvalidWorktreeActivationRecord(record)
   )
+  // Why: a held record never launches, so it must not outrank and clear a record that may.
   const activeWorktreeRecords = validWorktreeRecords.filter(
-    (record) => !sweepTreatsAsFinished(record)
+    (record) => !sweepTreatsAsFinished(record) && !record.automaticResumeHeld
   )
   const activeClaimKeys = new Set(activeWorktreeRecords.map(getProviderSessionClaimKey))
   // Why: a record this host may not resume must not outrank, and so delete, one it may.
@@ -252,7 +253,7 @@ export function resumeSleepingAgentSessionsForWorktree(
     }
     const claimKey = getProviderSessionClaimKey(record)
     // An in-place hibernation wake owns its record until spawn succeeds; launching or clearing here would duplicate resume.
-    if (options?.skipClaimKeys?.has(claimKey)) {
+    if (options?.skipClaimKeys?.has(claimKey) || record.automaticResumeHeld) {
       continue
     }
     // Host-deferred panes own queued startup without PTYs; retain their records for opening instead of clearing as duplicates.

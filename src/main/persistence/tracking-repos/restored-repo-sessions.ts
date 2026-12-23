@@ -2,6 +2,7 @@ import type { WorkspaceSessionState } from '../../../shared/workspace-session-st
 import { getRepoExecutionHostId, parseExecutionHostId } from '../../../shared/execution-host'
 import type { StoreOwnedPersistedState } from '../loading-store/store-owned-state'
 import { mergeWorkspaceSessions } from './worktree-identity-merge'
+import { holdSleepingAgents } from './held-sleeping-agents'
 
 type AnyRecord = Record<string, unknown>
 
@@ -113,6 +114,7 @@ export function moveRestoredRepoSessionsToLocal(
     }
     const moved = takeOwnedEntries(session, owns)
     if (moved) {
+      holdSleepingAgents(moved)
       state.workspaceSession = mergeWorkspaceSessions(state.workspaceSession, moved)
     }
   }

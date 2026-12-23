@@ -250,6 +250,7 @@ const SLEEPING = {
   launchConfig: resumeRecord('launchConfig'),
   origin: resumeRecord('origin'),
   restoreOnTabOpenOnly: resumeRecord('restoreOnTabOpenOnly'),
+  automaticResumeHeld: resumeRecord('automaticResumeHeld'),
   terminalHandle: resumeRecord('terminalHandle')
 } as const satisfies Record<keyof SleepingAgentSessionRecord, DiskFieldWritten>
 
@@ -323,9 +324,10 @@ export const DISK_TABLES = {
 export type DiskTable = keyof typeof DISK_TABLES
 
 type TableEntry = {
-  [
-    Table in Exclude<DiskTable, 'session'>
-  ]: (typeof DISK_TABLES)[Table][keyof (typeof DISK_TABLES)[Table]]
+  [Table in Exclude<
+    DiskTable,
+    'session'
+  >]: (typeof DISK_TABLES)[Table][keyof (typeof DISK_TABLES)[Table]]
 }[Exclude<DiskTable, 'session'>]
 type FromOf<Entry> = Entry extends { from: infer From }
   ? From | (Entry extends { orFrom: infer OrFrom } ? OrFrom : never)

@@ -11,6 +11,7 @@ import type { StoreOwnedPersistedState } from '../loading-store/store-owned-stat
 import { mergeWorkspaceSessions } from './worktree-identity-merge'
 import { moveRepoKeyedState } from './repo-keyed-state-move'
 import { moveRestoredRepoSessionsToLocal } from './restored-repo-sessions'
+import { holdRepoSleepingAgents, holdSleepingAgents } from './held-sleeping-agents'
 
 export type SavedRuntimeEnvironment = { id: string; name: string }
 
@@ -144,9 +145,14 @@ export function applyPairedHostRepoRepair(
       if (!moved) {
         continue
       }
+      holdSleepingAgents(moved)
       sessions[step.to] = kept ? mergeWorkspaceSessions(kept, moved) : moved
       delete sessions[step.from as ExecutionHostId]
       continue
+    }
+    if (step.kind === 'restore-local') {
+      // Why before the twin folds in: the twin's agents were already this computer's to resume.
+      holdRepoSleepingAgents(state, step.repoId)
     }
     if (step.kind === 'restore-local' && step.absorbedRepoId) {
       moveRepoKeyedState(state, step.absorbedRepoId, step.repoId)
@@ -209,6 +215,7 @@ export function relinkStaleHostRepos(
       unlinkedRepoIds.push(repo.id)
       continue
     }
+    holdRepoSleepingAgents(state, repo.id)
     moveRepoKeyedState(state, repo.id, toId)
     const alreadyHeld = state.repos.some(
       (one) => one.id === toId && getRepoExecutionHostId(one) === hostId

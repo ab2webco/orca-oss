@@ -12,6 +12,7 @@ type TestRecord = {
   tabId?: string
   origin?: 'worktree-sleep' | 'quit' | 'live'
   restoreOnTabOpenOnly?: boolean
+  automaticResumeHeld?: boolean
   providerSession: { key: string; id: string }
 }
 
@@ -37,7 +38,16 @@ let sleepingRecords: Record<string, TestRecord> = {}
 let tabsByWorktree: Record<string, { id: string }[]> = {}
 vi.mock('@/store', () => ({
   useAppStore: {
-    getState: () => ({ sleepingAgentSessionsByPaneKey: sleepingRecords, tabsByWorktree })
+    getState: () => ({ sleepingAgentSessionsByPaneKey: sleepingRecords, tabsByWorktree }),
+    setState: (
+      update: (state: { sleepingAgentSessionsByPaneKey: Record<string, TestRecord> }) => {
+        sleepingAgentSessionsByPaneKey: Record<string, TestRecord>
+      }
+    ) => {
+      sleepingRecords = update({
+        sleepingAgentSessionsByPaneKey: sleepingRecords
+      }).sleepingAgentSessionsByPaneKey
+    }
   }
 }))
 
@@ -143,5 +153,22 @@ describe('wakeSleepingAgentPaneInBackground', () => {
     launchSpy.mockReturnValue(false)
     expect(wakeSleepingAgentPaneInBackground('tab-a:leaf-a')).toBe('failed')
     expect(mountSpy).not.toHaveBeenCalled()
+  })
+
+  // ORCA-1808: a record the paired-host repair held waits for exactly this by-hand wake.
+  it.each([
+    ['mounts its pane', ['tab-a'], 'mounted'],
+    ['launches a fresh tab', [], 'launched']
+  ] as const)('releases a held record and %s', (_label, tabIds, expected) => {
+    sleepingRecords = { 'tab-a:leaf-a': record('tab-a:leaf-a', { automaticResumeHeld: true }) }
+    tabsByWorktree = { 'wt-1': tabIds.map((id) => ({ id })) }
+    launchSpy.mockReturnValue(true)
+
+    expect(wakeSleepingAgentPaneInBackground('tab-a:leaf-a')).toBe(expected)
+
+    expect(sleepingRecords['tab-a:leaf-a']).not.toHaveProperty('automaticResumeHeld')
+    for (const [launched] of launchSpy.mock.calls) {
+      expect(launched).not.toHaveProperty('automaticResumeHeld')
+    }
   })
 })
