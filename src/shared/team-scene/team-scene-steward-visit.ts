@@ -1,5 +1,11 @@
 import { TEAM_STEWARD_NAME } from '../team-panel-steward'
 import type { TeamSceneBody, TeamSceneWorld } from './team-scene-director'
+import {
+  ELEVATOR_X,
+  teamSceneAtDoor,
+  teamSceneBoard,
+  teamSceneElevatorOf
+} from './team-scene-elevator'
 import { teamSceneArrived as near } from './team-scene-motion'
 import type {
   TeamSceneEvent,
@@ -46,7 +52,7 @@ export const createStewardVisit = (): TeamSceneStewardVisit => ({
 /** Stands it at its post while the team has a steward, and queues a visit for each move. */
 export function applyStewardInput(
   world: TeamSceneWorld,
-  input: Pick<TeamSceneInput, 'steward'>,
+  input: StewardInput,
   events: TeamSceneEvent[],
   make: (spot: TeamSceneSpot) => TeamSceneBody
 ): void {
@@ -60,17 +66,54 @@ export function applyStewardInput(
   queue.splice(0, Math.max(0, queue.length - QUEUE_MAX))
 }
 
-/** Stands it at its post while the team has a steward; out of a visit, takes it off otherwise. */
+type StewardInput = Pick<TeamSceneInput, 'steward' | 'stewardEnters' | 'stewardLeaves' | 'leadless'>
+
+/**
+ * Stands it at its post while the team has a steward; out of a visit, takes it off otherwise. In
+ * the building it comes in by the elevator, to its post or, on another floor, to its member.
+ */
 function syncStewardBody(
   world: TeamSceneWorld,
-  input: Pick<TeamSceneInput, 'steward'>,
+  input: StewardInput,
   make: (spot: TeamSceneSpot) => TeamSceneBody
 ): void {
-  const body = world.bodies.get(KEY)
+  let body = world.bodies.get(KEY)
   if (input.steward && !body) {
-    world.bodies.set(KEY, { ...make(STEWARD_POST), name: TEAM_STEWARD_NAME, speed: SPEED_PX })
-  } else if (!input.steward && body && world.stewardVisit.stage === 'post') {
+    const door = { x: ELEVATOR_X, depth: STEWARD_POST.depth }
+    body = {
+      ...make(input.stewardEnters ? door : STEWARD_POST),
+      name: TEAM_STEWARD_NAME
+    }
+    body.speed = SPEED_PX
+    world.bodies.set(KEY, body)
+    world.stewardVisit = {
+      ...createStewardVisit(),
+      queue: world.stewardVisit.queue
+    }
+    if (input.stewardEnters && !input.leadless) {
+      body.target = STEWARD_POST
+      world.stewardVisit.stage = 'up'
+    }
+  } else if (!input.steward && body && world.stewardVisit.stage === 'post' && !body.leaving) {
     world.bodies.delete(KEY)
+    return
+  }
+  if (body) {
+    // Why kept on a guest floor: having told its member, it walks out whatever the input says.
+    body.leaving = input.stewardLeaves ?? (input.leadless ? body.leaving : undefined)
+  }
+}
+
+/** Walks it into the elevator and off the floor; the building then carries it. */
+function stepStewardLeaving(world: TeamSceneWorld, body: TeamSceneBody): void {
+  body.target = teamSceneElevatorOf(body)
+  if (teamSceneAtDoor(body)) {
+    world.bodies.delete(KEY)
+    world.stewardVisit = {
+      ...createStewardVisit(),
+      queue: world.stewardVisit.queue
+    }
+    teamSceneBoard(world, 'steward')
   }
 }
 
@@ -97,6 +140,12 @@ export function endStewardVisit(world: TeamSceneWorld): void {
 }
 
 function turnBack(world: TeamSceneWorld, body: TeamSceneBody): void {
+  if (world.last?.leadless) {
+    // No post on a guest floor: it rides back to the lead's.
+    Object.assign(world.stewardVisit, { stage: 'post', call: null })
+    body.leaving = world.stewardVisit.queue.length === 0 ? true : undefined
+    return
+  }
   body.target = { x: STEWARD_POST.x, depth: world.stewardVisit.row }
   Object.assign(world.stewardVisit, { stage: 'back', call: null })
 }
@@ -104,8 +153,16 @@ function turnBack(world: TeamSceneWorld, body: TeamSceneBody): void {
 export function stepStewardVisit(world: TeamSceneWorld, width: number): void {
   const visit = world.stewardVisit
   const body = world.bodies.get(KEY)
+  // Why a guest floor keeps its calls: the move lands before the steward's car does.
+  const guest = world.last?.leadless === true
   if (!body) {
-    visit.queue.length = 0
+    if (!guest) {
+      visit.queue.length = 0
+    }
+    return
+  }
+  if (body.leaving) {
+    stepStewardLeaving(world, body)
     return
   }
   const seat = visit.call && world.bodies.get(visit.call.key)
@@ -113,7 +170,11 @@ export function stepStewardVisit(world: TeamSceneWorld, width: number): void {
   if (visit.stage === 'post') {
     const call = visit.queue.shift()
     const at = call && world.bodies.get(call.key)
-    if (call && at) {
+    if (guest && !(call && at)) {
+      body.leaving = true
+    } else if (guest && call) {
+      Object.assign(visit, { stage: 'over', call })
+    } else if (call && at) {
       const row = shoulderOf(world, at.home, width).depth
       body.target = { x: STEWARD_POST.x, depth: row }
       Object.assign(visit, { stage: 'down', call, row })

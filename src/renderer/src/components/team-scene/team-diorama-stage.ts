@@ -9,7 +9,7 @@ import { dioramaAdvisor, DIORAMA_TOWER } from './team-diorama-advisor'
 import { dioramaFitCamera, dioramaGrowFit } from './team-diorama-camera'
 import { dioramaCast } from './team-diorama-cast'
 import { dioramaCueEffects } from './team-diorama-cue-meshes'
-import { placeDioramaChips } from './team-diorama-chips'
+import { keepDioramaChipUnderBand, placeDioramaChips } from './team-diorama-chips'
 import { keepDioramaChipLegible } from './team-diorama-fx'
 import { DAY, NIGHT, dioramaKit } from './team-diorama-kit'
 import { dioramaLeadActor } from './team-diorama-lead-actor'
@@ -251,6 +251,10 @@ export function dioramaStage(
         { width: args.width, height: fit.height },
         args.covered ?? 0
       )
+      if (advisor?.label) {
+        const { sprite, home } = advisor.label
+        keepDioramaChipUnderBand(sprite, home, fit.camera, fit.height, args.covered ?? 0)
+      }
       // Why each frame: the lit figure may be walking.
       // Why not a hidden one: a member still arriving is not drawn, so its ring would float on ground.
       const f = lit ? figures.get(lit) : undefined

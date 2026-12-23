@@ -2,52 +2,17 @@ import { test, expect } from './helpers/orca-app'
 import { agentHome, expandHomeScene, openLeadHome } from './helpers/agent-home'
 import { setTheme, setWindowWidth, THEMES } from './helpers/settings-window'
 import { writeSettings } from './helpers/settings-write'
-import { openOfficeTeam, seedOfficeTeam, type SeededMember } from './helpers/team-office-seed'
-import type { GameMemberSteward } from '../../src/shared/orchestrator-game-member-steward'
-
-const haiku = { model: 'claude-haiku-5-5', effort: 'low' }
-const sonnet = { model: 'claude-sonnet-5-5', effort: 'medium' }
-const opus = { model: 'claude-opus-5-5', effort: 'high' }
-const stewardOf = (session: string, moves: [number, typeof sonnet, typeof sonnet][]) =>
-  ({
-    session,
-    ticket: 'ORCA-403',
-    ...moves.at(-1)![2],
-    phase: 'implement',
-    plan: 'plan',
-    standDown: null,
-    pinned: { model: false, effort: false },
-    stepsSeen: moves.length,
-    decisions: moves.map(([at, from, to]) => ({
-      at,
-      moment: 'edit',
-      phase: 'implement',
-      from,
-      to,
-      applied: true,
-      source: 'plan',
-      why: 'plan'
-    }))
-  }) as GameMemberSteward
-const T0 = Date.UTC(2026, 10, 17, 12)
-// Why so long: the owner asked that the lead's whole line read with a long member name too.
-// The scene says the character, the part before " · ", so that part is the 31-character name.
-const LONG_CHARACTER = 'Bartholomew-Maximiliano-Ignatio'
-const LONG = `${LONG_CHARACTER} · ORCA-499 Code`
-const base = (): SeededMember[] => [
-  { name: 'Mario · ORCA-401 Code', state: 'working', review: 'open' },
-  {
-    name: 'Peach · ORCA-403 Code',
-    state: 'working',
-    steward: stewardOf('s-peach', [[T0, haiku, sonnet]])
-  },
-  {
-    name: 'Yoshi · ORCA-404 Code',
-    state: 'working',
-    host: 'gpu-box',
-    steward: stewardOf('s-yoshi', [[T0, haiku, sonnet]])
-  }
-]
+import { openOfficeTeam, seedOfficeTeam } from './helpers/team-office-seed'
+import {
+  base,
+  haiku,
+  LONG,
+  LONG_CHARACTER,
+  opus,
+  sonnet,
+  stewardOf,
+  T0
+} from './helpers/team-scene-visits-seed'
 
 test.use({ orcaAppExtraEnv: { ORCA_E2E_SHOW_INACTIVE: '1' } })
 

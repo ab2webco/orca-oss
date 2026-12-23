@@ -18,7 +18,12 @@ export const DIORAMA_TOWER = new THREE.Vector3(
 )
 const TOWARD_VIEW = Math.PI / 4
 
-export type DioramaAdvisor = { figure: DioramaFigure; tick: (t: number) => void }
+export type DioramaAdvisor = {
+  figure: DioramaFigure
+  tick: (t: number) => void
+  /** Jev's line over its tower, and where it hangs when nothing covers it. */
+  label: { sprite: THREE.Sprite; home: THREE.Vector3 } | null
+}
 
 export function dioramaAdvisor(
   k: DioramaKit,
@@ -43,6 +48,7 @@ export function dioramaAdvisor(
   let yaw = TOWARD_VIEW
   return {
     figure,
+    label: label ? { sprite: label, home: label.position.clone() } : null,
     tick: (t) => {
       const talking = talks.some((c) => {
         const ph = dioramaCuePhase(c, t)

@@ -9,6 +9,7 @@ import {
   type TeamSceneWorld
 } from './team-scene-director'
 import { TEAM_STEWARD_NAME } from '../team-panel-steward'
+import { drainTeamSceneBoarded } from './team-scene-elevator'
 import { STEWARD_POST, stewardSaysOf } from './team-scene-steward-visit'
 import type {
   TeamSceneActor,
@@ -146,10 +147,19 @@ describe('the Orca steward in the scene', () => {
     expect(told).toEqual(['a', 'b'])
   })
 
-  it('visits a floor the lead does not stand on', () => {
-    const world = moved([member('a', raise)], { leadless: true, steward: true })
-    run(world, 8, 640, () => stewardSaysOf(world) !== null)
+  it('on a floor the lead does not stand on, comes in by the elevator, tells its member and rides off', () => {
+    const away = { leadless: true as const }
+    const world = moved([member('a', raise)], away)
+    run(world, 1, 640)
+    expect(stewardOf(world)).toBeUndefined()
+    const arrives = { ...away, steward: true as const, stewardEnters: true as const }
+    applyTeamSceneInput(world, input([member('a', raise)], arrives), OFFICE)
+    expect(stewardOf(world)!.x).toBeGreaterThan(0.95)
+    run(world, 12, 640, () => stewardSaysOf(world) !== null)
     expect(stewardSaysOf(world)?.key).toBe('a')
+    run(world, 20, 640, () => stewardOf(world) === undefined)
+    expect(stewardOf(world)).toBeUndefined()
+    expect(drainTeamSceneBoarded(world)).toEqual(['steward'])
   })
 
   it('walks back when the member it walks to is gone, and under reduced motion keeps its post', () => {

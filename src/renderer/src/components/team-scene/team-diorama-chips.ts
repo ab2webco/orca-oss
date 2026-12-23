@@ -81,3 +81,28 @@ export function placeDioramaChips(
     }
   }
 }
+
+/**
+ * Lowers a chip that hangs up from its anchor until its top clears the `covered` px band, where
+ * the camera buttons sit; `home` is where it hangs when there is room (owner, ORCA-1692).
+ */
+export function keepDioramaChipUnderBand(
+  sprite: THREE.Sprite,
+  home: THREE.Vector3,
+  camera: THREE.OrthographicCamera,
+  height: number,
+  covered: number
+): void {
+  sprite.position.copy(home)
+  if (covered <= 0 || !sprite.visible) {
+    return
+  }
+  camera.updateMatrixWorld()
+  const yOf = (p: THREE.Vector3) => ((1 - p.clone().project(camera).y) / 2) * height
+  const top = home.clone().setY(home.y + sprite.scale.y * (1 - sprite.center.y))
+  const pxPerY = yOf(home) - yOf(home.clone().setY(home.y + 1))
+  const over = covered - yOf(top)
+  if (over > 0 && pxPerY > 0) {
+    sprite.position.y = home.y - over / pxPerY
+  }
+}

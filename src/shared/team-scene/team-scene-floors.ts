@@ -1,4 +1,5 @@
 import type { TeamHost, TeamMachine, TeamMemberCard, TeamSection } from '../team-panel-model-types'
+import { teamSceneFloorStewardOf, teamSceneStewardOn } from './team-scene-floor-steward'
 import { teamSceneInputOf } from './team-scene-input'
 import type { TeamSceneLeg } from './team-scene-ride-legs'
 import type { TeamSceneInput } from './team-scene-types'
@@ -84,9 +85,14 @@ export function teamSceneFloorsOf(model: {
 }
 
 /** Where each rider is on its trip between the lead's floor and another. */
-export type TeamSceneFloorLegs = { lead: TeamSceneLeg; advisor: TeamSceneLeg }
+export type TeamSceneFloorLegs = {
+  lead: TeamSceneLeg
+  advisor: TeamSceneLeg
+  steward?: TeamSceneLeg
+}
 
 const HOME_LEGS: TeamSceneFloorLegs = { lead: { stage: 'home' }, advisor: { stage: 'home' } }
+const HOME: TeamSceneLeg = { stage: 'home' }
 
 /**
  * One floor's scene: its own members and empty desks, STOP on the lead's, and the lead and advisor
@@ -98,7 +104,7 @@ export function teamSceneFloorInputOf(
   legs: TeamSceneFloorLegs = HOME_LEGS
 ): TeamSceneInput {
   const advisor = advisorOn(floor, legs.advisor)
-  const input = teamSceneInputOf({
+  const { steward: _floorOnly, ...input } = teamSceneInputOf({
     ...model,
     // Why held back: the advisor gestures on a decision it sees arrive, so it arrives with it.
     members:
@@ -112,7 +118,11 @@ export function teamSceneFloorInputOf(
     ...(advisor === 'enters' ? { advisorEnters: true as const } : {}),
     ...(advisor === 'leaves' ? { advisorLeaves: true as const } : {}),
     desks: { taken: floor.taken, free: floor.free },
-    ...rideOn(floor, legs.lead)
+    ...rideOn(floor, legs.lead),
+    ...teamSceneFloorStewardOf(
+      Boolean(model.lead.steward) || model.members.some((m) => m.steward),
+      teamSceneStewardOn(floor, legs.steward ?? HOME)
+    )
   }
 }
 

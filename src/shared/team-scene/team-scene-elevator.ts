@@ -9,12 +9,18 @@ const BESIDE = { x: 0.07, depth: 0.12 }
 /** The lead leaving its floor for another, or the member it visits here from another floor. */
 export type TeamSceneRide = 'away' | { guest: string }
 
-const elevator = (body: TeamSceneBody): TeamSceneSpot => ({ x: ELEVATOR_X, depth: body.depth })
-const atDoor = (body: TeamSceneBody): boolean => body.x >= ELEVATOR_X - 0.01
+export const teamSceneElevatorOf = (body: TeamSceneBody): TeamSceneSpot => ({
+  x: ELEVATOR_X,
+  depth: body.depth
+})
+export const teamSceneAtDoor = (body: TeamSceneBody): boolean => body.x >= ELEVATOR_X - 0.01
 
 // Why kept beside the world: the building moves the car only once its rider really boarded.
 const boardedOf = new WeakMap<TeamSceneWorld, string[]>()
-const board = (world: TeamSceneWorld, rider: 'lead' | 'advisor'): void => {
+export const teamSceneBoard = (
+  world: TeamSceneWorld,
+  rider: 'lead' | 'advisor' | 'steward'
+): void => {
   boardedOf.set(world, [...(boardedOf.get(world) ?? []), rider])
 }
 
@@ -28,10 +34,10 @@ export function stepAdvisorLeaving(world: TeamSceneWorld): boolean {
   if (!advisor?.leaving) {
     return false
   }
-  advisor.target = elevator(advisor)
-  if (atDoor(advisor)) {
+  advisor.target = teamSceneElevatorOf(advisor)
+  if (teamSceneAtDoor(advisor)) {
     world.bodies.delete('advisor')
-    board(world, 'advisor')
+    teamSceneBoard(world, 'advisor')
   }
   return true
 }
@@ -86,19 +92,19 @@ export function stepTeamSceneRide(world: TeamSceneWorld): boolean {
     return true
   }
   if (lead.leaving) {
-    lead.target = elevator(lead)
-    if (atDoor(lead)) {
+    lead.target = teamSceneElevatorOf(lead)
+    if (teamSceneAtDoor(lead)) {
       world.bodies.delete('lead')
-      board(world, 'lead')
+      teamSceneBoard(world, 'lead')
     }
     return true
   }
   if (ride === 'away') {
-    lead.target = elevator(lead)
-    if (atDoor(lead) && !lead.hidden) {
-      board(world, 'lead')
+    lead.target = teamSceneElevatorOf(lead)
+    if (teamSceneAtDoor(lead) && !lead.hidden) {
+      teamSceneBoard(world, 'lead')
     }
-    lead.hidden = atDoor(lead) ? true : undefined
+    lead.hidden = teamSceneAtDoor(lead) ? true : undefined
     return true
   }
   if (lead.hidden) {
@@ -112,7 +118,7 @@ export function stepTeamSceneRide(world: TeamSceneWorld): boolean {
 export function settleTeamSceneRide(world: TeamSceneWorld): void {
   if (world.bodies.get('advisor')?.leaving) {
     world.bodies.delete('advisor')
-    board(world, 'advisor')
+    teamSceneBoard(world, 'advisor')
   }
   const lead = world.bodies.get('lead')
   const ride = world.ride
@@ -121,17 +127,17 @@ export function settleTeamSceneRide(world: TeamSceneWorld): void {
   }
   if (lead.leaving) {
     world.bodies.delete('lead')
-    board(world, 'lead')
+    teamSceneBoard(world, 'lead')
   } else if (typeof ride === 'object' && ride !== null) {
     const member = world.bodies.get(ride.guest)
-    const spot = member ? besideOf(member) : elevator(lead)
+    const spot = member ? besideOf(member) : teamSceneElevatorOf(lead)
     Object.assign(lead, { x: spot.x, depth: spot.depth, target: spot, hidden: undefined })
   } else if (ride === 'away') {
     // Why in the elevator: the next step keeps a lead hidden only once it stands there.
     if (!lead.hidden) {
-      board(world, 'lead')
+      teamSceneBoard(world, 'lead')
     }
-    Object.assign(lead, { x: ELEVATOR_X, target: elevator(lead), hidden: true })
+    Object.assign(lead, { x: ELEVATOR_X, target: teamSceneElevatorOf(lead), hidden: true })
   }
 }
 
