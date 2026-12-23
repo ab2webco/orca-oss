@@ -33,7 +33,9 @@ export function office3dGlassSide(
   parent: THREE.Object3D,
   h: number,
   depth: number,
-  door: boolean
+  door: boolean,
+  /** Off where the post at the front would stand across a seated figure from the camera. */
+  frontPost = true
 ): void {
   const spans = door
     ? [
@@ -51,7 +53,7 @@ export function office3dGlassSide(
       parent,
       false
     )
-    for (const z of [z0!, z1!]) {
+    for (const z of [z0!, z1!].filter((z) => frontPost || z !== depth)) {
       k.mesh(k.box(0.1, h, 0.1), k.mat(X.frame), 0.02, h / 2, z, parent)
     }
   }
@@ -72,7 +74,11 @@ export function office3dLeadOffice(
   mesh(box(AW + 0.3, H + 1.1, 0.3), mat(X.wall), AW / 2 + 0.15, (H + 1.1) / 2, -0.15, g)
   office3dGlassSide(k, X, g, H + 1.1, D, true)
   const shelf = new THREE.Group()
-  shelf.position.set(AW / 2 - 0.5, 0, 0.3)
+  shelf.name = 'office3d-lead-shelf'
+  // Why narrower with a steward: its stair comes down at the back here and the steps ran into it.
+  const narrow = floor.stewardOffice ? 0.68 : 1
+  shelf.position.set(0.15 + 1.3 * narrow, 0, 0.3)
+  shelf.scale.x = narrow
   g.add(shelf)
   const books = [0x8e3b46, 0x2f4a7a, 0xd9a441, 0x3f7a5a, 0xe8dcc4, OFFICE3D_LEAD_COAT]
   mesh(box(2.6, 2.2, 0.05), mat(X.trim), 0, 1.1, -0.18, shelf)

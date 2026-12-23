@@ -34,9 +34,23 @@ export function office3dStewardOffice(
   mesh(box(W, 0.3, depth), mat(X.slab), W / 2, -0.29, depth / 2, g, false)
   mesh(box(W + 0.15, h, 0.3), mat(X.wall), W / 2 + 0.07, h / 2, -0.15, g)
   // The partition: glass on its left, toward Jev's room or the open balcony, and the rail in front.
-  office3dGlassSide(k, X, g, h, depth, false)
+  // Why no front post: from the default camera it stood across Jev's head beside it.
+  office3dGlassSide(k, X, g, h, depth, false, false)
   mesh(box(W, 0.9, 0.04), office3dGlass(), W / 2, 0.45, depth, g, false)
   office3dBalconyStair(k, X, g, room.stair[0] - room.x, room.y - floor.y)
+  // The stairwell: a dark opening with a metal rim where the steps arrive, so they read as coming
+  // up through the floor and not ending under it (lead review, ORCA-1692).
+  const [sx, sz] = [room.stair[0] - room.x, room.stair[1]]
+  const well = mesh(box(0.9, 0.02, 0.9), mat(0x14171c), sx, 0.012, sz, g, false)
+  well.name = 'office3d-stairwell'
+  for (const [w, d, ox, oz] of [
+    [1, 0.05, 0, -0.475],
+    [1, 0.05, 0, 0.475],
+    [0.05, 1, -0.475, 0],
+    [0.05, 1, 0.475, 0]
+  ] as const) {
+    mesh(box(w, 0.04, d), mat(X.metal), sx + ox, 0.02, sz + oz, g, false)
+  }
   // The desk faces the room, as the lead's does below; a tablet lies on it, low enough that the
   // steward's face and chest show over it (lead review, ORCA-1692).
   const [dx, dz] = [room.desk[0] - room.x, room.desk[1]]
