@@ -1,19 +1,30 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { TODO_ITEM, fakeClient, stateWith } from './orchestrator-game-launch-test-fixtures'
 import { gameReviewHandlers } from './orchestrator-game-review'
-import { findGameReviewAuthor, gameReviewBranchReadsOf } from './orchestrator-game-review-author'
+import {
+  GAME_MEMBER_BRANCHES_TIMEOUT_MS,
+  findGameReviewAuthor,
+  gameReviewBranchReadsOf
+} from './orchestrator-game-review-author'
 import { RuntimeClientError, type RuntimeClient } from '../runtime-client'
 import type { GameAgent } from '../../shared/orchestrator-game-state'
 
 const PR_41 = 'https://github.com/koombea/cineco/pull/41'
 const PR_42 = 'https://github.com/koombea/cineco/pull/42'
+const PR_43 = 'https://github.com/koombea/cineco/pull/43'
 const HEAD_41 = 'a1b2c3d4e5f6a7b8'
 const HEAD_42 = 'f0e1d2c3b4a59687'
 
-const hosted = (number: number, url: string, headSha: string, state = 'open') => ({
+const hosted = (
+  number: number,
+  url: string,
+  headSha: string,
+  state = 'open',
+  title = `fix: part ${number} (CIN-12)`
+) => ({
   provider: 'github',
   number,
-  title: `fix: part ${number} (CIN-12)`,
+  title,
   url,
   state,
   status: 'success',
@@ -25,9 +36,12 @@ const hosted = (number: number, url: string, headSha: string, state = 'open') =>
 // The member left ana/cin-12-old (merged) and ana/cin-12-two (open #42) for its current branch.
 const PRS: Record<string, unknown> = {
   'ana/cin-12-two': hosted(42, PR_42, HEAD_42),
-  'ana/cin-12-old': hosted(40, 'https://github.com/koombea/cineco/pull/40', 'c0ffee00', 'merged')
+  'ana/cin-12-old': hosted(40, 'https://github.com/koombea/cineco/pull/40', 'c0ffee00', 'merged'),
+  // Another member's PR (CIN-13), whose branch a CIN-12 member may have checked out.
+  'bo/cin-13': hosted(43, PR_43, 'beef0043', 'open', 'feat: horarios (CIN-13)')
 }
-const LEFT = ['ana/cin-12-two', 'ana/cin-12', 'ana/cin-12-old', 'main']
+// Why no main: the member's host drops the default branch before it answers.
+const LEFT = ['ana/cin-12-two', 'ana/cin-12', 'ana/cin-12-old']
 
 const author = (overrides: Partial<GameAgent> = {}): GameAgent => ({
   paneKey: 'tab:author',
@@ -53,6 +67,18 @@ const author = (overrides: Partial<GameAgent> = {}): GameAgent => ({
   ...overrides
 })
 
+// CIN-13's member, now on a later branch with no PR; its first PR #43 is on bo/cin-13.
+const other = (overrides: Partial<GameAgent> = {}): GameAgent =>
+  author({
+    paneKey: 'tab:other',
+    displayName: 'Bo · CIN-13 Horarios',
+    terminalHandle: 'term_other',
+    worktree: { id: 'repo1::/wt/cin-13', branch: 'bo/cin-13-next', displayName: 'CIN-13' },
+    account: { provider: 'claude', id: 'acct_bo', email: 'bo@example.com' },
+    review: undefined,
+    ...overrides
+  })
+
 const leadState = (agents: GameAgent[]) =>
   stateWith({
     role: 'lead',
@@ -74,20 +100,19 @@ const reading = {
   error: null
 }
 
-// Why a second account: a reviewer never runs on its author's.
-const TWO_ACCOUNTS = {
-  claude: {
-    accounts: [
-      { id: 'acct_ana', email: 'ana@example.com' },
-      { id: 'acct_cy', email: 'cy@example.com' }
-    ],
-    activeAccountId: null
-  },
+// Why a third account: a reviewer never runs on its author's.
+const ACCOUNTS = [
+  { id: 'acct_ana', email: 'ana@example.com' },
+  { id: 'acct_bo', email: 'bo@example.com' },
+  { id: 'acct_cy', email: 'cy@example.com' }
+]
+const THREE_ACCOUNTS = {
+  claude: { accounts: ACCOUNTS, activeAccountId: null },
   codex: { accounts: [], activeAccountId: null },
   rateLimits: {
     claude: null,
     codex: null,
-    inactiveClaudeAccounts: ['acct_ana', 'acct_cy'].map((accountId) => ({
+    inactiveClaudeAccounts: ACCOUNTS.map(({ id: accountId }) => ({
       accountId,
       rateLimits: reading,
       updatedAt: Date.now(),
@@ -97,14 +122,20 @@ const TWO_ACCOUNTS = {
   }
 }
 
-/** A lead's Orca whose member worktree left LEFT's branches, and whose PR reads go by branch. */
-function leadOrca(state: unknown, branches: (() => unknown) | null = () => ({ branches: LEFT })) {
+type Branches = Record<string, string[]>
+
+/** A lead's Orca whose members' worktrees left these branches, and whose PR reads go by branch. */
+function leadOrca(
+  state: unknown,
+  branches: Branches | null = { 'id:repo1::/wt/cin-12': LEFT },
+  prs: Record<string, unknown> = PRS
+) {
   const fake = fakeClient(
     state,
     { id: 'run_1' },
     {
       'game.reviewStarted': { records: 1 },
-      'accounts.snapshot': TWO_ACCOUNTS
+      'accounts.snapshot': THREE_ACCOUNTS
     }
   )
   const call = fake.client.call.bind(fake.client)
@@ -115,11 +146,11 @@ function leadOrca(state: unknown, branches: (() => unknown) | null = () => ({ br
         if (!branches) {
           throw new RuntimeClientError('method_not_found', 'Unknown method game.memberBranches')
         }
-        return { ok: true, result: branches() }
+        return { ok: true, result: { branches: branches[params.worktree as string] ?? [] } }
       }
       if (method === 'hostedReview.forBranch') {
         fake.calls.push([method, params])
-        return { ok: true, result: PRS[params.branch as string] ?? null }
+        return { ok: true, result: prs[params.branch as string] ?? null }
       }
       return call(method, params)
     }
@@ -163,7 +194,7 @@ describe("game review of a member's PR from a branch it left (ORCA-1774)", () =>
     expect(paramsOf(calls, 'game.memberBranches')).toEqual({ worktree: 'id:repo1::/wt/cin-12' })
     const read = calls.filter(([method]) => method === 'hostedReview.forBranch')
     expect(read.map(([, params]) => params)).toEqual(
-      ['ana/cin-12-two', 'ana/cin-12-old', 'main'].map((branch) => ({ repo: 'id:repo1', branch }))
+      ['ana/cin-12-two', 'ana/cin-12-old'].map((branch) => ({ repo: 'id:repo1', branch }))
     )
     expect(paramsOf(calls, 'orchestration.workerStart')).toMatchObject({
       name: 'cin-12-review',
@@ -213,17 +244,147 @@ describe("game review of a member's PR from a branch it left (ORCA-1774)", () =>
     )
     expect(methodsOf(calls)).not.toContain('hostedReview.forBranch')
   })
+
+  it("reviews an open PR on the member's current branch that the state could not read (F6)", async () => {
+    const prs = { ...PRS, 'ana/cin-12': hosted(41, PR_41, HEAD_41) }
+    const { client, calls } = leadOrca(
+      leadState([author({ review: undefined })]),
+      { 'id:repo1::/wt/cin-12': [] },
+      prs
+    )
+
+    await review(client, 'CIN-12')
+
+    expect(paramsOf(calls, 'game.reviewStarted')).toMatchObject({ url: PR_41, headSha: HEAD_41 })
+  })
 })
 
-describe('gameReviewBranchReadsOf', () => {
-  it("asks a paired host's member for its branches there, and reads its PR in the lead's repo", async () => {
-    const remote = author({
-      paneKey: 'remote:ctx_1',
-      worktree: { id: 'repoR::/m2/wt/cin-12', branch: 'ana/cin-12', displayName: 'CIN-12' },
-      remote: { host: 'm2', environmentId: 'env_m2', stateKnown: true }
+describe("game review counts a left branch's PR only for the member its ticket names (ORCA-1774 F1)", () => {
+  const saved = { ...process.env }
+
+  beforeEach(() => {
+    vi.spyOn(console, 'log').mockImplementation(() => {})
+    process.env.ORCA_WORKTREE_ID = 'repo1::/repo'
+    process.env.ORCA_TERMINAL_HANDLE = 'h1'
+    process.env.ORCA_PANE_KEY = 'tab:leaf'
+  })
+
+  afterEach(() => {
+    vi.restoreAllMocks()
+    process.env = { ...saved }
+  })
+
+  // CIN-12's member once checked out CIN-13's PR branch, so it sits in CIN-12's reflog too.
+  const CHECKED_OUT = ['bo/cin-13', 'ana/cin-12-two', 'ana/cin-12']
+
+  it('names the member whose ticket the PR names, not one that checked its branch out', async () => {
+    const { client, calls } = leadOrca(leadState([author(), other()]), {
+      'id:repo1::/wt/cin-12': CHECKED_OUT,
+      'id:repo1::/wt/cin-13': ['bo/cin-13']
     })
+
+    await review(client, '43')
+
+    expect(paramsOf(calls, 'orchestration.workerStart')).toMatchObject({ name: 'cin-13-review' })
+    expect(paramsOf(calls, 'game.reviewStarted')).toMatchObject({ url: PR_43 })
+  })
+
+  it('refuses a PR whose own member is gone, though another member checked its branch out', async () => {
+    const { client, calls } = leadOrca(leadState([author()]), {
+      'id:repo1::/wt/cin-12': CHECKED_OUT
+    })
+
+    await expect(review(client, '43')).rejects.toThrow(
+      'No member of this lead has an open PR for PR #43'
+    )
+    expect(methodsOf(calls)).not.toContain('orchestration.taskCreate')
+  })
+
+  it("never lists another ticket's PR under a ticket, nor reads its branch", async () => {
+    const { client, calls } = leadOrca(leadState([author({ review: undefined })]), {
+      'id:repo1::/wt/cin-12': ['bo/cin-13', 'ana/cin-12']
+    })
+
+    await expect(review(client, 'CIN-12')).rejects.toThrow(
+      'No member of this lead has an open PR for CIN-12'
+    )
+    const read = calls.filter(([method]) => method === 'hostedReview.forBranch')
+    expect(read.map(([, params]) => (params as { branch: string }).branch)).toEqual(['ana/cin-12'])
+  })
+
+  it("takes a left branch's PR whose title names the member's ticket, and no PR that names none", async () => {
+    const prs = {
+      'ana/spike': hosted(45, 'https://github.com/koombea/cineco/pull/45', 'f00d0045'),
+      'ana/tidy': hosted(
+        46,
+        'https://github.com/koombea/cineco/pull/46',
+        'f00d0046',
+        'open',
+        'chore: tidy'
+      ),
+      'ana/both': hosted(
+        47,
+        'https://github.com/koombea/cineco/pull/47',
+        'f00d0047',
+        'open',
+        'fix (CIN-12, CIN-13)'
+      )
+    }
+    const left = { 'id:repo1::/wt/cin-12': ['ana/spike', 'ana/tidy', 'ana/both'] }
+
+    const named = leadOrca(leadState([author()]), left, prs)
+    await review(named.client, '45')
+    expect(paramsOf(named.calls, 'game.reviewStarted')).toMatchObject({ headSha: 'f00d0045' })
+
+    for (const number of ['46', '47']) {
+      const { client } = leadOrca(leadState([author()]), left, prs)
+      await expect(review(client, number)).rejects.toThrow(
+        `No member of this lead has an open PR for PR #${number}`
+      )
+    }
+  })
+
+  it('refuses a PR two members of its ticket both left, and names them', async () => {
+    const again = author({
+      paneKey: 'tab:again',
+      displayName: 'Cy · CIN-12 Cartelera again',
+      terminalHandle: 'term_again',
+      worktree: { id: 'repo1::/wt/cin-12-b', branch: 'cy/cin-12-b', displayName: 'CIN-12' },
+      account: { provider: 'claude', id: 'acct_cy', email: 'cy@example.com' },
+      review: undefined
+    })
+    const { client, calls } = leadOrca(leadState([author(), again]), {
+      'id:repo1::/wt/cin-12': LEFT,
+      'id:repo1::/wt/cin-12-b': ['ana/cin-12-two']
+    })
+
+    await expect(review(client, '42')).rejects.toThrow(
+      `${PR_42} is on branches of 2 members (Pip · CIN-12 Cartelera page, Cy · CIN-12 Cartelera again)`
+    )
+    expect(methodsOf(calls)).not.toContain('orchestration.taskCreate')
+  })
+})
+
+const remoteMember = (host: string, repo?: string | null, overrides: Partial<GameAgent> = {}) =>
+  author({
+    paneKey: `remote:ctx_${host}`,
+    worktree: { id: `repoR::/${host}/wt/cin-12`, branch: 'ana/cin-12', displayName: 'CIN-12' },
+    remote: {
+      host,
+      environmentId: `env_${host}`,
+      stateKnown: true,
+      ...(repo === undefined ? {} : { repo })
+    },
+    ...overrides
+  })
+
+describe('gameReviewBranchReadsOf', () => {
+  const remoteLeft = (host: string) => ({ [`id:repoR::/${host}/wt/cin-12`]: LEFT })
+
+  it("asks a paired host's member for its branches there, and reads its PR in the lead's repo", async () => {
+    const remote = remoteMember('m2', null)
     const lead = leadOrca(leadState([remote]))
-    const there = leadOrca(null)
+    const there = leadOrca(null, remoteLeft('m2'))
     const opened: string[] = []
     const reads = gameReviewBranchReadsOf(lead.client, async (host) => {
       opened.push(host)
@@ -247,5 +408,80 @@ describe('gameReviewBranchReadsOf', () => {
     })
     expect(found.review.number).toBe(42)
     expect(found.worktree?.branch).toBe('ana/cin-12-two')
+  })
+
+  it("reads a --repo member's PRs in its own repo (F2)", async () => {
+    const remote = remoteMember('m2', 'name:cineco-api')
+    const lead = leadOrca(leadState([remote]))
+    const there = leadOrca(null, remoteLeft('m2'))
+    const reads = gameReviewBranchReadsOf(lead.client, async () => there.client)
+
+    await findGameReviewAuthor(
+      { agents: [remote], worktree: leadState([]).worktree },
+      { number: 42 },
+      reads
+    )
+
+    expect(paramsOf(lead.calls, 'hostedReview.forBranch')).toEqual({
+      repo: 'name:cineco-api',
+      branch: 'ana/cin-12-two'
+    })
+  })
+
+  it("reads no left branch when the state does not say a paired member's repo (F2)", async () => {
+    const remote = remoteMember('m2')
+    const lead = leadOrca(leadState([remote]))
+    const there = leadOrca(null, remoteLeft('m2'))
+    const reads = gameReviewBranchReadsOf(lead.client, async () => there.client)
+
+    await expect(
+      findGameReviewAuthor(
+        { agents: [remote], worktree: leadState([]).worktree },
+        { number: 42 },
+        reads
+      )
+    ).rejects.toThrow('No member of this lead has an open PR for PR #42')
+    expect(methodsOf(lead.calls)).not.toContain('hostedReview.forBranch')
+  })
+
+  it('asks every paired host at once, each with a short bound (F4)', async () => {
+    const members = [
+      remoteMember('m2', null),
+      remoteMember('m3', null, { paneKey: 'remote:ctx_m3b', displayName: 'Bo · CIN-13 Horarios' })
+    ]
+    const lead = leadOrca(leadState(members))
+    const asked: { host: string; options: unknown }[] = []
+    let answerM2: (value: unknown) => void = () => {}
+    const reads = gameReviewBranchReadsOf(
+      lead.client,
+      async (host) =>
+        ({
+          call: (_method: string, _params: unknown, options: unknown) => {
+            asked.push({ host, options })
+            return host === 'env_m2'
+              ? new Promise((resolve) => {
+                  answerM2 = resolve
+                })
+              : Promise.resolve({ ok: true, result: { branches: [] } })
+          }
+        }) as unknown as RuntimeClient
+    )
+
+    const found = findGameReviewAuthor(
+      { agents: members, worktree: leadState([]).worktree },
+      { number: 99 },
+      reads
+    ).catch((error: unknown) => error)
+    await vi.waitFor(() =>
+      expect(asked.map(({ host }) => host).sort()).toEqual(['env_m2', 'env_m3'])
+    )
+    answerM2({ ok: true, result: { branches: [] } })
+    await found
+
+    expect(asked.map(({ options }) => options)).toEqual([
+      { timeoutMs: GAME_MEMBER_BRANCHES_TIMEOUT_MS },
+      { timeoutMs: GAME_MEMBER_BRANCHES_TIMEOUT_MS }
+    ])
+    expect(GAME_MEMBER_BRANCHES_TIMEOUT_MS).toBeLessThanOrEqual(15_000)
   })
 })

@@ -1,5 +1,4 @@
 import { z } from 'zod'
-import { gameMemberBranchesOfReflog } from '../../../../shared/orchestrator-game-member-branches'
 import { defineMethod, type RpcMethod } from '../core'
 import { requiredString } from '../schemas'
 
@@ -13,9 +12,7 @@ export const ORCHESTRATOR_GAME_MEMBER_BRANCHES_METHODS: RpcMethod[] = [
     name: 'game.memberBranches',
     params: GameMemberBranchesParams,
     handler: async (params, { runtime }) => ({
-      branches: gameMemberBranchesOfReflog(
-        await runtime.getRuntimeGitHeadReflogSubjects(params.worktree)
-      )
+      branches: await runtime.getRuntimeGameMemberBranches(params.worktree)
     })
   })
 ]

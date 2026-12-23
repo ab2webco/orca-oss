@@ -5,8 +5,8 @@ import path from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { GlobalSettings } from '../../shared/global-settings-types'
 import {
-  GAME_MEMBER_REFLOG_ARGS,
-  gameMemberBranchesOfReflog
+  GAME_MEMBER_HEADS_ARGS,
+  GAME_MEMBER_REFLOG_ARGS
 } from '../../shared/orchestrator-game-member-branches'
 import { validateGitExecArgs } from '../../relay/git-exec-validator'
 import { RuntimeGitCommands, type ResolvedRuntimeGitWorktree } from './orca-runtime-git'
@@ -39,7 +39,7 @@ describe("a member worktree's HEAD reflog (ORCA-1774)", () => {
     getSshGitProviderMock.mockReset()
   })
 
-  it('names the branches a linked worktree left, and none of the main checkout', async () => {
+  it('names the local branches a linked worktree left, and none of the main checkout', async () => {
     const root = mkdtempSync(path.join(tmpdir(), 'member-reflog-'))
     dirs.push(root)
     const repo = path.join(root, 'repo')
@@ -65,26 +65,46 @@ describe("a member worktree's HEAD reflog (ORCA-1774)", () => {
     git(member, 'checkout', '-q', '-b', 'ana/cin-12-two', 'main')
     git(member, 'checkout', '-q', '-b', 'ana/cin-12-three')
     git(repo, 'checkout', '-q', '-b', 'lead-only')
+    // Why: git records these checkouts' arguments as typed, and none is a branch to read a PR of.
+    git(repo, 'tag', 'v1.2.0', 'main')
+    const short = execFileSync('git', ['rev-parse', '--short', 'HEAD'], { cwd: member })
+      .toString()
+      .trim()
+    git(member, 'checkout', '-q', '--detach', short)
+    git(member, 'checkout', '-q', 'v1.2.0')
+    git(member, 'checkout', '-q', 'HEAD~0')
+    git(member, 'checkout', '-q', '-')
+    git(member, 'checkout', '-q', 'ana/cin-12-three')
 
-    const subjects = await commandsFor(member).getRuntimeGitHeadReflogSubjects('id:wt-1')
+    const branches = await commandsFor(member).getRuntimeGameMemberBranches('id:wt-1')
 
-    expect(gameMemberBranchesOfReflog(subjects)).toEqual([
-      'ana/cin-12-three',
-      'ana/cin-12-two',
-      'ana/cin-12'
-    ])
+    expect(branches).toEqual(['ana/cin-12-three', 'ana/cin-12-two', 'ana/cin-12'])
   })
 
-  it('reads it over SSH with a git command the relay admits', async () => {
-    const exec = vi.fn().mockResolvedValue({ stdout: 'checkout: moving from a to b\n', stderr: '' })
+  it('reads it over SSH with git commands the relay admits', async () => {
+    const exec = vi.fn(async (args: string[]) => {
+      if (args[0] === 'log') {
+        return { stdout: 'checkout: moving from main to b\ncheckout: moving from a to main\n' }
+      }
+      if (args[0] === 'for-each-ref') {
+        return { stdout: 'refs/heads/a\nrefs/heads/b\nrefs/heads/main\n' }
+      }
+      if (args[0] === 'symbolic-ref') {
+        return { stdout: 'refs/remotes/origin/main\n' }
+      }
+      return { stdout: '' }
+    })
     getSshGitProviderMock.mockReturnValue({ exec })
 
-    const subjects = await commandsFor('/remote/wt', 'conn-1').getRuntimeGitHeadReflogSubjects(
+    const branches = await commandsFor('/remote/wt', 'conn-1').getRuntimeGameMemberBranches(
       'id:wt-1'
     )
 
-    expect(subjects).toBe('checkout: moving from a to b\n')
+    expect(branches).toEqual(['b', 'a'])
     expect(exec).toHaveBeenCalledWith(GAME_MEMBER_REFLOG_ARGS, '/remote/wt')
-    expect(() => validateGitExecArgs(GAME_MEMBER_REFLOG_ARGS)).not.toThrow()
+    expect(exec).toHaveBeenCalledWith(GAME_MEMBER_HEADS_ARGS, '/remote/wt')
+    for (const [args] of exec.mock.calls) {
+      expect(() => validateGitExecArgs(args)).not.toThrow()
+    }
   })
 })

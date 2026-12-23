@@ -3,6 +3,7 @@ import { RuntimeClientError } from '../runtime-client'
 import { ticketOfMember } from '../../shared/orchestrator-game-fleet-verbs'
 import { gameReviewUrlKeyOf } from '../../shared/orchestrator-game-review-gate'
 import { reviewedTicketOf } from '../../shared/orchestrator-game-reviewer-key'
+import { ticketsInText } from '../../shared/orchestrator-game-ticket-id'
 import {
   gameReviewOf,
   type GameAgent,
@@ -83,6 +84,9 @@ export function gameReviewAuthorOf(
   return authors[0]!
 }
 
+/** How long `game review` waits on one host to name a member's branches (ORCA-1774). */
+export const GAME_MEMBER_BRANCHES_TIMEOUT_MS = 10_000
+
 /** How `game review` reads the PRs a member opened from branches it has since left (ORCA-1774). */
 export type GameReviewBranchReads = {
   /** The branches the member's worktree was on, newest first; rejects when its host cannot tell. */
@@ -107,9 +111,12 @@ export function gameReviewBranchReadsOf(
       }
       const remote = member.remote
       const host = remote ? await openHost(remote.environmentId ?? remote.host) : client
-      const response = await host.call<{ branches?: unknown }>('game.memberBranches', {
-        worktree: `id:${id}`
-      })
+      // Why a short bound: a slow paired host only loses its member's left branches, not the answer.
+      const response = await host.call<{ branches?: unknown }>(
+        'game.memberBranches',
+        { worktree: `id:${id}` },
+        { timeoutMs: GAME_MEMBER_BRANCHES_TIMEOUT_MS }
+      )
       return stringsOf(response.result?.branches)
     },
     reviewOf: async (repo, branch) => {
@@ -122,14 +129,45 @@ export function gameReviewBranchReadsOf(
   }
 }
 
-// Why the lead's repo for a paired host's member: its review is read there too, by branch.
+const repoSelectorOf = (worktreeId: string | undefined): string | null =>
+  worktreeId ? `id:${getRepoIdFromWorktreeId(worktreeId)}` : null
+
+/** The repo the member's PRs are in, as the lead's host names it; null when the state does not say. */
 function repoOf(state: Pick<OrchestratorGameState, 'worktree'>, member: GameAgent): string | null {
-  const id = member.remote ? state.worktree?.id : member.worktree?.id
-  return id ? `id:${getRepoIdFromWorktreeId(id)}` : null
+  const remote = member.remote
+  if (!remote) {
+    return repoSelectorOf(member.worktree?.id)
+  }
+  // Why absent reads nothing: an older Orca does not say a --repo member's repo, and the lead's may hold a same-named branch.
+  if (remote.repo === undefined) {
+    return null
+  }
+  return remote.repo ?? repoSelectorOf(state.worktree?.id)
 }
 
 const currentBranchOf = (member: GameAgent): string | undefined =>
   member.worktree?.branch.replace(/^refs\/heads\//, '') || undefined
+
+const projectOf = (ticket: string): string => ticket.slice(0, ticket.lastIndexOf('-'))
+
+/** The other tickets of the member's project these texts name; another project's like UTF-8 does not count. */
+const otherTicketsIn = (texts: string[], ticket: string): string[] =>
+  texts
+    .flatMap((text) => ticketsInText(text))
+    .filter((one) => one !== ticket && projectOf(one) === projectOf(ticket))
+
+/**
+ * Whether a PR from a branch the member left is its own: the branch or title names its ticket and
+ * no other. Why evidence: a member may check out another member's PR branch, so being in its
+ * reflog proves nothing (ORCA-1774 F1).
+ */
+const isOwnLeftPr = (ticket: string, branch: string, review: GameReview): boolean => {
+  const texts = [branch, review.title ?? '']
+  return (
+    texts.some((text) => ticketsInText(text).includes(ticket)) &&
+    otherTicketsIn(texts, ticket).length === 0
+  )
+}
 
 /** The member's open PRs from the branches its worktree left, as authors of each. */
 async function leftBranchAuthorsOf(
@@ -139,26 +177,32 @@ async function leftBranchAuthorsOf(
 ): Promise<GameReviewAuthor[]> {
   const repo = repoOf(state, member)
   const worktree = member.worktree
-  if (!repo || !worktree) {
+  const ticket = reviewableTicketOf(member)
+  if (!repo || !worktree || !ticket) {
     return []
   }
   const current = currentBranchOf(member)
   // Why settle: an older host has no game.memberBranches, and then only the current branch counts.
-  const branches = (await reads.branchesOf(member).catch(() => [])).filter(
-    (branch) => branch !== current
+  const left = (await reads.branchesOf(member).catch(() => [])).filter(
+    (branch) => branch !== current && otherTicketsIn([branch], ticket).length === 0
   )
+  // Why the current branch when the state has no review: that read can fail and leave none (F6).
+  const branches = current && !member.review ? [current, ...left] : left
   const reviews = await Promise.all(
     branches.map((branch) => reads.reviewOf(repo, branch).catch(() => null))
   )
-  return reviews.flatMap((review, index) =>
-    review ? [{ ...member, review, worktree: { ...worktree, branch: branches[index]! } }] : []
-  )
+  return reviews.flatMap((review, index) => {
+    const branch = branches[index]!
+    return review && (branch === current || isOwnLeftPr(ticket, branch, review))
+      ? [{ ...member, review, worktree: { ...worktree, branch } }]
+      : []
+  })
 }
 
 /**
  * The member whose open PR the target names, from its current branch or one it left: a member
  * opens each later PR from a new branch (ORCA-1774). A ticket with several open PRs is refused with
- * their list, so the lead names one.
+ * their list, so the lead names one; a PR on the branches of several members is refused with them.
  */
 export async function findGameReviewAuthor(
   state: Pick<OrchestratorGameState, 'agents' | 'worktree'>,
@@ -169,36 +213,43 @@ export async function findGameReviewAuthor(
   if (!byTicket && state.agents.some((agent) => isAuthorOf(agent, target))) {
     return gameReviewAuthorOf(state, target)
   }
-  const found = new Map<string, GameReviewAuthor>()
-  for (const author of state.agents.filter((agent) => isAuthorOf(agent, target))) {
-    found.set(gameReviewUrlKeyOf(author.review.url), author)
+  const found = new Map<string, GameReviewAuthor[]>()
+  const add = (author: GameReviewAuthor) => {
+    const key = gameReviewUrlKeyOf(author.review.url)
+    const authors = found.get(key) ?? []
+    if (!authors.some((one) => one.paneKey === author.paneKey)) {
+      found.set(key, [...authors, author])
+    }
   }
+  state.agents.filter((agent) => isAuthorOf(agent, target)).forEach(add)
   const members = state.agents.filter((agent) => {
     const ticket = reviewableTicketOf(agent)
     return ticket !== null && (!byTicket || ticket === target.ticket)
   })
-  for (const member of members) {
-    for (const author of await leftBranchAuthorsOf(state, member, reads)) {
-      if (!isAuthorOf(author, target)) {
-        continue
-      }
-      if (!byTicket) {
-        return author
-      }
-      const key = gameReviewUrlKeyOf(author.review.url)
-      found.set(key, found.get(key) ?? author)
-    }
-  }
-  const authors = [...found.values()]
-  if (authors.length === 0) {
+  // Why at once: each paired host's answer waits on its own bound, not on the others'.
+  const left = await Promise.all(members.map((member) => leftBranchAuthorsOf(state, member, reads)))
+  left
+    .flat()
+    .filter((author) => isAuthorOf(author, target))
+    .forEach(add)
+  const prs = [...found.values()]
+  if (prs.length === 0) {
     throw noAuthor(target)
   }
-  if (authors.length > 1) {
-    const list = authors.map((one) => `#${one.review.number} ${one.review.url}`).join(', ')
+  const shared = prs.find((authors) => authors.length > 1)
+  if (shared) {
+    const names = shared.map((one) => one.displayName).join(', ')
     throw new RuntimeClientError(
       'invalid_argument',
-      `${targetText(target)} has ${authors.length} open PRs (${list}); name one, like game review ${authors[0]!.review.number}.`
+      `${shared[0]!.review.url} is on branches of ${shared.length} members (${names}); game review cannot tell whose PR it is.`
     )
   }
-  return authors[0]!
+  if (prs.length > 1) {
+    const list = prs.map(([one]) => `#${one!.review.number} ${one!.review.url}`).join(', ')
+    throw new RuntimeClientError(
+      'invalid_argument',
+      `${targetText(target)} has ${prs.length} open PRs (${list}); name one, like game review ${prs[0]![0]!.review.number}.`
+    )
+  }
+  return prs[0]![0]!
 }

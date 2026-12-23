@@ -6,6 +6,8 @@ export type GameRemoteHost = {
   /** The host's key fingerprint, which a phone paired with that host matches to open the member there (ORCA-1673). */
   peerFingerprint?: string
   stateKnown: boolean
+  /** The `--repo` selector it was started in, null in the lead's own repo; absent from an older Orca (ORCA-1774). */
+  repo?: string | null
   /** Why the host's read of this member failed, on one line; absent once it answered (ORCA-1741). */
   readError?: string
   /** That read failed while the host answered another read of the same pass: not a silent host (ORCA-1741). */

@@ -4,22 +4,43 @@ export const GAME_MEMBER_BRANCHES_MAX = 12
 /** The `git log -g` reading of a worktree's own HEAD reflog that the branches come from. */
 export const GAME_MEMBER_REFLOG_ARGS = ['log', '-g', '--format=%gs', '-n', '300', 'HEAD']
 
-const CHECKOUT = /^checkout: moving from (\S+) to (\S+)$/
-const OBJECT_ID = /^[0-9a-f]{40}([0-9a-f]{24})?$/i
+/** The worktree's local branches, which a reflog name must be to count. */
+export const GAME_MEMBER_HEADS_ARGS = ['for-each-ref', '--format=%(refname)', 'refs/heads/']
 
-const isBranchName = (name: string): boolean => name !== 'HEAD' && !OBJECT_ID.test(name)
+const CHECKOUT = /^checkout: moving from (\S+) to (\S+)$/
+
+/** What the member's host read from git to name its branches. */
+export type GameMemberBranchSources = {
+  /** `GAME_MEMBER_REFLOG_ARGS` output. */
+  reflog: string
+  /** `GAME_MEMBER_HEADS_ARGS` output. */
+  heads: string
+  /** The repo's default base ref, like `origin/main` or `main`; null when git names none. */
+  defaultBaseRef: string | null
+}
 
 /**
- * The branches a worktree had checked out, newest first, from its HEAD reflog's subjects. Why the
- * reflog: a member opens each later PR from a new branch, and only this worktree's own log keeps
- * the ones it left (ORCA-1774).
+ * The local branches a worktree had checked out, newest first, from its HEAD reflog's subjects.
+ * Why the reflog: a member opens each later PR from a new branch, and only this worktree's own log
+ * keeps the ones it left (ORCA-1774). Why local branches only: git records a checkout's argument as
+ * typed, so a SHA, tag, remote ref or `HEAD~1` would each cost a PR read and a slot.
  */
-export function gameMemberBranchesOfReflog(subjects: string): string[] {
+export function gameMemberBranchesOf(sources: GameMemberBranchSources): string[] {
+  const heads = new Set(
+    sources.heads
+      .split('\n')
+      .map((line) => line.trim())
+      .filter((line) => line.startsWith('refs/heads/'))
+      .map((line) => line.slice('refs/heads/'.length))
+  )
+  const base = sources.defaultBaseRef
+  // Why both: `origin/main` names the local `main`, and a probe can name `main` itself.
+  const defaults = new Set(base ? [base, base.slice(base.indexOf('/') + 1)] : [])
   const branches: string[] = []
-  for (const line of subjects.split('\n')) {
+  for (const line of sources.reflog.split('\n')) {
     const moved = CHECKOUT.exec(line.trim())
     for (const name of moved ? [moved[2]!, moved[1]!] : []) {
-      if (isBranchName(name) && !branches.includes(name)) {
+      if (heads.has(name) && !defaults.has(name) && !branches.includes(name)) {
         branches.push(name)
       }
     }

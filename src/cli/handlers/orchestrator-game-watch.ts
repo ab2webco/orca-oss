@@ -161,22 +161,22 @@ function leadTick(
   }
 }
 
-const startReviewOf =
+// Why the URL: a ticket names every open PR of its member, and a number can match PRs of two repos.
+export const startReviewOf =
   (client: RuntimeClient, cwd: string) =>
   async (one: GameAutoReviewTarget): Promise<{ where: string }> => {
-    // Why the number: a ticket names every open PR of its member, and autoReview claimed this one.
     const { reviewed } = await startGameReview({
       client,
       cwd,
-      flags: new Map([['target', String(one.number)]])
+      flags: new Map([['target', one.url]])
     })
     return reviewed
   }
 
-const startSecondReviewOf =
+export const startSecondReviewOf =
   (client: RuntimeClient, cwd: string) =>
   async (one: GameAutoReviewTarget): Promise<{ where: string; single: string | null } | null> => {
-    const flags = new Map([['target', String(one.number)]])
+    const flags = new Map([['target', one.url]])
     const out = await startGameCodexReview({ client, cwd, flags }, gameCodexReviewDepsOf(), true)
     return out.kind === 'unrisky'
       ? null

@@ -10830,8 +10830,8 @@ export class OrcaRuntimeService {
 
   readRuntimeWorktreeProgressFingerprint: RuntimeGitCommands['readRuntimeWorktreeProgressFingerprint'] =
     this.gitCommands.readRuntimeWorktreeProgressFingerprint.bind(this.gitCommands)
-  getRuntimeGitHeadReflogSubjects: RuntimeGitCommands['getRuntimeGitHeadReflogSubjects'] =
-    this.gitCommands.getRuntimeGitHeadReflogSubjects.bind(this.gitCommands)
+  getRuntimeGameMemberBranches: RuntimeGitCommands['getRuntimeGameMemberBranches'] =
+    this.gitCommands.getRuntimeGameMemberBranches.bind(this.gitCommands)
   getRuntimeGitHistory: RuntimeGitCommands['getRuntimeGitHistory'] =
     this.gitCommands.getRuntimeGitHistory.bind(this.gitCommands)
   getRuntimeGitConflictOperation: RuntimeGitCommands['getRuntimeGitConflictOperation'] =
