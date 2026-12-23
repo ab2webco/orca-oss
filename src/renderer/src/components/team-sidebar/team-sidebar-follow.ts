@@ -29,3 +29,17 @@ export function selectTeamSidebarRow(selection: TeamSidebarSelection): void {
   state.setRightSidebarTab(follow.rightTab)
   state.setRightSidebarOpen(true)
 }
+
+/**
+ * A team row whose card already activates its workspace: select it and open its Home, anchored to
+ * that workspace, so the lead's row in the one list opens what the Team view's did (ORCA-1783).
+ */
+export function openTeamSidebarHome(selection: TeamSidebarSelection): void {
+  const store = useTeamSidebarStore.getState()
+  store.select(selection)
+  const follow = teamSidebarFollowOf(selection)
+  store.anchor(follow.worktreeId)
+  const state = useAppStore.getState()
+  state.setRightSidebarTab(follow.rightTab)
+  state.setRightSidebarOpen(true)
+}

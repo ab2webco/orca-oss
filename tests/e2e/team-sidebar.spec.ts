@@ -73,10 +73,11 @@ test('the Team sidebar leads with the team and its right sidebar follows the sel
     const body = orcaPage.locator('[data-team-sidebar]')
     const workspaces = orcaPage.locator('[data-worktree-sidebar]')
 
-    // The rail is the only layout; with no lead running it opens on Workspaces, without the old nav block.
+    // The rail is the only layout; it opens on the one list, workspaces and the team together (ORCA-1783).
     await expect(rail).toBeVisible()
     await expect(workspaces).toBeVisible()
-    await expect(body).toHaveCount(0)
+    await expect(body).toBeVisible()
+    await expect(rail.locator('[data-team-rail="team"]')).toHaveCount(0)
     await expect(rail.locator('[data-team-rail="workspaces"]')).toHaveAttribute(
       'aria-current',
       'page'
@@ -86,16 +87,16 @@ test('the Team sidebar leads with the team and its right sidebar follows the sel
     ).toHaveCount(0)
     await expect(rail.locator('[data-team-rail="help"]')).toHaveCount(0)
     await expect(rail.locator('[data-team-rail="settings"]')).toBeVisible()
-    await rail.locator('[data-team-rail="team"]').click()
-    await expect(body).toBeVisible()
-    await expect(workspaces).toHaveCount(0)
-    // Why: the Workspace board has one home, the Workspaces header (ORCA-1652).
-    await expect(orcaPage.locator('[data-workspace-board-trigger]')).toHaveCount(0)
+    // Why: the Workspace board has one home, the Workspaces header, never the team above the list (ORCA-1652).
+    await expect(orcaPage.locator('[data-workspace-board-trigger]')).toHaveCount(1)
+    await expect(body.locator('[data-workspaces-team] [data-workspace-board-trigger]')).toHaveCount(
+      0
+    )
 
-    // No lead yet: the empty state offers a way to start one, and Projects still lists the repo.
+    // No lead yet: the line above the list offers to start one, and the list still shows the workspace.
     const notice = body.locator('[data-team-sidebar-notice]')
     await expect(notice).toContainText('No lead in ')
-    await expect(body.locator('[data-team-sidebar-project]')).toHaveCount(1)
+    await expect(body.locator(`[data-worktree-id="${worktreeId}"]`).first()).toBeVisible()
     await capturePanel(orcaPage, 'empty', testInfo)
 
     // A lead whose game.state read answers late and then fails: loading, then the error with Retry.
@@ -308,44 +309,29 @@ test('the Team sidebar leads with the team and its right sidebar follows the sel
     await expect(tabs.first()).not.toHaveAttribute('data-right-sidebar-tab', 'agent')
     await expect(orcaPage.locator('[data-right-sidebar-tab="agent"]')).toHaveCount(0)
 
-    // A project with a lead opens its team (ORCA-1757); one without a lead shows its files.
-    const leadRepoId = await orcaPage.evaluate(
-      (id) => window.__store!.getState().getKnownWorktreeById(id)!.repoId,
-      worktreeId
+    // The lead's row in its card opens its team (ORCA-1757); a project without a lead shows its files.
+    const leadRow = body.locator(
+      `[data-worktree-id="${worktreeId}"] [data-sidebar-team-row="lead"]`
     )
-    await clickTeamSidebarProject(body, leadRepoId)
+    await leadRow.click()
     await expect(home).toHaveAttribute('data-agent-home-role', 'lead')
-    await clickTeamSidebarProject(body, await addProjectWithoutLead(orcaPage))
     await expect
-      .poll(() => orcaPage.evaluate(() => window.__store!.getState().rightSidebarTab))
-      .toBe('explorer')
+      .poll(() => orcaPage.evaluate(() => window.__store!.getState().activeWorktreeId))
+      .toBe(worktreeId)
+    await clickTeamSidebarProject(body, await addProjectWithoutLead(orcaPage))
+    await expect(orcaPage.locator('[data-right-sidebar-tab="agent"]')).toHaveCount(0)
     await captureRightPanel(orcaPage, 'project', testInfo)
 
-    // The + menu follows the selection: a project offers a workspace in it, not a ticket.
-    await body.locator('[data-team-sidebar-add]').click()
-    const menu = orcaPage.getByRole('menu')
-    await expect(menu.getByRole('menuitem', { name: 'New workspace' })).toBeVisible()
-    await expect(menu.getByRole('menuitem', { name: 'Start from a ticket' })).toHaveCount(0)
-    await orcaPage.keyboard.press('Escape')
-    // Why wait: a menu still in its exit animation reads the next + press as a click outside it.
-    await expect(menu).toHaveCount(0)
-    // Back to the lead's project, whose team lists the lead; another workspace active again, so the
-    // lead's row below proves it opens the lead's worktree.
-    await clickTeamSidebarProject(body, leadRepoId)
+    // Another workspace active again, so the lead's row proves it opens the lead's worktree.
     await orcaPage.evaluate(
       (id) => window.__store!.getState().setActiveWorktree(id),
       memberWorktreeId
     )
-    await body.locator('[data-team-sidebar-agent]').first().click()
-    // The lead's row opens the lead's worktree.
+    await leadRow.click()
     await expect
       .poll(() => orcaPage.evaluate(() => window.__store!.getState().activeWorktreeId))
       .toBe(worktreeId)
-    await body.locator('[data-team-sidebar-add]').click()
-    await expect(menu.getByRole('menuitem', { name: 'Start from a ticket' })).toBeVisible()
-    await expect(menu.getByRole('menuitem', { name: 'Go to lead' })).toBeVisible()
-    await captureWindow(orcaPage, 'window-add-menu-lead', testInfo)
-    await orcaPage.keyboard.press('Escape')
+    await expect(home).toHaveAttribute('data-agent-home-role', 'lead')
 
     // Twelve members on four hosts, long names and a long project name, at every panel width.
     const repoId = await orcaPage.evaluate(
@@ -359,9 +345,7 @@ test('the Team sidebar leads with the team and its right sidebar follows the sel
     await setTeamSidebarSeed(electronApp, { agents: FULL_TEAM, project: QUEUE })
     await expect.poll(() => agents.count(), { timeout: 60_000 }).toBe(14)
     await expect(body.locator('[data-team-sidebar-agent="seed:1700"]')).toContainText(LONG_NAME)
-    await expect(body.locator(`[data-team-sidebar-project="${repoId}"]`)).toContainText(
-      LONG_PROJECT
-    )
+    await expect(body.getByText(LONG_PROJECT).first()).toBeVisible()
     for (const width of PANEL_WIDTHS) {
       await orcaPage.evaluate((w) => window.__store!.getState().setSidebarWidth(w), width)
       const fit = await body.evaluate((node) => {
@@ -383,7 +367,7 @@ test('the Team sidebar leads with the team and its right sidebar follows the sel
 
     // One click switches view and leaves exactly one item marked, as upstream's rail does.
     const current = rail.locator('[aria-current="page"]')
-    for (const id of ['tasks', 'automations', 'team', 'team']) {
+    for (const id of ['tasks', 'automations', 'workspaces', 'workspaces']) {
       await rail.locator(`[data-team-rail="${id}"]`).click()
       await expect(current).toHaveCount(1)
       await expect(current).toHaveAttribute('data-team-rail', id)
@@ -402,10 +386,10 @@ test('the Team sidebar leads with the team and its right sidebar follows the sel
     await expect(rail.locator('[data-team-rail="tasks"]')).toHaveCount(0)
     await writeSettings(orcaPage, { showTasksButton: true })
 
-    // Workspaces shows projects and their workspaces only; the old nav lives in the rail now.
+    // The one list keeps projects, their workspaces and the team; the old nav lives in the rail now.
     await rail.locator('[data-team-rail="workspaces"]').click()
     await expect(workspaces).toBeVisible()
-    await expect(body).toHaveCount(0)
+    await expect(body).toBeVisible()
     await expect(
       orcaPage.locator('[data-contextual-tour-target="sidebar-navigation"]')
     ).toHaveCount(0)
@@ -422,8 +406,6 @@ test('the Team sidebar leads with the team and its right sidebar follows the sel
     ).toBeLessThan(2)
     await captureWindow(orcaPage, 'window-workspaces-board', testInfo)
     await orcaPage.keyboard.press('Escape')
-    await rail.locator('[data-team-rail="team"]').click()
-    await expect(body).toBeVisible()
   } finally {
     agent.dispose()
   }

@@ -3,8 +3,9 @@
 import { cleanup, fireEvent, render } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { TeamSidebarLeadRow } from './team-sidebar-leads'
-import { teamSidebarProjectLead } from './team-sidebar-leads'
 import { TeamSidebarNoLead } from './team-sidebar-no-lead'
+
+vi.mock('./team-sidebar-project-settings', () => ({ TeamSidebarProjectSettings: () => null }))
 
 const row = (overrides: Partial<TeamSidebarLeadRow> = {}): TeamSidebarLeadRow => ({
   key: 'imac:term_1',
@@ -23,14 +24,6 @@ const row = (overrides: Partial<TeamSidebarLeadRow> = {}): TeamSidebarLeadRow =>
 })
 
 afterEach(cleanup)
-
-describe('teamSidebarProjectLead', () => {
-  it("finds the open project's lead on any host, and none when only other projects have one", () => {
-    const other = row({ key: 'local:term_2', projectName: 'orca-oss', current: false })
-    expect(teamSidebarProjectLead([other, row()])).toEqual(row())
-    expect(teamSidebarProjectLead([other])).toBeNull()
-  })
-})
 
 describe('TeamSidebarNoLead', () => {
   // Why: the owner saw 'No lead in this project' and 'Start the lead' while Alfred ran on the iMac.
@@ -125,5 +118,41 @@ describe('TeamSidebarNoLead', () => {
     expect(view.getAllByRole('button').map((one) => one.textContent)).toEqual(['Add project'])
     fireEvent.click(view.getByRole('button', { name: 'Add project' }))
     expect(onAddProject).toHaveBeenCalledOnce()
+  })
+
+  describe('compact, atop the one list (ORCA-1783)', () => {
+    const props = {
+      projectName: 'helpdesk_netsat',
+      projectLead: null,
+      onAddProject: vi.fn(),
+      onStart: vi.fn(),
+      onSelectLead: vi.fn(),
+      compact: true
+    }
+
+    it('keeps Set up project under Start while the project is not set up', () => {
+      const onSetUp = vi.fn()
+      const bare = render(
+        <TeamSidebarNoLead {...props} hasProject configured={false} onSetUp={onSetUp} />
+      )
+      expect(bare.getAllByRole('button').map((one) => one.textContent)).toEqual([
+        'Start lead',
+        'Set up project'
+      ])
+      fireEvent.click(bare.getByRole('button', { name: 'Set up project' }))
+      expect(onSetUp).toHaveBeenCalledOnce()
+      cleanup()
+
+      const ready = render(<TeamSidebarNoLead {...props} hasProject configured onSetUp={onSetUp} />)
+      expect(ready.getAllByRole('button').map((one) => one.textContent)).toEqual(['Start lead'])
+    })
+
+    it('with no project offers only Add project, as the full view does', () => {
+      const view = render(
+        <TeamSidebarNoLead {...props} hasProject={false} configured={false} onSetUp={vi.fn()} />
+      )
+      expect(view.queryByText(/No lead/)).toBeNull()
+      expect(view.getAllByRole('button').map((one) => one.textContent)).toEqual(['Add project'])
+    })
   })
 })

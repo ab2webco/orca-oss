@@ -2,7 +2,9 @@ import { useAppStore } from '@/store'
 import { rightSidebarWouldOverlay } from '@/components/right-sidebar/right-sidebar-width'
 import { isAgentRightSidebarTab } from '@/store/agent-right-sidebar-tab'
 import { teamPanelLeadNow } from '@/components/team-panel/use-team-panel-model'
+import { refreshGameLeadHandles } from '@/components/team-panel/game-lead-handles'
 import { useTeamSidebarStore } from './team-sidebar-store'
+import { refreshTeamSidebarLeads } from './use-team-sidebar-leads'
 
 // Why one-shot: a team project opens on its lead's Home, but once the person picks a tab, or Orca applied it, it never forces it again.
 // Why the old key: a profile that already had its Team default keeps it as done (ORCA-1414).
@@ -83,4 +85,12 @@ export function openLeadHomeOnLeadStart(worktreeId: string): void {
   showLeadHome(worktreeId)
   state.setRightSidebarOpen(true)
   markTeamTabDefaulted()
+}
+
+/** A lead started here or on a paired host: crowns, the one list's leads and All teams read it now. */
+export function noteLeadStarted(worktreeId: string): void {
+  refreshGameLeadHandles()
+  // Why not the 30 s poll: another host's lead would read as the one it replaced until then.
+  refreshTeamSidebarLeads()
+  openLeadHomeOnLeadStart(worktreeId)
 }

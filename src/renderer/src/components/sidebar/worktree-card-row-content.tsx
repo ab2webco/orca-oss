@@ -1,15 +1,15 @@
 import React, { useMemo } from 'react'
 import { useAppStore } from '@/store'
-import { Users } from 'lucide-react'
 import { useNow } from '@/components/dashboard/useNow'
-import { translate } from '@/i18n/i18n'
-import { useTeamSidebarStore } from '@/components/team-sidebar/team-sidebar-store'
+import { WorktreeCardTeamMembers } from '@/components/team-sidebar/team-lead-members'
+import { SidebarTeamFaces } from '@/components/team-sidebar/agent-face-painter'
 import { useLocalHostName } from '@/lib/use-local-host-name'
 import { WorktreeCardParentContent } from './worktree-card-parent-content'
 import type { WorktreeCardPresentation } from './worktree-card-presentation'
 import type { WorktreeCardController } from './use-worktree-card-controller'
 import {
   SidebarTeamChildContext,
+  useSidebarTeamRosterStore,
   useSidebarTeamLook,
   useSidebarTeamRowSince,
   type SidebarTeamRow
@@ -22,7 +22,11 @@ import { useSidebarDeliveredStore } from './sidebar-delivered-store'
 import type { DeliveredView } from './use-sidebar-delivered-view'
 import type { SidebarSoloAgent } from './sidebar-solo-row'
 import { WorktreeCardSoloContent } from './worktree-card-solo-content'
+import { WorktreeCardLeadContent } from './worktree-card-lead-content'
+import type { TeamSidebarLeadRow } from '@/components/team-sidebar/team-sidebar-leads'
 import { useLeadHomeVisible } from '@/components/team-sidebar/team-sidebar-lead-home'
+import { openTeamSidebarHome } from '@/components/team-sidebar/team-sidebar-follow'
+import { useTeamSidebarStore } from '@/components/team-sidebar/team-sidebar-store'
 
 /** The lead's or a member's card reads as V30's agent row, a freed member's as its delivery. */
 export function WorktreeCardRowContent({
@@ -31,6 +35,7 @@ export function WorktreeCardRowContent({
   child = false,
   delivered = null,
   solo = null,
+  lead = null,
   presentation
 }: {
   card: WorktreeCardController
@@ -39,10 +44,15 @@ export function WorktreeCardRowContent({
   delivered?: DeliveredView | null
   /** The worktree's one live agent, drawn as V30's soloRow. */
   solo?: SidebarSoloAgent | null
+  /** Another project's lead registered in this worktree. */
+  lead?: TeamSidebarLeadRow | null
   presentation: WorktreeCardPresentation
 }): React.JSX.Element {
   if (row) {
     return <WorktreeCardTeamContent row={row} child={child} ports={card.workspacePorts} />
+  }
+  if (lead) {
+    return <WorktreeCardLeadContent row={lead} />
   }
   if (solo) {
     return <WorktreeCardSoloContent card={card} solo={solo} />
@@ -91,22 +101,51 @@ function WorktreeCardTeamContent({
       }),
     [row, leadHomeOpen, properties, flat, ports, localHostName]
   )
+  const isLead = row.role === 'lead'
+  const selected = useTeamSidebarStore(
+    (s) =>
+      isLead &&
+      s.selection !== null &&
+      s.selection.kind !== 'project' &&
+      s.selection.paneKey === row.card.paneKey
+  )
+  // Why only a plain click: Cmd, Ctrl and Shift keep selecting cards, as on any other card.
+  const openHome = isLead
+    ? (event: React.MouseEvent): void => {
+        if (!event.metaKey && !event.ctrlKey && !event.shiftKey) {
+          openTeamSidebarHome({
+            kind: 'lead',
+            paneKey: row.card.paneKey,
+            worktreeId: row.card.worktreeId
+          })
+        }
+      }
+    : undefined
   return (
-    <div className="flex w-full min-w-0 flex-col" data-worktree-card-team-content="">
-      <SidebarTeamAgentRow
-        row={row}
-        look={look}
-        showPr={showPr}
-        now={now}
-        since={since}
-        child={child}
-        lines={lines}
-      />
+    <div
+      className="flex w-full min-w-0 flex-col"
+      data-worktree-card-team-content=""
+      // Why the Team view's marks: the lead's card row is the team's lead row in the one list.
+      data-team-sidebar-agent={isLead ? row.card.paneKey : undefined}
+      data-current={selected ? 'true' : undefined}
+      onClick={openHome}
+    >
+      <SidebarTeamFaces>
+        <SidebarTeamAgentRow
+          row={row}
+          look={look}
+          showPr={showPr}
+          now={now}
+          since={since}
+          child={child}
+          lines={lines}
+        />
+      </SidebarTeamFaces>
     </div>
   )
 }
 
-/** The lead's members fold into one count that opens the Team view, the roster's one home (ORCA-1652); delivered members stay listed. */
+/** The lead's members by host and its queue nest in its card, the one list's team (ORCA-1783); delivered members stay listed. */
 export function WorktreeCardTeamChildren({
   card
 }: {
@@ -114,9 +153,12 @@ export function WorktreeCardTeamChildren({
 }): React.JSX.Element | null {
   const { lineageChildren } = card
   const delivered = useSidebarDeliveredStore((s) => s.delivered)
-  const setTeamSidebarView = useTeamSidebarStore((s) => s.setView)
-  const { live, freed } = splitTeamChildren(lineageChildren, delivered)
-  if (live.length === 0 && freed.length === 0) {
+  const team = useSidebarTeamRosterStore((s) =>
+    s.team?.lead.worktreeId === card.worktree.id ? s.team : null
+  )
+  // Why the roster, not the lineage: a member on a paired host has no worktree card here.
+  const { freed } = splitTeamChildren(lineageChildren, delivered)
+  if (!team && freed.length === 0) {
     return null
   }
   return (
@@ -125,28 +167,7 @@ export function WorktreeCardTeamChildren({
         data-sidebar-team-children=""
         className="mt-px ml-[3px] w-[calc(100%-3px)] [&>[role=option]]:pl-0!"
       >
-        {live.length > 0 ? (
-          <button
-            type="button"
-            data-sidebar-team-count=""
-            // Why stop: the count sits inside the lead's card, whose click opens the lead and whose pointer-down starts a drag.
-            onPointerDown={(event) => event.stopPropagation()}
-            onClick={(event) => {
-              event.stopPropagation()
-              setTeamSidebarView('team')
-            }}
-            className="flex h-6 w-full min-w-0 items-center gap-1.5 rounded-md pl-[9px] text-left text-[11.5px] text-muted-foreground outline-none hover:text-foreground focus-visible:ring-1 focus-visible:ring-sidebar-ring"
-          >
-            <Users className="size-3 shrink-0" />
-            <span className="truncate">
-              {live.length === 1
-                ? translate('sidebar.teamCount.one', '1 member · Team')
-                : translate('sidebar.teamCount.other', '{{count}} members · Team', {
-                    count: live.length
-                  })}
-            </span>
-          </button>
-        ) : null}
+        {team ? <WorktreeCardTeamMembers team={team} /> : null}
         {freed.length > 0 ? (
           <SidebarDeliveredGroup leadWorktreeId={card.worktree.id} rows={freed} />
         ) : null}

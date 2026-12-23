@@ -17,15 +17,15 @@ import { teamAgentToneOf } from '@/components/team-panel/team-agent-status'
 import { AgentAvatar } from '@/components/team-sidebar/AgentAvatar'
 import {
   statusToneOfCi,
-  teamAgeLabel,
-  teamAgeText,
   teamCiText,
   teamPrNumberText,
   teamTicketBesideName
 } from '@/components/team-panel/team-card-text'
 import type { GamePanelLook } from '../../../../shared/orchestrator-game-panel'
 import { isTicketTitle } from '../../../../shared/team-panel-member-names'
+import { useAppStore } from '@/store'
 import type { SidebarTeamRow } from './sidebar-team-roster'
+import { agentNoNewsSince, quietRowStatus, SidebarRowAge } from './sidebar-row-age'
 import type { SidebarTeamRowLines } from './sidebar-team-row-lines'
 import { teamRowPrGlyph, type TeamRowPrGlyph } from './team-row-pr-glyph'
 
@@ -89,7 +89,10 @@ export const SidebarTeamAgentRow = React.memo(function SidebarTeamAgentRow({
   const ciTone = pr ? statusToneOfCi(pr) : null
   const KindIcon = pr ? GitPullRequest : GitBranch
   const hasLines = Boolean(lines?.activity || lines?.extra)
-  const ageLabel = since !== null ? teamAgeLabel(since, now) : undefined
+  // Why the local entry: only this host's own panes report when they last sent news.
+  const noNewsSince = useAppStore((s) =>
+    agentNoNewsSince(s.agentStatusByPaneKey.get(row.card.paneKey), now)
+  )
   const prGlyph = pr ? teamRowPrGlyph(pr) : null
   const PrGlyphIcon = prGlyph ? PR_GLYPH_ICON[prGlyph] : null
   return (
@@ -101,7 +104,7 @@ export const SidebarTeamAgentRow = React.memo(function SidebarTeamAgentRow({
     >
       <div
         className={cn(
-          'relative flex h-6.5 w-full min-w-0 items-center gap-[7px] text-[12.5px]',
+          '@container/team-row relative flex h-6.5 w-full min-w-0 items-center gap-[7px] text-[12.5px]',
           child && TEAM_CHILD_CONNECTOR_CLASS
         )}
       >
@@ -112,7 +115,7 @@ export const SidebarTeamAgentRow = React.memo(function SidebarTeamAgentRow({
             characterKey: row.card.characterKey,
             name: row.card.name
           }}
-          status={teamAgentToneOf(row)}
+          status={quietRowStatus(teamAgentToneOf(row), noNewsSince)}
           size={20}
         />
         <span
@@ -160,17 +163,13 @@ export const SidebarTeamAgentRow = React.memo(function SidebarTeamAgentRow({
             )}
           >
             {PrGlyphIcon ? <PrGlyphIcon className="size-3" aria-hidden="true" /> : null}
-            {teamPrNumberText(pr)}
+            {/* Why: nested under its lead at 220 px, the number cut the name to one letter; the title keeps it. */}
+            <span data-team-row-pr-number="" className="@max-[176px]/team-row:hidden">
+              {teamPrNumberText(pr)}
+            </span>
           </span>
         ) : null}
-        <span
-          data-team-row-part="age"
-          title={ageLabel}
-          aria-label={ageLabel}
-          className="shrink-0 text-[11px] tabular-nums text-muted-foreground"
-        >
-          {since !== null ? teamAgeText(since, now) : null}
-        </span>
+        <SidebarRowAge since={since} noNewsSince={noNewsSince} now={now} />
       </div>
       {/* Why pl-[46px]: the act-lines start under the name, past the avatar, the icon and their gaps. */}
       {lines?.activity ? (

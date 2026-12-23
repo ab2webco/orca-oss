@@ -17,9 +17,9 @@ describe('local host display label', () => {
     expect(hostDisplayLabel('local')).toBe('This computer')
   })
 
-  it('names it Este equipo in Spanish', async () => {
+  it('names it Esta computadora in Spanish, never a word that reads as Team', async () => {
     await i18n.changeLanguage('es')
-    expect(hostDisplayLabel('local')).toBe('Este equipo')
+    expect(hostDisplayLabel('local')).toBe('Esta computadora')
   })
 
   it('leaves other hosts as the shared label names them', () => {

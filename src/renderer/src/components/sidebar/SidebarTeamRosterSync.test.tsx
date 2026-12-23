@@ -89,6 +89,8 @@ vi.mock('@/store', () => ({
 const { useTeamPanelModel } = await import('@/components/team-panel/use-team-panel-model')
 const { SidebarTeamRosterSync } = await import('./SidebarTeamRosterSync')
 const { useSidebarTeamRosterStore } = await import('./sidebar-team-roster')
+const { useTeamSidebarLeadRowsStore } =
+  await import('@/components/team-sidebar/use-team-sidebar-leads')
 
 const roots: ReturnType<typeof createRoot>[] = []
 beforeEach(() => {
@@ -109,6 +111,7 @@ afterEach(async () => {
   reads.state = 0
   reads.leadHandles = []
   appState = baseState()
+  useTeamSidebarLeadRowsStore.setState({ rows: [] })
   Reflect.deleteProperty(window, 'api')
 })
 
@@ -188,6 +191,17 @@ describe('SidebarTeamRosterSync', () => {
     expect(reads.leads).toBeGreaterThan(0)
     expect(reads.state).toBe(0)
     expect(useSidebarTeamRosterStore.getState().model).toBeNull()
+  })
+
+  it('reads the team of a lead that never reported a status, from the lead registry', async () => {
+    reads.leadHandles = ['term-lead']
+    useTeamSidebarLeadRowsStore.setState({
+      rows: [{ key: 'local:term-lead' } as never]
+    })
+    await mount(<SidebarTeamRosterSync />)
+
+    expect(reads.state).toBe(1)
+    expect(useSidebarTeamRosterStore.getState().model).toEqual({ lead, members })
   })
 
   it('reads nothing at all while no agent runs', async () => {

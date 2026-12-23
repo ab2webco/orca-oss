@@ -52,7 +52,7 @@ describe('TeamHostName', () => {
     await act(async () => {
       await i18n.changeLanguage('es')
     })
-    expect(container.textContent).toBe('Este equipo')
+    expect(container.textContent).toBe('Esta computadora')
   })
 
   it('names a remote machine by its host', async () => {

@@ -28,6 +28,10 @@ import {
   createSidebarHidingFilterResolver,
   type SidebarHidingFilterInputs
 } from './sidebar-hiding-filters'
+import { scopedFilterRepoIds, useSidebarListScopeStore } from './sidebar-list-scope-store'
+import { withoutNestedTeamMembers } from './sidebar-team-nesting'
+import { useSidebarListedWorktreesStore } from './sidebar-listed-worktrees'
+import { useSidebarTeamRosterStore } from './sidebar-team-roster'
 
 /**
  * Whether turning the exemption off is currently narrowing the list. It only
@@ -287,7 +291,11 @@ export function getVisibleWorktreeIds(): string[] {
   }
 
   const visibleIds = computeVisibleWorktreeIds(state.worktreesByRepo, sortedIds, {
-    filterRepoIds: state.filterRepoIds,
+    // Why the scope too: Cmd+1-9 must number the cards the one list shows (ORCA-1783).
+    filterRepoIds: scopedFilterRepoIds(
+      state.filterRepoIds,
+      useSidebarListScopeStore.getState().repoIds
+    ),
     showSleepingWorkspaces: state.showSleepingWorkspaces,
     tabsByWorktree: state.tabsByWorktree,
     ptyIdsByTabId: state.ptyIdsByTabId,
@@ -320,6 +328,10 @@ export function getVisibleWorktreeIds(): string[] {
   // Why the row pipeline: grouping, pinning and main-worktree hoisting reorder cards, so a flat sort numbers the wrong workspace.
   return computeRenderedSidebarWorktreeOrder(
     state,
-    visibleIds.map((id) => worktreeMap.get(id)).filter((w): w is Worktree => w != null)
+    withoutNestedTeamMembers(
+      visibleIds.map((id) => worktreeMap.get(id)).filter((w): w is Worktree => w != null),
+      useSidebarTeamRosterStore.getState().team,
+      useSidebarListedWorktreesStore.getState().sources
+    )
   )
 }

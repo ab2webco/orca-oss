@@ -19,6 +19,8 @@ import { selectLiveAgentStatusEntriesForWorktree } from './worktree-agent-row-se
 import { sidebarSoloAgentOf } from './sidebar-solo-row'
 import { WorktreeCardSoloFacts } from './worktree-card-solo-hover'
 import type { WorktreeCardController } from './use-worktree-card-controller'
+import { useWorkspaceLead } from './worktree-card-lead-content'
+import { getWorktreeExecutionHostId } from '../../../../shared/execution-host'
 
 export function WorktreeCardSurface({ card }: { card: WorktreeCardController }): React.JSX.Element {
   const presentation = buildWorktreeCardPresentation(card)
@@ -82,8 +84,15 @@ export function WorktreeCardSurface({ card }: { card: WorktreeCardController }):
   // Why a freed member reads as a team child: it stays under its lead at the members' weight (ORCA-1216 §6).
   const teamCard = team.row !== null || delivered !== null
   const teamChild = team.child || delivered !== null
+  // Why before solo: another project's lead is a live agent too, but its row must say it leads.
+  const registeredLead = useWorkspaceLead(
+    worktree.id,
+    getWorktreeExecutionHostId(worktree, card.repo ?? undefined)
+  )
   // Why: a disconnected host keeps the classic card, whose header holds its reconnect control.
-  const soloBlocked = teamCard || titleRenaming || card.isSshDisconnected || isRuntimeDisconnected
+  const classicOnly = titleRenaming || card.isSshDisconnected || isRuntimeDisconnected
+  const lead = teamCard || classicOnly ? null : registeredLead
+  const soloBlocked = teamCard || lead !== null || classicOnly
   // Why the count first: building agent rows for every card costs more than one indexed lookup.
   const liveAgents = useAppStore((s) =>
     soloBlocked ? 0 : selectLiveAgentStatusEntriesForWorktree(s, worktree.id).length
@@ -103,6 +112,7 @@ export function WorktreeCardSurface({ card }: { card: WorktreeCardController }):
       child={team.child}
       delivered={delivered}
       solo={solo}
+      lead={lead}
       presentation={presentation}
     />
   )
@@ -182,7 +192,7 @@ export function WorktreeCardSurface({ card }: { card: WorktreeCardController }):
       className={cn(
         'relative flex cursor-pointer flex-col transition-[background-color,border-color,opacity,box-shadow] duration-200 outline-none select-none',
         // Why: V30's rows share one height, so a team card adds no padding of its own around its row.
-        teamCard ? 'py-0' : solo ? 'py-0.5' : titleOnlyCard ? 'py-2' : 'pt-1.25 pb-1.5',
+        teamCard || lead ? 'py-0' : solo ? 'py-0.5' : titleOnlyCard ? 'py-2' : 'pt-1.25 pb-1.5',
         // Why: under the lead the child row takes V30's step; the tree's own insets would add to it.
         teamChild
           ? 'w-full pl-2'

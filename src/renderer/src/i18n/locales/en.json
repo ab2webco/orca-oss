@@ -21854,6 +21854,10 @@
     "teamCount": {
       "one": "1 member · Team",
       "other": "{{count}} members · Team"
+    },
+    "row": {
+      "noNews": "No news · {{age}}",
+      "noNewsLabel": "No news for {{age}}"
     }
   },
   "accounts": {
@@ -22325,6 +22329,7 @@
       "openMachine": "Open {{name}} in Machines"
     },
     "projects": {
+      "chipTitle": "{{chip}}: {{amount}}",
       "title": "Projects",
       "of": "{{shown}} of {{total}}",
       "search": "Search projects",
@@ -22347,6 +22352,7 @@
         "others": "Others"
       },
       "host": {
+        "clear": "Show every host, not only {{host}}",
         "all": "All hosts",
         "label": "Host: {{host}}"
       },
@@ -22363,7 +22369,7 @@
     },
     "leads": {
       "unproven": "Not shown running",
-      "title": "Leads"
+      "title": "Other leads"
     },
     "member": {
       "stop": "Stop and remove",
@@ -22435,7 +22441,9 @@
       "noHelpers": "No helpers running",
       "noSteward": "The steward has not changed the model yet",
       "teamResting": "No one is working now; {{count}} members are paused or waiting",
-      "teamRestingOne": "No one is working now; 1 member is paused or waiting"
+      "teamRestingOne": "No one is working now; 1 member is paused or waiting",
+      "needsYouElsewhereOne": "1 needs you in another project",
+      "needsYouElsewhereMany": "{{count}} need you in other projects"
     },
     "gear": {
       "account": "Orca account"
@@ -22493,6 +22501,16 @@
     },
     "workingNow": {
       "team": "{{count}} in {{lead}}'s team"
+    },
+    "projectLead": {
+      "refused": "{{project}} already has a lead on {{host}}",
+      "goTo": "Go to the lead",
+      "where": "{{name}} on {{host}}",
+      "checking": "Checking the other hosts…",
+      "checkAgain": "Check the hosts again",
+      "unread": "{{hosts}} did not answer",
+      "startedUnread": "{{hosts}} did not answer, so a lead there would not show",
+      "checkAgainShort": "Check again"
     }
   },
   "rightSidebar": {
@@ -22507,7 +22525,10 @@
         "limited": "Usage limit reached",
         "noUsableAccount": "No account can start now",
         "trackerSignedOut": "Not connected",
-        "leadDidNotStart": "The lead did not start"
+        "leadDidNotStart": "The lead did not start",
+        "noGit": "Git is not installed",
+        "noAgent": "No agent CLI found",
+        "noClaude": "Claude Code is not installed"
       },
       "unknown": "Couldn't check",
       "checking": "Checking…",
@@ -22544,13 +22565,16 @@
       "counter": "{{current}} of {{total}}",
       "counterDone": "Done",
       "back": "Back",
-      "next": "Next"
+      "next": "Next",
+      "readySubtitleAgent": "Every step checked. {{agent}} opens in this project.",
+      "doneAgent": "Open {{agent}}"
     },
     "lead": {
       "label": "Lead",
       "ok": "Running",
       "on": "On {{account}}",
-      "start": "Start lead"
+      "start": "Start lead",
+      "okOn": "Running on {{host}}"
     },
     "customize": {
       "finish": "Done",
@@ -22586,6 +22610,14 @@
       "lead": {
         "title": "Start your lead",
         "text": "It opens in the Team panel and waits for what you want done."
+      },
+      "projectAgent": {
+        "title": "Which project will the agent work on?",
+        "text": "The agent opens in this project’s workspace."
+      },
+      "mode": {
+        "title": "How do you want to work?",
+        "text": "You can open more agents or start a team at any time."
       }
     },
     "preview": {
@@ -22605,6 +22637,25 @@
       "leadIdle": "Not started",
       "team": "Team",
       "members": "Members show here as the lead launches them, one per task."
+    },
+    "mode": {
+      "label": "How you work",
+      "agent": {
+        "title": "One agent",
+        "text": "An agent works in this project with you, one task at a time."
+      },
+      "team": {
+        "title": "A team",
+        "text": "A lead takes your requests and hands each task to a member in its own workspace, on any host."
+      }
+    },
+    "readiness": {
+      "agentsFix": "Agent settings",
+      "title": "Ready to start",
+      "git": "Git",
+      "gitOk": "Installed",
+      "agents": "Agent CLI",
+      "claude": "Claude Code for the lead"
     }
   },
   "mcpServers": {
@@ -22615,5 +22666,37 @@
       "none": "Orca found no server it can add. SSE servers, servers with their own OAuth client or tool filters, and values read from the environment (${VAR}) aren’t supported.",
       "unsupported": "Orca can’t add this server as written: it uses SSE, its own OAuth client, or a value read from the environment."
     }
+  },
+  "teamsHome": {
+    "title": "All teams",
+    "counts": {
+      "memberOne": "1 member",
+      "members": "{{count}} members",
+      "working": "{{count}} working",
+      "teamOne": "1 team",
+      "teams": "{{count}} teams",
+      "hostOne": "on 1 host",
+      "hosts": "on {{count}} hosts"
+    },
+    "team": {
+      "waiting": "{{count}} waiting",
+      "open": "Open the team"
+    },
+    "thread": {
+      "you": "You",
+      "noWorktree": "This lead’s host does not say where it runs, so it cannot take messages from here.",
+      "empty": "No messages with {{name}} yet."
+    },
+    "needsYou": "Needs you",
+    "needsYouEmptyPartial": "No team on the hosts that answered is waiting on you.",
+    "needsYouEmpty": "No team is waiting on you.",
+    "askedBy": "{{project}} on {{host}}",
+    "answerPlaceholder": "Answer the lead",
+    "close": "Close All teams",
+    "unread": "{{hosts}} did not answer, so its teams and questions are missing here.",
+    "teams": "Teams",
+    "reading": "Reading every host…",
+    "emptyPartial": "No team runs on the hosts that answered.",
+    "empty": "No project runs a team on any host yet."
   }
 }

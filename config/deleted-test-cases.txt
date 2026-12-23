@@ -303,3 +303,10 @@ src/renderer/src/components/team-panel/TeamTabContent.hover-row.test.tsx # Team 
 src/renderer/src/components/team-panel/TeamTabContent.open.test.tsx # Team tab content, now the lead Home
 src/renderer/src/components/team-panel/TeamTabContent.stop-resume.test.tsx # Team tab content, now the lead Home
 src/renderer/src/components/team-panel/TeamTabContent.test.tsx # Team tab content, now the lead Home
+
+# ORCA-1783: the Team tab folded into the one list (owner, preview review). Its body, Projects
+# section, Working now line and + menu are gone; the list's own tests carry their rules.
+src/renderer/src/components/team-sidebar/TeamSidebarAddMenu.test.tsx # the Team + menu; the tab bar's + keeps its items
+src/renderer/src/components/team-sidebar/team-sidebar-projects.test.tsx # the Projects section; sidebar-list-filters keeps its chips, host and search
+src/renderer/src/components/team-sidebar/team-sidebar-working-now.test.tsx # the Working now line; the Active chip lists the same projects
+src/renderer/src/components/team-sidebar/team-sidebar-agent-tabs.test.tsx # the solo agent's Live and Working tabs; the list's cards show both

@@ -9,8 +9,7 @@ import {
   ListTodo,
   Search,
   Server,
-  Smartphone,
-  Users
+  Smartphone
 } from 'lucide-react'
 import { useAppStore } from '@/store'
 import { translate } from '@/i18n/i18n'
@@ -73,14 +72,8 @@ export function useTeamSidebarRailEntries(): {
     open: () => void
   ): TeamSidebarRailEntry => ({ id, label, icon, active, open, pinned: railEntryPinned(id, pins) })
 
+  // Why no Team entry: the team lives in the one list, so one place to go (owner, ORCA-1783).
   const entries: TeamSidebarRailEntry[] = [
-    entry(
-      'team',
-      translate('teamSidebar.rail.team', 'Team'),
-      Users,
-      onTerminal && view === 'team',
-      () => showBody('team')
-    ),
     entry(
       'workspaces',
       translate('teamSidebar.rail.workspaces', 'Workspaces'),

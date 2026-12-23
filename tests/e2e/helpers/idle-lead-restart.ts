@@ -11,7 +11,7 @@ import { expect, type Page } from '@stablyai/playwright-test'
 import { ensureTerminalVisible, waitForSessionReady } from './store'
 import { attachRepoAndOpenTerminal } from './orca-restart'
 import { execInTerminal, waitForActivePaneHookDescriptor, waitForActivePanePtyId } from './terminal'
-import { openLeadHome, showTeamView } from './agent-home'
+import { openLeadHome, showTeamView, TEAM_ROW } from './agent-home'
 import { RuntimeClient } from '../../../src/cli/runtime-client'
 import type { AgentHookEndpoint } from '../../../src/shared/agent-hook-endpoint-file'
 
@@ -97,18 +97,18 @@ export async function openTeamView(page: Page): Promise<void> {
 /** The left Team view shows the team: its lead row, with no loading, no-lead or error form. */
 export async function expectTeamShown(page: Page): Promise<void> {
   const left = await showTeamView(page)
-  await expect(left.locator('[data-team-sidebar-agent]').first()).toBeVisible({ timeout: 30_000 })
+  await expect(left.locator(TEAM_ROW).first()).toBeVisible({ timeout: 30_000 })
   await expect(left.locator('[data-team-sidebar-loading]')).toHaveCount(0)
   await expect(left.locator('[data-team-sidebar-notice]')).toHaveCount(0)
 }
 
 // Why an observer: the no-team form can flash between loading and the team, and a poll misses it.
 export async function recordPanelStates(page: Page): Promise<void> {
-  await page.evaluate(() => {
+  await page.evaluate((teamRow) => {
     const log: string[] = []
     ;(globalThis as StateLog).__teamPanelStates = log
     const stateOf = (left: Element): string | null => {
-      if (left.querySelector('[data-team-sidebar-agent]')) {
+      if (left.querySelector(teamRow)) {
         return 'team'
       }
       if (left.querySelector('[data-team-sidebar-loading]')) {
@@ -131,7 +131,7 @@ export async function recordPanelStates(page: Page): Promise<void> {
       subtree: true,
       childList: true
     })
-  })
+  }, TEAM_ROW)
 }
 
 export async function readPanelStates(page: Page): Promise<string[]> {

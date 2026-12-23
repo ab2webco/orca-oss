@@ -62,6 +62,9 @@ export async function scanScreen(
         '[data-agent-home-member], [data-team-sidebar-agent], [data-team-inbox-item], [data-agent-home-waiting], article, li, [role="listitem"], [role="menuitem"]'
       // Inside a member's Home its own list rows (messages, subagents) do not split the Home.
       const MEMBER_HOME = '[data-agent-home][data-agent-home-role="member"]'
+      // Why options only for actions: a worktree card's own controls are its own, but a ticket drawn on
+      // two cards (a member's under its lead and on its own) is still one ticket shown twice.
+      const ACTION_SCOPES = `${SCOPES}, [role="option"]`
       const STRONG_SCOPES =
         '[data-agent-home-member], [data-team-sidebar-agent], [data-team-inbox-item], [data-agent-home-waiting], article, [role="menuitem"]'
       const TOOLTIP = '[data-slot="tooltip-content"], [role="tooltip"]'
@@ -175,9 +178,12 @@ export async function scanScreen(
         }
         return `${rootLabel(el)} › ${chain.join(' › ')}`
       }
-      // Why a menu item starts above itself: it is a scope too, and its own scope would hide a doubled entry.
+      // Why a menu item or an option starts above itself: it is a scope too, and its own scope would
+      // hide a doubled entry.
       const scopeOf = (el: Element): Element | null =>
-        (el.matches('[role^="menuitem"]') ? el.parentElement : el)?.closest(SCOPES) ?? null
+        (el.matches('[role^="menuitem"], [role="option"]') ? el.parentElement : el)?.closest(
+          ACTION_SCOPES
+        ) ?? null
       const ticketScopeOf = (el: Element): Element | null => {
         const home = el.closest(MEMBER_HOME)
         if (!home) {

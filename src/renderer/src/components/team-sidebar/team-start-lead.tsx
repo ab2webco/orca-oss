@@ -1,6 +1,6 @@
 import { cn } from '@/lib/utils'
 import React, { useMemo, useRef } from 'react'
-import { ChevronDown, Crown } from 'lucide-react'
+import { ChevronDown } from 'lucide-react'
 import { useAppStore } from '@/store'
 import { translate } from '@/i18n/i18n'
 import { Button } from '@/components/ui/button'
@@ -9,9 +9,6 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuLabel,
-  DropdownMenuSub,
-  DropdownMenuSubContent,
-  DropdownMenuSubTrigger,
   DropdownMenuTrigger
 } from '@/components/ui/dropdown-menu'
 import { useNewTabAgentAccounts } from '@/components/tab-bar/use-new-tab-agent-accounts'
@@ -154,11 +151,14 @@ function directAccountText(
  */
 export function TeamStartLeadButton({
   onStart,
-  menuClassName
+  menuClassName,
+  variant
 }: {
   onStart: StartLead | null
   /** Lifts the account list over a modal surface such as the onboarding. */
   menuClassName?: string
+  /** Outline atop the one list, where a filled button would outshout every workspace. */
+  variant?: 'outline'
 }): React.JSX.Element {
   const { start, labelOf, launch } = useLeadStart(onStart)
   const preselectedRef = useRef<HTMLDivElement | null>(null)
@@ -174,7 +174,13 @@ export function TeamStartLeadButton({
         }}
       >
         <DropdownMenuTrigger asChild>
-          <Button type="button" size="xs" disabled={!onStart} data-team-start-lead="pick">
+          <Button
+            type="button"
+            size="xs"
+            variant={variant}
+            disabled={!onStart}
+            data-team-start-lead="pick"
+          >
             {label}
             <ChevronDown aria-hidden="true" />
           </Button>
@@ -200,6 +206,7 @@ export function TeamStartLeadButton({
       <Button
         type="button"
         size="xs"
+        variant={variant}
         data-team-start-lead="direct"
         title={account ?? undefined}
         disabled={!onStart || start.kind === 'blocked'}
@@ -216,65 +223,5 @@ export function TeamStartLeadButton({
         </span>
       ) : null}
     </span>
-  )
-}
-
-/** Start the lead in the Team + menu: a submenu of accounts with several, else one item that names it. */
-export function TeamStartLeadMenuItem({
-  onStart,
-  className,
-  iconClassName
-}: {
-  onStart: StartLead | null
-  className: string
-  iconClassName: string
-}): React.JSX.Element {
-  const { start, labelOf, launch } = useLeadStart(onStart)
-  const preselectedRef = useRef<HTMLDivElement | null>(null)
-  const label = translate('teamPanel.firstRun.startLead', 'Start the lead')
-  if (start.kind === 'pick') {
-    return (
-      <DropdownMenuSub>
-        <DropdownMenuSubTrigger
-          className={className}
-          data-team-sidebar-start-lead=""
-          disabled={!onStart}
-        >
-          <Crown className={iconClassName} />
-          {label}
-        </DropdownMenuSubTrigger>
-        <DropdownMenuSubContent className="w-max min-w-56 max-w-[min(20rem,calc(100vw-16px))]">
-          <AccountItems
-            rows={start.rows}
-            preselectedId={start.preselectedId}
-            labelOf={labelOf}
-            onPick={launch}
-            preselectedRef={preselectedRef}
-          />
-        </DropdownMenuSubContent>
-      </DropdownMenuSub>
-    )
-  }
-  const account = directAccountText(start, labelOf)
-  return (
-    <DropdownMenuItem
-      className={`items-start ${className}`}
-      data-team-sidebar-start-lead=""
-      disabled={!onStart || start.kind === 'blocked'}
-      onSelect={() => launch(start.kind === 'direct' ? start.accountId : null)}
-    >
-      <Crown className={`mt-0.5 ${iconClassName}`} />
-      <span className="flex min-w-0 flex-1 flex-col">
-        <span>{label}</span>
-        {account ? (
-          <span
-            data-team-start-lead-on=""
-            className="truncate text-[11px] font-normal text-muted-foreground"
-          >
-            {account}
-          </span>
-        ) : null}
-      </span>
-    </DropdownMenuItem>
   )
 }

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  isLeadWorkspaceListed,
   teamSidebarLeadName,
   teamSidebarLeadSources,
   teamSidebarLeads,
@@ -123,13 +124,22 @@ describe('workspacesLeadRows', () => {
   it('leaves out the lead the workspace list already draws as its team row', () => {
     const open = lead('helpdesk', 'pane-lead')
     const other = lead('orca-oss', 'pane-other')
-    expect(workspacesLeadRows([open, other], 'pane-lead')).toEqual([other])
-    expect(workspacesLeadRows([open], 'pane-lead')).toEqual([])
+    const listed = { paneKey: 'pane-lead', worktreeId: null, hostId: 'local' }
+    expect(workspacesLeadRows([open, other], listed)).toEqual([other])
+    expect(workspacesLeadRows([open], listed)).toEqual([])
   })
 
   it('keeps every lead while no team row draws one', () => {
     const rows = [lead('helpdesk', 'pane-lead'), lead('orca-oss', null)]
     expect(workspacesLeadRows(rows, null)).toEqual(rows)
+  })
+
+  // Why: a lead registered by its terminal carries no paneKey, and drew twice in the one list (ORCA-1783).
+  it('leaves out the listed lead by its host and workspace when its registry row has no paneKey', () => {
+    const open = { ...lead('helpdesk', null), worktreeId: 'wt-lead' }
+    const paired = { ...lead('cineco', null), hostId: 'ssh:mini', worktreeId: 'wt-lead' }
+    const listed = { paneKey: 'pane-lead', worktreeId: 'wt-lead', hostId: 'local' }
+    expect(workspacesLeadRows([open, paired], listed)).toEqual([paired])
   })
 })
 
@@ -145,5 +155,23 @@ describe('teamSidebarLeadSources', () => {
         'runtime:imac'
       ])
     ).toEqual(['local', 'runtime:imac', 'runtime:m1'])
+  })
+})
+
+describe('isLeadWorkspaceListed', () => {
+  const row = { worktreeId: 'wt-cineco', hostId: 'local' }
+
+  it('counts a lead as drawn only when the list draws its workspace from the same registry', () => {
+    expect(isLeadWorkspaceListed(row, new Map([['wt-cineco', new Set(['local'])]]))).toBe(true)
+    expect(isLeadWorkspaceListed(row, new Map([['wt-cineco', new Set(['runtime:m1'])]]))).toBe(
+      false
+    )
+  })
+
+  // Why: a folded project or a filter hides the card, and the lead must stay in Other leads (ORCA-1783).
+  it('keeps a lead whose workspace the list does not draw, or a list that is not mounted', () => {
+    expect(isLeadWorkspaceListed(row, new Map())).toBe(false)
+    expect(isLeadWorkspaceListed(row, null)).toBe(false)
+    expect(isLeadWorkspaceListed({ worktreeId: null, hostId: 'local' }, new Map())).toBe(false)
   })
 })

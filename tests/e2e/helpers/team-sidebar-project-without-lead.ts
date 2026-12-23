@@ -5,7 +5,7 @@ import { createShowcaseRepo } from './showcase-repo'
 
 /**
  * Adds 'lumen-app', a real project with no lead, without activating it. Why: a project with a lead
- * opens its team on click (ORCA-1757), so a project's own selection needs one without a lead.
+ * opens its team (ORCA-1757), so a project's own selection needs one without a lead.
  */
 export async function addProjectWithoutLead(page: Page): Promise<string> {
   const repoPath = createShowcaseRepo()
@@ -35,17 +35,16 @@ export async function addProjectWithoutLead(page: Page): Promise<string> {
   return repoId
 }
 
-/** Clicks a project's row in the Team sidebar, opening the folded Others group when the row sits there. */
+/**
+ * Clicks a project's first workspace in the one list. Why its workspace: the one list has no project
+ * rows; a project opens through its workspaces, and a lead's through the lead row in its card.
+ */
 export async function clickTeamSidebarProject(body: Locator, repoId: string): Promise<void> {
-  const row = body.locator(`[data-team-sidebar-project="${repoId}"]`)
-  const folded = body.locator(
-    'button[data-team-sidebar-project-group="others"][aria-expanded="false"]'
-  )
-  await expect(async () => {
-    if ((await row.count()) === 0 && (await folded.count()) > 0) {
-      await folded.click()
-    }
-    await expect(row).toBeVisible({ timeout: 2_000 })
-  }).toPass({ timeout: 30_000 })
+  const worktreeId = await body
+    .page()
+    .evaluate((id) => window.__store!.getState().worktreesByRepo[id]?.[0]?.id ?? null, repoId)
+  expect(worktreeId, `project ${repoId} has no workspace in the list`).toBeTruthy()
+  const row = body.locator(`[data-worktree-id="${worktreeId}"]`).first()
+  await expect(row).toBeVisible({ timeout: 30_000 })
   await row.click()
 }

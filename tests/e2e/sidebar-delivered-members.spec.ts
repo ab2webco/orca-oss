@@ -281,25 +281,23 @@ test('freed members stay under their lead as Entregados, by ticket, PR and state
       worktreeRow(orcaPage, byTicket(ticket).worktreeId).locator(
         '[data-sidebar-team-row="delivered"]'
       )
-    // Why the Workspaces view: with a lead running the sidebar opens on Team, and Entregados lives in the list.
     await orcaPage.locator('[data-team-rail="workspaces"]').click()
-    // Why a count: live members fold into one line under the lead; their rows live in the Team view (ORCA-1652).
-    const liveRow = orcaPage.locator('[data-sidebar-team-count]')
+    // Why under the lead: the one list nests the live members in their lead's card (ORCA-1783).
+    const liveRows = orcaPage.locator('[data-sidebar-team-members] [data-team-sidebar-agent]')
     const header = orcaPage.locator('[data-sidebar-delivered-header]')
     await expect
       .poll(
         async () => {
           await emitCodexHookStatus(endpoint, { ...live, state: 'working', prompt: 'Work' })
-          // Why the text: a freed member counts as live until its delivered record loads.
-          const count = (await liveRow.count()) ? await liveRow.textContent() : null
-          return `${count} | ${await header.count()}`
+          // Why both: a freed member nests as live until its delivered record loads.
+          return `${await liveRows.count()} | ${await header.count()}`
         },
         {
           timeout: 120_000,
-          message: 'the sidebar never drew the live members count and Entregados'
+          message: 'the sidebar never drew the live member and Entregados'
         }
       )
-      .toBe('1 miembro · Equipo | 1')
+      .toBe('1 | 1')
 
     // Entregados · 5 counts every row it lists, the two folded past 24 h included (ORCA-1245).
     await expect(header.locator('[data-delivered-label]')).toHaveText('Entregados')
@@ -321,16 +319,16 @@ test('freed members stay under their lead as Entregados, by ticket, PR and state
     await expect(lineOf('ORCA-1198')).toHaveText('#1205 · CI falla')
     await expect(lineOf('ORCA-1198')).toHaveAttribute('data-delivered-kind', 'ciFailing')
     await expect(deliveredRow('ORCA-1203')).not.toContainText('Peach')
-    // The live members' count comes first, then the group; the live row itself lives in the Team view.
+    // The live members come first, then the group; the live member has no card of its own.
     const order = await orcaPage
       .locator('[data-sidebar-team-children]')
       .first()
       .evaluate((node) =>
         [
-          ...node.querySelectorAll('[data-sidebar-team-count], [data-sidebar-delivered-header]')
-        ].map((one) => (one.hasAttribute('data-sidebar-team-count') ? 'count' : 'header'))
+          ...node.querySelectorAll('[data-sidebar-team-members], [data-sidebar-delivered-header]')
+        ].map((one) => (one.hasAttribute('data-sidebar-team-members') ? 'members' : 'header'))
       )
-    expect(order).toEqual(['count', 'header'])
+    expect(order).toEqual(['members', 'header'])
     await expect(
       orcaPage.locator(`[data-worktree-sidebar] [data-worktree-id="${live.worktreeId}"]`)
     ).toHaveCount(0)

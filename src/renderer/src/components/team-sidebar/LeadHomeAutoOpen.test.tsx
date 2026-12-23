@@ -35,6 +35,13 @@ vi.mock('@/components/team-panel/use-team-panel-model', () => ({
   teamPanelLeadNow: () => (kind === 'team' ? { paneKey: 'pane-lead', worktreeId: 'wt-1' } : null)
 }))
 
+const refreshLeads = vi.fn()
+vi.mock('./use-team-sidebar-leads', () => ({ refreshTeamSidebarLeads: () => refreshLeads() }))
+const refreshCrowns = vi.fn()
+vi.mock('@/components/team-panel/game-lead-handles', () => ({
+  refreshGameLeadHandles: () => refreshCrowns()
+}))
+
 const { LeadHomeAutoOpen } = await import('./LeadHomeAutoOpen')
 const { openLeadHomeOnLeadStart, resetTeamTabDefaultedForTests } =
   await import('./lead-home-auto-open')
@@ -51,6 +58,8 @@ beforeEach(() => {
   resetTeamTabDefaultedForTests()
   stored = {}
   set.mockClear()
+  refreshLeads.mockClear()
+  refreshCrowns.mockClear()
   leadStarted = null
   kind = null
   state = {
@@ -96,6 +105,15 @@ describe("The lead's Home on a lead start (ORCA-1414, ORCA-1652)", () => {
     act(() => leadStarted?.('wt-1'))
 
     expect(state).toMatchObject({ rightSidebarTab: 'agent', rightSidebarOpen: true })
+  })
+
+  it("reads every host's leads at once, so another host's new lead does not wait for the poll", async () => {
+    await mount()
+
+    act(() => leadStarted?.('wt-9'))
+
+    expect(refreshLeads).toHaveBeenCalledTimes(1)
+    expect(refreshCrowns).toHaveBeenCalledTimes(1)
   })
 
   it("opens it from another worktree of the lead's project", () => {

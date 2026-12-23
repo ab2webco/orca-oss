@@ -1,13 +1,13 @@
 /**
  * ORCA-1652, owner rule: an empty state never offers something already done or not there. With no
  * project the Team view offered Start lead for "this project"; Machines with only this machine
- * said 0 beside "Only this machine".
+ * said 0 beside "Only this machine". The one list keeps the rule (ORCA-1783).
  */
 import { test, expect } from './helpers/orca-app'
 import { waitForActiveWorktree, waitForSessionReady } from './helpers/store'
 import { writeSettings } from './helpers/settings-write'
 
-test('with no project the Team view offers only Add project, and Machines alone shows no 0', async ({
+test('with no project the one list offers only Add project, and Machines alone shows no 0', async ({
   orcaPage
 }, testInfo) => {
   test.setTimeout(180_000)
@@ -30,13 +30,13 @@ test('with no project the Team view offers only Add project, and Machines alone 
   for (const repoId of repoIds) {
     await orcaPage.evaluate((id) => window.__store!.getState().removeProject(id), repoId)
   }
-  await rail.locator('[data-team-rail="team"]').click()
+  await rail.locator('[data-team-rail="workspaces"]').click()
   const empty = team.locator('[data-team-sidebar-no-project]')
   await expect(empty).toBeVisible({ timeout: 15_000 })
   await expect(team.locator('[data-team-sidebar-no-lead]')).toHaveCount(0)
   await expect(empty.getByRole('button')).toHaveText(['Add project'])
-  // The empty state already says there are none; a 'Projects 0' heading under it repeats it.
-  await expect(team.locator('[data-team-sidebar-section="projects"]')).toHaveCount(0)
+  // The notice already says there are none; the list under it must not say it again (ORCA-1783).
+  await expect(team.getByText('No workspaces found')).toHaveCount(0)
   for (const theme of ['light', 'dark'] as const) {
     await writeSettings(orcaPage, { theme })
     await orcaPage.waitForTimeout(500)

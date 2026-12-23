@@ -43,8 +43,12 @@ vi.mock('@/components/team-sidebar/TeamSidebarRail', () => ({
   TeamSidebarRail: () => <nav data-testid="team-sidebar-rail" />
 }))
 
-vi.mock('@/components/team-sidebar/TeamSidebarBody', () => ({
-  TeamSidebarBody: () => <div data-testid="team-sidebar-body" />
+vi.mock('@/components/team-sidebar/workspaces-team-block', () => ({
+  WorkspacesTeamBlock: () => <div data-testid="workspaces-team-block" />
+}))
+
+vi.mock('./sidebar-list-filters', () => ({
+  SidebarListFilters: () => <div data-testid="sidebar-list-filters" />
 }))
 
 vi.mock('./SetupScriptPromptCard', () => ({
