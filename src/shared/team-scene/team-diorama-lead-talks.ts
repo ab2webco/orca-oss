@@ -60,6 +60,16 @@ export const dioramaStewardSpotsOf = (
     )
   )
 
+/**
+ * The steward's tell spots a lead trip keeps clear of: those still to be said when it was planned.
+ * Why then, not when it sets out: the next trip finds that spot again from this trip alone.
+ */
+export const dioramaTripTakenOf = (trip: {
+  start: number
+  planned?: number
+  stewards?: readonly DioramaLeadRound[]
+}): DioramaPoint[] => dioramaStewardSpotsOf(trip.stewards ?? [], trip.planned ?? trip.start)
+
 /** When the last of the steward trips is back at its post. */
 export const dioramaStewardsHome = (stewards: readonly DioramaLeadRound[]): number =>
   Math.max(-Infinity, ...stewards.map((r) => r.steps.at(-1)!.start))

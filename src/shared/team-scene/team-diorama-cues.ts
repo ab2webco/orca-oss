@@ -5,7 +5,8 @@ import {
   type DioramaPace,
   type DioramaLeadRound
 } from './team-diorama-lead-round'
-import type { DioramaIsland, DioramaLayout } from './team-diorama-layout'
+import type { DioramaIsland, DioramaLayout, DioramaPoint } from './team-diorama-layout'
+import { dioramaTripTakenOf } from './team-diorama-lead-talks'
 import { dioramaWaterGrid } from './team-diorama-nav'
 import { dioramaRoadNet } from './team-diorama-roads'
 import type { TeamSceneEvent, TeamSceneInput, TeamSceneVerdictTone } from './team-scene-types'
@@ -21,7 +22,7 @@ import type { TeamSceneEvent, TeamSceneInput, TeamSceneVerdictTone } from './tea
  * coming up out of the sea and building its dock; `attend` the lead setting out to the member who
  * asks (`key`, empty for home) from where it stood (`from`), held until the next one.
  */
-/** An `attend` cue's earlier trip, and the one before it while its spot hangs on that one's lines. */
+/** An `attend` cue's earlier trip, and the one before it while its timing hangs on that one. */
 export type DioramaCueTrip = {
   from: string
   key: string
@@ -29,6 +30,7 @@ export type DioramaCueTrip = {
   stewards?: readonly DioramaLeadRound[]
   before?: DioramaCueTrip
   planned?: number
+  fromTaken?: readonly DioramaPoint[]
 }
 
 /** The lead's trip an `attend` cue plays, with each trip before it. */
@@ -38,11 +40,9 @@ export const dioramaCueTripOf = (c: DioramaCueTrip): DioramaLeadTrip => ({
   start: c.start,
   ...(c.stewards ? { stewards: c.stewards } : {}),
   ...(c.before ? { before: dioramaCueTripOf(c.before) } : {}),
-  ...(c.planned === undefined ? {} : { planned: c.planned })
+  ...(c.planned === undefined ? {} : { planned: c.planned }),
+  ...(c.fromTaken?.length ? { fromTaken: c.fromTaken } : {})
 })
-
-const stewardsIn = (c: Pick<DioramaCueTrip, 'stewards' | 'before'> | undefined): boolean =>
-  c !== undefined && (Boolean(c.stewards?.length) || stewardsIn(c.before))
 
 export type DioramaCue = {
   kind: 'arrive' | 'confetti' | 'flash' | 'bird' | 'talk' | 'rise' | 'attend'
@@ -59,6 +59,8 @@ export type DioramaCue = {
   planned?: number
   /** `attend` only: the steward's lines under way when it was planned, which the lead keeps off. */
   stewards?: readonly DioramaLeadRound[]
+  /** `attend` only, without `before`: the tell spots its last stop was kept clear of. */
+  fromTaken?: readonly DioramaPoint[]
 }
 
 const LENGTH: Record<DioramaCue['kind'], number> = {
@@ -187,44 +189,68 @@ export function dioramaAttendCueOf(
   if (!prev) {
     return { ...cue('attend', to, 'ask', now), from: '', stewards }
   }
-  // Why not after `before` with the steward's trips: timed to wait for them all, `start` is late,
-  // and the lead sets out as soon as it gets there.
-  if (prev.start > now && !(prev.before && stewardsIn(prev))) {
-    return { ...prev, key: to, stewards }
-  }
   // Why the boats away: timed without its wait at the pier, the lead was taken as arrived while it
   // still waited, and the next trip set off from the far member (review F1).
-  const arrival = arrivalOf(prev, layout, pace, boatAway)
-  const next = { ...cue('attend', to, 'ask', Math.max(now, arrival)), from: prev.key, stewards }
-  // Why the chain while lines are in it: each spot may have been picked clear of the steward's
-  // lines, so the next trip replays them to set out from there, not from the spot with none.
+  const timing = { layout, pace, boatAway }
+  const departs = departureOf(prev, timing)
+  if (departs > now) {
+    return { ...prev, key: to, stewards }
+  }
+  const trip = dioramaCueTripOf({ ...prev, from: prev.from ?? '' })
+  // Why its round's arrival, not the late count: `start` says when the lead sets out on it.
+  const next = {
+    ...cue('attend', to, 'ask', Math.max(now, arrivalOf(trip, timing, false))),
+    from: prev.key,
+    stewards
+  }
+  const left = dioramaTripTakenOf(prev)
+  // Why none behind it once there, by the late count: the lead stands at its last spot, found
+  // again from that trip's own lines, so the chain never grows with each ask (review F1).
+  if (arrivalOf(trip, timing) <= now) {
+    return left.length > 0 ? { ...next, fromTaken: left } : next
+  }
+  // Why one trip back: it sets out when its round has it set out, from the spot the trip before it
+  // left, so the round never replays more than one trip.
+  const taken = prev.before ? dioramaTripTakenOf(prev.before) : (prev.fromTaken ?? [])
   const before: DioramaCueTrip = {
     from: prev.from ?? '',
     key: prev.key,
-    start: prev.start,
+    start: departs,
+    // Why kept without a trip before it: its spot is still the one picked when it was planned.
+    planned: prev.planned ?? prev.start,
     stewards: prev.stewards,
-    ...(prev.before && stewardsIn(prev) ? { before: prev.before, planned: prev.planned } : {})
+    ...(taken.length > 0 ? { fromTaken: taken } : {})
   }
-  return arrival > now || stewardsIn(before) ? { ...next, before, planned: now } : next
+  return { ...next, before, planned: now }
 }
 
-/** When the lead, on `prev`'s trip, stands at its last member. */
-function arrivalOf(
-  prev: DioramaCue,
-  layout: DioramaLayout,
-  pace: DioramaPace,
+type CueTiming = {
+  layout: DioramaLayout
+  pace: DioramaPace
   boatAway: readonly DioramaBoatAway[] | undefined
-): number {
+}
+
+/** When the lead sets out on `prev`, as its round times it now. */
+const departureOf = (prev: DioramaCue, timing: CueTiming): number =>
+  prev.before
+    ? Math.max(prev.planned ?? -Infinity, arrivalOf(dioramaCueTripOf(prev.before), timing, false))
+    : prev.start
+
+/**
+ * When the lead, on `trip`, stands at its last member. Why every line by default: the cue does
+ * not know where members stand, so it cannot tell which spot is clear; counted late, the lead's
+ * next trip is replayed from its real round, never jumps.
+ */
+function arrivalOf(trip: DioramaLeadTrip, timing: CueTiming, waitForEverySteward = true): number {
+  const { layout } = timing
   const round = dioramaLeadRoundOf({
     layout,
     roads: dioramaRoadNet(layout),
     water: dioramaWaterGrid(layout),
-    trip: dioramaCueTripOf({ ...prev, from: prev.from ?? '' }),
-    pace,
-    boatAway,
-    // Why every line: the cue does not know where members stand, so it cannot tell which spot is
-    // clear; counted late, the lead's next trip is replayed from its real round, never jumps.
-    waitForEverySteward: true
+    trip,
+    pace: timing.pace,
+    boatAway: timing.boatAway,
+    waitForEverySteward
   })
   return round.steps.at(-1)!.start
 }

@@ -59,6 +59,51 @@ describe("the 2D building's steward with the real director on each floor", () =>
   })
 })
 
+// Review F2: a move on the lead's own floor waited behind every guest ride; and the reverse, a
+// stream of moves there must not keep a waiting guest call home.
+describe("the 2D building's steward, its own floor and the rides", () => {
+  const team = (moves: Record<string, number>) => [
+    card('p', LOCAL, moves.p ?? 1),
+    card('q', LOCAL, moves.q ?? 1),
+    ...hosts.slice(0, 3).map((h, i) => card(`m${i + 1}`, h, moves[`m${i + 1}`] ?? 1))
+  ]
+
+  it('tells a move on its own floor once home, before the next guest ride', () => {
+    const moves: Record<string, number> = {}
+    const b = createBuildingRun(team(moves))
+    b.run(1)
+    b.read(team(Object.assign(moves, { m1: 3 })))
+    b.run(0.5)
+    b.read(team(Object.assign(moves, { p: 4 })))
+    for (let i = 0; i < 14; i++) {
+      b.run(20)
+      b.read(team(Object.assign(moves, { [`m${(i % 3) + 1}`]: 5 + i })))
+    }
+    b.run(120)
+    const own = b.tells.find((t) => t.key === 'p' && t.at === 4)
+    expect(own?.ride).toBeNull()
+    expect(b.rides.filter((r) => r.at < own!.when).map((r) => r.called)).toEqual([['m1@3']])
+  })
+
+  it('sets out on a waiting guest call after one round on its own floor, whatever moves there', () => {
+    const moves: Record<string, number> = {}
+    const b = createBuildingRun(team(moves))
+    b.run(1)
+    b.read(team(Object.assign(moves, { p: 3 })))
+    b.run(0.5)
+    b.read(team(Object.assign(moves, { m1: 4 })))
+    for (let i = 0; i < 24; i++) {
+      b.run(5)
+      b.read(team(Object.assign(moves, { [i % 2 ? 'p' : 'q']: 5 + i })))
+    }
+    b.run(120)
+    const ride = b.rides.find((r) => r.called.includes('m1@4'))
+    const home = b.tells.filter((t) => t.ride === null && t.when < ride!.at)
+    expect(home.map((t) => `${t.key}@${t.at}`)).toEqual(['p@3'])
+    expect(b.tells.filter((t) => t.ride === null).length).toBeGreaterThan(1)
+  })
+})
+
 const random = (seed: number) => () => {
   seed = (seed + 0x6d2b79f5) | 0
   let x = Math.imul(seed ^ (seed >>> 15), 1 | seed)

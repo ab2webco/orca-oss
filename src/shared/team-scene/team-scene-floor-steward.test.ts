@@ -81,13 +81,15 @@ describe('one steward across the building', () => {
     expect(seen).toEqual(['out', 'out', 'travel', 'there', 'back', 'return', 'home'])
   })
 
-  it('rides to a member on another floor for a new move, never for its first read', () => {
+  it('calls on a floor for a new move, its own included, never for a first read', () => {
     const seen = new Map<string, number | null>()
     const floorsOf = (ms: TeamMemberCard[]) =>
       teamSceneFloorsOf({ lead, members: ms, machines: null })
     expect(teamSceneStewardedFloorsOf(floorsOf(members), seen)).toEqual([])
     const raised = [card('peach', local, 2), card('yoshi', gpu, 1)]
-    expect(teamSceneStewardedFloorsOf(floorsOf(raised), seen)).toEqual([])
+    // Review F2: its own floor's move is a call too, told there with no ride.
+    const own = teamSceneStewardedFloorsOf(floorsOf(raised), seen)
+    expect(own.map((c) => [c.floor, whoOf(c)])).toEqual([['', 'peach']])
     const far = [card('peach', local, 2), card('yoshi', gpu, 3)]
     const moved = teamSceneStewardedFloorsOf(floorsOf(far), seen)
     expect(moved.map((c) => [c.floor, whoOf(c)])).toEqual([['gpu-box', 'yoshi']])

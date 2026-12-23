@@ -39,6 +39,8 @@ export type TeamSceneStewardVisit = {
   at: number
   /** The row it walked down to, kept for the way back if the member leaves meanwhile. */
   row: number
+  /** On the building's lead floor: telling the moves the building gave it, until back at its post. */
+  home?: true
 }
 
 export const createStewardVisit = (): TeamSceneStewardVisit => ({
@@ -49,6 +51,21 @@ export const createStewardVisit = (): TeamSceneStewardVisit => ({
   row: STEWARD_POST.depth
 })
 
+// Why kept beside the world: a new visit must not take again what this floor has already told,
+// and the building sets out on its next call only once this floor's own are told.
+const tookOf = new WeakMap<TeamSceneWorld, string>()
+const homeDone = new WeakSet<TeamSceneWorld>()
+
+/** Whether the lead floor's steward told the moves the building gave it since the last call. */
+export const drainTeamSceneStewardHome = (world: TeamSceneWorld): boolean => homeDone.delete(world)
+
+function endHomeRound(world: TeamSceneWorld): void {
+  if (world.stewardVisit.home) {
+    delete world.stewardVisit.home
+    homeDone.add(world)
+  }
+}
+
 /** Stands it at its post while the team has a steward, and queues a visit for each move. */
 export function applyStewardInput(
   world: TeamSceneWorld,
@@ -57,12 +74,23 @@ export function applyStewardInput(
   make: (spot: TeamSceneSpot) => TeamSceneBody
 ): void {
   syncStewardBody(world, input, make)
-  const { queue } = world.stewardVisit
+  const visit = world.stewardVisit
+  const { queue } = visit
   // Why a guest floor queues nothing itself: it tells only what the ride brought (review F1, F2).
   if (input.leadless) {
     if (!input.steward) {
       queue.length = 0
     }
+    return
+  }
+  // Why the building's lead floor too: its list orders this floor's moves with the rides (F2).
+  if (input.stewardTells) {
+    const took = JSON.stringify(input.stewardTells)
+    if (tookOf.get(world) !== took && input.stewardTells.length > 0) {
+      visit.queue = input.stewardTells.map(({ key, move }) => ({ key, move }))
+      visit.home = true
+    }
+    tookOf.set(world, took)
     return
   }
   for (const event of events) {
@@ -117,6 +145,7 @@ function syncStewardBody(
       input.stewardLeaves &&
       !body.leaving &&
       !input.leadless &&
+      !input.stewardTells &&
       visit.call &&
       visit.stage !== 'back'
     ) {
@@ -133,10 +162,10 @@ function stepStewardLeaving(world: TeamSceneWorld, body: TeamSceneBody): void {
   body.target = teamSceneElevatorOf(body)
   if (teamSceneAtDoor(body)) {
     world.bodies.delete(KEY)
-    world.stewardVisit = {
-      ...createStewardVisit(),
-      queue: world.last?.leadless ? [] : world.stewardVisit.queue
-    }
+    // Why the building's floors drop theirs: the building's list keeps every call (review F2).
+    const kept = world.last?.leadless || world.last?.stewardTells ? [] : world.stewardVisit.queue
+    endHomeRound(world)
+    world.stewardVisit = { ...createStewardVisit(), queue: kept }
     teamSceneBoard(world, 'steward')
   }
 }
@@ -160,6 +189,7 @@ export function endStewardVisit(world: TeamSceneWorld): void {
     Object.assign(body, { x: STEWARD_POST.x, depth: STEWARD_POST.depth, v: 0 })
     body.target = STEWARD_POST
   }
+  endHomeRound(world)
   world.stewardVisit = createStewardVisit()
 }
 
@@ -191,6 +221,9 @@ export function stepStewardVisit(world: TeamSceneWorld, width: number): void {
   if (visit.stage === 'post') {
     const call = visit.queue.shift()
     const at = call && world.bodies.get(call.key)
+    if (!call) {
+      endHomeRound(world)
+    }
     if (guest && !(call && at)) {
       body.leaving = true
     } else if (guest && call) {

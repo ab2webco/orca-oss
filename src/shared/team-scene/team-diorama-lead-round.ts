@@ -5,8 +5,8 @@ import type { DioramaRoadNet } from './team-diorama-roads'
 import {
   dioramaHoldUntil,
   dioramaMoveClear,
-  dioramaStewardSpotsOf,
-  dioramaStewardsHome
+  dioramaStewardsHome,
+  dioramaTripTakenOf
 } from './team-diorama-lead-talks'
 import { dioramaClearTalkSpotOf, dioramaTalkSpotOf, dioramaTripOf } from './team-diorama-trip'
 
@@ -76,10 +76,13 @@ export type DioramaLeadTrip = {
   to: string | null
   start: number
   before?: DioramaLeadTrip
-  /** When it was planned: after `before`, the lead sets out once there, but not before this. */
+  /** When it was planned (else `start`): after `before`, the lead sets out once there, but not
+   * before this; and the steward's lines it keeps clear of are those still to be said then. */
   planned?: number
   /** The steward's trips under way when this one was planned: the lead keeps a body off them. */
   stewards?: readonly DioramaLeadRound[]
+  /** Without `before`: the steward's tell spots its last stop, by `from`, was kept clear of. */
+  fromTaken?: readonly DioramaPoint[]
 }
 
 /**
@@ -122,19 +125,16 @@ export function dioramaLeadRoundOf(args: {
   const gate = roads.on(DIORAMA_GATE)
   const from = placeOf(trip.from)
   const to = placeOf(trip.to)
+  // Why the taken spots, then waits if none is clear: it stood inside the steward (review F3).
+  const spotOf = (place: { stand: DioramaPoint }, key: string, taken: readonly DioramaPoint[]) =>
+    dioramaClearTalkSpotOf(roads, args.stands, place.stand, key, taken) ??
+    dioramaTalkSpotOf(roads, args.stands, place.stand, key)
   const stood = first?.steps.at(-1)
   // Why where the last trip left it: that spot may have been picked clear of the steward's lines.
   const start =
-    stood?.kind === 'hold'
-      ? stood.at
-      : from
-        ? dioramaTalkSpotOf(roads, args.stands, from.stand, trip.from!)
-        : gate
+    stood?.kind === 'hold' ? stood.at : from ? spotOf(from, trip.from!, trip.fromTaken ?? []) : gate
   const stewards = (trip.stewards ?? []).filter((r) => r.steps.at(-1)!.start > departs)
-  const taken = dioramaStewardSpotsOf(stewards, departs)
-  // Why the taken spots, then waits if none is clear: it stood inside the steward (review F3).
-  const clear = to && dioramaClearTalkSpotOf(roads, args.stands, to.stand, trip.to!, taken)
-  const end = clear ?? (to ? dioramaTalkSpotOf(roads, args.stands, to.stand, trip.to!) : gate)
+  const end = to ? spotOf(to, trip.to!, dioramaTripTakenOf(trip)) : gate
   const route = { roads, water, speed }
   const walk = (a: DioramaPoint, b: DioramaPoint, last = false) =>
     dioramaMoveClear(plan, route, stewards, a, (p) => p.walk(a, b), last && to ? end : null)

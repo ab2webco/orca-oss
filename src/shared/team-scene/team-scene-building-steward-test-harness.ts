@@ -19,7 +19,7 @@ import {
   teamSceneLegAfter,
   type TeamSceneLeg
 } from './team-scene-ride-legs'
-import { stewardSaysOf } from './team-scene-steward-visit'
+import { drainTeamSceneStewardHome, stewardSaysOf } from './team-scene-steward-visit'
 
 // The 2D building's steward with the real director on every floor and the real call list, as
 // TeamSceneBuilding and its hooks drive them, stepped by a fixed clock (ORCA-1692 review).
@@ -46,14 +46,24 @@ export const stewardedCard = (paneKey: string, host: TeamHost, at: number) =>
     }
   }) as unknown as TeamMemberCard
 
-export type BuildingTell = { floor: string; key: string; at: number; ride: number | null }
+/** One move told: on which floor, by which ride (null on the lead's floor), and when. */
+export type BuildingTell = {
+  floor: string
+  key: string
+  at: number
+  ride: number | null
+  when: number
+}
 export type BuildingRun = {
   read: (members: TeamMemberCard[]) => void
   run: (seconds: number) => void
   tells: BuildingTell[]
-  /** Each ride the steward took: its floor, the moves it set out to tell, and how many it told. */
-  rides: { floor: string; called: string[]; told: number }[]
+  /** Each ride the steward took: its floor, the moves it set out to tell, how many it told, when. */
+  rides: { floor: string; called: string[]; told: number; at: number }[]
 }
+
+// Why each move: the building gives its own floor's call a limit for each move it tells.
+const HOME_LIMIT_SECONDS = 40
 
 export function createBuildingRun(first: TeamMemberCard[]): BuildingRun {
   let members = first
@@ -72,14 +82,20 @@ export function createBuildingRun(first: TeamMemberCard[]): BuildingRun {
     ({ lead, advisor: null, members, machines: null }) as unknown as Parameters<
       typeof teamSceneFloorInputOf
     >[0]
-  // Why loose: the same harness runs against the call list before its calls carried their moves.
+  let homeSince = 0
+  // Why only another floor's: the building tells its own floor's moves there, with no ride.
   const rideWant = () => {
-    const ride = calls.ride as unknown as Record<string, never> | null
-    if (!ride) {
+    const ride = calls.ride
+    if (!ride || ride.floor === home) {
       return null
     }
-    const tellsOf = ride.tells as unknown as TeamSceneStewardTell[] | undefined
-    return { floor: ride.floor as string, member: tellsOf?.[0]?.member ?? ride.member, tellsOf }
+    const tellsOf: TeamSceneStewardTell[] = ride.tells
+    return { floor: ride.floor, member: tellsOf[0]!.member, tellsOf }
+  }
+  const homeCall = () => calls.ride?.floor === home
+  const afterHome = () => {
+    calls = teamSceneStewardCallsAfter({ ...calls, ride: null }, [], floors, true)
+    homeSince = now
   }
   const advance = (boarded: boolean, done = false) => {
     const want = rideWant()
@@ -92,19 +108,24 @@ export function createBuildingRun(first: TeamMemberCard[]): BuildingRun {
     if (next.stage === 'out' && leg.stage === 'home' && want) {
       rides.push({
         floor: want.floor,
-        called: want.tellsOf?.map((t) => `${t.member}@${t.move.at}`) ?? [],
-        told: 0
+        called: want.tellsOf.map((t) => `${t.member}@${t.move.at}`),
+        told: 0,
+        at: now
       })
     }
     leg = next
   }
   const updateCalls = () => {
+    const was = calls.ride
     calls = teamSceneStewardCallsAfter(
       calls,
       teamSceneStewardedFloorsOf(floors, seen),
       floors,
       leg.stage === 'home'
     )
+    if (calls.ride !== was) {
+      homeSince = now
+    }
   }
   const applyFloors = () => {
     for (const floor of floors) {
@@ -114,7 +135,7 @@ export function createBuildingRun(first: TeamMemberCard[]): BuildingRun {
         model(),
         floor,
         { lead: { stage: 'home' }, advisor: { stage: 'home' }, steward: leg },
-        rideWant()?.tellsOf
+        calls.ride
       )
       const key = JSON.stringify(input)
       if (lastInput.get(floor.key) !== key) {
@@ -140,12 +161,15 @@ export function createBuildingRun(first: TeamMemberCard[]): BuildingRun {
       const said = stewardSaysOf(world)
       if (said && !saying.get(key)) {
         const ride = key === home ? null : rides.length - 1
-        tells.push({ floor: key, key: said.key, at: said.move.at, ride })
+        tells.push({ floor: key, key: said.key, at: said.move.at, ride, when: now })
         if (ride !== null) {
           rides[ride]!.told += 1
         }
       }
       saying.set(key, said !== null)
+      if (drainTeamSceneStewardHome(world) && key === home && homeCall()) {
+        afterHome()
+      }
       const boarded = drainTeamSceneBoarded(world).includes('steward')
       if (boarded && key === home && leg.stage === 'out') {
         advance(true)
@@ -162,6 +186,9 @@ export function createBuildingRun(first: TeamMemberCard[]): BuildingRun {
       ((leg.stage === 'out' || leg.stage === 'back') && waited >= RIDE_BOARD_LIMIT_SECONDS)
     if (byClock) {
       advance(false)
+    }
+    if (homeCall() && now - homeSince >= HOME_LIMIT_SECONDS * calls.ride!.tells.length) {
+      afterHome()
     }
     updateCalls()
     advance(false)

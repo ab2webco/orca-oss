@@ -45,8 +45,9 @@ export type TeamSceneStewardTell = { member: string; move: TeamSceneStewardMove 
 export type TeamSceneStewardCall = { floor: string; tells: TeamSceneStewardTell[] }
 
 /**
- * The guest floors the steward just moved members on, one call per floor, the floor with the
- * oldest move first. `seen` keeps each pane's last move, and a pane's first read replays none.
+ * The floors the steward just moved members on, its own among them, one call per floor, the floor
+ * with the oldest move first. `seen` keeps each pane's last move, and a pane's first read replays
+ * none.
  */
 export function teamSceneStewardedFloorsOf(
   floors: readonly TeamSceneFloor[],
@@ -59,7 +60,7 @@ export function teamSceneStewardedFloorsOf(
       const move = teamSceneStewardMoveOf(member)
       const at = move?.at ?? null
       const known = seen.has(member.paneKey)
-      if (known && move && at !== seen.get(member.paneKey) && !floor.lead && floor.reachable) {
+      if (known && move && at !== seen.get(member.paneKey) && floor.reachable) {
         tells.push({ member: member.paneKey, move })
       }
       seen.set(member.paneKey, at)
@@ -75,10 +76,14 @@ export function teamSceneStewardedFloorsOf(
 // Office keeps as many (review F3).
 const CALLS_WAITING_MAX = 3
 
-/** The ride the steward is on or set out for, and the calls waiting behind it. */
+/**
+ * The call the steward is on or set out for, and the calls waiting behind it. A call for the lead's
+ * own floor is told there, with no ride; `home` marks that the last one taken was such a call.
+ */
 export type TeamSceneStewardCalls = {
   ride: TeamSceneStewardCall | null
   waiting: TeamSceneStewardCall[]
+  home?: true
 }
 
 const mergedInto = (
@@ -96,9 +101,10 @@ const mergedInto = (
 
 /**
  * The calls after a read: `moved` merge into the waiting call for their floor or queue behind it,
- * at most three floors waiting, the oldest dropped. The next sets out only once the steward is
- * `home` with no ride, telling only its members still on that reachable guest floor; a call with
- * none left is dropped, never kept for a later visit.
+ * at most three floors waiting, the oldest dropped. The next is taken only once the steward is
+ * `home` with no call under way, telling only its members still on that reachable floor; a call
+ * with none left is dropped, never kept for a later visit. Back home, it tells its own floor's
+ * moves first; after those, a waiting guest call goes before any newer ones there (review F2).
  */
 export function teamSceneStewardCallsAfter(
   calls: TeamSceneStewardCalls,
@@ -108,16 +114,24 @@ export function teamSceneStewardCallsAfter(
 ): TeamSceneStewardCalls {
   const waiting = moved.reduce(mergedInto, calls.waiting).slice(-CALLS_WAITING_MAX)
   if (calls.ride || !home) {
-    return { ride: calls.ride, waiting }
+    return { ...calls, waiting }
   }
+  const lead = floors.find((f) => f.lead)?.key
   const openOf = (call: TeamSceneStewardCall): TeamSceneStewardCall => {
-    const floor = floors.find((f) => f.key === call.floor && f.reachable && !f.lead)
+    const floor = floors.find((f) => f.key === call.floor && f.reachable)
     const here = new Set(floor?.members.map((m) => m.paneKey))
     return { floor: call.floor, tells: call.tells.filter((t) => here.has(t.member)) }
   }
   const open = waiting.map(openOf)
-  const next = open.findIndex((call) => call.tells.length > 0)
-  return next === -1
-    ? { ride: null, waiting: [] }
-    : { ride: open[next]!, waiting: waiting.slice(next + 1) }
+  const guest = open.findIndex((call) => call.floor !== lead && call.tells.length > 0)
+  const own = open.findIndex((call) => call.floor === lead && call.tells.length > 0)
+  const next = own !== -1 && !(calls.home && guest !== -1) ? own : guest
+  if (next === -1) {
+    return { ride: null, waiting: [] }
+  }
+  return {
+    ride: open[next]!,
+    waiting: waiting.filter((_, i) => i !== next && open[i]!.tells.length > 0),
+    ...(next === own ? { home: true as const } : {})
+  }
 }

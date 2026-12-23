@@ -8,7 +8,7 @@ import {
   type TeamSceneFloor,
   type TeamSceneFloorLegs
 } from '../../../../shared/team-scene/team-scene-floors'
-import type { TeamSceneStewardTell } from '../../../../shared/team-scene/team-scene-floor-steward'
+import type { TeamSceneStewardCall } from '../../../../shared/team-scene/team-scene-floor-steward'
 import { teamSceneLegCar } from '../../../../shared/team-scene/team-scene-ride-legs'
 import { usePrefersReducedMotion } from '@/hooks/usePrefersReducedMotion'
 import { Button } from '@/components/ui/button'
@@ -126,8 +126,9 @@ function FloorStage({
   onUnplaced,
   level,
   legs,
-  tells,
+  call,
   onBoarded,
+  onStewardHome,
   aboveView,
   onAskers,
   fromAbove,
@@ -137,8 +138,10 @@ function FloorStage({
   floor: TeamSceneFloor
   level: number
   legs: TeamSceneFloorLegs
-  tells: readonly TeamSceneStewardTell[] | undefined
+  /** The building's call the steward is on, which this floor tells if it is its own. */
+  call: TeamSceneStewardCall | null
   onBoarded: (rider: string) => void
+  onStewardHome: () => void
   /** How far above the scroller's visible top this floor starts, in px; negative when below it. */
   aboveView: number
   onAskers: (floor: string, boxes: TeamSceneRect[]) => void
@@ -150,10 +153,10 @@ function FloorStage({
   const painter = useMemo(makePainter, [makePainter])
   const input = useMemo(
     () => ({
-      ...teamSceneFloorInputOf(model, floor, legs, tells),
+      ...teamSceneFloorInputOf(model, floor, legs, call),
       ...(unconfirmed ? { unconfirmed: true as const } : {})
     }),
-    [model, floor, legs, tells, unconfirmed]
+    [model, floor, legs, call, unconfirmed]
   )
   const plateRef = useRef<HTMLSpanElement>(null)
   const [plate, setPlate] = useState<TeamSceneRect | null>(null)
@@ -204,6 +207,7 @@ function FloorStage({
           leadLine={leadHere ? leadLine : null}
           onUnplaced={leadHere ? onUnplaced : undefined}
           onBoarded={onBoarded}
+          onStewardHome={floor.lead ? onStewardHome : undefined}
           // Why from the scroller: what is above a floor scrolled to the top is not drawn, so no
           // bubble may rise into it; lower floors may rise over the slab into the one above.
           visibleTop={Math.max(0, aboveView)}
@@ -278,11 +282,13 @@ export function TeamSceneBuilding(props: Props): React.JSX.Element {
   const views = useTeamFloorViews()
   const [stewardOut, setStewardOut] = useState(false)
   const steward = useTeamSceneStewardRide(floors, stewardOut)
+  // Why only another floor's: its own floor's moves it tells there, with no ride (review F2).
+  const ride = steward.call && steward.call.floor !== leadFloor ? steward.call : null
   const { legs, onBoarded: boarded } = useTeamSceneRideLegs(
     {
       lead: teamSceneRideOf(floors),
       advisor: advisorFloor === null ? null : { floor: advisorFloor, member: null },
-      steward: steward.ride && { floor: steward.ride.floor, member: steward.ride.tells[0]!.member }
+      steward: ride && { floor: ride.floor, member: ride.tells[0]!.member }
     },
     leadFloor,
     reducedMotion,
@@ -371,8 +377,9 @@ export function TeamSceneBuilding(props: Props): React.JSX.Element {
               floor={floor}
               level={floors.indexOf(floor)}
               legs={legs}
-              tells={steward.ride?.tells}
+              call={steward.call}
               onBoarded={onBoarded}
+              onStewardHome={steward.homeDone}
               aboveView={scrollTop - index * row}
               onAskers={onAskers}
               fromAbove={fromAboveOf(index)}
