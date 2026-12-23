@@ -97,9 +97,9 @@ describe("the 3D Office lead's visit", () => {
       leadAdvisor: false
     }).floors.find((f) => f.lead)!.seats
     const [a, b, n] = seats
-    // Last in the row: its left is b's, so it stands right; the first has a free left.
+    // Last in the row: its left is b's, so it stands right; the first's left is the side wall.
     expect(office3dStandBeside(n!, seats)[0]).toBeGreaterThan(n!.x)
-    expect(office3dStandBeside(a!, seats)[0]).toBeLessThan(a!.x)
+    expect(office3dStandBeside(a!, seats)[0]).toBeGreaterThan(a!.x)
     // Between two members it keeps the left, as before.
     expect(office3dStandBeside(b!, seats)[0]).toBeLessThan(b!.x)
   })

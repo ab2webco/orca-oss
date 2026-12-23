@@ -328,9 +328,23 @@ export function office3dStandBeside(
         (s.x - seat.x) * side > 0 &&
         Math.abs(s.x - seat.x) < SEAT_PITCH + 0.1
     )
-  const side = near(-1) && !near(1) ? 1 : -1
-  return [seat.x + side * 0.9, OFFICE3D_SEAT_Z + 1.25]
+  const xs = seats.map((s) => s.x)
+  const half = seats.length > 1 ? (xs[1]! - xs[0]!) / 2 : SEAT_PITCH / 2
+  // Why the room's edges: a step aside at the first or last desk went into the side wall.
+  const fits = (side: number) => {
+    const x = seat.x + side * SIDE_STEP
+    return x >= Math.min(...xs) - half + WALL_GAP && x <= Math.max(...xs) + half - WALL_GAP
+  }
+  const wanted = near(-1) && !near(1) ? 1 : -1
+  const side = fits(wanted) || !fits(-wanted) ? wanted : -wanted
+  // Why beside the chair, not behind it: the camera looks at the member's back, so a visitor
+  // standing behind hid it, and the camera's angle cancelled a small step aside (m1 clip).
+  return [seat.x + side * SIDE_STEP, OFFICE3D_SEAT_Z + SIDE_FRONT]
 }
+
+const SIDE_STEP = 1.25
+const SIDE_FRONT = 0.3
+const WALL_GAP = 0.35
 
 export const office3dStandBehind = (seat: Office3dSeat): Office3dPoint => [
   seat.x - 0.9,

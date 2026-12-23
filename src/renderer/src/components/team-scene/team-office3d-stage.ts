@@ -163,6 +163,7 @@ export function office3dStage(
         figure.baseY = floor.y + OFFICE3D_SIT_Y * floor.scale
         figure.g.rotation.y = Math.PI
         figure.g.userData.seated = 'member'
+        figure.g.name = `office3d-member-${m.key}`
         figures.set(m.key, figure.g)
         units.set(m.key, figure)
         if (view.faded) {

@@ -50,6 +50,7 @@ export function office3dLeadActor(
   // Needing the person is the one signal that asks them for something: a raised hand.
   const asks = args.input.lead.activity === 'needsYou'
   const lead = office3dDev(args.input.lead.characterKey ?? args.input.lead.key, 'lead')
+  lead.g.name = 'office3d-lead'
   const leadScale = lead.g.scale.x
   world.add(lead.g)
   const { group: shaft, cab } = office3dLiftShaft(kit, X, args.layout.floors.length)
