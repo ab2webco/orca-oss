@@ -82,7 +82,11 @@ describe('the Orca steward in the scene', () => {
   it('stands named at its post while the team has a steward, and leaves with it', () => {
     const world = moved([member('a'), member('b')], { steward: true })
     run(world, 1, 640)
-    expect(stewardOf(world)).toMatchObject({ ...STEWARD_POST, name: TEAM_STEWARD_NAME })
+    expect(stewardOf(world)).toMatchObject({
+      ...STEWARD_POST,
+      name: TEAM_STEWARD_NAME,
+      pose: 'give'
+    })
     applyTeamSceneInput(world, input([member('a'), member('b')]), OFFICE)
     expect(stewardOf(world)).toBeUndefined()
   })
@@ -99,7 +103,8 @@ describe('the Orca steward in the scene', () => {
       const back = run(world, 12, width, () => world.stewardVisit.stage === 'post')
       expect(world.stewardVisit.stage).toBe('post')
       expect(atPost(world, width), JSON.stringify(stewardOf(world))).toBe(true)
-      expect(stewardOf(world)?.pose).toBe('idle')
+      // Back at its post it is busy with its paper, never idle in a passage (owner, ORCA-1692).
+      expect(stewardOf(world)?.pose).toBe('give')
       expect(stewardSaysOf(world)).toBeNull()
       expect([...out, ...back]).not.toContainEqual(expect.objectContaining({ key: 'steward' }))
     })

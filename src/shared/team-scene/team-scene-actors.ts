@@ -29,7 +29,8 @@ function poseOf(world: TeamSceneWorld, body: TeamSceneBody): TeamScenePose {
     return world.t < world.advisorRaiseUntil || advisorGestureOf(world) ? 'raise' : 'idle'
   }
   if (body.role === 'steward') {
-    return stewardGestureOf(world) ? 'raise' : 'idle'
+    // Why its paper at the post: standing idle it read as stuck in a passage (owner, ORCA-1692).
+    return stewardGestureOf(world) ? 'raise' : world.stewardVisit.stage === 'post' ? 'give' : 'idle'
   }
   if (body.plan.kind === 'leave') {
     return 'idle'
