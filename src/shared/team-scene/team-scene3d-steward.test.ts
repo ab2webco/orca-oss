@@ -66,6 +66,19 @@ describe('the Orca steward in the 3D scenes (ORCA-1386)', () => {
     ])
   })
 
+  // ORCA-1692: a Figures crossing by boat outlasts the walk; the next read must not drop it.
+  it('keeps a visit a stage planned longer, as a crossing, and queues the next after its end', () => {
+    const state = scene3dStewardVisits()
+    scene3dStewardRead(state, team(member('a'), member('b')), 0)
+    scene3dStewardRead(state, team(member('a', raise(1)), member('b')), 10)
+    state.visits[0]!.end = 40
+    scene3dStewardRead(state, team(member('a', raise(1)), member('b', raise(2))), 30)
+    expect(state.visits.map((v) => [v.key, v.start])).toEqual([
+      ['a', 10],
+      ['b', 40]
+    ])
+  })
+
   it('keeps only the newest few waiting, timed one after another', () => {
     const state = scene3dStewardVisits()
     const keys = ['a', 'b', 'c', 'd', 'e']
