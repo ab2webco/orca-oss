@@ -814,7 +814,9 @@ const ARM_SCRIPT = `(function() {
     e.stopPropagation();
     if (earlyPick) return;
     earlyPick = { el: currentEl, contextMenu: e.type === 'contextmenu' };
-    if (currentEl) freezeHighlight();
+    // Why: hold the highlight but keep pointer-events on the host, so a second
+    // click before awaitClick is still swallowed; settlePick does the full freeze.
+    host.removeEventListener('mousemove', onPointerMove);
   }
   host.addEventListener('click', onEarlyPick, true);
   host.addEventListener('contextmenu', onEarlyPick, true);
