@@ -156,7 +156,10 @@ export function TeamSceneCanvas({
       const actors = teamSceneActors(world)
       actorsRef.current = actors
       const litKey = members ? useTeamSceneHover.getState().key : null
-      const litActor = actors.find((a) => a.role === 'member' && a.key === litKey)
+      // The steward lights too: its face in the Team header hovers it (owner, ORCA-1692).
+      const litActor = actors.find(
+        (a) => (a.role === 'member' || a.role === 'steward') && a.key === litKey
+      )
       const litBox = litActor ? teamSceneActorBox(litActor, painter, width, height) : null
       const lit = litBox && {
         key: litKey!,

@@ -144,6 +144,9 @@ export function dioramaStage(
       })
     : null
   ticks.push(...(steward ? [steward.tick] : []))
+  if (steward) {
+    figures.set('steward', steward.figure.g)
+  }
   const mark = scene3dHoverMark(world, args.status.working)
   let lit: string | null = null
   const anchorOf = (key: string) => {
@@ -290,7 +293,7 @@ function dioramaSteward(
     lead: THREE.Object3D
     lite: boolean
   }
-): ReturnType<typeof scene3dStewardActor> {
+): ReturnType<typeof scene3dStewardActor> & { figure: DioramaFigure } {
   const { layout, cast } = args
   const figure = dioramaFigure(kit, FIGURES_STEWARD_LOOK, { lite: args.lite })
   world.add(figure.g)
@@ -299,7 +302,7 @@ function dioramaSteward(
   const post = home ? walk.spot(STEWARD_POST) : null
   // Why where the lead stood at this read: a lead walking past mid-visit must not flip its side.
   const leadAt = args.lead.position.clone()
-  return scene3dStewardActor(
+  const actor = scene3dStewardActor(
     figure,
     args.visits,
     (key) => {
@@ -323,4 +326,5 @@ function dioramaSteward(
     },
     post ? { at: post, face: STEWARD_FACES, y: 0, scale: 1 } : null
   )
+  return { ...actor, figure }
 }

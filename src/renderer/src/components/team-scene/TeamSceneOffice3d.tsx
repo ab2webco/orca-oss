@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
+import { TEAM_STEWARD_NAME } from '../../../../shared/team-panel-steward'
 import type * as THREE from 'three'
 import type { TeamPanelGameModel } from '../../../../shared/team-panel-model-types'
 import { office3dCabHighest } from '../../../../shared/team-scene/team-office3d-elevator'
@@ -189,6 +190,7 @@ export function TeamSceneOffice3d({
         el.dataset.office3dLit = key ?? ''
       },
       open: (key) => who.current?.get(key)?.open(),
+      name: (key) => (key === 'steward' ? TEAM_STEWARD_NAME : who.current?.get(key)?.title),
       hold: hover.current
     })
     // The machines' floors: the shared lobby is not one.

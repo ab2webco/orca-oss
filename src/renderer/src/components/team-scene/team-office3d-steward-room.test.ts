@@ -138,4 +138,43 @@ describe("the steward's office in the 3D Office (lead review, ORCA-1692)", () =>
       }
     }
   )
+
+  it("puts the steward's figure under the pointer where it sits, so its Team face lights it", () => {
+    let drawn: { camera: THREE.Camera; scene: THREE.Scene } | null = null
+    const fake = {
+      shadowMap: { enabled: false },
+      setPixelRatio: vi.fn(),
+      setClearColor: vi.fn(),
+      setSize: vi.fn(),
+      clear: vi.fn(),
+      render: (scene: THREE.Scene, camera: THREE.Camera) => {
+        camera.updateMatrixWorld()
+        drawn = { scene, camera }
+      }
+    } as unknown as THREE.WebGLRenderer
+    const stage = office3dStage(fake, {
+      width: 880,
+      dark: false,
+      status,
+      input: team,
+      layout: building(true),
+      pace: 'normal',
+      view: dioramaView(),
+      words: { thisMachine: 'This Mac', offline: 'Offline' }
+    })
+    stage.draw(5)
+    let steward: THREE.Object3D | null = null
+    drawn!.scene.traverse((o) => {
+      if (o.userData.seated === 'steward') {
+        steward = o
+      }
+    })
+    const head = new THREE.Box3()
+      .setFromObject(steward!)
+      .getCenter(new THREE.Vector3())
+      .project(drawn!.camera)
+    const size = { width: 880, height: stage.height }
+    const at = { x: ((head.x + 1) / 2) * size.width, y: ((1 - head.y) / 2) * size.height }
+    expect(stage.pick(at, size)).toBe('steward')
+  })
 })

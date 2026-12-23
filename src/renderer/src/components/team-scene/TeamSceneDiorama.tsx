@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
+import { TEAM_STEWARD_NAME } from '../../../../shared/team-panel-steward'
 import type * as THREE from 'three'
 import type { TeamPanelGameModel } from '../../../../shared/team-panel-model-types'
 import {
@@ -184,6 +185,7 @@ export function TeamSceneDiorama({
         el.dataset.dioramaLit = key ?? ''
       },
       open: (key) => who.current?.get(key)?.open(),
+      name: (key) => (key === 'steward' ? TEAM_STEWARD_NAME : who.current?.get(key)?.title),
       hold: hover.current
     })
     el.dataset.dioramaIslands = String(layout.islands.length)

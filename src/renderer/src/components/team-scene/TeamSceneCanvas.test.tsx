@@ -398,6 +398,33 @@ describe('TeamSceneCanvas', () => {
     expect(who()).toBeNull()
   })
 
+  // Owner, ORCA-1692: the steward's face in the Team header lights it in the scene too.
+  it('lights the steward at its post while its Team face is hovered', () => {
+    vi.spyOn(window, 'requestAnimationFrame').mockReturnValue(1)
+    vi.spyOn(window, 'cancelAnimationFrame').mockImplementation(() => {})
+    const stroke = vi.fn()
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({
+      setTransform() {},
+      save() {},
+      beginPath() {},
+      roundRect() {},
+      stroke,
+      restore() {}
+    } as unknown as CanvasRenderingContext2D)
+    const members = new Map([['a', { title: 'Mario', detail: 'ORCA-501', open: () => {} }]])
+    render(
+      <TeamSceneCanvas
+        input={{ ...input(['a']), steward: true }}
+        painter={painter().value}
+        leadLine={null}
+        members={members}
+      />
+    )
+    stroke.mockClear()
+    act(() => useTeamSceneHover.getState().set('steward'))
+    expect(stroke).toHaveBeenCalled()
+  })
+
   // Why: a hover repaint mid-animation must draw the pose of the last frame, not the clock's start.
   it('repaints a hover change while animating at the last frame time, without stepping', () => {
     let next: FrameRequestCallback | null = null

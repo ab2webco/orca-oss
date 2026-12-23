@@ -395,4 +395,50 @@ describe('the Orca steward on a 3D stage (ORCA-1386)', () => {
       expect(said!.x, key).toBeLessThanOrEqual(220 - 16)
     }
   })
+
+  it('in Figures, puts the steward at its post under the pointer, so its Team face lights it', () => {
+    const keys = ['mario', 'luigi']
+    const layout = teamDioramaLayoutOf([
+      { key: '', name: '', home: true, reachable: true, members: keys, cap: null, taken: 0 }
+    ])
+    let drawn: { scene: THREE.Scene; camera: THREE.Camera } | null = null
+    const fake = {
+      shadowMap: { enabled: false },
+      setPixelRatio: vi.fn(),
+      clearDepth: vi.fn(),
+      setClearColor: vi.fn(),
+      setSize: vi.fn(),
+      render: (scene: THREE.Scene, camera: THREE.Camera) => {
+        camera.updateMatrixWorld()
+        drawn = { scene, camera }
+      }
+    } as unknown as THREE.WebGLRenderer
+    const input = { ...team(...keys.map((k) => member(k))), steward: true as const }
+    const visits = visitsFor(keys, 'mario')
+    visits.last = { ...visits.last!, steward: true }
+    const stage = dioramaStage(fake, {
+      width: 880,
+      dark: false,
+      status: { attention: '#e40014', done: '#15803d', working: '#0369a1', risk: '#b45309' },
+      input,
+      layout,
+      views: dioramaViewsOf(input),
+      cues: dioramaCuesAfter(dioramaMoments(), input, layout, 10, false, 'normal'),
+      lite: true,
+      pace: 'normal',
+      view: dioramaView(),
+      steward: visits
+    })
+    stage.draw(5)
+    expect(stage.stewardWhere()).toBe('post')
+    const size = { width: 880, height: stage.height }
+    const hits = new Set<string | null>()
+    drawn!.scene.updateMatrixWorld(true)
+    for (let x = 0; x < size.width; x += 6) {
+      for (let y = 0; y < size.height; y += 6) {
+        hits.add(stage.pick({ x, y }, size))
+      }
+    }
+    expect(hits.has('steward')).toBe(true)
+  })
 })

@@ -126,6 +126,24 @@ describe('linking the Team list and the 3D figures', () => {
     stop()
   })
 
+  it('names the figure the pointer rests on, the steward too, and drops the name off it', () => {
+    const el = Object.assign(canvas(), { title: '' })
+    const stop = linkScene3dHover({
+      el,
+      pick: (p) => (p.x < 100 ? 'steward' : null),
+      light: () => {},
+      open: () => {},
+      name: (key) => (key === 'steward' ? 'Orca steward' : undefined),
+      hold: hold()
+    })
+    fire(el, 'pointermove', 60, 50)
+    expect(useTeamSceneHover.getState().key).toBe('steward')
+    expect(el.title).toBe('Orca steward')
+    fire(el, 'pointermove', 180, 50)
+    expect(el.title).toBe('')
+    stop()
+  })
+
   it('marks the figure of the row the pointer is on, and follows it off', () => {
     const light = vi.fn()
     const stop = linkScene3dHover({
