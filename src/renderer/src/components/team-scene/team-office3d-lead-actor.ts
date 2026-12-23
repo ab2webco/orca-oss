@@ -41,7 +41,7 @@ export function office3dLeadActor(
     /** The members on their trips: the doors and call panels answer them too. */
     members?: ReadonlyMap<string, Office3dMember>
   }
-): { figure: DioramaFigure; tick: (t: number) => void } {
+): { figure: DioramaFigure; tick: (t: number) => void; round: Office3dRound } {
   // Why only from the traffic: the lead moves for events, and with none it sits (ORCA-1317).
   const round = args.plan ?? {
     ...office3dLeadRoundOf({ layout: args.layout, needs: [], visits: [], pace: args.pace }),
@@ -50,6 +50,7 @@ export function office3dLeadActor(
   // Needing the person is the one signal that asks them for something: a raised hand.
   const asks = args.input.lead.activity === 'needsYou'
   const lead = office3dDev(args.input.lead.characterKey ?? args.input.lead.key, 'lead')
+  lead.g.name = 'office3d-lead'
   const leadScale = lead.g.scale.x
   world.add(lead.g)
   const { group: shaft, cab } = office3dLiftShaft(kit, X, args.layout.floors.length)
@@ -98,5 +99,5 @@ export function office3dLeadActor(
     const p = lead.g.position
     leadMark.position.set(p.x, p.y + 2.5 + Math.sin(t * 2.4) * 0.06, p.z)
   }
-  return { figure: lead, tick }
+  return { figure: lead, tick, round }
 }

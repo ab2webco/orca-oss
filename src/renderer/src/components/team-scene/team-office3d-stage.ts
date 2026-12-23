@@ -11,6 +11,7 @@ import {
 import type { TeamSceneInput } from '../../../../shared/team-scene/team-scene-types'
 import type { TeamSceneStatusColors } from './team-scene-painter-marks'
 import type { Office3dTraffic } from '../../../../shared/team-scene/team-office3d-traffic'
+import { office3dStewardDue } from '../../../../shared/team-scene/team-office3d-steward-traffic'
 import { dioramaFitCamera } from './team-diorama-camera'
 import { dioramaAim, dioramaLeadZoom, type DioramaView } from './team-diorama-view'
 import { office3dCameraAims } from './team-office3d-follow'
@@ -27,21 +28,21 @@ import {
 } from './team-office3d-floor'
 import { keepOffice3dChipsInFrame, office3dFloorChips } from './team-office3d-labels'
 import { keepDioramaChipLegible } from './team-diorama-fx'
-import { paintOffice3dBoard, paintOffice3dScreen, paintOffice3dWall } from './team-office3d-screens'
+import { paintOffice3dBoard, paintOffice3dScreen } from './team-office3d-screens'
 import { OFFICE3D_SIT_Y, poseOffice3dSeated } from './team-office3d-seated-poses'
 import { office3dLeadActor } from './team-office3d-lead-actor'
+import { office3dLeadVisit, type Office3dLeadSays } from './team-office3d-lead-visit'
 import { office3dLobby, office3dLobbyTv } from './team-office3d-lobby'
 import {
   office3dLeavers,
   office3dMover,
   office3dRally,
   office3dGhost,
-  office3dRoomCounter,
-  office3dSteward
+  office3dRoomCounter
 } from './team-office3d-cast'
-import type { Scene3dStewardSays, Scene3dStewardWhere } from './team-scene3d-steward-actor'
-import type { Scene3dStewardVisits } from '../../../../shared/team-scene/team-scene3d-steward'
-import { office3dControlRoom, office3dLeadOffice } from './team-office3d-wing'
+import { office3dStewardActor } from './team-office3d-steward-actor'
+import type { Scene3dStewardSays, Scene3dStewardWhere } from './team-scene3d-steward-says'
+import { office3dFloorWing } from './team-office3d-floor-wing'
 import { office3dAcrossFloors, office3dRenderByFloor } from './team-office3d-floor-passes'
 import { scene3dHoverMark, scene3dPick } from './team-scene3d-pick'
 
@@ -55,6 +56,8 @@ export type Office3dStage = {
   /** Rings the figure of `key` from the next frame on; null clears it. */
   light: (key: string | null) => void
   steward: () => Scene3dStewardSays | null
+  /** The lead's line while it talks with a member, else null. */
+  lead: () => Office3dLeadSays | null
   stewardWhere: () => Scene3dStewardWhere
   dispose: () => void
 }
@@ -80,8 +83,6 @@ export function office3dStage(
     view?: DioramaView
     /** The building's traffic, kept across reads: the lead's trips come only from its events. */
     traffic?: Office3dTraffic
-    /** The Orca steward's visits, kept across reads like the traffic. */
-    steward?: Scene3dStewardVisits
     /** How many px at the frame's top the camera buttons cover; following keeps clear of them. */
     covered?: number
     words: { thisMachine: string; offline: string; lobby?: string }
@@ -118,6 +119,7 @@ export function office3dStage(
   const drawn = new Set<string>()
   // The figures a Team row can light, by its key (ORCA-1336).
   const figures = new Map<string, THREE.Object3D>()
+  const units = new Map<string, DioramaFigure>()
   const here = office3dRoomCounter(args.traffic)
   const calls: ((on: boolean) => void)[] = []
   for (const [i, floor] of layout.floors.entries()) {
@@ -131,39 +133,19 @@ export function office3dStage(
       world.add(tv.group)
       ticks.push(tv.tick)
     }
-    // The floor's wing: the lead's office and Jev's room, which its chip must keep clear of.
-    const wing = new THREE.Box3()
-    if (floor.office) {
-      const office = office3dLeadOffice(kit, X, floor)
-      world.add(office)
-      wing.expandByObject(office)
-    }
-    const room = office3dControlRoom(kit, X, floor, dark)
-    if (room && floor.controlRoom) {
-      world.add(room.group)
-      wing.expandByObject(room.group)
-      const advisor = office3dDev(`advisor:${floor.key}`, 'advisor')
-      const [cx, cz] = floor.controlRoom.chair
-      advisor.g.position.set(cx, 0, cz)
-      advisor.baseY = floor.controlRoom.y + OFFICE3D_SIT_Y
-      advisor.g.rotation.y = Math.PI - 0.35
-      advisor.g.userData.seated = 'advisor'
-      figures.set('advisor', figures.get('advisor') ?? advisor.g)
-      world.add(advisor.g)
-      ticks.push((t) => poseOffice3dSeated(advisor, 'type', t))
-      const floorMembers = floor.seats.flatMap((s) => (s.key && members.get(s.key)) || [])
-      let shown = -Infinity
-      ticks.push((t) => {
-        if (t - shown < REPAINT && t >= shown) {
-          return
-        }
-        shown = t
-        room.wall?.redraw((g, w, h) =>
-          paintOffice3dWall(g, w, h, floorMembers, floor.reachable, args.status, t)
-        )
-      })
-    }
-    chipFloors.push({ floor, wing: wing.isEmpty() ? null : wing })
+    // The floor's wing: the lead's office, Jev's room and the steward's, which its chip keeps clear of.
+    const wing = office3dFloorWing({
+      kit,
+      X,
+      floor,
+      dark,
+      world,
+      figures,
+      ticks,
+      members,
+      status: args.status
+    })
+    chipFloors.push({ floor, wing })
 
     for (const [j, seat] of floor.seats.entries()) {
       const m = seat.key ? members.get(seat.key) : undefined
@@ -181,7 +163,9 @@ export function office3dStage(
         figure.baseY = floor.y + OFFICE3D_SIT_Y * floor.scale
         figure.g.rotation.y = Math.PI
         figure.g.userData.seated = 'member'
+        figure.g.name = `office3d-member-${m.key}`
         figures.set(m.key, figure.g)
+        units.set(m.key, figure)
         if (view.faded) {
           office3dGhost(figure.g)
         }
@@ -231,11 +215,18 @@ export function office3dStage(
   }
 
   if (args.traffic) {
+    const traffic = args.traffic
+    // Why first: a waiting steward visit books its rides the frame its turn comes, before any draws.
+    ticks.unshift((t) => office3dStewardDue(traffic, layout, t, args.pace))
     ticks.push(...office3dLeavers(world, args.traffic, drawn, here))
     ticks.push(office3dRally(kit, world, layout, here))
   }
   // The lead and the one cab it rides; askers first, then a word with whoever is typing.
-  const { figure: lead, tick: leadTick } = office3dLeadActor(kit, X, world, {
+  const {
+    figure: lead,
+    tick: leadTick,
+    round: leadRound
+  } = office3dLeadActor(kit, X, world, {
     layout,
     input,
     plan: args.traffic?.lead ?? null,
@@ -246,8 +237,17 @@ export function office3dStage(
   })
   ticks.push(leadTick)
   figures.set('lead', lead.g)
-  const steward = args.steward ? office3dSteward(world, layout, args.steward) : null
+  // Why only with its office: the layout gives it one while the team has a steward (ORCA-1692).
+  const steward = layout.floors.some((f) => f.stewardOffice)
+    ? office3dStewardActor(world, layout, args.traffic)
+    : null
   ticks.push(...(steward ? [steward.tick] : []))
+  if (steward) {
+    figures.set('steward', steward.figure.g)
+  }
+  // Last, so the member it visits turns and answers over its own seated pose.
+  const visit = office3dLeadVisit({ world, lead, round: leadRound, members: units })
+  ticks.push(visit.tick)
   const mark = scene3dHoverMark(world, args.status.working)
   let lit: string | null = null
 
@@ -314,6 +314,7 @@ export function office3dStage(
     },
     steward: () => steward?.says(fit.camera, { width: args.width, height: fit.height }) ?? null,
     stewardWhere: () => steward?.where() ?? '',
+    lead: () => visit.says(fit.camera, { width: args.width, height: fit.height }),
     // Why the sun too: its shadow map lives outside the world, and leaked on every rebuild.
     dispose: () => {
       kit.dispose(world)

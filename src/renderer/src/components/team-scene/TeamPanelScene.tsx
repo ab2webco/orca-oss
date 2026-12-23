@@ -15,6 +15,7 @@ import { TeamScenePainterContext } from './team-scene-painter-context'
 import { TeamSceneLeadLineContext } from './team-scene-lead-line-context'
 import { TeamSceneHomeHeightContext, type TeamSceneHomeHeight } from './team-scene-compact'
 import { useAppStore } from '@/store'
+import { useTeamSceneStewardGone } from './team-scene-hit'
 import { teamLeadQuestionOf } from '../team-panel/team-panel-inbox-agents'
 
 type Props = {
@@ -50,6 +51,7 @@ export function TeamPanelScene({
     [model, unconfirmed]
   )
   const members = useMemo(() => teamSceneWhoOf(model.members), [model.members])
+  useTeamSceneStewardGone(input.steward === true)
   // Why agent status: game.state names the lead's question tool, never its question.
   const question = useAppStore((s) => teamLeadQuestionOf(model, s)?.text ?? null)
   const lead = question

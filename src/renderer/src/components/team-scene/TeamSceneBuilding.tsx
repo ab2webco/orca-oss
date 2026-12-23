@@ -8,6 +8,7 @@ import {
   type TeamSceneFloor,
   type TeamSceneFloorLegs
 } from '../../../../shared/team-scene/team-scene-floors'
+import type { TeamSceneStewardCall } from '../../../../shared/team-scene/team-scene-floor-steward'
 import { teamSceneLegCar } from '../../../../shared/team-scene/team-scene-ride-legs'
 import { usePrefersReducedMotion } from '@/hooks/usePrefersReducedMotion'
 import { Button } from '@/components/ui/button'
@@ -19,7 +20,7 @@ import { teamSceneRectsFromAbove, type TeamSceneRect } from './team-scene-bubble
 import { TeamSceneElevatorShaft } from './TeamSceneElevatorShaft'
 import { teamSceneLabel } from './team-scene-copy'
 import { useTeamBuildingScroll, useTeamFloorViews } from './use-team-building-scroll'
-import { useTeamSceneRideLegs } from './use-team-scene-ride-legs'
+import { useTeamSceneBuildingRides } from './use-team-scene-building-rides'
 import { teamSceneWhoOf } from './team-scene-who'
 import type { TeamSceneWho } from './team-scene-hit'
 import { TeamBuildingResizeHandle } from './TeamBuildingResizeHandle'
@@ -104,6 +105,13 @@ function useTubeEnvelope(
 // Why two: two whole floors are about the three cropped strips' height it opened at (ORCA-1251).
 const VIEW_FLOORS = 2
 
+const riderOf = (
+  legs: Required<TeamSceneFloorLegs>,
+  home: string
+): 'lead' | 'advisor' | 'steward' | null =>
+  (['lead', 'steward', 'advisor'] as const).find((one) => teamSceneLegCar(legs[one], home).rider) ??
+  null
+
 /** True when the team spans more than one machine: the building replaces the single office. */
 export const teamSceneHasFloors = (model: TeamSceneBuildingModel): boolean =>
   teamSceneFloorsOf(model).length > 1
@@ -117,7 +125,9 @@ function FloorStage({
   onUnplaced,
   level,
   legs,
+  call,
   onBoarded,
+  onStewardHome,
   aboveView,
   onAskers,
   fromAbove,
@@ -127,7 +137,10 @@ function FloorStage({
   floor: TeamSceneFloor
   level: number
   legs: TeamSceneFloorLegs
+  /** The building's call the steward is on, which this floor tells if it is its own. */
+  call: TeamSceneStewardCall | null
   onBoarded: (rider: string) => void
+  onStewardHome: () => void
   /** How far above the scroller's visible top this floor starts, in px; negative when below it. */
   aboveView: number
   onAskers: (floor: string, boxes: TeamSceneRect[]) => void
@@ -139,10 +152,10 @@ function FloorStage({
   const painter = useMemo(makePainter, [makePainter])
   const input = useMemo(
     () => ({
-      ...teamSceneFloorInputOf(model, floor, legs),
+      ...teamSceneFloorInputOf(model, floor, legs, call),
       ...(unconfirmed ? { unconfirmed: true as const } : {})
     }),
-    [model, floor, legs, unconfirmed]
+    [model, floor, legs, call, unconfirmed]
   )
   const plateRef = useRef<HTMLSpanElement>(null)
   const [plate, setPlate] = useState<TeamSceneRect | null>(null)
@@ -193,6 +206,7 @@ function FloorStage({
           leadLine={leadHere ? leadLine : null}
           onUnplaced={leadHere ? onUnplaced : undefined}
           onBoarded={onBoarded}
+          onStewardHome={floor.lead ? onStewardHome : undefined}
           // Why from the scroller: what is above a floor scrolled to the top is not drawn, so no
           // bubble may rise into it; lower floors may rise over the slab into the one above.
           visibleTop={Math.max(0, aboveView)}
@@ -265,19 +279,17 @@ export function TeamSceneBuilding(props: Props): React.JSX.Element {
   const envelope = useTubeEnvelope(floors, reducedMotion)
   const advisorFloor = useAdvisorRide(floors)
   const views = useTeamFloorViews()
-  const { legs, onBoarded } = useTeamSceneRideLegs(
-    {
-      lead: teamSceneRideOf(floors),
-      advisor: advisorFloor === null ? null : { floor: advisorFloor, member: null }
-    },
-    leadFloor,
+  const { steward, legs, onBoarded } = useTeamSceneBuildingRides({
+    floors,
+    advisorFloor,
     reducedMotion,
-    views.hidden
+    hidden: views.hidden,
+    homeUnseen: views.hidden.has(leadFloor) || (zoomed !== null && zoomed.key !== leadFloor)
+  })
+  const car = teamSceneLegCar(
+    [legs.lead, legs.steward, legs.advisor].find((leg) => leg.stage !== 'home') ?? legs.lead,
+    leadFloor
   )
-  // Why the lead's trip first: one car, and the lead's visit is the one someone waits on.
-  const leadCar = teamSceneLegCar(legs.lead, leadFloor)
-  const advisorCar = teamSceneLegCar(legs.advisor, leadFloor)
-  const car = legs.lead.stage === 'home' ? advisorCar : leadCar
   useTeamBuildingScroll({
     floors: views.floors,
     openOn: teamSceneRideOf(floors)?.floor ?? leadFloor,
@@ -301,6 +313,7 @@ export function TeamSceneBuilding(props: Props): React.JSX.Element {
       data-team-building=""
       // Why exposed: where each rider is on its trip, for specs and for a reader of the DOM.
       data-team-ride={`${legs.lead.stage}|${legs.advisor.stage}`}
+      data-team-steward-ride={legs.steward.stage}
       role="group"
       aria-label={teamSceneLabel()}
       tabIndex={0}
@@ -344,7 +357,9 @@ export function TeamSceneBuilding(props: Props): React.JSX.Element {
               floor={floor}
               level={floors.indexOf(floor)}
               legs={legs}
+              call={steward.call}
               onBoarded={onBoarded}
+              onStewardHome={steward.homeDone}
               aboveView={scrollTop - index * row}
               onAskers={onAskers}
               fromAbove={fromAboveOf(index)}
@@ -359,7 +374,7 @@ export function TeamSceneBuilding(props: Props): React.JSX.Element {
             rows={shown.map((floor) => floor.key)}
             rowHeight={row}
             carAt={car.at}
-            rider={leadCar.rider ? 'lead' : advisorCar.rider ? 'advisor' : null}
+            rider={riderOf(legs, leadFloor)}
             envelope={envelope}
             leadFloor={leadFloor}
           />

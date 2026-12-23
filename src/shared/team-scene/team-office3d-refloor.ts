@@ -1,7 +1,7 @@
 import { dioramaPaceOf } from './team-diorama-lead-round'
 import { OFFICE3D_DOOR_SWING, office3dCabCut, office3dCabFloorAt } from './team-office3d-elevator'
 import { OFFICE3D_LIFT, type Office3dLayout } from './team-office3d-layout'
-import { office3dCabOutAt, office3dTripTo } from './team-office3d-members'
+import { office3dCabOutAt } from './team-office3d-members'
 import { office3dPlanner, office3dQueued } from './team-office3d-planner'
 import type { Office3dTraffic } from './team-office3d-traffic'
 import {
@@ -24,12 +24,16 @@ const keysOf = (layout: Office3dLayout): Office3dFloorKeys => ({
   lead: layout.floors.find((f) => f.lead)?.key ?? ''
 })
 
+// Why down, not to the nearest: the steward's balcony is half a storey above its floor, and rounded
+// up it read as the floor above, so a change there moved or dropped it (delta review R2).
+const floorOfLevel = (x: number): number => Math.floor(x + 1e-6)
+
 /** An old floor index, maybe mid-ride, as a new one; a floor that went away becomes the one below. */
 function renumberOf(prev: readonly string[], next: readonly string[]) {
   const index = new Map(next.map((key, i) => [key, i]))
   const moved = prev.map((key) => index.get(key))
   return (x: number): number => {
-    const base = Math.max(0, Math.min(prev.length - 1, Math.round(x)))
+    const base = Math.max(0, Math.min(prev.length - 1, floorOfLevel(x)))
     for (let j = base; j >= 0; j--) {
       const to = moved[j]
       if (to !== undefined) {
@@ -70,7 +74,7 @@ export function office3dRefloor(
     return
   }
   const f = renumberOf(prev.keys, next.keys)
-  const gone = (x: number) => !next.keys.includes(prev.keys[Math.round(x)] ?? '\0')
+  const gone = (x: number) => !next.keys.includes(prev.keys[floorOfLevel(x)] ?? '\0')
   const cut = prev.lead !== next.lead || prev.keys.some((key) => !next.keys.includes(key))
   // Read before re-numbering: who stands on a floor that went away, and who still needs the cab.
   const lost = (plan: Office3dRound) => {
@@ -103,9 +107,15 @@ export function office3dRefloor(
   if (lead) {
     traffic.lead = refloor(lead)
   }
+  const steward = traffic.steward
+  const stewardAway = steward !== null && cut && (lost(steward) || replan(steward))
+  if (steward) {
+    traffic.steward = refloor(steward)
+  }
   for (const { m } of members) {
     m.plan = refloor(m.plan)
-    m.slot = m.slot ? { ...m.slot, floor: f(m.slot.floor) } : null
+    // Why none on a gone floor: renumbered, its seat became one on the floor below (ORCA-1692).
+    m.slot = m.slot && !gone(m.slot.floor) ? { ...m.slot, floor: f(m.slot.floor) } : null
   }
   if (!cut) {
     return
@@ -113,7 +123,8 @@ export function office3dRefloor(
 
   const { speed } = dioramaPaceOf(pace)
   const top = layout.floors.length - 1
-  const end = office3dCabCut(cab, now, Math.min(top, Math.max(0, cabAt)), speed)
+  // Why f: cabAt was read on the old floors, and the rides it carries on from are now renumbered.
+  const end = office3dCabCut(cab, now, Math.min(top, Math.max(0, f(cabAt))), speed)
   // Riders of the ride under way arrive when the cab now does, and wait in it for the doors.
   const rideOn = (plan: Office3dRound) => {
     const step = stepAt(plan, now)
@@ -139,13 +150,39 @@ export function office3dRefloor(
       traffic.members.delete(m.key)
     } else if (again) {
       rideOn(m.plan)
-      office3dTripTo(m, m.leaving ? null : m.slot, layout, cab, now, pace, queued)
+      // Why only marked: the members read right after plans it; planned here as well, a leaver got
+      // two trips and the cab rode empty with both riders booked (review F2).
+      m.replan = true
     }
+  }
+  if (traffic.steward && stewardAway) {
+    traffic.steward = stewardHome(traffic.steward, now)
+    traffic.stewardWaiting = []
   }
   if (traffic.lead && leadReplan) {
     rideOn(traffic.lead)
     traffic.lead = leadHome(traffic.lead, layout, now, pace, queued, leadLost)
   }
+}
+
+/**
+ * The steward's plan up to `now`, then a blink where it stands and back in its office's chair, where
+ * the actor seats it once no step is left; its waiting visits are dropped (ORCA-1692).
+ */
+function stewardHome(plan: Office3dRound, now: number): Office3dRound {
+  const kept = plan.steps
+    .filter((s) => s.start < now)
+    .map((s) => (s.start + s.dur > now ? { ...s, dur: now - s.start } : s))
+  const at = office3dWalkerAt(plan, now)
+  const spot = { floor: at.floor, at: at.at }
+  const blink: Office3dStep = {
+    kind: 'jump',
+    from: spot,
+    to: spot,
+    start: now,
+    dur: OFFICE3D_JUMP / 2
+  }
+  return { ...plan, steps: [...kept, ...(at.pose === 'gone' ? [] : [blink])] }
 }
 
 /** The lead's plan up to `now`, or until it is out of the cab it is in, then straight back to its desk. */

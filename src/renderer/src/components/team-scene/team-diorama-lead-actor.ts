@@ -1,13 +1,24 @@
 import { FIGURES_LEAD_LOOK } from '../../../../shared/team-scene/team-scene-member-looks'
 import type * as THREE from 'three'
-import { dioramaAskerOf, type DioramaCue } from '../../../../shared/team-scene/team-diorama-cues'
+import { scene3dHeadOf } from './team-scene3d-head'
+import {
+  dioramaAskerOf,
+  dioramaCueTripOf,
+  type DioramaCue
+} from '../../../../shared/team-scene/team-diorama-cues'
+import {
+  dioramaBoatRowsOf,
+  type DioramaBoatAway
+} from '../../../../shared/team-scene/team-diorama-boat-turns'
 import type { DioramaLayout, DioramaPoint } from '../../../../shared/team-scene/team-diorama-layout'
 import { dioramaBoatAt, dioramaLeadAt } from '../../../../shared/team-scene/team-diorama-lead-at'
 import {
+  type DioramaLeadRound,
   type DioramaLeadTrip,
   type DioramaPace,
   dioramaLeadRoundOf
 } from '../../../../shared/team-scene/team-diorama-lead-round'
+import { DIORAMA_LEAD_LINE } from '../../../../shared/team-scene/team-diorama-lead-talks'
 import { dioramaWaterGrid } from '../../../../shared/team-scene/team-diorama-nav'
 import { dioramaRoadNet } from '../../../../shared/team-scene/team-diorama-roads'
 import type { TeamSceneInput } from '../../../../shared/team-scene/team-scene-types'
@@ -17,12 +28,12 @@ import type { DioramaKit } from './team-diorama-kit'
 import { dioramaMage } from './team-diorama-mage'
 import { DIORAMA_SIT_LIFT, poseDioramaFigure } from './team-diorama-poses'
 
+/** Seconds its line shows once it reaches a member who asked; at least as long as the Office's. */
+
 const tripOf = (cues: readonly DioramaCue[], asker: string | null): DioramaLeadTrip => {
   const attend = cues.find((c) => c.kind === 'attend')
-  const was = attend?.before
-  const before = was ? { from: was.from || null, to: was.key || null, start: was.start } : undefined
   return attend
-    ? { from: attend.from || null, to: attend.key || null, start: attend.start, before }
+    ? dioramaCueTripOf({ ...attend, from: attend.from ?? '' })
     : { from: asker, to: asker, start: 0 }
 }
 
@@ -39,24 +50,37 @@ export function dioramaLeadActor(
     pace: DioramaPace
     /** Where each member stands on its plot, so the lead talks to it there. */
     stands?: ReadonlyMap<string, DioramaPoint>
+    /** When the steward, set out first, has a column's boat away: the lead waits for it. */
+    boatAway?: readonly DioramaBoatAway[]
   }
 ): {
   figure: DioramaFigure
   tick: (t: number) => void
   /** The height of what it rests on: the ground, or the boat's deck while it rows. */
   ground: () => number
+  /** Its trip, so the steward takes turns with it for each column's boat. */
+  round: DioramaLeadRound
+  /** The steward's rows: each boat is drawn where whoever last rowed it left it. */
+  shareBoats: (rows: DioramaLeadRound) => void
+  /** Its line for the first seconds by a member who asked, with the member's key. */
+  says: (
+    camera: THREE.Camera,
+    size: { width: number; height: number }
+  ) => { key: string; x: number; top: number; feet: number } | null
 } {
   const { layout, input } = args
   const lead = dioramaFigure(k, FIGURES_LEAD_LOOK, { lead: true, lite: args.lite })
   world.add(lead.g)
   const leadScale = lead.g.scale.x
+  const trip = tripOf(args.cues, dioramaAskerOf(input, layout))
   const round = dioramaLeadRoundOf({
     layout,
     roads: dioramaRoadNet(layout),
     water: dioramaWaterGrid(layout),
-    trip: tripOf(args.cues, dioramaAskerOf(input, layout)),
+    trip,
     pace: args.pace,
-    stands: args.stands
+    stands: args.stands,
+    boatAway: args.boatAway
   })
   const boats = Object.entries(layout.homeDocks).map(([column, dock]) => ({
     column: Number(column),
@@ -67,10 +91,14 @@ export function dioramaLeadActor(
   let yaw = 0
   let ground = 0
   let lastT: number | null = null
+  let rows = round
+  const shareBoats = (other: DioramaLeadRound) => {
+    rows = dioramaBoatRowsOf(round, [other])
+  }
   const tick = (t: number) => {
     mage?.(t)
     for (const b of boats) {
-      const at = dioramaBoatAt(round, b.column, b.home, t)
+      const at = dioramaBoatAt(rows, b.column, b.home, t)
       b.boat.place(at.at, at.heading, t, at.moving)
     }
     const at = dioramaLeadAt(round, t)
@@ -91,5 +119,24 @@ export function dioramaLeadActor(
     lastT = t
     poseDioramaFigure(lead, at.pose === 'talk' ? 'talk' : at.pose, t)
   }
-  return { figure: lead, tick, ground: () => ground }
+  // Why a few seconds: it stays by the asker for good, and its words are for when it arrives.
+  const arrived = round.steps.at(-1)!
+  const speaking = { from: arrived.start, to: arrived.start + DIORAMA_LEAD_LINE }
+  let now = -Infinity
+  const said = (camera: THREE.Camera, size: { width: number; height: number }) => {
+    const key = trip.to
+    if (!key || arrived.kind !== 'hold' || arrived.pose !== 'talk') {
+      return null
+    }
+    if (now < speaking.from || now >= speaking.to) {
+      return null
+    }
+    const at = scene3dHeadOf(lead, camera, size)
+    return at ? { key, ...at } : null
+  }
+  const ticked = (t: number) => {
+    now = t
+    tick(t)
+  }
+  return { figure: lead, tick: ticked, ground: () => ground, round, shareBoats, says: said }
 }

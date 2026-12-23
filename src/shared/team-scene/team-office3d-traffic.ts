@@ -2,9 +2,16 @@ import { office3dCab, type Office3dCab } from './team-office3d-elevator'
 import type { Office3dLayout } from './team-office3d-layout'
 import { office3dLeadRoundOf, type Office3dRound } from './team-office3d-walkers'
 import { office3dMembersRead, type Office3dMember } from './team-office3d-members'
-import { office3dQueued, type Office3dQueue } from './team-office3d-planner'
+import { office3dQueueTrial, type Office3dQueue } from './team-office3d-planner'
 import { office3dRefloor, type Office3dFloorKeys } from './team-office3d-refloor'
-import type { TeamSceneInput } from './team-scene-types'
+import { office3dCabUnbook } from './team-office3d-cab-unbook'
+import {
+  OFFICE3D_CLASH_TRIES,
+  office3dBusyUntil,
+  office3dStewardRead
+} from './team-office3d-steward-traffic'
+import { office3dVisitClashEnd } from './team-office3d-visit-clash'
+import type { TeamSceneInput, TeamSceneStewardMove } from './team-scene-types'
 
 // Why kept across reads: the stage is rebuilt on every read of the team, and a trip already under
 // way must carry on, not restart; only a change between two reads starts a new one (ORCA-1317).
@@ -14,6 +21,12 @@ export type Office3dTraffic = {
   cab: Office3dCab | null
   last: TeamSceneInput | null
   lead: Office3dRound | null
+  /** The steward's visits from its office (ORCA-1692); null while the team has none. */
+  steward: Office3dRound | null
+  /** The steward's moves not yet under way, oldest first: none of them has booked anything. */
+  stewardWaiting: { key: string; move: TeamSceneStewardMove }[]
+  /** When the team was last read: no visit starts at a frame drawn before it. */
+  readAt: number
   /** Each member's place, seat and trip; one that left stays until it is out of the door. */
   members: Map<string, Office3dMember>
   /** The call-panel lines the lead and the members share. */
@@ -26,6 +39,9 @@ export const office3dTraffic = (): Office3dTraffic => ({
   cab: null,
   last: null,
   lead: null,
+  steward: null,
+  stewardWaiting: [],
+  readAt: -Infinity,
   members: new Map(),
   queue: new Map(),
   floors: null
@@ -73,6 +89,7 @@ export function office3dTrafficRead(
   office3dRefloor(traffic, layout, now, pace)
   const prev = traffic.last
   traffic.last = input
+  traffic.readAt = now
   office3dMembersRead({
     members: traffic.members,
     layout,
@@ -83,6 +100,7 @@ export function office3dTrafficRead(
     first: prev === null,
     queue: traffic.queue
   })
+  office3dStewardRead(traffic, layout, prev, input, now, pace)
   const seated = () =>
     office3dLeadRoundOf({ layout, needs: [], visits: [], pace, start: now, cab: traffic.cab! })
   if (!prev || !traffic.lead) {
@@ -93,20 +111,37 @@ export function office3dTrafficRead(
   if (talk.length === 0 && brief.length === 0) {
     return
   }
-  // Busy until its last trip is back at the desk; sitting there is not busy.
-  const busyUntil = traffic.lead.steps
-    .filter((s) => !(s.kind === 'hold' && s.pose === 'desk'))
-    .reduce((end, s) => Math.max(end, s.start + s.dur), now)
-  const start = Math.max(now, busyUntil)
-  const trip = office3dLeadRoundOf({
-    layout,
-    needs: talk,
-    visits: brief,
-    pace,
-    start,
-    cab: traffic.cab,
-    queued: office3dQueued(traffic.queue)
-  })
+  const busyUntil = office3dBusyUntil(traffic.lead, now)
+  // Why after the newcomers sit: they walk in from the lobby and ride up, and a welcome at an empty
+  // desk read as the lead greeting nobody (owner, ORCA-1692).
+  const arrivals = brief.map((key) => traffic.members.get(key)?.plan.steps.at(-1)?.start ?? now)
+  let start = Math.max(now, busyUntil, ...arrivals)
+  let giveBack = (): void => {}
+  const plan = () => {
+    const trial = office3dQueueTrial(traffic.queue)
+    giveBack = trial.giveBack
+    return office3dLeadRoundOf({
+      layout,
+      needs: talk,
+      visits: brief,
+      pace,
+      start,
+      cab: traffic.cab!,
+      queued: trial.queued
+    })
+  }
+  let trip = plan()
+  // Why it waits: the steward already talks by a neighbouring desk, on the spot the lead would take.
+  for (let tries = 0; tries < OFFICE3D_CLASH_TRIES; tries++) {
+    const clash = office3dVisitClashEnd(trip.steps, traffic.steward?.steps ?? [])
+    if (clash === null) {
+      break
+    }
+    office3dCabUnbook(traffic.cab, trip.steps)
+    giveBack()
+    start = clash
+    trip = plan()
+  }
   // Why cut at the trip's start: it sits until the event, then gets up, never both at once.
   const kept = traffic.lead.steps
     .filter((s) => s.start < start)

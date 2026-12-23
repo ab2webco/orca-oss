@@ -26,13 +26,6 @@ const floor = (over: Partial<Office3dFloor> = {}): Office3dFloor => ({
   controlRoom: null,
   ...over
 })
-const meshCount = (g: THREE.Object3D) => {
-  let n = 0
-  g.traverse((o) => {
-    n += (o as THREE.Mesh).isMesh ? 1 : 0
-  })
-  return n
-}
 
 describe("the lead's office and Jev's control room", () => {
   it('draws no control room on a floor whose Jev has not spoken', () => {
@@ -43,7 +36,9 @@ describe("the lead's office and Jev's control room", () => {
     const balcony = office3dControlRoom(
       kit(),
       OFFICE3D_DAY,
-      floor({ controlRoom: { x: 12, y: OFFICE3D_BALCONY_Y, balcony: true, chair: [13.6, 2] } }),
+      floor({
+        controlRoom: { x: 12, y: OFFICE3D_BALCONY_Y, width: 3.9, balcony: true, chair: [13.6, 2] }
+      }),
       false
     )!
     const ground = office3dControlRoom(
@@ -53,14 +48,22 @@ describe("the lead's office and Jev's control room", () => {
         lead: false,
         y: 9,
         office: null,
-        controlRoom: { x: 12, y: 9, balcony: false, chair: [13.95, 2] }
+        controlRoom: { x: 12, y: 9, width: 3.9, balcony: false, chair: [13.95, 2] }
       }),
       false
     )!
     expect(balcony.group.position.y).toBe(OFFICE3D_BALCONY_Y)
     expect(ground.group.position.y).toBe(9)
-    // The balcony carries the 18 stair steps; the room at floor level has none.
-    expect(meshCount(balcony.group) - meshCount(ground.group)).toBeGreaterThanOrEqual(16)
+    // The balcony carries 17 stair steps, all below its floor; the room at floor level has none.
+    const steps = balcony.group.children.filter(
+      (o) =>
+        o instanceof THREE.Mesh &&
+        o.geometry instanceof THREE.BoxGeometry &&
+        o.geometry.parameters.width === 0.5 &&
+        o.geometry.parameters.height === 0.06
+    )
+    expect(steps).toHaveLength(17)
+    expect(Math.max(...steps.map((o) => o.position.y))).toBeLessThan(-0.05)
   })
 
   it("stands the lead's office beside the desks at the floor's height", () => {

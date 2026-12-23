@@ -17,14 +17,16 @@ const CLICK_PX = 4
  * row under the pointer marks its figure (`light`), and a click opens the figure as its row does.
  */
 export function linkScene3dHover(args: {
-  el: EventTarget & { getBoundingClientRect: () => DOMRect }
+  el: EventTarget & { getBoundingClientRect: () => DOMRect; title?: string }
   pick: (at: Point, size: Size) => string | null
   light: (key: string | null) => void
   open: (key: string) => void
+  /** The figure's name, shown by the pointer while it rests on it (owner, ORCA-1692). */
+  name?: (key: string) => string | undefined
   /** Kept by the caller, so a rebuild that relinks does not forget the row or figure it lit. */
   hold: Scene3dHoverHold
 }): () => void {
-  const { el, pick, light, open, hold } = args
+  const { el, pick, light, open, hold, name } = args
   const hitAt = (e: Event): string | null => {
     const { clientX, clientY } = e as MouseEvent
     const r = el.getBoundingClientRect()
@@ -37,6 +39,9 @@ export function linkScene3dHover(args: {
       useTeamSceneHover.getState().set(key, 'scene')
     }
     hold.own = key
+    if ('title' in el) {
+      el.title = (key && name?.(key)) ?? ''
+    }
   }
   const handlers: [string, (e: Event) => void][] = [
     // Why not during a drag: the camera owns the pointer then, and panning would flicker the rows.

@@ -1,8 +1,8 @@
+import { dioramaStewardBoatsAway } from '../../../../shared/team-scene/team-diorama-steward-trips'
 import * as THREE from 'three'
 import type { DioramaPlotView } from '../../../../shared/team-scene/team-diorama-actions'
 import type { DioramaCue } from '../../../../shared/team-scene/team-diorama-cues'
-import type { DioramaLayout, DioramaPoint } from '../../../../shared/team-scene/team-diorama-layout'
-import { dioramaWalkGrid } from '../../../../shared/team-scene/team-diorama-nav'
+import type { DioramaLayout } from '../../../../shared/team-scene/team-diorama-layout'
 import type { DioramaPace } from '../../../../shared/team-scene/team-diorama-lead-round'
 import type { TeamSceneInput } from '../../../../shared/team-scene/team-scene-types'
 import type { TeamSceneStatusColors } from './team-scene-painter-marks'
@@ -10,7 +10,7 @@ import { dioramaAdvisor, DIORAMA_TOWER } from './team-diorama-advisor'
 import { dioramaFitCamera, dioramaGrowFit } from './team-diorama-camera'
 import { dioramaCast } from './team-diorama-cast'
 import { dioramaCueEffects } from './team-diorama-cue-meshes'
-import { placeDioramaChips } from './team-diorama-chips'
+import { keepDioramaChipUnderBand, placeDioramaChips } from './team-diorama-chips'
 import { keepDioramaChipLegible } from './team-diorama-fx'
 import { DAY, NIGHT, dioramaKit } from './team-diorama-kit'
 import { dioramaLeadActor } from './team-diorama-lead-actor'
@@ -24,15 +24,10 @@ import { dioramaRises } from './team-diorama-rise'
 import { dioramaHomeProps } from './team-diorama-camp'
 import { dioramaAim, dioramaFollow, dioramaSpanOf, type DioramaView } from './team-diorama-view'
 import { dioramaWorld, type DioramaWords } from './team-diorama-world-meshes'
-import { FIGURES_STEWARD_LOOK } from '../../../../shared/team-scene/team-scene-member-looks'
 import type { Scene3dStewardVisits } from '../../../../shared/team-scene/team-scene3d-steward'
-import { dioramaFigure, type DioramaFigure } from './team-diorama-figures'
-import type { DioramaKit } from './team-diorama-kit'
-import {
-  scene3dStewardActor,
-  type Scene3dStewardSays,
-  type Scene3dStewardWhere
-} from './team-scene3d-steward-actor'
+import type { DioramaFigure } from './team-diorama-figures'
+import { dioramaSteward } from './team-diorama-steward'
+import type { Scene3dStewardSays, Scene3dStewardWhere } from './team-scene3d-steward-says'
 
 export type DioramaStage = {
   height: number
@@ -47,6 +42,11 @@ export type DioramaStage = {
   /** The steward's line and where its head is, while it stands by a member. */
   steward: () => Scene3dStewardSays | null
   stewardWhere: () => Scene3dStewardWhere
+  stewardLeg: () => string
+  /** 'open' while the steward's boat is mid-row, for a spec's still of the crossing. */
+  stewardWater: () => string
+  /** The lead's line for its first seconds by a member who asked, else null. */
+  lead: () => { key: string; x: number; top: number; feet: number } | null
 }
 
 /** The canvas's WebGL renderer, or null where WebGL does not open (hardware acceleration off). */
@@ -121,8 +121,25 @@ export function dioramaStage(
 
   const ticks = [...built.ticks, ...dioramaHomeProps(kit, world, lite)]
   const stands = new Map([...built.stands].map(([key, s]) => [key, s.at] as const))
-  const lead = dioramaLeadActor(kit, world, { layout, input, cues, lite, pace: args.pace, stands })
-  const cast = dioramaCast(kit, world, { layout, views, input, cues, lite, stands: built.stands })
+  const lead = dioramaLeadActor(kit, world, {
+    layout,
+    input,
+    cues,
+    lite,
+    pace: args.pace,
+    stands,
+    boatAway: args.steward
+      ? dioramaStewardBoatsAway(args.steward.visits, args.steward.readAt ?? -Infinity)
+      : []
+  })
+  const cast = dioramaCast(kit, world, {
+    layout,
+    views,
+    input,
+    cues,
+    lite,
+    stands: built.stands
+  })
   ticks.push(...dioramaRises(world, cues), lead.tick, ...cast.ticks)
   const advisor = input.advisor ? dioramaAdvisor(kit, world, cues, lite, input.advisor.line) : null
   if (advisor) {
@@ -138,12 +155,17 @@ export function dioramaStage(
     ? dioramaSteward(kit, world, {
         layout,
         visits: args.steward,
-        cast: cast.figures,
-        lead: lead.figure.g,
-        lite
+        pace: args.pace,
+        lite,
+        stands,
+        lead: lead.round
       })
     : null
   ticks.push(...(steward ? [steward.tick] : []))
+  if (steward) {
+    lead.shareBoats(steward.round)
+    figures.set('steward', steward.figure.g)
+  }
   const mark = scene3dHoverMark(world, args.status.working)
   let lit: string | null = null
   const anchorOf = (key: string) => {
@@ -236,6 +258,10 @@ export function dioramaStage(
         { width: args.width, height: fit.height },
         args.covered ?? 0
       )
+      if (advisor?.label) {
+        const { sprite, home } = advisor.label
+        keepDioramaChipUnderBand(sprite, home, fit.camera, fit.height, args.covered ?? 0)
+      }
       // Why each frame: the lit figure may be walking.
       // Why not a hidden one: a member still arriving is not drawn, so its ring would float on ground.
       const f = lit ? figures.get(lit) : undefined
@@ -258,6 +284,9 @@ export function dioramaStage(
     },
     steward: () => steward?.says(fit.camera, { width: args.width, height: fit.height }) ?? null,
     stewardWhere: () => steward?.where() ?? '',
+    stewardLeg: () => steward?.leg() ?? '',
+    stewardWater: () => steward?.water() ?? '',
+    lead: () => lead.says(fit.camera, { width: args.width, height: fit.height }),
     // Why the sun too: its shadow map lives outside the world, and leaked on every rebuild.
     dispose: () => {
       kit.dispose(world)
@@ -266,61 +295,4 @@ export function dioramaStage(
   }
 }
 
-// Why beside the member as the camera sees it: in front it hid the member, behind it was hidden.
-const VIEW = new THREE.Vector2(1, 1).normalize()
-const ASIDE = 1.1
-const APPROACH = 2
-
 const STEWARD_HEIGHT = 2
-// Why front left of the gate: on the home island, off the lead's road and clear of Jev's tower.
-const STEWARD_POST: DioramaPoint = [-3.6, 4.6]
-const STEWARD_FACES: DioramaPoint = [0.4, 2.6]
-
-/**
- * The Orca steward (ORCA-1386): at its post on the home island while the team has one, it walks
- * to a member there and back (ORCA-1692); to another island's member it walks up from behind.
- */
-function dioramaSteward(
-  kit: DioramaKit,
-  world: THREE.Object3D,
-  args: {
-    layout: DioramaLayout
-    visits: Scene3dStewardVisits
-    cast: ReadonlyMap<string, DioramaFigure>
-    lead: THREE.Object3D
-    lite: boolean
-  }
-): ReturnType<typeof scene3dStewardActor> {
-  const { layout, cast } = args
-  const figure = dioramaFigure(kit, FIGURES_STEWARD_LOOK, { lite: args.lite })
-  world.add(figure.g)
-  const walk = dioramaWalkGrid(layout)
-  const home = layout.islands.find((isl) => isl.home)
-  const post = home ? walk.spot(STEWARD_POST) : null
-  // Why where the lead stood at this read: a lead walking past mid-visit must not flip its side.
-  const leadAt = args.lead.position.clone()
-  return scene3dStewardActor(
-    figure,
-    args.visits,
-    (key) => {
-      const member = cast.get(key)?.g
-      if (!member?.visible) {
-        return null
-      }
-      const { x, z } = member.position
-      // Why the lead's side: the camera keeps the lead in frame, and on the far side, by a member at
-      // the 219 px frame's edge, the steward's line found no room (ORCA-1692).
-      const toLead = (leadAt.x - x) * VIEW.y - (leadAt.z - z) * VIEW.x
-      const side = toLead < 0 ? -1 : 1
-      const shoulder = [x + side * VIEW.y * ASIDE, z - side * VIEW.x * ASIDE] as const
-      const onHome = home?.plots.some((plot) => plot.key === key)
-      const path = post && onHome ? walk.path(post, [shoulder[0], shoulder[1]]) : []
-      if (path.length >= 2) {
-        return { path, face: [x, z], y: 0, scale: 1, fromPost: true }
-      }
-      const from = [shoulder[0] - VIEW.x * APPROACH, shoulder[1] - VIEW.y * APPROACH] as const
-      return { path: [from, shoulder], face: [x, z], y: 0, scale: 1 }
-    },
-    post ? { at: post, face: STEWARD_FACES, y: 0, scale: 1 } : null
-  )
-}

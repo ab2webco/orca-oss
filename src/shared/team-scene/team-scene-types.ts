@@ -71,6 +71,13 @@ export type TeamSceneInput = {
   unconfirmed?: true
   /** The Orca steward runs in a pane of this team, so it stands at its post (ORCA-1692). */
   steward?: true
+  /** The steward rode here, so it comes in by the elevator: to its post, or to a member. */
+  stewardEnters?: true
+  /** The steward rides off this floor: it walks into the elevator and is gone. */
+  stewardLeaves?: true
+  /** In the building, the moves the steward tells here, as the building's list orders them: a
+   * guest floor's ride, or the lead floor's own; it tells nothing else there. */
+  stewardTells?: readonly { key: string; move: TeamSceneStewardMove }[]
 }
 
 export type TeamSceneEvent =

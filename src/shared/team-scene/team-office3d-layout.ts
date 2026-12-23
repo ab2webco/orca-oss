@@ -31,6 +31,12 @@ export const OFFICE3D_CALL: Office3dPoint = [0.55, 3.35]
 export const OFFICE3D_WING_WIDTH = 3.9
 /** How high the lead floor's control room sits: a balcony over the lead's office. */
 export const OFFICE3D_BALCONY_Y = 4.6
+/** How deep the balcony over the lead's office runs from the back wall. */
+export const OFFICE3D_BALCONY_DEPTH = 3.1
+/** The steward's office: the right end of that balcony, where the stair from the lead's office arrives. */
+export const OFFICE3D_STEWARD_WIDTH = 1.9
+/** The steward's desk top, so its mesh and the layout's checks share one size. */
+export const OFFICE3D_STEWARD_DESK = { width: 1, depth: 0.55 }
 
 const SEAT_PITCH = 2.2
 const MIN_SEATS = 5
@@ -45,8 +51,28 @@ export type Office3dSeat = {
   x: number
 }
 
-/** Jev's room on a floor: a balcony over the lead's office, or a room at floor level. */
-export type Office3dControlRoom = { x: number; y: number; balcony: boolean; chair: Office3dPoint }
+/** Jev's room on a floor: a balcony over the lead's office, or a room at floor level. `width`
+ * is the wing's, less the steward's office when the two share the balcony. */
+export type Office3dControlRoom = {
+  x: number
+  y: number
+  width: number
+  balcony: boolean
+  chair: Office3dPoint
+}
+
+/** The steward's own office on the lead's floor, `x` to `x + width` on the balcony (ORCA-1692). */
+export type Office3dStewardOffice = {
+  x: number
+  y: number
+  width: number
+  depth: number
+  /** Its chair, facing the room, and the desk in front of it. */
+  chair: Office3dPoint
+  desk: Office3dPoint
+  /** The spiral stair's axis, from the lead's office below. */
+  stair: Office3dPoint
+}
 
 export type Office3dFloor = {
   /** The floor's key from `teamSceneFloorsOf`: '' for this machine, else the host's name;
@@ -69,6 +95,8 @@ export type Office3dFloor = {
   office: { x: number; desk: Office3dPoint } | null
   /** Null where this machine's Jev has not reported: no room is drawn, the desks run to the wall. */
   controlRoom: Office3dControlRoom | null
+  /** The steward's office: only on the lead's floor, while the team has a steward. */
+  stewardOffice?: Office3dStewardOffice | null
 }
 
 export type Office3dLayout = {
@@ -126,10 +154,39 @@ function seatsOf(
   return { seats, order, width, scale: Math.min(1, pitch / SEAT_PITCH) }
 }
 
-function controlRoomOf(floor: Office3dFloorInput, y: number, width: number): Office3dControlRoom {
+function controlRoomOf(
+  floor: Office3dFloorInput,
+  y: number,
+  width: number,
+  steward: boolean
+): Office3dControlRoom {
   const balcony = floor.lead
-  const chairX = width + (balcony ? 1.6 : OFFICE3D_WING_WIDTH / 2)
-  return { x: width, y: balcony ? y + OFFICE3D_BALCONY_Y : y, balcony, chair: [chairX, 2] }
+  // Why narrower: the steward's office takes the balcony's right end, the same in both cases.
+  const room =
+    balcony && steward ? OFFICE3D_WING_WIDTH - OFFICE3D_STEWARD_WIDTH : OFFICE3D_WING_WIDTH
+  const chairX = width + (balcony ? (steward ? room / 2 : 1.6) : OFFICE3D_WING_WIDTH / 2)
+  return {
+    x: width,
+    y: balcony ? y + OFFICE3D_BALCONY_Y : y,
+    width: room,
+    balcony,
+    chair: [chairX, 2]
+  }
+}
+
+// Why the stair at the back left: the desk and chair then sit back and right, clear of the front
+// glass, the floor's edge and Jev beyond the partition (lead review, ORCA-1692).
+function stewardOfficeOf(y: number, width: number): Office3dStewardOffice {
+  const x = width + OFFICE3D_WING_WIDTH - OFFICE3D_STEWARD_WIDTH
+  return {
+    x,
+    y: y + OFFICE3D_BALCONY_Y,
+    width: OFFICE3D_STEWARD_WIDTH,
+    depth: OFFICE3D_BALCONY_DEPTH,
+    chair: [x + 1.25, 1.55],
+    desk: [x + 1.2, 2.15],
+    stair: [x + 0.55, 0.85]
+  }
 }
 
 /** The lobby's key; no host is named so. */
@@ -197,7 +254,12 @@ export function office3dLobbyOf(width: number): Office3dLobby {
  */
 export function teamOffice3dLayoutOf(
   floors: readonly Office3dFloorInput[],
-  args: { leadAdvisor: boolean; previous?: Record<string, (string | null)[]> }
+  args: {
+    leadAdvisor: boolean
+    /** The team has a steward, so the lead's floor has its office (ORCA-1692). */
+    steward: boolean
+    previous?: Record<string, (string | null)[]>
+  }
 ): Office3dLayout {
   const order: Record<string, (string | null)[]> = {}
   const built = floors.map((floor, i): Office3dFloor => {
@@ -206,6 +268,7 @@ export function teamOffice3dLayoutOf(
     const placed = seatsOf(floor, args.previous?.[floor.key] ?? [])
     order[floor.key] = placed.order
     const advisor = office3dHasAdvisor(floor, args.leadAdvisor)
+    const steward = floor.lead && args.steward === true
     return {
       key: floor.key,
       name: floor.host.kind === 'remote' ? floor.host.name : '',
@@ -219,7 +282,8 @@ export function teamOffice3dLayoutOf(
       office: floor.lead
         ? { x: placed.width, desk: [placed.width + OFFICE3D_WING_WIDTH / 2, 1.65] }
         : null,
-      controlRoom: advisor ? controlRoomOf(floor, y, placed.width) : null
+      controlRoom: advisor ? controlRoomOf(floor, y, placed.width, steward) : null,
+      stewardOffice: steward ? stewardOfficeOf(y, placed.width) : null
     }
   })
   // Why under the wing too: the lead's office and the control rooms stand over the lobby's right
@@ -248,6 +312,31 @@ export function teamOffice3dLayoutOf(
 /** Where a seat's sitter stands for the lead to talk to it: just behind the chair, in the aisle. */
 // Why on the chair's left: the camera sits to the right and in front, so a lead behind or right
 // of the chair was drawn over its sitter.
+/**
+ * Where a visitor stands to talk with the member at `seat`: in the aisle in front of it, a step to
+ * its left (`side` -1, the lead) or right (+1, the steward, so the two never share a spot), inside
+ * the room. The camera looks along the row from the front right, so from there the visitor shows
+ * clear of the member's head and body and of its seated neighbours (owner, ORCA-1692; measured on
+ * screen at desk 1, a middle desk and the last).
+ */
+export function office3dStandBeside(
+  seat: Office3dSeat,
+  seats: readonly Office3dSeat[],
+  side: -1 | 1 = -1
+): Office3dPoint {
+  const xs = seats.map((s) => s.x)
+  const half = seats.length > 1 ? (xs[1]! - xs[0]!) / 2 : SEAT_PITCH / 2
+  // Why the room's edges: a step aside at the first or last desk went into the side wall.
+  const left = Math.min(...xs) - half + WALL_GAP
+  const right = Math.max(...xs) + half - WALL_GAP
+  const x = seat.x + side * SIDE_STEP
+  return [Math.min(Math.max(x, left), right), OFFICE3D_SEAT_Z + FRONT]
+}
+
+const SIDE_STEP = 1
+const FRONT = 3.1
+const WALL_GAP = 0.35
+
 export const office3dStandBehind = (seat: Office3dSeat): Office3dPoint => [
   seat.x - 0.9,
   OFFICE3D_SEAT_Z + 1.25

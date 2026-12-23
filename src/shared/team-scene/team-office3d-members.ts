@@ -43,6 +43,8 @@ export type Office3dMember = {
   /** Its current trip's steps start here; an interrupted trip is retraced from this step on. */
   tripFrom: number
   leaving: boolean
+  /** Set by a floor change that cut the cab its plan rides: the next members read plans it anew. */
+  replan?: boolean
   /** Whose Office sheet it wears, kept so a leaver walks out in the clothes it sat in. */
   look?: string
 }
@@ -246,8 +248,10 @@ export function office3dMembersRead(args: {
   let leavingNow = 0
   for (const [key, m] of members) {
     const target = want.has(key) ? want.get(key)! : null
+    const replan = m.replan === true
+    delete m.replan
     if (!want.has(key)) {
-      if (!m.leaving) {
+      if (!m.leaving || replan) {
         m.leaving = true
         office3dTripTo(m, null, layout, cab, now, pace, queued)
       } else if (now > m.plan.steps.at(-1)!.start + 5) {
@@ -256,10 +260,10 @@ export function office3dMembersRead(args: {
       }
       continue
     }
-    if (office3dSlotId(target) !== office3dSlotId(m.slot)) {
+    if (replan || office3dSlotId(target) !== office3dSlotId(m.slot)) {
       m.leaving = false
       // Why one after another: a team let go in one read stood up as one; back to work never waits.
-      const delay = target && target.kind !== 'desk' ? STAGGER * leavingNow++ : 0
+      const delay = !replan && target && target.kind !== 'desk' ? STAGGER * leavingNow++ : 0
       office3dTripTo(m, target, layout, cab, now + delay, pace, queued)
     }
   }

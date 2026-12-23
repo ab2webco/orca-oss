@@ -66,7 +66,10 @@ const rebuild = () => {
           }
         ]
       },
-      layout: teamOffice3dLayoutOf([floor('', ['a']), floor('m2', [])], { leadAdvisor: false }),
+      layout: teamOffice3dLayoutOf([floor('', ['a']), floor('m2', [])], {
+        steward: false,
+        leadAdvisor: false
+      }),
       pace: 'normal',
       words: { thisMachine: 'This Mac', offline: 'Offline' }
     })

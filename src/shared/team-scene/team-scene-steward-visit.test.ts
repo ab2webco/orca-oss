@@ -9,6 +9,7 @@ import {
   type TeamSceneWorld
 } from './team-scene-director'
 import { TEAM_STEWARD_NAME } from '../team-panel-steward'
+import { drainTeamSceneBoarded } from './team-scene-elevator'
 import { STEWARD_POST, stewardSaysOf } from './team-scene-steward-visit'
 import type {
   TeamSceneActor,
@@ -82,7 +83,11 @@ describe('the Orca steward in the scene', () => {
   it('stands named at its post while the team has a steward, and leaves with it', () => {
     const world = moved([member('a'), member('b')], { steward: true })
     run(world, 1, 640)
-    expect(stewardOf(world)).toMatchObject({ ...STEWARD_POST, name: TEAM_STEWARD_NAME })
+    expect(stewardOf(world)).toMatchObject({
+      ...STEWARD_POST,
+      name: TEAM_STEWARD_NAME,
+      pose: 'give'
+    })
     applyTeamSceneInput(world, input([member('a'), member('b')]), OFFICE)
     expect(stewardOf(world)).toBeUndefined()
   })
@@ -99,7 +104,8 @@ describe('the Orca steward in the scene', () => {
       const back = run(world, 12, width, () => world.stewardVisit.stage === 'post')
       expect(world.stewardVisit.stage).toBe('post')
       expect(atPost(world, width), JSON.stringify(stewardOf(world))).toBe(true)
-      expect(stewardOf(world)?.pose).toBe('idle')
+      // Back at its post it is busy with its paper, never idle in a passage (owner, ORCA-1692).
+      expect(stewardOf(world)?.pose).toBe('give')
       expect(stewardSaysOf(world)).toBeNull()
       expect([...out, ...back]).not.toContainEqual(expect.objectContaining({ key: 'steward' }))
     })
@@ -141,10 +147,46 @@ describe('the Orca steward in the scene', () => {
     expect(told).toEqual(['a', 'b'])
   })
 
-  it('visits a floor the lead does not stand on', () => {
-    const world = moved([member('a', raise)], { leadless: true, steward: true })
-    run(world, 8, 640, () => stewardSaysOf(world) !== null)
+  it('tells a member on the lead floor once back, when called to another floor before telling it', () => {
+    const members = [member('a'), member('b', raise)]
+    const world = moved(members, { steward: true })
+    run(world, 0.2, 640)
+    applyTeamSceneInput(world, input(members, { steward: true, stewardLeaves: true }), OFFICE)
+    run(world, 20, 640, () => stewardOf(world) === undefined)
+    expect(stewardOf(world)).toBeUndefined()
+    applyTeamSceneInput(world, input(members), OFFICE)
+    run(world, 5, 640)
+    const back = { steward: true as const, stewardEnters: true as const }
+    applyTeamSceneInput(world, input(members, back), OFFICE)
+    const told: string[] = []
+    run(world, 30, 640, () => {
+      const says = stewardSaysOf(world)?.key
+      if (says && told.at(-1) !== says) {
+        told.push(says)
+      }
+      return false
+    })
+    expect(told).toEqual(['b'])
+  })
+
+  it('on a floor the lead does not stand on, comes in by the elevator, tells its member and rides off', () => {
+    const away = { leadless: true as const }
+    const world = moved([member('a', raise)], away)
+    run(world, 1, 640)
+    expect(stewardOf(world)).toBeUndefined()
+    const arrives = {
+      ...away,
+      steward: true as const,
+      stewardEnters: true as const,
+      stewardTells: [{ key: 'a', move: raise }]
+    }
+    applyTeamSceneInput(world, input([member('a', raise)], arrives), OFFICE)
+    expect(stewardOf(world)!.x).toBeGreaterThan(0.95)
+    run(world, 12, 640, () => stewardSaysOf(world) !== null)
     expect(stewardSaysOf(world)?.key).toBe('a')
+    run(world, 20, 640, () => stewardOf(world) === undefined)
+    expect(stewardOf(world)).toBeUndefined()
+    expect(drainTeamSceneBoarded(world)).toEqual(['steward'])
   })
 
   it('walks back when the member it walks to is gone, and under reduced motion keeps its post', () => {
@@ -164,5 +206,31 @@ describe('the Orca steward in the scene', () => {
     run(queued, 1, 640)
     expect(stewardOf(queued)).toMatchObject(STEWARD_POST)
     expect(stewardSaysOf(queued)).toBeNull()
+  })
+
+  // ORCA-1692 review F2 (b3dabe2): the list moved on while the lead floor drew no frames, and its
+  // old moves stayed queued, told about 150 s late once the floor was drawn again.
+  it("drops the lead floor's moves when the building's list moves on before it tells them", () => {
+    const on = { steward: true as const }
+    const members = [member('a', raise), member('b', raise)]
+    const world = createTeamSceneWorld()
+    applyTeamSceneInput(world, input(members, on), OFFICE)
+    settleTeamScene(world)
+    const tells = [
+      { key: 'a', move: raise },
+      { key: 'b', move: raise }
+    ]
+    applyTeamSceneInput(world, input(members, { ...on, stewardTells: tells }), OFFICE)
+    applyTeamSceneInput(world, input(members, { ...on, stewardTells: [] }), OFFICE)
+    const told: string[] = []
+    run(world, 30, 640, () => {
+      const says = stewardSaysOf(world)?.key
+      if (says) {
+        told.push(says)
+      }
+      return false
+    })
+    expect(told).toEqual([])
+    expect(atPost(world, 640)).toBe(true)
   })
 })

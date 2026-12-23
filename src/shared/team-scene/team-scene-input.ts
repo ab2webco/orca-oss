@@ -13,7 +13,8 @@ import type {
   TeamSceneAgentInput,
   TeamSceneHold,
   TeamSceneInput,
-  TeamSceneMemberInput
+  TeamSceneMemberInput,
+  TeamSceneStewardMove
 } from './team-scene-types'
 
 // Why exhaustive: a fall-through to resting let a gone, failed or queued member play at its desk.
@@ -72,11 +73,19 @@ const ciOf = (m: TeamMemberCard): Pick<TeamSceneMemberInput, 'ci'> => {
   return ci === 'pending' || ci === 'failure' || ci === 'success' ? { ci } : {}
 }
 
-const stewardOf = ({ steward }: TeamMemberCard): Pick<TeamSceneMemberInput, 'steward'> => {
+/** The steward's latest move that raised or lowered the member's pick; null with none. */
+export const teamSceneStewardMoveOf = ({
+  steward
+}: TeamMemberCard): TeamSceneStewardMove | null => {
   const move = steward?.steps.findLast((one) => one.applied && one.lift !== 'same')
   return move && move.lift !== 'same'
-    ? { steward: { at: move.at, lift: move.lift, to: move.to, moment: move.moment } }
-    : {}
+    ? { at: move.at, lift: move.lift, to: move.to, moment: move.moment }
+    : null
+}
+
+const stewardOf = (m: TeamMemberCard): Pick<TeamSceneMemberInput, 'steward'> => {
+  const steward = teamSceneStewardMoveOf(m)
+  return steward ? { steward } : {}
 }
 
 const deskOf = (

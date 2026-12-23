@@ -34,6 +34,7 @@ vi.mock('./team-office3d-stage', () => ({
     light: () => {},
     steward: () => null,
     stewardWhere: () => '',
+    lead: () => null,
     dispose: () => {}
   }))
 }))

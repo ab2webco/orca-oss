@@ -82,7 +82,7 @@ function stageAt(width: number, mode: DioramaCameraMode) {
     input,
     layout,
     views: dioramaViewsOf(input),
-    cues: dioramaCuesAfter(dioramaMoments(), input, layout, 0, true, 'normal'),
+    cues: dioramaCuesAfter(dioramaMoments(), input, layout, 0, true, 'normal', [], [], new Map()),
     lite: false,
     pace: 'normal',
     view,

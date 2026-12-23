@@ -8,7 +8,8 @@ import {
   teamSceneActorBox,
   teamSceneMemberAt,
   useTeamSceneHover,
-  useTeamSceneHoverRow
+  useTeamSceneHoverRow,
+  useTeamSceneStewardGone
 } from './team-scene-hit'
 import type { TeamScenePainter } from './team-scene-painter'
 import { linkScene3dHover } from './team-scene3d-hover'
@@ -175,6 +176,23 @@ describe('a Team row in the hover link', () => {
 })
 
 // ORCA-1358: with seven rows the lit row sat below the fold, so a figure lit a row nobody saw.
+describe("the steward's hover key", () => {
+  it('lets go of it when the steward goes while its face is hovered, and keeps any other key', () => {
+    useTeamSceneHover.getState().set('steward')
+    const { rerender } = renderHook(({ has }) => useTeamSceneStewardGone(has), {
+      initialProps: { has: true }
+    })
+    expect(useTeamSceneHover.getState().key).toBe('steward')
+    rerender({ has: false })
+    expect(useTeamSceneHover.getState().key).toBeNull()
+    useTeamSceneHover.getState().set('a')
+    rerender({ has: true })
+    rerender({ has: false })
+    expect(useTeamSceneHover.getState().key).toBe('a')
+    useTeamSceneHover.getState().set(null)
+  })
+})
+
 describe('a Team row lit from the scene', () => {
   afterEach(() => act(() => useTeamSceneHover.getState().set(null)))
 

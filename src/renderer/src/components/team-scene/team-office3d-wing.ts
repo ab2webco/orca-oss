@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import {
+  OFFICE3D_BALCONY_DEPTH,
   OFFICE3D_DEPTH as D,
   OFFICE3D_HEIGHT as H,
   OFFICE3D_WING_WIDTH as AW,
@@ -16,7 +17,7 @@ import { office3dCanvas, type Office3dCanvas } from './team-office3d-screens'
 
 export type Office3dWing = { group: THREE.Group; wall: Office3dCanvas | null }
 
-const glass = () =>
+export const office3dGlass = (): THREE.MeshStandardMaterial =>
   new THREE.MeshStandardMaterial({
     color: 0xbfe0f0,
     transparent: true,
@@ -26,13 +27,15 @@ const glass = () =>
   })
 
 /** A glass side to the office with a door gap, and its frame. */
-function glassSide(
+export function office3dGlassSide(
   k: DioramaKit,
   X: Office3dPalette,
   parent: THREE.Object3D,
   h: number,
   depth: number,
-  door: boolean
+  door: boolean,
+  /** Off where the post at the front would stand across a seated figure from the camera. */
+  frontPost = true
 ): void {
   const spans = door
     ? [
@@ -43,14 +46,14 @@ function glassSide(
   for (const [z0, z1] of spans) {
     k.mesh(
       k.box(0.05, h - 0.2, z1! - z0!),
-      glass(),
+      office3dGlass(),
       0.02,
       (h - 0.2) / 2,
       (z0! + z1!) / 2,
       parent,
       false
     )
-    for (const z of [z0!, z1!]) {
+    for (const z of [z0!, z1!].filter((z) => frontPost || z !== depth)) {
       k.mesh(k.box(0.1, h, 0.1), k.mat(X.frame), 0.02, h / 2, z, parent)
     }
   }
@@ -69,9 +72,13 @@ export function office3dLeadOffice(
   mesh(box(AW, 0.55, D + 0.3), mat(X.slab), AW / 2, -0.41, D / 2 - 0.15, g, false)
   mesh(box(3, 0.03, 3.4), mat(0x8a4f63), AW / 2, 0.015, 2.8, g, false)
   mesh(box(AW + 0.3, H + 1.1, 0.3), mat(X.wall), AW / 2 + 0.15, (H + 1.1) / 2, -0.15, g)
-  glassSide(k, X, g, H + 1.1, D, true)
+  office3dGlassSide(k, X, g, H + 1.1, D, true)
   const shelf = new THREE.Group()
-  shelf.position.set(AW / 2 - 0.5, 0, 0.3)
+  shelf.name = 'office3d-lead-shelf'
+  // Why narrower with a steward: its stair comes down at the back here and the steps ran into it.
+  const narrow = floor.stewardOffice ? 0.68 : 1
+  shelf.position.set(0.15 + 1.3 * narrow, 0, 0.3)
+  shelf.scale.x = narrow
   g.add(shelf)
   const books = [0x8e3b46, 0x2f4a7a, 0xd9a441, 0x3f7a5a, 0xe8dcc4, OFFICE3D_LEAD_COAT]
   mesh(box(2.6, 2.2, 0.05), mat(X.trim), 0, 1.1, -0.18, shelf)
@@ -115,55 +122,73 @@ export function office3dControlRoom(
   const { mesh, box, mat } = k
   const g = new THREE.Group()
   g.position.set(room.x, room.y, 0)
-  const depth = room.balcony ? 3.1 : D
+  // Why its own width: beside the steward's office it takes only the balcony's left part.
+  const W = room.width
+  const depth = room.balcony ? OFFICE3D_BALCONY_DEPTH : D
   const h = room.balcony ? 3.5 : H + 0.3
-  mesh(box(AW, 0.14, depth), mat(night ? 0x222833 : 0x3e4858), AW / 2, -0.07, depth / 2, g, false)
+  mesh(box(W, 0.14, depth), mat(night ? 0x222833 : 0x3e4858), W / 2, -0.07, depth / 2, g, false)
   mesh(
-    box(AW, room.balcony ? 0.3 : 0.55, depth),
+    box(W, room.balcony ? 0.3 : 0.55, depth),
     mat(X.slab),
-    AW / 2,
+    W / 2,
     room.balcony ? -0.29 : -0.41,
     depth / 2,
     g,
     false
   )
-  mesh(box(AW + 0.3, h, 0.3), mat(night ? 0x262c37 : 0x39414e), AW / 2 + 0.15, h / 2, -0.15, g)
-  glassSide(k, X, g, h, depth, !room.balcony)
+  mesh(box(W + 0.3, h, 0.3), mat(night ? 0x262c37 : 0x39414e), W / 2 + 0.15, h / 2, -0.15, g)
+  office3dGlassSide(k, X, g, h, depth, !room.balcony)
   if (room.balcony) {
-    mesh(box(AW, 0.9, 0.04), glass(), AW / 2, 0.45, depth, g, false)
-    // The spiral stair from the lead's office, in the back corner where it hides nobody.
-    for (let s = 0; s < 18; s++) {
-      const a = -Math.PI / 2 + (s / 17) * Math.PI * 2.5
-      const step = mesh(
-        box(0.5, 0.06, 0.26),
-        mat(X.metal),
-        AW - 0.6 + Math.sin(a) * 0.25,
-        -room.y + floor.y + ((s + 1) / 18) * (room.y - floor.y),
-        0.85 + Math.cos(a) * 0.25,
-        g
-      )
-      step.rotation.y = a - Math.PI / 2
+    mesh(box(W, 0.9, 0.04), office3dGlass(), W / 2, 0.45, depth, g, false)
+    // Why not with the steward: the stair then arrives in its office, which draws it.
+    if (!floor.stewardOffice) {
+      office3dBalconyStair(k, X, g, W - 0.6, room.y - floor.y)
     }
   }
   // The video wall: every member of this floor in Orca's status colours, and the console.
   const wall = office3dCanvas(400, 200)
+  const wallWidth = Math.min(3.36, W - 0.3)
   if (wall) {
     mesh(
-      new THREE.PlaneGeometry(3.36, 1.68),
+      new THREE.PlaneGeometry(wallWidth, wallWidth / 2),
       k.basic(0xffffff, { map: wall.tex }),
-      AW / 2,
+      W / 2,
       2.3,
       0.05,
       g,
       false
     )
   }
-  mesh(box(AW - 0.6, 0.08, 0.85), mat(0x2f3540), AW / 2, 0.98, 1, g)
+  mesh(box(W - 0.6, 0.08, 0.85), mat(0x2f3540), W / 2, 0.98, 1, g)
   // The advisor's chair at the console, turned as it sits.
   office3dChair(k, X, g, room.chair[0] - room.x, room.chair[1], -0.35)
-  mesh(box(AW - 0.7, 0.5, 0.05), mat(0x232831), AW / 2, 0.68, 0.6, g)
+  mesh(box(W - 0.7, 0.5, 0.05), mat(0x232831), W / 2, 0.68, 0.6, g)
   if (night) {
-    k.glow(g, AW / 2, 2.3, 0.4, 0x5ee0e0, 3.2, 0.35)
+    k.glow(g, W / 2, 2.3, 0.4, 0x5ee0e0, 3.2, 0.35)
   }
   return { group: g, wall }
+}
+
+/** The spiral stair from the lead's office up `rise` to the balcony, in its back right corner. */
+export function office3dBalconyStair(
+  k: DioramaKit,
+  X: Office3dPalette,
+  parent: THREE.Object3D,
+  x: number,
+  rise: number
+): void {
+  // Why the top step left out: at the balcony's own height it lay on its floor like a stray plate
+  // (lead review, ORCA-1692); the balcony floor is the landing.
+  for (let s = 0; s < 17; s++) {
+    const a = -Math.PI / 2 + (s / 17) * Math.PI * 2.5
+    const step = k.mesh(
+      k.box(0.5, 0.06, 0.26),
+      k.mat(X.metal),
+      x + Math.sin(a) * 0.25,
+      -rise + ((s + 1) / 18) * rise,
+      0.85 + Math.cos(a) * 0.25,
+      parent
+    )
+    step.rotation.y = a - Math.PI / 2
+  }
 }

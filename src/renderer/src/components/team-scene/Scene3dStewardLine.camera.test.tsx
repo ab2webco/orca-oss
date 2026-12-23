@@ -17,13 +17,16 @@ let sceneWidth = 220
 const render = (anchor: { x: number; top: number } | null): void => {
   const line = anchor
     ? {
-        speech: {
-          key: 'steward',
-          text: 'Orca steward\n↑ Up to Opus 5.5 · high\nediting code',
-          anchor,
-          yields: true
-        },
-        height: 176
+        speeches: [
+          {
+            key: 'steward',
+            text: 'Orca steward\n↑ Up to Opus 5.5 · high\nediting code',
+            anchor,
+            yields: true
+          }
+        ],
+        height: 176,
+        avoid: []
       }
     : null
   act(() => root.render(<Scene3dStewardLine line={line} width={sceneWidth} camera={camera} />))

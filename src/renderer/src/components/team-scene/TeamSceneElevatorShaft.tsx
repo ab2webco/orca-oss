@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react'
-import { Crown, Scale } from 'lucide-react'
+import { ClipboardList, Crown, Scale } from 'lucide-react'
 import { RIDE_TRAVEL_SECONDS } from '../../../../shared/team-scene/team-scene-ride-legs'
 
 type Props = {
@@ -9,7 +9,7 @@ type Props = {
   /** Where the car stands: the lead's floor, or the one it rides to. */
   carAt: string
   /** Who rides in the car now; null when it stands empty. */
-  rider: 'lead' | 'advisor' | null
+  rider: 'lead' | 'advisor' | 'steward' | null
   /** A report travelling up the tube from this floor to the lead's, or none. */
   envelope: { from: string; id: number } | null
   leadFloor: string
@@ -53,7 +53,13 @@ export function TeamSceneElevatorShaft({
               data-team-elevator-rider={rider}
               className="absolute inset-x-0 top-1/2 flex -translate-y-1/2 justify-center bg-scene-bubble py-0.5 text-white"
             >
-              {rider === 'lead' ? <Crown className="size-2.5" /> : <Scale className="size-2.5" />}
+              {rider === 'lead' ? (
+                <Crown className="size-2.5" />
+              ) : rider === 'steward' ? (
+                <ClipboardList className="size-2.5" />
+              ) : (
+                <Scale className="size-2.5" />
+              )}
             </span>
           ) : null}
         </div>

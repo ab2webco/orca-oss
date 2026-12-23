@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
+import { TEAM_STEWARD_NAME } from '../../../../shared/team-panel-steward'
 import type * as THREE from 'three'
 import type { TeamPanelGameModel } from '../../../../shared/team-panel-model-types'
 import { office3dCabHighest } from '../../../../shared/team-scene/team-office3d-elevator'
@@ -21,7 +22,10 @@ import { localHostDisplayLabel } from '@/lib/local-host-display-label'
 import { translate } from '@/i18n/i18n'
 import { TeamBuildingResizeHandle } from './TeamBuildingResizeHandle'
 import { OFFICE3D_HEIGHT_KEY, office3dDefaultHeight } from './team-office3d-height'
-import { Scene3dStewardLine, useScene3dSteward } from './Scene3dStewardLine'
+import { Scene3dStewardLine, scene3dLineAnchorOf, useScene3dSteward } from './Scene3dStewardLine'
+import type { Office3dLeadSays } from './team-office3d-lead-visit'
+import { teamSceneLeadLineText } from './team-scene-lead-line-text'
+import type { TeamSceneSpeech } from './TeamSceneBubbles'
 import { DIORAMA_CAMERA_BAND } from './DioramaCameraButtons'
 import { useTeamSceneHeight } from './team-scene-compact'
 
@@ -64,9 +68,10 @@ export function TeamSceneOffice3d({
     () =>
       teamOffice3dLayoutOf(teamSceneFloorsOf(model), {
         leadAdvisor: model.advisor != null,
+        steward: input.steward === true,
         previous: order.current
       }),
-    [model]
+    [model, input.steward]
   )
   useEffect(() => {
     order.current = layout.order
@@ -82,7 +87,7 @@ export function TeamSceneOffice3d({
   // Why a ref: each read rebuilds the stage, and a trip under way must carry on, not restart.
   const traffic = useRef(office3dTraffic())
   const steward = useScene3dSteward()
-  const { read: readSteward, show: showSteward, visits: stewardVisits } = steward
+  const { show: showSteward } = steward
 
   useEffect(() => {
     const el = wrap.current
@@ -115,7 +120,6 @@ export function TeamSceneOffice3d({
     }
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
     office3dTrafficRead(traffic.current, layout, input, performance.now() / 1000, look.pace)
-    readSteward(input, performance.now() / 1000)
     const stage = office3dStage(renderer, {
       width,
       height,
@@ -126,7 +130,6 @@ export function TeamSceneOffice3d({
       pace: look.pace,
       view: camera.view.current,
       traffic: traffic.current,
-      steward: stewardVisits,
       covered: DIORAMA_CAMERA_BAND,
       words: {
         thisMachine: localHostDisplayLabel(),
@@ -135,6 +138,16 @@ export function TeamSceneOffice3d({
       }
     })
     setFull(stage.full)
+    const leadLine = (said: Office3dLeadSays | null): TeamSceneSpeech | null => {
+      const name = said && input.members.find((m) => m.key === said.key)?.name
+      return said && name
+        ? {
+            key: 'lead',
+            text: teamSceneLeadLineText(said.reason, name),
+            anchor: scene3dLineAnchorOf(said)
+          }
+        : null
+    }
     let raf = 0,
       last = 0,
       visible = true
@@ -145,15 +158,18 @@ export function TeamSceneOffice3d({
       }
       last = now
       stage.draw(now / 1000)
-      showSteward(stage.steward(), stage.height)
+      const said = stage.lead()
+      showSteward(stage.steward(), stage.height, leadLine(said), said ? [said.face] : undefined)
       el.dataset.sceneSteward = stage.stewardWhere()
+      el.dataset.office3dLeadSays = said ? `${said.reason}:${said.key}` : ''
     }
     const watch = new IntersectionObserver(([entry]) => {
       visible = entry?.isIntersecting ?? true
     })
     watch.observe(el)
     stage.draw(reduced ? 1.3 : performance.now() / 1000)
-    showSteward(stage.steward(), stage.height)
+    const first = stage.lead()
+    showSteward(stage.steward(), stage.height, leadLine(first), first ? [first.face] : undefined)
     el.dataset.sceneSteward = stage.stewardWhere()
     // Under reduced motion nothing animates, so a camera move paints its own still frame.
     redraw.current = reduced
@@ -177,11 +193,19 @@ export function TeamSceneOffice3d({
         el.dataset.office3dLit = key ?? ''
       },
       open: (key) => who.current?.get(key)?.open(),
+      name: (key) => (key === 'steward' ? TEAM_STEWARD_NAME : who.current?.get(key)?.title),
       hold: hover.current
     })
     // The machines' floors: the shared lobby is not one.
     el.dataset.office3dFloors = String(layout.floors.filter((f) => !f.lobby).length)
     el.dataset.office3dAdvisors = String(layout.floors.filter((f) => f.controlRoom).length)
+    // The steward's office, for specs: beside Jev's room, alone on the balcony, or none (ORCA-1692).
+    const stewardFloor = layout.floors.find((f) => f.stewardOffice)
+    el.dataset.office3dStewardOffice = stewardFloor
+      ? stewardFloor.controlRoom
+        ? 'shared'
+        : 'alone'
+      : ''
     // The lift's highest floor from now on, for specs: never past the top one (ORCA-1374).
     el.dataset.office3dLiftTop = String(
       office3dCabHighest(traffic.current.cab, performance.now() / 1000)
@@ -196,19 +220,7 @@ export function TeamSceneOffice3d({
       watch.disconnect()
       stage.dispose()
     }
-  }, [
-    layout,
-    input,
-    status,
-    width,
-    height,
-    onNoWebgl,
-    look,
-    camera.view,
-    readSteward,
-    showSteward,
-    stewardVisits
-  ])
+  }, [layout, input, status, width, height, onNoWebgl, look, camera.view, showSteward])
 
   return (
     <div ref={wrap} className="relative w-full" data-team-scene-office3d="">

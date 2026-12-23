@@ -50,8 +50,8 @@ const stageOf = () => {
     }
   } as unknown as THREE.WebGLRenderer
   const moments = dioramaMoments()
-  dioramaCuesAfter(moments, input, layout, 0, false, 'normal')
-  const cues = dioramaCuesAfter(moments, input, layout, 5, false, 'normal')
+  dioramaCuesAfter(moments, input, layout, 0, false, 'normal', [], [], new Map())
+  const cues = dioramaCuesAfter(moments, input, layout, 5, false, 'normal', [], [], new Map())
   vi.stubGlobal('window', { devicePixelRatio: 1 })
   const stage = dioramaStage(renderer, {
     width: 350,
@@ -185,5 +185,25 @@ describe('the Figures hover ring', () => {
     expect(edge.parameters.outerRadius).toBeGreaterThan(band.outerRadius)
     expect(ink!.renderOrder).toBeLessThan(ring.renderOrder)
     stage.dispose()
+  })
+
+  // Owner, ORCA-1692: the lead's visit must read as a talk, with the member's name and why.
+  it('gives the lead its line by the member who asked, for at least 4.5 s once it arrives', () => {
+    const { stage } = stageOf()
+    vi.stubGlobal('window', { devicePixelRatio: 1 })
+    const shown: number[] = []
+    for (let t = 0; t < 90; t += 0.1) {
+      stage.draw(t)
+      const said = stage.lead()
+      if (said) {
+        expect(said.key).toBe('x')
+        expect(said.top).toBeLessThanOrEqual(said.feet)
+        shown.push(t)
+      }
+    }
+    vi.unstubAllGlobals()
+    expect(shown.length).toBeGreaterThan(0)
+    expect(shown.at(-1)! - shown[0]!).toBeGreaterThanOrEqual(4.3)
+    expect(shown.at(-1)!).toBeLessThan(89)
   })
 })

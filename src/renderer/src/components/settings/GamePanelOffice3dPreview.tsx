@@ -77,7 +77,7 @@ export function GamePanelOffice3dPreview({
           free: 2
         }
       ],
-      { leadAdvisor: false }
+      { steward: false, leadAdvisor: false }
     )
     const stage = office3dStage(renderer, {
       width,

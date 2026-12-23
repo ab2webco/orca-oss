@@ -130,3 +130,15 @@ export function useTeamSceneHoverRow<T extends HTMLElement = HTMLElement>(key: s
     }
   }
 }
+
+/**
+ * Lets go of the steward's hover key when the team's steward goes: its face unmounts with no
+ * pointerleave, and the key would stay lit (ORCA-1692).
+ */
+export function useTeamSceneStewardGone(hasSteward: boolean): void {
+  useEffect(() => {
+    if (!hasSteward && useTeamSceneHover.getState().key === 'steward') {
+      useTeamSceneHover.getState().set(null)
+    }
+  }, [hasSteward])
+}

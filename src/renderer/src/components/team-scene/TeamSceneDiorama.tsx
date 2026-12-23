@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
+import { TEAM_STEWARD_NAME } from '../../../../shared/team-panel-steward'
 import type * as THREE from 'three'
 import type { TeamPanelGameModel } from '../../../../shared/team-panel-model-types'
 import {
@@ -9,7 +10,7 @@ import {
 import { teamSceneFloorsOf } from '../../../../shared/team-scene/team-scene-floors'
 import { teamSceneInputOf } from '../../../../shared/team-scene/team-scene-input'
 import {
-  dioramaCuesAfter,
+  dioramaReadCues,
   dioramaMoments,
   dioramaViewsOf,
   type DioramaMoments
@@ -22,7 +23,9 @@ import { useTeamSceneStatusColors } from './team-scene-status-colors'
 import { useTeamSceneDioramaLook } from './use-team-scene-style'
 import { useDioramaCameraInput } from './use-diorama-camera-input'
 import { TeamBuildingResizeHandle } from './TeamBuildingResizeHandle'
-import { Scene3dStewardLine, useScene3dSteward } from './Scene3dStewardLine'
+import { Scene3dStewardLine, scene3dLineAnchorOf, useScene3dSteward } from './Scene3dStewardLine'
+import { teamSceneLeadLineText } from './team-scene-lead-line-text'
+import type { TeamSceneSpeech } from './TeamSceneBubbles'
 import { DIORAMA_CAMERA_BAND } from './DioramaCameraButtons'
 import { useTeamSceneHeight } from './team-scene-compact'
 import { localHostDisplayLabel } from '@/lib/local-host-display-label'
@@ -121,7 +124,15 @@ export function TeamSceneDiorama({
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
     // Why the moments live in a ref: each read rebuilds the stage, and a moment keeps playing.
     const at = performance.now() / 1000
-    const cues = dioramaCuesAfter(moments.current, input, layout, at, reduced, look.pace)
+    const cues = dioramaReadCues(
+      moments.current,
+      input,
+      layout,
+      at,
+      reduced,
+      look.pace,
+      stewardVisits.visits
+    )
     readSteward(input, at)
     const stage = dioramaStage(renderer, {
       width,
@@ -142,10 +153,22 @@ export function TeamSceneDiorama({
         offline: translate('teamPanel.machines.offline', 'Offline')
       }
     })
+    const leadLine = (said: ReturnType<typeof stage.lead>): TeamSceneSpeech | null => {
+      const name = said && input.members.find((m) => m.key === said.key)?.name
+      return said && name
+        ? {
+            key: 'lead',
+            text: teamSceneLeadLineText('asked', name),
+            anchor: scene3dLineAnchorOf(said)
+          }
+        : null
+    }
     const draw = (t: number) => {
       stage.draw(t)
-      showSteward(stage.steward(), stage.height)
+      showSteward(stage.steward(), stage.height, leadLine(stage.lead()))
       el.dataset.sceneSteward = stage.stewardWhere()
+      el.dataset.dioramaStewardLeg = stage.stewardLeg()
+      el.dataset.dioramaStewardWater = stage.stewardWater()
     }
     setFitted(stage.fitted)
     let raf = 0,
@@ -184,6 +207,7 @@ export function TeamSceneDiorama({
         el.dataset.dioramaLit = key ?? ''
       },
       open: (key) => who.current?.get(key)?.open(),
+      name: (key) => (key === 'steward' ? TEAM_STEWARD_NAME : who.current?.get(key)?.title),
       hold: hover.current
     })
     el.dataset.dioramaIslands = String(layout.islands.length)

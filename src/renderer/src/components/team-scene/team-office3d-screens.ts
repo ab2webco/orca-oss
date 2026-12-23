@@ -185,3 +185,32 @@ export function paintOffice3dTv(
   g.fillStyle = '#e04848'
   g.fillRect(w * 0.25, ground - 2 * u - hop, 1.5 * u, 2 * u)
 }
+
+/** The steward's screen: rows of picks scrolling by, each with its up or down mark (ORCA-1692). */
+export function paintOffice3dStewardScreen(
+  g: CanvasRenderingContext2D,
+  w: number,
+  h: number,
+  t: number
+): void {
+  g.fillStyle = ON
+  g.fillRect(0, 0, w, h)
+  const rows = 5
+  const step = h / (rows + 1)
+  const shift = Math.floor(t * 0.8)
+  for (let i = 0; i < rows; i++) {
+    const n = (shift + i * 5) % 7
+    const y = step * (i + 0.6)
+    // Why a triangle, not a colour: the steward's sign carries no colour of its own (ORCA-1692).
+    const up = n % 2 === 0
+    g.fillStyle = CODE[0]!
+    g.beginPath()
+    g.moveTo(14, up ? y + step * 0.55 : y)
+    g.lineTo(30, up ? y + step * 0.55 : y)
+    g.lineTo(22, up ? y : y + step * 0.55)
+    g.closePath()
+    g.fill()
+    g.fillStyle = CODE[1]!
+    g.fillRect(40, y + step * 0.15, (w - 60) * (0.35 + ((n * 13) % 10) / 20), step * 0.3)
+  }
+}

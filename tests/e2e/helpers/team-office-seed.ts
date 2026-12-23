@@ -16,6 +16,8 @@ export type SeededMember = {
   name: string
   state: string
   review?: 'open'
+  /** Its open review's CI; success when absent. */
+  ci?: 'success' | 'failure'
   /** Jev's latest decisions in this member's pane, newest last. */
   decisions?: SeededDecision[]
   /** A paired host's name; absent, this machine. */
@@ -89,7 +91,7 @@ export async function seedOfficeTeam(app: ElectronApplication, team: SeededTeam)
                   title: one.name,
                   url: `https://github.com/example/repo/pull/${900 + i}`,
                   state: 'open',
-                  ci: 'success',
+                  ci: one.ci ?? 'success',
                   verdict: 'review_required'
                 }
               }

@@ -9,10 +9,7 @@ import {
   stepTeamScene,
   type TeamSceneWorld
 } from '../../../../shared/team-scene/team-scene-director'
-import {
-  drainTeamSceneBoarded,
-  teamSceneGuestAttends
-} from '../../../../shared/team-scene/team-scene-elevator'
+import { teamSceneGuestAttends } from '../../../../shared/team-scene/team-scene-elevator'
 import { teamSceneLeadAttends } from '../../../../shared/team-scene/team-scene-lead-rounds'
 import { stewardSaysOf } from '../../../../shared/team-scene/team-scene-steward-visit'
 import { teamStewardVisitText } from '../team-panel/team-steward-text'
@@ -29,6 +26,7 @@ import {
 } from './team-scene-hit'
 import { useTeamSceneStatusColors } from './team-scene-status-colors'
 import { useTeamScenePointer } from './use-team-scene-pointer'
+import { useTeamSceneElevatorSignals } from './use-team-scene-elevator-signals'
 import type { TeamSceneRect } from './team-scene-bubble-layout'
 import type { TeamScenePainter } from './team-scene-painter'
 
@@ -41,6 +39,8 @@ type Props = {
   onUnplaced?: (keys: string[]) => void
   /** The lead or advisor stepped into the building's elevator. */
   onBoarded?: (rider: string) => void
+  /** The building's lead floor: its steward told the moves the building gave it. */
+  onStewardHome?: () => void
   /** Where the stage's bubbles may start: a floor scrolled past keeps them under the scroller's top. */
   visibleTop?: number
   /** Told each asker's tag-and-mark box, so a floor below keeps its bubbles off them. */
@@ -80,6 +80,7 @@ export function TeamSceneCanvas({
   leadLine,
   onUnplaced,
   onBoarded,
+  onStewardHome,
   visibleTop,
   onAskers,
   extraObstacles = NO_RECTS,
@@ -115,11 +116,10 @@ export function TeamSceneCanvas({
   const [tags, setTags] = useState<TeamSceneRect[]>([])
   const askersKeyRef = useRef('')
   const onAskersRef = useRef(onAskers)
-  const onBoardedRef = useRef(onBoarded)
+  const elevatorSignals = useTeamSceneElevatorSignals(onBoarded, onStewardHome)
   // Why in a layout effect: render stays pure, and the latest callbacks are in place before paint.
   useLayoutEffect(() => {
     onAskersRef.current = onAskers
-    onBoardedRef.current = onBoarded
   })
   const obstacles = useMemo(() => [...tags, ...extraObstacles], [tags, extraObstacles])
 
@@ -147,7 +147,7 @@ export function TeamSceneCanvas({
       const room = canvas.parentElement?.parentElement?.clientWidth ?? width
       const capped = painter.maxWidth !== undefined && room > painter.maxWidth
       canvas.style.setProperty('mask-image', capped ? CAPPED_EDGE_FADE : '')
-      drainTeamSceneBoarded(world).forEach((rider) => onBoardedRef.current?.(rider))
+      elevatorSignals(world)
       const g = canvas.getContext('2d')
       if (!g) {
         return
@@ -156,7 +156,10 @@ export function TeamSceneCanvas({
       const actors = teamSceneActors(world)
       actorsRef.current = actors
       const litKey = members ? useTeamSceneHover.getState().key : null
-      const litActor = actors.find((a) => a.role === 'member' && a.key === litKey)
+      // The steward lights too: its face in the Team header hovers it (owner, ORCA-1692).
+      const litActor = actors.find(
+        (a) => (a.role === 'member' || a.role === 'steward') && a.key === litKey
+      )
       const litBox = litActor ? teamSceneActorBox(litActor, painter, width, height) : null
       const lit = litBox && {
         key: litKey!,
@@ -226,7 +229,7 @@ export function TeamSceneCanvas({
         drawTeamSceneHighlight(g, litBox, colors.working)
       }
     },
-    [painter, members, colors]
+    [painter, members, colors, elevatorSignals]
   )
 
   // Why every motion mode: a floor's frames can be paused or starved, and a lit member must still show (ORCA-1260).

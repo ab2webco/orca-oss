@@ -5,6 +5,10 @@ import type {
 } from '../../../../shared/team-scene/team-diorama-actions'
 import type { DioramaPlot } from '../../../../shared/team-scene/team-diorama-layout'
 import {
+  DIORAMA_IDLE_STAND_OFFSET,
+  DIORAMA_STAND_OFFSET
+} from '../../../../shared/team-scene/team-diorama-member-stands'
+import {
   dioramaFlag,
   dioramaHouse,
   dioramaScaffold,
@@ -21,15 +25,16 @@ import type { DioramaPose } from './team-diorama-poses'
 /** Where its member stands on the plot, which way it faces, and what it plays there. */
 export type DioramaPlotStand = { dx: number; dz: number; face: [number, number]; pose: DioramaPose }
 
+const O = DIORAMA_STAND_OFFSET
 const STAND: Partial<Record<DioramaAction, DioramaPlotStand>> = {
-  build: { dx: 1.55, dz: 1.2, face: [-1, -0.6], pose: 'hammer' },
-  inspect: { dx: 0.7, dz: 1.75, face: [0.2, 1], pose: 'idle' },
-  wait: { dx: -0.4, dz: 1.6, face: [0.7, 1], pose: 'idle' },
-  signal: { dx: 1.6, dz: 1.25, face: [0.25, 1], pose: 'wave' },
-  repair: { dx: -1.45, dz: 1.15, face: [1, -0.6], pose: 'hammer' },
-  cheer: { dx: -0.6, dz: 1.6, face: [0.8, 1], pose: 'cheer' }
+  build: { ...O.build!, face: [-1, -0.6], pose: 'hammer' },
+  inspect: { ...O.inspect!, face: [0.2, 1], pose: 'idle' },
+  wait: { ...O.wait!, face: [0.7, 1], pose: 'idle' },
+  signal: { ...O.signal!, face: [0.25, 1], pose: 'wave' },
+  repair: { ...O.repair!, face: [1, -0.6], pose: 'hammer' },
+  cheer: { ...O.cheer!, face: [0.8, 1], pose: 'cheer' }
 }
-const IDLE_STAND: DioramaPlotStand = { dx: 0, dz: 1.75, face: [1, 1], pose: 'idle' }
+const IDLE_STAND: DioramaPlotStand = { ...DIORAMA_IDLE_STAND_OFFSET, face: [1, 1], pose: 'idle' }
 /** The prototype's stage per state; a build shows its real progress, at least its frame. */
 const STAGE: Partial<Record<DioramaAction, number>> = {
   inspect: 3,

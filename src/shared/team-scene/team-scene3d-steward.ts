@@ -12,8 +12,22 @@ const VISIT = 2 * SCENE3D_STEWARD_WALK + SCENE3D_STEWARD_TELL
 // Why a few: moves ride a 30 s poll, so an older one waiting longer is no longer news.
 const QUEUE_MAX = 3
 
-export type Scene3dStewardVisit = { key: string; move: TeamSceneStewardMove; start: number }
-export type Scene3dStewardVisits = { last: TeamSceneInput | null; visits: Scene3dStewardVisit[] }
+export type Scene3dStewardVisit = {
+  key: string
+  move: TeamSceneStewardMove
+  start: number
+  /** When its trip ends, where a stage planned a longer one than the walk, as a crossing by boat. */
+  end?: number
+  /** In Figures, when it has its column's boat away, from setting out: the lead waits for it. */
+  boat?: { column: number; start: number; end: number }
+}
+const endOf = (v: Scene3dStewardVisit): number => v.end ?? v.start + VISIT
+export type Scene3dStewardVisits = {
+  last: TeamSceneInput | null
+  visits: Scene3dStewardVisit[]
+  /** When the team was last read: a trip begun by then carries on unchanged. */
+  readAt?: number
+}
 
 export const scene3dStewardVisits = (): Scene3dStewardVisits => ({ last: null, visits: [] })
 
@@ -30,10 +44,14 @@ export function scene3dStewardRead(
     e.kind === 'stewarded' ? [{ key: e.key, move: e.move }] : []
   )
   state.last = input
-  const live = state.visits.filter((v) => v.start + VISIT > now)
+  state.readAt = now
+  // Why a dropped one left out: queued again as new, it came back at the next read.
+  const live = state.visits.filter(
+    (v) => endOf(v) > now && !(v.end !== undefined && v.end <= v.start)
+  )
   const playing = live.filter((v) => v.start <= now)
   const waiting = [...live.filter((v) => v.start > now), ...moves].slice(-QUEUE_MAX)
-  let start = Math.max(now, ...playing.map((v) => v.start + VISIT))
+  let start = Math.max(now, ...playing.map(endOf))
   state.visits = [...playing]
   for (const one of waiting) {
     state.visits.push({ key: one.key, move: one.move, start })

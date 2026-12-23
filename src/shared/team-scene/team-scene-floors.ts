@@ -1,4 +1,9 @@
 import type { TeamHost, TeamMachine, TeamMemberCard, TeamSection } from '../team-panel-model-types'
+import {
+  teamSceneFloorStewardOf,
+  teamSceneStewardOn,
+  type TeamSceneStewardCall
+} from './team-scene-floor-steward'
 import { teamSceneInputOf } from './team-scene-input'
 import type { TeamSceneLeg } from './team-scene-ride-legs'
 import type { TeamSceneInput } from './team-scene-types'
@@ -84,9 +89,14 @@ export function teamSceneFloorsOf(model: {
 }
 
 /** Where each rider is on its trip between the lead's floor and another. */
-export type TeamSceneFloorLegs = { lead: TeamSceneLeg; advisor: TeamSceneLeg }
+export type TeamSceneFloorLegs = {
+  lead: TeamSceneLeg
+  advisor: TeamSceneLeg
+  steward?: TeamSceneLeg
+}
 
 const HOME_LEGS: TeamSceneFloorLegs = { lead: { stage: 'home' }, advisor: { stage: 'home' } }
+const HOME: TeamSceneLeg = { stage: 'home' }
 
 /**
  * One floor's scene: its own members and empty desks, STOP on the lead's, and the lead and advisor
@@ -95,10 +105,17 @@ const HOME_LEGS: TeamSceneFloorLegs = { lead: { stage: 'home' }, advisor: { stag
 export function teamSceneFloorInputOf(
   model: Parameters<typeof teamSceneInputOf>[0],
   floor: TeamSceneFloor,
-  legs: TeamSceneFloorLegs = HOME_LEGS
+  legs: TeamSceneFloorLegs = HOME_LEGS,
+  /** The building's call the steward is on: a ride to a guest floor, or its own floor's moves. */
+  call: TeamSceneStewardCall | null = null
 ): TeamSceneInput {
+  const team = Boolean(model.lead.steward) || model.members.some((m) => m.steward)
+  const tells = (call?.floor === floor.key ? call.tells : []).map((t) => ({
+    key: t.member,
+    move: t.move
+  }))
   const advisor = advisorOn(floor, legs.advisor)
-  const input = teamSceneInputOf({
+  const { steward: _floorOnly, ...input } = teamSceneInputOf({
     ...model,
     // Why held back: the advisor gestures on a decision it sees arrive, so it arrives with it.
     members:
@@ -112,7 +129,11 @@ export function teamSceneFloorInputOf(
     ...(advisor === 'enters' ? { advisorEnters: true as const } : {}),
     ...(advisor === 'leaves' ? { advisorLeaves: true as const } : {}),
     desks: { taken: floor.taken, free: floor.free },
-    ...rideOn(floor, legs.lead)
+    ...rideOn(floor, legs.lead),
+    ...teamSceneFloorStewardOf(team, teamSceneStewardOn(floor, legs.steward ?? HOME)),
+    ...((floor.lead && team) || (legs.steward?.stage === 'there' && floor.key === legs.steward.away)
+      ? { stewardTells: tells }
+      : {})
   }
 }
 

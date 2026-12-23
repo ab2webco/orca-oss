@@ -25,7 +25,8 @@ const stage = {
   pick: vi.fn((): string | null => null),
   light: vi.fn(),
   steward: () => null,
-  stewardWhere: () => ''
+  stewardWhere: () => '',
+  lead: () => null
 }
 vi.mock('./team-diorama-stage', () => ({ dioramaRenderer: () => ({ dispose: () => {} }) }))
 vi.mock('./team-office3d-stage', () => ({ office3dStage: vi.fn(() => stage) }))

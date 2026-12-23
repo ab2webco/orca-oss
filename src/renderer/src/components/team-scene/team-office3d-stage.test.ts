@@ -79,7 +79,7 @@ const stageOf = (
   redCi?: string
 ) => {
   const r = renderer()
-  const layout = teamOffice3dLayoutOf(floors, { leadAdvisor })
+  const layout = teamOffice3dLayoutOf(floors, { steward: false, leadAdvisor })
   let traffic: Office3dTraffic | undefined
   if (redCi) {
     traffic = office3dTraffic()
@@ -125,7 +125,7 @@ describe('the 3D Office stage', () => {
         dark: false,
         status,
         input: input([member('a', 'working')]),
-        layout: teamOffice3dLayoutOf([floor('', ['a'])], { leadAdvisor: false }),
+        layout: teamOffice3dLayoutOf([floor('', ['a'])], { steward: false, leadAdvisor: false }),
         pace: 'normal',
         words: { thisMachine: 'This Mac', offline: 'Offline' },
         ...(limits ? { limits } : {})
@@ -244,7 +244,7 @@ describe('the 3D Office stage', () => {
   it('fits the whole building into an asked height under 220, and says its full height', () => {
     const r = renderer()
     const members = [member('a', 'working')]
-    const layout = teamOffice3dLayoutOf([floor('', ['a'])], { leadAdvisor: false })
+    const layout = teamOffice3dLayoutOf([floor('', ['a'])], { steward: false, leadAdvisor: false })
     const args = { dark: false, status, input: input(members), layout, pace: 'normal' }
     const words = { thisMachine: 'This Mac', offline: 'Offline' }
     const open = office3dStage(r.fake, { ...args, words, width: 280 })
@@ -585,7 +585,7 @@ describe('the 3D Office stage', () => {
     const floors = () => [floor('', ['a', 'b']), floor('m2', ['c', 'd', 'e', 'f'])]
     const drawAt = (resting: string[], t: number) => {
       const r = renderer()
-      const layout = teamOffice3dLayoutOf(floors(), { leadAdvisor: false })
+      const layout = teamOffice3dLayoutOf(floors(), { steward: false, leadAdvisor: false })
       const traffic = office3dTraffic()
       office3dTrafficRead(traffic, layout, input(team([])), 0, 'normal')
       office3dTrafficRead(traffic, layout, input(team(resting)), 1, 'normal')
@@ -615,7 +615,7 @@ describe('the 3D Office stage', () => {
 
     it('opens the doors and lights the panel for a member riding alone, the lead at its desk', () => {
       const r = renderer()
-      const layout = teamOffice3dLayoutOf(floors(), { leadAdvisor: false })
+      const layout = teamOffice3dLayoutOf(floors(), { steward: false, leadAdvisor: false })
       const traffic = office3dTraffic()
       office3dTrafficRead(traffic, layout, input(team([])), 0, 'normal')
       office3dTrafficRead(traffic, layout, input(team(['c'])), 1, 'normal')
@@ -707,7 +707,7 @@ describe('the 3D Office stage', () => {
         ) => {
           painted.clear()
           canvases.length = 0
-          const layout = teamOffice3dLayoutOf(floors(), { leadAdvisor: false })
+          const layout = teamOffice3dLayoutOf(floors(), { steward: false, leadAdvisor: false })
           const traffic = office3dTraffic()
           office3dTrafficRead(traffic, layout, input(team([])), reads[0], 'normal')
           office3dTrafficRead(traffic, layout, input(team(resting)), reads[1], 'normal')

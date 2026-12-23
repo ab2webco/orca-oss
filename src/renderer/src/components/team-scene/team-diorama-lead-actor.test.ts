@@ -2,8 +2,13 @@ import * as THREE from 'three'
 import { describe, expect, it } from 'vitest'
 import {
   DIORAMA_GATE,
-  teamDioramaLayoutOf
+  teamDioramaLayoutOf,
+  type DioramaPoint
 } from '../../../../shared/team-scene/team-diorama-layout'
+import { dioramaBoatAt } from '../../../../shared/team-scene/team-diorama-lead-at'
+import { dioramaWaterGrid } from '../../../../shared/team-scene/team-diorama-nav'
+import { dioramaRoadNet } from '../../../../shared/team-scene/team-diorama-roads'
+import { dioramaStewardRoundOf } from '../../../../shared/team-scene/team-diorama-steward-round'
 import type {
   TeamSceneActivity,
   TeamSceneInput
@@ -34,9 +39,9 @@ const kit = () =>
   dioramaKit(DAY, { attention: '#e40014', done: '#15803d', working: '#0369a1', risk: '#b45309' })
 const leadAt = (input: TeamSceneInput, reads: number[]) => {
   const moments = dioramaMoments()
-  let cues = dioramaCuesAfter(moments, input, layout, reads[0]!, false, 'normal')
+  let cues = dioramaCuesAfter(moments, input, layout, reads[0]!, false, 'normal', [], [], new Map())
   for (const at of reads.slice(1)) {
-    cues = dioramaCuesAfter(moments, input, layout, at, false, 'normal')
+    cues = dioramaCuesAfter(moments, input, layout, at, false, 'normal', [], [], new Map())
   }
   return dioramaLeadActor(kit(), new THREE.Group(), {
     layout,
@@ -83,9 +88,9 @@ describe('the diorama lead whose asker is answered on the way', () => {
   const moved = new Map([['b', [stand('b')[0] - 1.5, stand('b')[1] + 1] as [number, number]]])
   const stageAfter = (reads: Reads, stands?: typeof moved) => {
     const moments = dioramaMoments()
-    let cues = dioramaCuesAfter(moments, team(null), layout, 0, false, 'normal')
+    let cues = dioramaCuesAfter(moments, team(null), layout, 0, false, 'normal', [], [], new Map())
     for (const [at, asking] of reads) {
-      cues = dioramaCuesAfter(moments, team(asking), layout, at, false, 'normal')
+      cues = dioramaCuesAfter(moments, team(asking), layout, at, false, 'normal', [], [], new Map())
     }
     const input = team(reads.at(-1)![1])
     const args = { layout, input, cues, lite: true, pace: 'normal' as const, stands }
@@ -153,9 +158,9 @@ describe('the diorama lead whose asker is answered on the way', () => {
 describe('the diorama lead at its boat', () => {
   const trip = (reads: [number, string | null][]) => {
     const moments = dioramaMoments()
-    let cues = dioramaCuesAfter(moments, team(null), layout, 0, false, 'normal')
+    let cues = dioramaCuesAfter(moments, team(null), layout, 0, false, 'normal', [], [], new Map())
     for (const [at, asking] of reads) {
-      cues = dioramaCuesAfter(moments, team(asking), layout, at, false, 'normal')
+      cues = dioramaCuesAfter(moments, team(asking), layout, at, false, 'normal', [], [], new Map())
     }
     const input = team(reads.at(-1)![1])
     return dioramaLeadActor(kit(), new THREE.Group(), {
@@ -208,9 +213,9 @@ describe('the diorama lead at its boat', () => {
   ])('turns the boat a little at a time %s', (_, reads, from) => {
     const world = new THREE.Group()
     const moments = dioramaMoments()
-    let cues = dioramaCuesAfter(moments, team(null), layout, 0, false, 'normal')
+    let cues = dioramaCuesAfter(moments, team(null), layout, 0, false, 'normal', [], [], new Map())
     for (const [at, asking] of reads) {
-      cues = dioramaCuesAfter(moments, team(asking), layout, at, false, 'normal')
+      cues = dioramaCuesAfter(moments, team(asking), layout, at, false, 'normal', [], [], new Map())
     }
     const input = team(reads.at(-1)![1])
     const lead = dioramaLeadActor(kit(), world, { layout, input, cues, lite: true, pace: 'normal' })
@@ -228,5 +233,42 @@ describe('the diorama lead at its boat', () => {
       last = boats.map((b) => b.rotation.y)
     }
     expect(maxTurn).toBeLessThan(Math.PI / 6)
+  })
+})
+
+// Review M12: the lead's actor draws every column's boat, so it must follow the steward's rows too.
+describe('the diorama boats while the steward rows one', () => {
+  it('draws the boat where the steward rows it, not moored at home', () => {
+    const world = new THREE.Group()
+    const lead = dioramaLeadActor(kit(), world, {
+      layout,
+      input: team(null),
+      cues: [],
+      lite: true,
+      pace: 'normal'
+    })
+    const trip = dioramaStewardRoundOf({
+      layout,
+      roads: dioramaRoadNet(layout),
+      water: dioramaWaterGrid(layout),
+      pace: 'normal',
+      post: [-3.6, 4.6],
+      key: 'x',
+      start: 10
+    })!
+    lead.shareBoats(trip.round)
+    const row = trip.round.steps.find((s) => s.kind === 'row')!
+    if (row.kind !== 'row') {
+      throw new Error('no row')
+    }
+    const t = row.start + row.dur / 2
+    const home = layout.homeDocks[row.column]!.boat
+    const rowed = dioramaBoatAt(trip.round, row.column, home, t).at
+    expect(Math.hypot(rowed[0] - home[0], rowed[1] - home[1])).toBeGreaterThan(2)
+    lead.tick(t)
+    const near = (at: DioramaPoint) =>
+      world.children.some((c) => Math.hypot(c.position.x - at[0], c.position.z - at[1]) < 0.05)
+    expect(near(rowed)).toBe(true)
+    expect(near(home)).toBe(false)
   })
 })
