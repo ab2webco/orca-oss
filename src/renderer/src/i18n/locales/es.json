@@ -21047,8 +21047,7 @@
           "paysBack": "el cambio paga la reescritura de su caché",
           "upward": "el trabajo pedía un modelo mayor"
         }
-      },
-      "noChange": "sin cambios aún"
+      }
     },
     "firstRun": {
       "title": "Arma un equipo",
@@ -22429,6 +22428,10 @@
       "lookScene": "Escena",
       "messages": "Mensajes",
       "advisorMark": "{{name}}, advisor ({{source}})",
+      "stewardNoChange": "Sin cambios aún",
+      "stewardLast": "Último cambio: {{change}}, {{time}}",
+      "stewardRole": "Elige el modelo y el esfuerzo de cada agente según cambia su trabajo.",
+      "stewardChanges": "{{name}}, últimos cambios",
       "now": "Ahora",
       "teamNow": "Equipo ahora",
       "needsYouOne": "1 te necesita",

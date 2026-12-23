@@ -113,7 +113,7 @@ describe('TeamMemberCardDetail', () => {
     expect(container.textContent).not.toContain('pnpm test')
   })
 
-  it("shows the Orca steward's credit, and its plan and latest moves folded under one line (ORCA-1242)", async () => {
+  it("shows the Orca steward's credit, and leaves its moves to the header's face (ORCA-1242, ORCA-1692)", async () => {
     const container = await render(
       card({
         model: {
@@ -157,23 +157,11 @@ describe('TeamMemberCardDetail', () => {
     expect(text(container, '[data-team-detail="modelChoice"] dd')).toBe(
       'editing code (Orca steward)'
     )
-    // Folded by default to one line with the last change; the log opens in place (owner, ORCA-1652).
-    const fold = container.querySelector<HTMLButtonElement>('[data-team-steward-fold]')
-    expect(fold?.getAttribute('aria-expanded')).toBe('false')
-    expect(fold?.textContent).toContain('Opus 5.5 · high')
-    expect(container.querySelectorAll('[data-team-steward-step]')).toHaveLength(0)
-    await act(async () => fold?.click())
-    expect(text(container, '[data-team-steward-plan]')).toBe('Off the plan · implement')
-    const steps = [...container.querySelectorAll('[data-team-steward-step]')].map(
-      (one) => one.textContent
-    )
-    expect(steps).toHaveLength(2)
-    expect(steps[0]).toContain("the lead's plan · Haiku 5.5 · low → Sonnet 5.5 · medium")
-    expect(steps[1]).toMatch(
-      /editing code · Sonnet 5\.5 · medium → Opus 5\.5 · high \(not applied\)$/
-    )
-    // The Home's folded log carries no explainer.
-    expect(container.textContent).not.toContain('next turn')
+    // No loose steward line in the card: its face in the Home header opens the moves (owner, ORCA-1692).
+    expect(container.querySelector('[data-team-steward-fold]')).toBeNull()
+    expect(container.querySelector('[data-team-steward-folded]')).toBeNull()
+    expect(container.querySelector('[data-team-steward-step]')).toBeNull()
+    expect(container.textContent).not.toMatch(/\bSteward\b/)
   })
 
   it('cuts a long branch in the middle, keeping the ticket part whole', async () => {

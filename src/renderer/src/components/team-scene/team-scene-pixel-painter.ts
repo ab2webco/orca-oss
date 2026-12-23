@@ -216,11 +216,19 @@ export function createPixelPainter(args: {
     feetAt: (depth) => feetRow(depth) * PIXEL,
     portrait: (g, who, size) => {
       const image = imageOf(who, 0)
-      const px = Math.max(1, Math.floor(size / Math.max(image.width, image.height)))
+      const side = Math.max(image.width, image.height)
+      // Why device pixels: the card face canvas carries the screen's ratio in its transform, and
+      // a whole number of them per sprite pixel keeps every column even (ORCA-1692).
+      const ratio = g.getTransform?.()?.a || 1
+      const device = Math.floor((size * ratio) / side)
+      // Below 2 device pixels a sprite pixel would leave the 20 or 24 px tile half empty; only
+      // there it fills the tile at an uneven scale.
+      const px = device >= 2 ? device / ratio : size / side
       const width = image.width * px
       const height = image.height * px
+      const snap = (v: number) => Math.round(v * ratio) / ratio
       g.imageSmoothingEnabled = false
-      g.drawImage(image, Math.round((size - width) / 2), size - height, width, height)
+      g.drawImage(image, snap((size - width) / 2), snap(size - height), width, height)
     },
     paint: (g, f: TeamSceneFrame) => {
       const columns = Math.ceil(f.width / PIXEL)

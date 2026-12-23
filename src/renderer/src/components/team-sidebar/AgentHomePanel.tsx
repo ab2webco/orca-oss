@@ -21,6 +21,7 @@ import type { TeamLeadCard, TeamPanelGameModel } from '../../../../shared/team-p
 import { AgentHomeHeader, AgentHomeNote } from './agent-home-parts'
 import { AgentHomeNow } from './agent-home-now'
 import { AgentHomeAdvisorMark } from './agent-home-advisor-mark'
+import { AgentHomeStewardMark } from './agent-home-steward-mark'
 import { AgentHomeLeadDetail } from './agent-home-lead-detail'
 import { LeadPage } from './agent-home-lead-page'
 import { AGENT_HOME_SCENE_HEIGHT, AgentHomeBandBar } from './agent-home-band-bar'
@@ -98,12 +99,13 @@ function LeadHome({
         repoId={project?.repoId ?? null}
         project={project?.name ?? null}
         model={teamModelText(lead.model)}
-        // Why no steward mark: the steward fold under the header is that move's one place (ORCA-1758).
+        // Why no steward mark here: the steward's face in the actions carries that move (ORCA-1692).
         meta={[lead.account?.email ?? null]}
         onOpen={onOpen}
         actions={
           <>
             <AgentHomeAdvisorMark advisor={team.advisor} />
+            <AgentHomeStewardMark steward={lead.steward} now={now} />
             <TeamOpenTerminalButton session={lead} name={lead.name} />
             {/* Why a slot: the actions' run line sits under the header, their menu in it. */}
             <span ref={setMenuSlot} data-agent-home-menu-slot="" className="contents" />

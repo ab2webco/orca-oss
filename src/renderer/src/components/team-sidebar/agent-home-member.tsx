@@ -1,4 +1,3 @@
-import { teamStewardMarkText } from '@/components/team-panel/team-steward-text'
 import React from 'react'
 import { useAppStore } from '@/store'
 import { translate } from '@/i18n/i18n'
@@ -21,6 +20,7 @@ import { TeamSubagentRows, useTeamHelpers } from '@/components/team-panel/TeamSu
 import { gameMoveTicketOf } from '../../../../shared/orchestrator-game-move-prompt'
 import type { TeamLeadCard, TeamMemberCard } from '../../../../shared/team-panel-model-types'
 import { AgentHomeHeader, AgentHomeNote, AgentHomeSection } from './agent-home-parts'
+import { AgentHomeStewardMark } from './agent-home-steward-mark'
 import { AgentHomeBreadcrumb } from './agent-home-nav'
 import { MemberHomeMessages } from './agent-home-messages'
 import { TeamSidebarMemberActions } from './TeamSidebarMemberActions'
@@ -76,8 +76,6 @@ export function MemberHome({
         lineAsks={line.attention}
         repoId={project?.repoId ?? null}
         model={teamModelText(member.model)}
-        // Why only with no Work detail: its steward fold is that move's one place (ORCA-1758).
-        steward={workEmpty ? teamStewardMarkText(member.steward, now) : null}
         meta={[
           member.flowPhase ? teamPhaseText(member.flowPhase, member.pr?.state) : null,
           member.since !== null ? teamAgeText(member.since, now) : null,
@@ -86,10 +84,13 @@ export function MemberHome({
             : null
         ]}
         actions={
-          <TeamSidebarMemberActions
-            card={member}
-            offline={member.host.kind === 'remote' && !member.host.reachable}
-          />
+          <>
+            <AgentHomeStewardMark steward={member.steward} now={now} />
+            <TeamSidebarMemberActions
+              card={member}
+              offline={member.host.kind === 'remote' && !member.host.reachable}
+            />
+          </>
         }
       />
       <AgentHomeSection

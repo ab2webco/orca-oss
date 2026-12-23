@@ -23,7 +23,6 @@ import {
   teamUsageBarClass
 } from './team-card-text'
 import { teamAccountWindowsOf } from './team-account-usage'
-import { TeamStewardFold } from './TeamStewardFold'
 import { TeamReviewGateBadge } from './TeamReviewGateBadge'
 
 /** `wraps`: a sentence that must read whole at 320, where a path or tool may be cut. */
@@ -233,12 +232,6 @@ export function TeamMemberCardDetail({
         </p>
       ) : null}
       <TeamFactsGrid facts={factsOf(card)} />
-      {card.steward ? (
-        // Why folded: the Home shows what things are; the log is one click away (owner, ORCA-1652).
-        <div className="-mx-3">
-          <TeamStewardFold row={card.steward} foldKey={`member:${card.paneKey}`} now={now} />
-        </div>
-      ) : null}
       {hostWorktreeMissing ? (
         <p data-team-card-host-hint="" className="break-words text-muted-foreground">
           {translate(
