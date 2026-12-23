@@ -280,6 +280,17 @@ describe('createPixelPainter', () => {
     expect(member[3]).toBeLessThanOrEqual(38)
   })
 
+  it.each([20, 24])('fills a %i px face tile for every role, the steward included', (size) => {
+    const painter = createPixelPainter({ scene: QUEST_SCENE, light: NOON, colors: COLORS })
+    for (const role of ['member', 'lead', 'steward'] as const) {
+      const r = recordingContext()
+      painter.portrait!(r.g, { role, key: role, characterKey: null, name: role }, size)
+      const [, x, , width] = r.calls.find((c) => c.name === 'drawImage')!.args as number[]
+      expect(width, role).toBeGreaterThanOrEqual(size * 0.9)
+      expect(x + width, role).toBeLessThanOrEqual(size + 0.5)
+    }
+  })
+
   const hexOf = (n: number): string => `#${n.toString(16).padStart(6, '0')}`
   const look = QUEST_SCENE.looks.working
   const site = (stage: 0 | 1 | 2 | 3 | 4, broken = false) => ({

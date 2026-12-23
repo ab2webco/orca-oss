@@ -353,17 +353,27 @@ test("Team cards show the Orca steward's model choice and its moves", async ({
     const tip = orcaPage
       .locator('[data-slot="tooltip-content"]')
       .filter({ hasText: 'Orca steward' })
-    // Why in steps: a person's pointer crosses the page on its way off the face (see the lead spec).
+    // Why a second move: see the lead spec.
+    const leave = async () => {
+      await orcaPage.mouse.move(0, 0)
+      await orcaPage.mouse.move(1, 1)
+    }
     const showTip = async () => {
-      await orcaPage.mouse.move(0, 0, { steps: 12 })
+      await leave()
       await face.hover()
       await expect(tip).toBeVisible()
     }
     await showTip()
     await expect(tip).toContainText("Picks each agent's model and effort as its work changes.")
     await expect(tip).toContainText('Last change: ↑ Up to Opus 5.5 · high')
-    await capture('card-face-hover', 900, showTip)
-    await orcaPage.mouse.move(0, 0, { steps: 12 })
+    // Re-hovers only when a resize closed the tip: the theme changes under a still pointer.
+    await capture('card-face-hover', 900, async () => {
+      if (!(await tip.isVisible())) {
+        await showTip()
+      }
+      await expect(tip).toBeVisible()
+    })
+    await leave()
     await face.click()
     const detail = orcaPage.locator('[data-agent-home-steward-changes]')
     await expect(detail.locator('[data-team-steward-plan]')).toHaveText(

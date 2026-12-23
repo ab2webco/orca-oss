@@ -56,7 +56,7 @@ export function AgentHomeStewardMark({
               data-agent-home-steward=""
               aria-label={`${name}: ${last}`}
               className={cn(
-                'relative grid size-6 place-items-center rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring/50',
+                'inline-flex h-6 min-w-6 items-center justify-center gap-0.5 rounded-md px-0.5 outline-none focus-visible:ring-2 focus-visible:ring-ring/50',
                 lit && TEAM_ROW_LIT_CLASS
               )}
             >
@@ -70,7 +70,7 @@ export function AgentHomeStewardMark({
                 <span
                   data-team-steward-mark={move?.lift}
                   aria-hidden
-                  className="absolute -bottom-0.5 -right-0.5 grid size-3 place-items-center rounded-full bg-background font-mono text-[10px] leading-none text-foreground"
+                  className="font-mono text-[10px] leading-none text-foreground"
                 >
                   {arrow}
                 </span>

@@ -139,36 +139,33 @@ test("the lead card shows the Orca steward's moves in the lead pane", async ({
   const advisor = card.locator('[data-agent-home-header] [data-agent-home-advisor]')
   const arrow = face.locator('[data-team-steward-mark]')
   const tip = orcaPage.locator('[data-slot="tooltip-content"]').filter({ hasText: 'Orca steward' })
-  // Why in steps: a person's pointer crosses the page on its way off the face; one jump to (0, 0)
-  // sent no move after the leave, and the tooltip's grace area may keep it from reopening.
-  const showTip = async () => {
-    await orcaPage.mouse.move(0, 0, { steps: 12 })
-    await face.hover()
-    await expect(tip).toBeVisible()
-  }
-  // Measures, without failing, whether a re-hover after a one-jump leave reopens the tooltip.
-  const oneJumpRehover = async (when: string) => {
-    await face.hover()
-    await expect(tip).toBeVisible()
+  // Why a second move: it lands after the leave, as a person's pointer would; each step costs ~10 s
+  // on the CI runner, so no more.
+  const leave = async () => {
     await orcaPage.mouse.move(0, 0)
+    await orcaPage.mouse.move(1, 1)
+  }
+  const showTip = async () => {
+    await leave()
     await face.hover()
-    const shown = await tip
-      .waitFor({ state: 'visible', timeout: 3_000 })
-      .then(() => true)
-      .catch(() => false)
-    testInfo.annotations.push({ type: 'one-jump-rehover', description: `${when}: ${shown}` })
-    await orcaPage.mouse.move(0, 0, { steps: 12 })
+    await expect(tip).toBeVisible()
   }
   // The narrowest panel and a wide one, each in both themes, with the face's hover open.
   const capture = async (name: string) => {
     for (const [width, px] of [PANEL_WIDTHS[0], PANEL_WIDTHS[2]]) {
       await orcaPage.evaluate((w) => window.__store!.getState().setRightSidebarWidth(w), px)
+      // One hover per width: the pointer stays on the face while the theme changes under it.
+      let hovered = false
       for (const theme of ['dark', 'light'] as const) {
         await setTheme(orcaPage, theme)
         await report()
         const overflow = await panel.evaluate((node) => node.scrollWidth - node.clientWidth)
         expect(overflow, `panel overflows: ${name} ${width} ${theme}`).toBeLessThanOrEqual(0)
-        await showTip()
+        if (!hovered) {
+          await showTip()
+          hovered = true
+        }
+        await expect(tip).toBeVisible()
         const panelWidth = Math.round((await panel.boundingBox())!.width)
         await orcaPage.screenshot({
           animations: 'disabled',
@@ -176,7 +173,7 @@ test("the lead card shows the Orca steward's moves in the lead pane", async ({
         })
       }
     }
-    await orcaPage.mouse.move(0, 0, { steps: 12 })
+    await leave()
     await orcaPage.evaluate(() => window.__store!.getState().setRightSidebarWidth(350))
   }
 
@@ -203,7 +200,6 @@ test("the lead card shows the Orca steward's moves in the lead pane", async ({
     await showTip()
     await expect(tip).toContainText("Picks each agent's model and effort as its work changes.")
     await expect(tip).toContainText('No change yet')
-    await oneJumpRehover(`${shown} no change`)
     await capture(`${shown}-no-change`)
 
     // A raise half a minute ago: one arrow, on the face, and the hover names the change.

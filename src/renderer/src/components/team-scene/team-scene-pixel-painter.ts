@@ -216,11 +216,14 @@ export function createPixelPainter(args: {
     feetAt: (depth) => feetRow(depth) * PIXEL,
     portrait: (g, who, size) => {
       const image = imageOf(who, 0)
-      const px = Math.max(1, Math.floor(size / Math.max(image.width, image.height)))
+      const whole = Math.floor(size / Math.max(image.width, image.height))
+      // Why a fractional scale below 2: at one pixel a 12-wide sprite fills half of a 20 or 24 px
+      // tile, and the steward's 13 columns stayed a speck at both (ORCA-1692).
+      const px = whole >= 2 ? whole : size / Math.max(image.width, image.height)
       const width = image.width * px
       const height = image.height * px
       g.imageSmoothingEnabled = false
-      g.drawImage(image, Math.round((size - width) / 2), size - height, width, height)
+      g.drawImage(image, Math.round((size - width) / 2), Math.round(size - height), width, height)
     },
     paint: (g, f: TeamSceneFrame) => {
       const columns = Math.ceil(f.width / PIXEL)
