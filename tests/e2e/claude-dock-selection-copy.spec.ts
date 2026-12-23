@@ -154,18 +154,23 @@ async function setWindowWidth(app: ElectronApplication, page: Page, width: numbe
   await expect.poll(async () => page.evaluate(() => window.innerWidth)).toBe(width)
 }
 
-// Why: a frame started while the pty is still being resized can read the old width and keep it.
+// Why: innerWidth changes before the pane refits, so a pty that matches the grid can still be at the
+// old width, and a frame started then paints for it; wait for the refit and the pty to follow.
 async function runFrameAtPaneSize(page: Page, ptyId: string): Promise<void> {
   await expect
-    .poll(async () =>
-      page.evaluate(async (id) => {
-        const tabId = window.__store!.getState().activeTabId as string
-        const terminal = window.__paneManagers!.get(tabId)!.getActivePane()!.terminal
-        const size = await window.api.pty.getSize(id)
-        return size?.cols === terminal.cols && size?.rows === terminal.rows
-      }, ptyId)
+    .poll(
+      async () =>
+        page.evaluate(async (id) => {
+          const tabId = window.__store!.getState().activeTabId as string
+          const pane = window.__paneManagers!.get(tabId)!.getActivePane()!
+          const size = (s?: { cols: number; rows: number } | null) =>
+            s ? `${s.cols}x${s.rows}` : '-'
+          const pty = await window.api.pty.getSize(id)
+          return `grid ${size(pane.terminal)} pane ${size(pane.fitAddon.proposeDimensions())} pty ${size(pty)}`
+        }, ptyId),
+      { message: 'the pane never refit to the window width with the pty at its size' }
     )
-    .toBe(true)
+    .toMatch(/^grid (\d+x\d+) pane \1 pty \1$/)
   await execInTerminal(page, ptyId, RUN_FRAME)
 }
 
