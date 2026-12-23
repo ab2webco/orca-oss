@@ -5,9 +5,12 @@ import path from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { GlobalSettings } from '../../shared/global-settings-types'
 import {
+  GAME_MEMBER_GIT_TIMEOUT_MS,
   GAME_MEMBER_HEADS_ARGS,
   GAME_MEMBER_REFLOG_ARGS
 } from '../../shared/orchestrator-game-member-branches'
+import { gitExecFileAsync } from '../git/runner'
+import type * as Runner from '../git/runner'
 import { validateGitExecArgs } from '../../relay/git-exec-validator'
 import { RuntimeGitCommands, type ResolvedRuntimeGitWorktree } from './orca-runtime-git'
 
@@ -16,6 +19,12 @@ const getSshGitProviderMock = vi.hoisted(() => vi.fn())
 vi.mock('../providers/ssh-git-dispatch', () => ({
   getSshGitProvider: getSshGitProviderMock
 }))
+
+// Why a pass-through spy: the local test runs real git, and only the options it gets are checked.
+vi.mock('../git/runner', async (importOriginal) => {
+  const actual = await importOriginal<typeof Runner>()
+  return { ...actual, gitExecFileAsync: vi.fn(actual.gitExecFileAsync) }
+})
 
 const worktreeAt = (at: string) =>
   ({ id: 'wt-1', path: at }) as unknown as ResolvedRuntimeGitWorktree
@@ -79,6 +88,11 @@ describe("a member worktree's HEAD reflog (ORCA-1774)", () => {
     const branches = await commandsFor(member).getRuntimeGameMemberBranches('id:wt-1')
 
     expect(branches).toEqual(['ana/cin-12-three', 'ana/cin-12-two', 'ana/cin-12'])
+    const options = vi.mocked(gitExecFileAsync).mock.calls.map(([, one]) => one)
+    expect(options.length).toBeGreaterThanOrEqual(3)
+    for (const one of options) {
+      expect(one).toMatchObject({ cwd: member, timeout: GAME_MEMBER_GIT_TIMEOUT_MS })
+    }
   })
 
   it('reads it over SSH with git commands the relay admits', async () => {

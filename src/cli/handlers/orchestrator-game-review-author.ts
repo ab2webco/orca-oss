@@ -51,11 +51,25 @@ const currentBranchOf = (member: GameAgent): string | undefined =>
 
 const projectOf = (ticket: string): string => ticket.slice(0, ticket.lastIndexOf('-'))
 
-/** The other tickets of the member's project these texts name; another project's like UTF-8 does not count. */
-const otherTicketsIn = (texts: string[], ticket: string): string[] =>
-  texts
-    .flatMap((text) => ticketsInText(text))
-    .filter((one) => one !== ticket && projectOf(one) === projectOf(ticket))
+/** The tickets of the member's project a text names; another project's like UTF-8 does not count. */
+const projectTicketsIn = (text: string, ticket: string): string[] =>
+  ticketsInText(text).filter((one) => projectOf(one) === projectOf(ticket))
+
+/**
+ * The tickets whose PR this is: the ones its head branch names, or its title's when the branch
+ * names none (ORCA-1774). Why the branch first: titles cite older tickets, and a member may sit on
+ * a branch another member left; the branch is where the PR's own ticket is.
+ */
+const ownerTicketsOf = (ticket: string, branch: string, title: string | undefined): string[] => {
+  const named = projectTicketsIn(branch, ticket)
+  return named.length > 0 ? named : projectTicketsIn(title ?? '', ticket)
+}
+
+/** Whether a PR's branch, or its title when the branch names no ticket, makes it another ticket's. */
+const isOtherTicketsPr = (ticket: string, branch: string, title?: string): boolean => {
+  const owners = ownerTicketsOf(ticket, branch, title)
+  return owners.length > 0 && !owners.includes(ticket)
+}
 
 const isAuthorOf = (agent: GameAgent, target: GameReviewTarget): agent is GameReviewAuthor => {
   const ticket = reviewableTicketOf(agent)
@@ -63,12 +77,8 @@ const isAuthorOf = (agent: GameAgent, target: GameReviewTarget): agent is GameRe
   if (!ticket || !review || (review.state !== 'open' && review.state !== 'draft')) {
     return false
   }
-  // Why: a member can sit on a branch another member left; a PR naming only that ticket is theirs (R1, R2).
-  const texts = [currentBranchOf(agent) ?? '', review.title ?? '']
-  if (
-    otherTicketsIn(texts, ticket).length > 0 &&
-    !texts.some((text) => ticketsInText(text).includes(ticket))
-  ) {
+  // Why: a member can sit on a branch another member left; that PR is theirs (R1, R2).
+  if (isOtherTicketsPr(ticket, currentBranchOf(agent) ?? '', review.title)) {
     return false
   }
   return 'ticket' in target
@@ -165,17 +175,12 @@ function repoOf(state: Pick<OrchestratorGameState, 'worktree'>, member: GameAgen
 }
 
 /**
- * Whether a PR from a branch the member left is its own: the branch or title names its ticket and
- * no other. Why evidence: a member may check out another member's PR branch, so being in its
- * reflog proves nothing (ORCA-1774 F1).
+ * Whether a PR from a branch the member left is its own: its branch, or its title when the branch
+ * names no ticket, names the member's. Why evidence: a member may check out another member's PR
+ * branch, so being in its reflog proves nothing (ORCA-1774 F1).
  */
-const isOwnLeftPr = (ticket: string, branch: string, review: GameReview): boolean => {
-  const texts = [branch, review.title ?? '']
-  return (
-    texts.some((text) => ticketsInText(text).includes(ticket)) &&
-    otherTicketsIn(texts, ticket).length === 0
-  )
-}
+const isOwnLeftPr = (ticket: string, branch: string, review: GameReview): boolean =>
+  ownerTicketsOf(ticket, branch, review.title).includes(ticket)
 
 /** The member's open PRs from the branches its worktree left, as authors of each. */
 async function leftBranchAuthorsOf(
@@ -192,7 +197,7 @@ async function leftBranchAuthorsOf(
   const current = currentBranchOf(member)
   // Why settle: an older host has no game.memberBranches, and then only the current branch counts.
   const left = (await reads.branchesOf(member).catch(() => [])).filter(
-    (branch) => branch !== current && otherTicketsIn([branch], ticket).length === 0
+    (branch) => branch !== current && !isOtherTicketsPr(ticket, branch)
   )
   // Why the current branch when the state has no review: that read can fail and leave none (F6).
   const branches = current && !member.review ? [current, ...left] : left

@@ -1,6 +1,9 @@
 /** How many branches a member's worktree was on that `game review` looks at, newest first. */
 export const GAME_MEMBER_BRANCHES_MAX = 12
 
+/** How long each git read of a member's branches may run on its host; a dead filesystem would hang it. */
+export const GAME_MEMBER_GIT_TIMEOUT_MS = 10_000
+
 /** The `git log -g` reading of a worktree's own HEAD reflog that the branches come from. */
 export const GAME_MEMBER_REFLOG_ARGS = ['log', '-g', '--format=%gs', '-n', '300', 'HEAD']
 

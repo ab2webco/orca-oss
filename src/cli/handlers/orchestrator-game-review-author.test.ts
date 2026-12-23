@@ -12,6 +12,7 @@ import type { GameAgent } from '../../shared/orchestrator-game-state'
 const PR_41 = 'https://github.com/koombea/cineco/pull/41'
 const PR_42 = 'https://github.com/koombea/cineco/pull/42'
 const PR_43 = 'https://github.com/koombea/cineco/pull/43'
+const PR_48 = 'https://github.com/koombea/cineco/pull/48'
 const HEAD_41 = 'a1b2c3d4e5f6a7b8'
 const HEAD_42 = 'f0e1d2c3b4a59687'
 
@@ -312,7 +313,7 @@ describe("game review counts a left branch's PR only for the member its ticket n
     expect(read.map(([, params]) => (params as { branch: string }).branch)).toEqual(['ana/cin-12'])
   })
 
-  it("takes a left branch's PR whose title names the member's ticket, and no PR that names none", async () => {
+  it("takes a left branch's PR whose title names the member's ticket, alone or with another, and no PR that names none", async () => {
     const prs = {
       'ana/spike': hosted(45, 'https://github.com/koombea/cineco/pull/45', 'f00d0045'),
       'ana/tidy': hosted(
@@ -332,16 +333,81 @@ describe("game review counts a left branch's PR only for the member its ticket n
     }
     const left = { 'id:repo1::/wt/cin-12': ['ana/spike', 'ana/tidy', 'ana/both'] }
 
-    const named = leadOrca(leadState([author()]), left, prs)
-    await review(named.client, '45')
-    expect(paramsOf(named.calls, 'game.reviewStarted')).toMatchObject({ headSha: 'f00d0045' })
-
-    for (const number of ['46', '47']) {
-      const { client } = leadOrca(leadState([author()]), left, prs)
-      await expect(review(client, number)).rejects.toThrow(
-        `No member of this lead has an open PR for PR #${number}`
-      )
+    // Why #47 counts: a branch that names no ticket leaves the title to decide, and it names CIN-12.
+    for (const [number, headSha] of [
+      ['45', 'f00d0045'],
+      ['47', 'f00d0047']
+    ]) {
+      const { client, calls } = leadOrca(leadState([author()]), left, prs)
+      await review(client, number!)
+      expect(paramsOf(calls, 'game.reviewStarted')).toMatchObject({ headSha })
     }
+
+    const { client } = leadOrca(leadState([author()]), left, prs)
+    await expect(review(client, '46')).rejects.toThrow(
+      'No member of this lead has an open PR for PR #46'
+    )
+  })
+
+  // #1768 and #1769's shape: both of one ticket's PRs cite in their title the older ticket they build on.
+  const citing = (number: number, url: string, headSha: string) =>
+    hosted(number, url, headSha, 'open', `docs: drop what CIN-3 removed (CIN-12)`)
+
+  it("finds a member's own left-branch PR whose title also cites an older ticket, and lists both", async () => {
+    const prs = { 'ana/cin-12-two': citing(42, PR_42, HEAD_42) }
+    const state = leadState([
+      author({ review: { ...author().review!, title: 'docs: drop what CIN-3 removed (CIN-12)' } })
+    ])
+    const left = { 'id:repo1::/wt/cin-12': ['ana/cin-12-two'] }
+
+    const byNumber = leadOrca(state, left, prs)
+    await review(byNumber.client, '42')
+    expect(paramsOf(byNumber.calls, 'game.reviewStarted')).toMatchObject({
+      url: PR_42,
+      headSha: HEAD_42
+    })
+
+    const { client, calls } = leadOrca(state, left, prs)
+    await expect(review(client, 'CIN-12')).rejects.toThrow(
+      `CIN-12 has 2 open PRs (#41 ${PR_41}, #42 ${PR_42}); name one, like game review 41.`
+    )
+    expect(methodsOf(calls)).not.toContain('orchestration.taskCreate')
+  })
+
+  it("takes a PR from the member's own branch whose title names only another ticket", async () => {
+    const prs = {
+      'ana/cin-12-two': hosted(42, PR_42, HEAD_42, 'open', 'fix: the crash CIN-30 reported')
+    }
+    const current = { ...author().review!, title: 'fix: the parser CIN-30 needs' }
+
+    const left = leadOrca(
+      leadState([author()]),
+      { 'id:repo1::/wt/cin-12': ['ana/cin-12-two'] },
+      prs
+    )
+    await review(left.client, '42')
+    expect(paramsOf(left.calls, 'game.reviewStarted')).toMatchObject({ url: PR_42 })
+
+    const { client, calls } = leadOrca(leadState([author({ review: current })]), {
+      'id:repo1::/wt/cin-12': []
+    })
+    await review(client, '41')
+    expect(paramsOf(calls, 'game.reviewStarted')).toMatchObject({ url: PR_41 })
+  })
+
+  it("never counts another project's key like macos-26 as the ticket a branch names", async () => {
+    const prs = {
+      'ci/macos-26': hosted(48, PR_48, 'f00d0048', 'open', 'ci: run on macos-26 (CIN-12)')
+    }
+    const { client, calls } = leadOrca(
+      leadState([author()]),
+      { 'id:repo1::/wt/cin-12': ['ci/macos-26'] },
+      prs
+    )
+
+    await review(client, '48')
+
+    expect(paramsOf(calls, 'game.reviewStarted')).toMatchObject({ url: PR_48 })
   })
 
   it('refuses a PR two members of its ticket both left, and names them', async () => {
@@ -411,6 +477,25 @@ describe("game review counts a left branch's PR only for the member its ticket n
 
     const byTicket = leadOrca(leadState([sitting]), { 'id:repo1::/wt/cin-12': [] })
     await expect(review(byTicket.client, 'CIN-12')).rejects.toThrow(
+      'No member of this lead has an open PR for CIN-12'
+    )
+  })
+
+  it("names the real author when the sitter's state PR title names both tickets (branch decides)", async () => {
+    const both = { ...PR_43_REVIEW, title: 'feat: horarios on CIN-12 parser (CIN-13)' }
+    const sitting = author({ worktree: onCin13, review: both })
+    const left = { 'id:repo1::/wt/cin-12': [], 'id:repo1::/wt/cin-13': ['bo/cin-13'] }
+    const prs = { ...PRS, 'bo/cin-13': hosted(43, PR_43, 'beef0043', 'open', both.title) }
+
+    for (const target of ['43', PR_43, 'CIN-13']) {
+      const { client, calls } = leadOrca(leadState([sitting, other()]), left, prs)
+      await review(client, target)
+      expect(paramsOf(calls, 'orchestration.workerStart')).toMatchObject({ name: 'cin-13-review' })
+      expect(paramsOf(calls, 'game.reviewStarted')).toMatchObject({ url: PR_43 })
+    }
+
+    const { client } = leadOrca(leadState([sitting, other()]), left, prs)
+    await expect(review(client, 'CIN-12')).rejects.toThrow(
       'No member of this lead has an open PR for CIN-12'
     )
   })

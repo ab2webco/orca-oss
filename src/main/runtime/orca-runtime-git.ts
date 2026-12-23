@@ -92,6 +92,7 @@ import { normalizeRuntimeRelativePath } from './runtime-relative-paths'
 import { awaitWindowsHostGitEnvironmentReady, gitExecFileAsync } from '../git/runner'
 import type { GitRuntimeOptions } from '../git/git-runtime-options'
 import {
+  GAME_MEMBER_GIT_TIMEOUT_MS,
   GAME_MEMBER_HEADS_ARGS,
   GAME_MEMBER_REFLOG_ARGS,
   gameMemberBranchesOf
@@ -285,7 +286,11 @@ export class RuntimeGitCommands {
       }
       exec = (args) => provider.exec(args, cwd)
     } else {
-      const options = { ...localGitOptionsForTarget(target), cwd }
+      const options = {
+        ...localGitOptionsForTarget(target),
+        cwd,
+        timeout: GAME_MEMBER_GIT_TIMEOUT_MS
+      }
       exec = (args) => gitExecFileAsync(args, options)
     }
     const [reflog, heads, defaultBaseRef] = await Promise.all([
