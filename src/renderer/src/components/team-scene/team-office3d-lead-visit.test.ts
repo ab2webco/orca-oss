@@ -4,6 +4,7 @@ import { office3dCab } from '../../../../shared/team-scene/team-office3d-elevato
 import type { Office3dRound } from '../../../../shared/team-scene/team-office3d-trip'
 import { office3dDev } from './team-office3d-dev'
 import { office3dLeadVisit } from './team-office3d-lead-visit'
+import { layoutTeamSceneBubbles } from './team-scene-bubble-layout'
 import { teamSceneLeadLineText } from './team-scene-lead-line-text'
 
 const roundFor = (reason: 'joined' | 'ciRed'): Office3dRound => ({
@@ -78,5 +79,34 @@ describe("the lead's visit in the 3D Office", () => {
     expect(said.top).toBeLessThan(said.feet)
     expect(teamSceneLeadLineText('ciRed', 'Mario')).toContain('Mario')
     expect(teamSceneLeadLineText('joined', 'Mario')).toContain('Mario')
+  })
+
+  it("gives the visited member's face, and the line laid out around it leaves the face clear", () => {
+    const { member, visit } = setup('ciRed')
+    const camera = new THREE.PerspectiveCamera(40, 2, 0.1, 100)
+    camera.position.set(3, 4, 14)
+    camera.lookAt(3, 1, 4)
+    camera.updateMatrixWorld()
+    const size = { width: 400, height: 200 }
+    visit.tick(11)
+    const said = visit.says(camera, size)!
+    const head = member.head.getWorldPosition(new THREE.Vector3()).project(camera)
+    const hx = ((head.x + 1) / 2) * size.width
+    const hy = ((1 - head.y) / 2) * size.height
+    const { face } = said
+    expect(face.width).toBeGreaterThan(4)
+    expect(hx).toBeGreaterThan(face.left)
+    expect(hx).toBeLessThan(face.left + face.width)
+    expect(hy).toBeGreaterThan(face.top)
+    expect(hy).toBeLessThan(face.top + face.height)
+    const request = { key: 'lead', anchor: { x: said.x, top: said.top }, width: 120, height: 30 }
+    const clear = layoutTeamSceneBubbles([request], size, { obstacles: [face] })
+    const over = (b: { left: number; top: number; width: number; height: number }) =>
+      b.left < face.left + face.width &&
+      face.left < b.left + b.width &&
+      b.top < face.top + face.height &&
+      face.top < b.top + b.height
+    expect(clear).toHaveLength(1)
+    expect(clear.some(over)).toBe(false)
   })
 })

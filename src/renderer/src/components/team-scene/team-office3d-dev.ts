@@ -277,5 +277,8 @@ export function office3dDev(seed: string, role: Office3dRole): DioramaFigure {
     part(box(0.2, 0.27, 0.01), 0x7fb4ff, 0, 0, 0.06, tool, { outline: false })
   }
   g.scale.setScalar(DIORAMA_UNIT_SCALE * (lead ? LEAD_SCALE : 1))
+  // Why named: a projected test checks that a visitor leaves these in view (ORCA-1692).
+  body.name = 'torso'
+  head.name = 'head'
   return { g, legs, arms, body, head, tool, bodyY: 0.56, baseY: 0, part }
 }

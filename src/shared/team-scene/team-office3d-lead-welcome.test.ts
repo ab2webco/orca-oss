@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { TeamHost, TeamMemberCard } from '../team-panel-model-types'
-import { office3dStandBeside, teamOffice3dLayoutOf } from './team-office3d-layout'
+import { OFFICE3D_SEAT_Z, office3dStandBeside, teamOffice3dLayoutOf } from './team-office3d-layout'
 import { office3dMemberAt } from './team-office3d-members'
 import { office3dTraffic, office3dTrafficRead } from './team-office3d-traffic'
 import { office3dWalkerAt } from './team-office3d-walkers'
@@ -79,28 +79,32 @@ function holdFor(
 
 describe("the 3D Office lead's visit", () => {
   const team = [member('a'), member('b')]
-  it('welcomes a new member only once it is on the floor, beside it and not in front of another', () => {
+  it('welcomes a new member only once it is on the floor, nearest to it', () => {
     for (const c of holdFor('joined', 'n', team, [...team, member('n')])) {
       expect(c, `${c.t}`).toMatchObject({ seen: true, sameFloor: true, nearest: 'n' })
-      expect(c.near, `${c.t}`).toBeLessThan(1.6)
+      expect(c.near, `${c.t}`).toBeLessThan(3.4)
     }
   })
-  it('talks about a red CI with that member, beside it', () => {
+  it('talks about a red CI with that member, nearest to it', () => {
     const red = [member('a'), member('b', { ci: 'failure' })]
     for (const c of holdFor('ciRed', 'b', team, red)) {
       expect(c, `${c.t}`).toMatchObject({ seen: true, sameFloor: true, nearest: 'b' })
-      expect(c.near, `${c.t}`).toBeLessThan(1.6)
+      expect(c.near, `${c.t}`).toBeLessThan(3.4)
     }
   })
-  it('stands on the free side of the member it visits, never in front of a neighbour', () => {
-    const seats = teamOffice3dLayoutOf([floorOf(['a', 'b', 'n'])], {
+  it('stands in the aisle in front of the member it visits, a step to its left, inside the room', () => {
+    const floor = teamOffice3dLayoutOf([floorOf(['a', 'b', 'n'])], {
       leadAdvisor: false
-    }).floors.find((f) => f.lead)!.seats
-    const [a, b, n] = seats
-    // Last in the row: its left is b's, so it stands right; the first's left is the side wall.
-    expect(office3dStandBeside(n!, seats)[0]).toBeGreaterThan(n!.x)
-    expect(office3dStandBeside(a!, seats)[0]).toBeGreaterThan(a!.x)
-    // Between two members it keeps the left, as before.
-    expect(office3dStandBeside(b!, seats)[0]).toBeLessThan(b!.x)
+    }).floors.find((f) => f.lead)!
+    const [a, b] = floor.seats
+    for (const seat of [a!, b!]) {
+      const [x, z] = office3dStandBeside(seat, floor.seats)
+      expect(x).toBeLessThan(seat.x)
+      expect(z).toBeGreaterThan(OFFICE3D_SEAT_Z + 2.5)
+    }
+    // Why the first desk steps less: a full step left went into the side wall.
+    const [x] = office3dStandBeside(a!, floor.seats)
+    expect(x).toBeGreaterThan(a!.x - 1)
+    expect(x).toBeGreaterThan(0)
   })
 })

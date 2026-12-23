@@ -159,7 +159,7 @@ export function TeamSceneOffice3d({
       last = now
       stage.draw(now / 1000)
       const said = stage.lead()
-      showSteward(stage.steward(), stage.height, leadLine(said))
+      showSteward(stage.steward(), stage.height, leadLine(said), said ? [said.face] : undefined)
       el.dataset.sceneSteward = stage.stewardWhere()
       el.dataset.office3dLeadSays = said ? `${said.reason}:${said.key}` : ''
     }
@@ -168,7 +168,8 @@ export function TeamSceneOffice3d({
     })
     watch.observe(el)
     stage.draw(reduced ? 1.3 : performance.now() / 1000)
-    showSteward(stage.steward(), stage.height, leadLine(stage.lead()))
+    const first = stage.lead()
+    showSteward(stage.steward(), stage.height, leadLine(first), first ? [first.face] : undefined)
     el.dataset.sceneSteward = stage.stewardWhere()
     // Under reduced motion nothing animates, so a camera move paints its own still frame.
     redraw.current = reduced

@@ -25,7 +25,8 @@ const render = (anchor: { x: number; top: number } | null): void => {
             yields: true
           }
         ],
-        height: 176
+        height: 176,
+        avoid: []
       }
     : null
   act(() => root.render(<Scene3dStewardLine line={line} width={sceneWidth} camera={camera} />))

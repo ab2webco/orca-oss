@@ -10,6 +10,7 @@ import type { TeamSceneFloor } from '../../../../shared/team-scene/team-scene-fl
 import type { TeamSceneInput } from '../../../../shared/team-scene/team-scene-types'
 import { dioramaView } from './team-diorama-view'
 import { office3dStage } from './team-office3d-stage'
+import { layoutTeamSceneBubbles } from './team-scene-bubble-layout'
 
 // ORCA-1692, m1 clip: welcoming the member at desk 3 (desks 1 and 2 taken, 4 and 5 free), the
 // lead stood front left of its chair and hid it from the camera.
@@ -28,7 +29,7 @@ const floorOf = (keys: string[]): TeamSceneFloor => ({
   taken: 0,
   free: 5 - keys.length
 })
-const inputOf = (keys: string[]): TeamSceneInput => ({
+const inputOf = (keys: string[], red: string[] = []): TeamSceneInput => ({
   lead: { key: 'lead', name: 'Lead', characterKey: null, activity: 'working' },
   advisor: null,
   members: keys.map((key) => ({
@@ -38,70 +39,137 @@ const inputOf = (keys: string[]): TeamSceneInput => ({
     activity: 'working' as const,
     reportId: null,
     mergedPr: null,
-    site: { stage: 1, broken: false }
+    site: { stage: 1, broken: false },
+    ...(red.includes(key) ? { ci: 'failure' as const } : {})
   }))
 })
 const layoutOf = (keys: string[]) =>
   teamOffice3dLayoutOf([floorOf(keys)], { leadAdvisor: false, steward: true })
 
-/** A figure's screen x at its middle, from its feet and a head's height above them. */
-const axisX = (o: THREE.Object3D, camera: THREE.Camera, w: number): number => {
-  const feet = o.getWorldPosition(new THREE.Vector3())
-  const head = feet.clone().setY(feet.y + 1.5 * o.scale.y)
-  const x = (p: THREE.Vector3) => ((p.clone().project(camera).x + 1) / 2) * w
-  return (x(feet) + x(head)) / 2
+type Box = { x0: number; x1: number; y0: number; y1: number }
+/** The screen box of a figure's head and torso meshes, from their vertices: what a visitor must leave in view. */
+const coreBox = (o: THREE.Object3D, camera: THREE.Camera, w: number, h: number): Box => {
+  const out = { x0: Infinity, x1: -Infinity, y0: Infinity, y1: -Infinity }
+  const v = new THREE.Vector3()
+  for (const name of ['head', 'torso']) {
+    o.getObjectByName(name)!.traverse((m) => {
+      const pos = m instanceof THREE.Mesh && m.visible ? m.geometry.getAttribute('position') : null
+      for (let i = 0; pos && i < pos.count; i++) {
+        v.fromBufferAttribute(pos, i).applyMatrix4(m.matrixWorld).project(camera)
+        const x = ((v.x + 1) / 2) * w
+        const y = ((1 - v.y) / 2) * h
+        out.x0 = Math.min(out.x0, x)
+        out.x1 = Math.max(out.x1, x)
+        out.y0 = Math.min(out.y0, y)
+        out.y1 = Math.max(out.y1, y)
+      }
+    })
+  }
+  return out
 }
-/** Screen px of one world unit across, at `o`. */
-const unitPx = (o: THREE.Object3D, camera: THREE.Camera, w: number): number => {
-  const at = o.getWorldPosition(new THREE.Vector3())
-  const x = (p: THREE.Vector3) => ((p.clone().project(camera).x + 1) / 2) * w
-  return Math.abs(x(at.clone().setX(at.x + 1)) - x(at))
+/** The share of `b` that `a` covers on screen. */
+const covered = (a: Box, b: Box): number => {
+  const x = Math.max(0, Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0))
+  const y = Math.max(0, Math.min(a.y1, b.y1) - Math.max(a.y0, b.y0))
+  return (x * y) / ((b.x1 - b.x0) * (b.y1 - b.y0))
 }
 
-describe("the 3D Office lead's welcome, as the camera sees it", () => {
-  it.each([880, 1400])(
-    'stands right of the newcomer at desk 3 and leaves its head and body in view at %i px',
-    (width) => {
-      const traffic = office3dTraffic()
-      office3dTrafficRead(traffic, layoutOf(['a', 'b']), inputOf(['a', 'b']), 0, 'normal')
-      const layout = layoutOf(['a', 'b', 'n'])
-      office3dTrafficRead(traffic, layout, inputOf(['a', 'b', 'n']), 10, 'normal')
-      const hold = traffic.lead!.steps.find(
-        (s) => s.kind === 'hold' && s.note?.reason === 'joined'
-      )!
-      let drawn: { scene: THREE.Scene; camera: THREE.Camera } | null = null
-      const fake = {
-        shadowMap: { enabled: false },
-        setPixelRatio: vi.fn(),
-        setClearColor: vi.fn(),
-        setSize: vi.fn(),
-        clear: vi.fn(),
-        render: (scene: THREE.Scene, camera: THREE.Camera) => {
-          camera.updateMatrixWorld()
-          drawn = { scene, camera }
-        }
-      } as unknown as THREE.WebGLRenderer
-      const stage = office3dStage(fake, {
-        width,
-        dark: false,
-        status,
-        input: inputOf(['a', 'b', 'n']),
-        layout,
-        pace: 'normal',
-        view: dioramaView(),
-        traffic,
-        words: { thisMachine: 'This Mac', offline: 'Offline' }
-      })
-      stage.draw(hold.start + hold.dur / 2)
-      const { scene, camera } = drawn!
-      scene.updateMatrixWorld(true)
-      const lead = scene.getObjectByName('office3d-lead')!
-      const them = scene.getObjectByName('office3d-member-n')!
-      const apart = axisX(lead, camera, width) - axisX(them, camera, width)
-      // Why 0.8 of a unit: about a figure's width, so the two bodies stand side by side, not one
-      // over the other, as in the CI-red still.
-      expect(apart / unitPx(them, camera, width), 'right of it, a body apart').toBeGreaterThan(0.8)
-      stage.dispose()
+/** The lead mid-hold for `reason` by `key`, as the camera sees it at `width`. */
+function visitAt(
+  width: number,
+  before: string[],
+  after: string[],
+  reason: 'joined' | 'ciRed',
+  key: string,
+  red: string[] = []
+) {
+  const traffic = office3dTraffic()
+  office3dTrafficRead(traffic, layoutOf(before), inputOf(before), 0, 'normal')
+  const layout = layoutOf(after)
+  const input = inputOf(after, red)
+  office3dTrafficRead(traffic, layout, input, 10, 'normal')
+  const hold = traffic.lead!.steps.find((s) => s.kind === 'hold' && s.note?.reason === reason)!
+  expect(hold, reason).toBeDefined()
+  let drawn: { scene: THREE.Scene; camera: THREE.Camera } | null = null
+  const fake = {
+    shadowMap: { enabled: false },
+    setPixelRatio: vi.fn(),
+    setClearColor: vi.fn(),
+    setSize: vi.fn(),
+    clear: vi.fn(),
+    render: (scene: THREE.Scene, camera: THREE.Camera) => {
+      camera.updateMatrixWorld()
+      drawn = { scene, camera }
     }
+  } as unknown as THREE.WebGLRenderer
+  const stage = office3dStage(fake, {
+    width,
+    dark: false,
+    status,
+    input,
+    layout,
+    pace: 'normal',
+    view: dioramaView(),
+    traffic,
+    words: { thisMachine: 'This Mac', offline: 'Offline' }
+  })
+  stage.draw(hold.start + hold.dur / 2)
+  const { scene, camera } = drawn!
+  scene.updateMatrixWorld(true)
+  const height = stage.height
+  const lead = coreBox(scene.getObjectByName('office3d-lead')!, camera, width, height)
+  const over = (k: string) =>
+    covered(lead, coreBox(scene.getObjectByName(`office3d-member-${k}`)!, camera, width, height))
+  const said = stage.lead()!
+  const face = said.face
+  const line = layoutTeamSceneBubbles(
+    [{ key: 'lead', anchor: { x: said.x, top: said.top }, width: 220, height: 40 }],
+    { width, height },
+    { obstacles: [face] }
   )
+  const faceCovered = line.some(
+    (b) =>
+      b.left < face.left + face.width &&
+      face.left < b.left + b.width &&
+      b.top < face.top + face.height &&
+      face.top < b.top + b.height
+  )
+  const result = {
+    visited: over(key),
+    others: after.filter((k) => k !== key).map(over),
+    line: line.length,
+    faceCovered
+  }
+  stage.dispose()
+  return result
+}
+
+describe("the 3D Office lead's visit, as the camera sees it", () => {
+  const cases: [string, string[], string[], 'joined' | 'ciRed', string, string[]][] = [
+    ['a red CI at desk 1', ['a', 'b', 'c'], ['a', 'b', 'c'], 'ciRed', 'a', ['a']],
+    ['a red CI at a middle desk', ['a', 'b', 'c'], ['a', 'b', 'c'], 'ciRed', 'b', ['b']],
+    [
+      'a red CI at the last desk',
+      ['a', 'b', 'c', 'd', 'e'],
+      ['a', 'b', 'c', 'd', 'e'],
+      'ciRed',
+      'e',
+      ['e']
+    ],
+    ['a welcome at desk 3', ['a', 'b'], ['a', 'b', 'n'], 'joined', 'n', []]
+  ]
+  for (const width of [880, 1400]) {
+    it.each(cases)(
+      `leaves the head and torso clear for %s at ${width} px`,
+      (_, before, after, reason, key, red) => {
+        const seen = visitAt(width, before, after, reason, key, red)
+        expect(seen.visited, 'the visited member').toBe(0)
+        expect(Math.max(0, ...seen.others), 'the other seated members').toBe(0)
+        expect(seen, "the lead's line, clear of the member's face").toMatchObject({
+          line: 1,
+          faceCovered: false
+        })
+      }
+    )
+  }
 })

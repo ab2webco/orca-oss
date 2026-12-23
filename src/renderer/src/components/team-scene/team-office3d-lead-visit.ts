@@ -12,6 +12,8 @@ export type Office3dLeadSays = {
   x: number
   top: number
   feet: number
+  /** The visited member's face on screen, which the line keeps clear of (owner, ORCA-1692). */
+  face: { left: number; top: number; width: number; height: number }
 }
 
 // Why turn and turn about: the lead speaks, then the member answers, so the visit reads as an
@@ -90,7 +92,33 @@ export function office3dLeadVisit(args: {
       return null
     }
     const yOf = (ndc: number) => Math.round(((1 - ndc) / 2) * size.height)
+    const xOf = (ndc: number) => Math.round(((ndc + 1) / 2) * size.width)
+    const member = members.get(note.key)
+    const box = new THREE.Box3()
+    if (member) {
+      member.g.updateMatrixWorld(true)
+      box.setFromObject(member.head)
+    }
+    const corners = box.isEmpty()
+      ? []
+      : [box.min, box.max].flatMap((a) =>
+          [box.min, box.max].flatMap((b) =>
+            [box.min, box.max].map((c) => new THREE.Vector3(a.x, b.y, c.z).project(camera))
+          )
+        )
+    const xs = corners.map((c) => xOf(c.x))
+    const ys = corners.map((c) => yOf(c.y))
+    const face =
+      corners.length > 0
+        ? {
+            left: Math.min(...xs),
+            top: Math.min(...ys),
+            width: Math.max(...xs) - Math.min(...xs),
+            height: Math.max(...ys) - Math.min(...ys)
+          }
+        : { left: 0, top: 0, width: 0, height: 0 }
     return {
+      face,
       key: note.key,
       reason: note.reason,
       x: Math.round(((top.x + 1) / 2) * size.width),
