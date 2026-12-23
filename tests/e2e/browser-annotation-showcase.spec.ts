@@ -103,6 +103,10 @@ test('a reviewer annotates an element of the page for the agent', async ({
     await orcaPage.waitForTimeout(1_500)
 
     await glideAndClick(orcaPage, orcaPage.getByRole('button', { name: 'Annotate page element' }))
+    // Why: this banner pushes the webview down; a box read before it shows misplaces the click.
+    await expect(
+      orcaPage.getByText('Click an element to add feedback for the agent.')
+    ).toBeVisible()
     // Why the guest's own geometry: the headline's box inside the page, offset by the webview's box.
     const headline = await webview.evaluate(async (node) => {
       const guest = node as unknown as { executeJavaScript(code: string): Promise<unknown> }
