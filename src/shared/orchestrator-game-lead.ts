@@ -63,7 +63,7 @@ export type OrchestratorGameLead = {
   mergePolicy?: GameMergePolicy
   /** Compactions of the lead's conversation before it hands over; 3 unset (ORCA-1338). */
   compactionLimit?: number
-  /** At the limit: `offer` asks the person for a fresh lead; `auto` acts as `offer` until rotate-lead ships. */
+  /** At the limit: `offer` (Ask me) asks the person for a fresh lead; `auto` (Automatic) rotates by itself. */
   freshLeadAtLimit?: GameFreshLeadAtLimit
 }
 
@@ -72,7 +72,7 @@ export type OrchestratorGameLeadState = OrchestratorGameLead & { secondReview?: 
 
 export type GameFreshLeadAtLimit = 'offer' | 'auto'
 export const DEFAULT_GAME_COMPACTION_LIMIT = 3
-const GAME_COMPACTION_LIMIT_MAX = 50
+export const GAME_COMPACTION_LIMIT_MAX = 50
 
 /** What a lead's state says about panes other than its own. */
 export type GameLeadPeersState = GameOtherProjectsState & {

@@ -864,8 +864,8 @@ orchestratorGame:
     askBeforeResume: true # optional: ask the person before resuming paused members (resumes at once by default)
     recordAnswersOnTicket: false # optional: keep owner and member answers off the tracker (recorded on the ticket by default)
     replyAlertMinutes: 10 # optional: minutes a member's question, escalation or gate waits unanswered before game watch --lead alerts (10 by default)
-    compactionLimit: 3 # optional: compactions of the lead's conversation before game watch --lead writes the handoff and offers a fresh lead (3 by default)
-    freshLeadAtLimit: offer # optional: offer (default) asks the person and rotates on a yes; auto runs orca game rotate-lead at once and tells the person
+    compactionLimit: 3 # optional: compactions of the lead's conversation before game watch --lead writes the handoff and offers a fresh lead (3 by default; Settings: Compaction limit)
+    freshLeadAtLimit: offer # optional: offer (default, Settings: Ask me) asks the person and rotates on a yes; auto (Settings: Automatic) runs orca game rotate-lead at once with no question
     memberGame: false # optional: launch members as plain Claude, without the game (on by default)
     memberNames: [Mario, Luigi, { en: Peach, es: Melocotón }] # optional: replaces the scene's roster
     mcpServers: [tambora, claude.ai Gmail] # optional: MCP servers every member needs
@@ -1478,9 +1478,17 @@ matches …` (ORCA-866).
   a restarted watch does not repeat it: it writes the handoff as `game handoff` does, asks the person
   with an owner question whether to start a fresh lead, and prints one `alert` line with the
   handoff's path and the question id. On a yes the watch runs `orca game rotate-lead`. An unknown
-  count never triggers it. With `freshLeadAtLimit: auto` the watch rotates right after the handoff
-  and tells the person with an owner question that has one option, OK
+  count never triggers it. With `freshLeadAtLimit: auto` the watch records the attempt in the
+  project's decisions (`game decision list`), so the fresh lead's Inherited section lists it, and
+  rotates right after the handoff; a rotation that succeeds leaves no owner question pending (ORCA-1809).
+  When no fresh lead took over, a second decision says so with the reason, once per conversation.
+  One that fails puts why in the person's Inbox, as an owner question with one option, OK: the
+  host's own notice when the new tab never took over, else the watch's
   ([`orchestrator-game-compaction-limit.ts`](../../src/cli/handlers/orchestrator-game-compaction-limit.ts)).
+  Project Settings shows both keys in the Lead section, as Compaction limit and At the compaction
+  limit (Automatic or Ask me). Like the other Lead rows, a choice there is this machine's override
+  of orca.yaml for that project: the host that runs the lead reads its own Settings, so for a lead on
+  a paired host pick it in that host's Orca. Unset, the project asks first.
 - `orca game rotate-lead` — run from the live lead's pane, hands the lead over in one step: Orca
   opens a Claude Agent Teams tab in the lead's worktree that runs `/orca-game:lead fresh`, so the
   new lead takes over the Run as with `game lead --fresh`, and closes the old pane only after the new

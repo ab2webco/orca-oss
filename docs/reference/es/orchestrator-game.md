@@ -889,7 +889,7 @@ orchestratorGame:
   `icon` y `pin`.
 
 ## El líder del proyecto: `orchestratorGame.orchestrator`
-<!-- sourceHash: c61d7da85a5eced5 -->
+<!-- sourceHash: a3d26745e333f734 -->
 
 Un líder es una sesión que coordina y nunca trabaja un ticket: cada ticket va a un miembro en su
 propio worktree y pestaña, que reporta de vuelta mediante la orquestación de Orca. Las claves se
@@ -923,8 +923,8 @@ orchestratorGame:
     askBeforeResume: true # optional: ask the person before resuming paused members (resumes at once by default)
     recordAnswersOnTicket: false # optional: keep owner and member answers off the tracker (recorded on the ticket by default)
     replyAlertMinutes: 10 # optional: minutes a member's question, escalation or gate waits unanswered before game watch --lead alerts (10 by default)
-    compactionLimit: 3 # optional: compactions of the lead's conversation before game watch --lead writes the handoff and offers a fresh lead (3 by default)
-    freshLeadAtLimit: offer # optional: offer (default) asks the person and rotates on a yes; auto runs orca game rotate-lead at once and tells the person
+    compactionLimit: 3 # optional: compactions of the lead's conversation before game watch --lead writes the handoff and offers a fresh lead (3 by default; Settings: Compaction limit)
+    freshLeadAtLimit: offer # optional: offer (default, Settings: Ask me) asks the person and rotates on a yes; auto (Settings: Automatic) runs orca game rotate-lead at once with no question
     memberGame: false # optional: launch members as plain Claude, without the game (on by default)
     memberNames: [Mario, Luigi, { en: Peach, es: Melocotón }] # optional: replaces the scene's roster
     mcpServers: [tambora, claude.ai Gmail] # optional: MCP servers every member needs
@@ -1592,9 +1592,18 @@ matches …` (ORCA-866).
   pregunta a la persona con una owner question si arranca un líder nuevo, e imprime una línea
   `alert` con la ruta del handoff y el id de la pregunta. Ante un sí el watch corre
   `orca game rotate-lead`. Una cuenta desconocida nunca lo dispara. Con `freshLeadAtLimit: auto` el
-  watch rota justo después del handoff y se lo cuenta a la persona con una owner question de una sola
-  opción, OK
+  watch anota el intento en las decisiones del proyecto (`game decision list`), así la sección
+  Inherited del líder nuevo lo lista, y rota justo después del handoff; una rotación que sale bien no
+  deja ninguna owner question pendiente (ORCA-1809). Si ningún líder nuevo tomó el liderazgo, una
+  segunda decisión lo dice con el motivo, una vez por conversación. Una que falla deja el motivo en el Inbox de la
+  persona, como una owner question de una sola opción, OK: el aviso del propio host cuando la pestaña
+  nueva nunca tomó el liderazgo, si no el del watch
   ([`orchestrator-game-compaction-limit.ts`](../../../src/cli/handlers/orchestrator-game-compaction-limit.ts)).
+  Los ajustes del proyecto muestran las dos claves en la sección Líder, como Límite de compactaciones
+  y Al llegar al límite de compactaciones (Automático o Preguntarme). Como las demás filas del Líder,
+  lo que se elige ahí cambia orca.yaml solo en este equipo para ese proyecto: el host que corre al
+  líder lee sus propios ajustes, así que para un líder en un host emparejado se elige en el Orca de
+  ese host. Sin definir, el proyecto pregunta primero.
 - `orca game rotate-lead` — desde el pane del líder vivo, pasa el liderazgo en un paso: Orca abre una
   pestaña de Claude Agent Teams en el worktree del líder que corre `/orca-game:lead fresh`, así el
   líder nuevo toma el Run como con `game lead --fresh`, y cierra el pane viejo solo después de que el
