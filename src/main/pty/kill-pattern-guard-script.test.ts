@@ -10,11 +10,16 @@ import {
   writeFileSync
 } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import { POSIX_KILL_PATTERN_GUARD } from './kill-pattern-guard-script'
 
 type Proc = { pid: number | 'caller'; ppid: number; tty: string; comm: string; args: string }
+
+// Why a fixed caller pid: the real one can equal a fixture pid inside a container.
+const CALLER_PID = 90
+// The guard lists each protected process as two spaces, its pid and its first 110 characters.
+const LISTED_ARGS = 110
 
 const APP = '/Applications/Orca.app/Contents'
 const HELPER = `${APP}/Frameworks/Orca Helper.app/Contents/MacOS/Orca Helper`
@@ -75,8 +80,15 @@ const MAC_TREE: Proc[] = [
   { pid: 70, ppid: 1, tty: '??', comm: 'syslogd', args: '/usr/sbin/syslogd' }
 ]
 
+// No pane holds the caller: the agent is a chat Orca's app runs with no tty.
+const HEADLESS_TREE: Proc[] = MAC_TREE.filter((proc) => proc.pid !== 'caller').concat(
+  { pid: 57, ppid: 40, tty: '??', comm: 'claude', args: '/Users/me/.local/bin/claude' },
+  { pid: 'caller', ppid: 57, tty: '??', comm: 'zsh', args: '/bin/zsh -c pkill' }
+)
+
 // A pgrep over the fixture: options stop at the first operand, every operand is an ERE and -f
-// matches the whole command line. Like BSD pgrep, and unlike procps, Darwin skips the caller's ancestors.
+// matches the whole command line as the modeled machine shows it, so the temp folder's name adds
+// no hit (ORCA-1810). Like BSD pgrep, and unlike procps, Darwin skips the caller's ancestors.
 const FAKE_PGREP = String.raw`
 const procs = JSON.parse(require('fs').readFileSync(process.env.FAKE_PROCS, 'utf8'))
 const argv = process.argv.slice(2)
@@ -101,7 +113,7 @@ if (process.env.FAKE_OS === 'Darwin') {
 }
 const hits = procs.filter((proc) => {
   if (skipped.has(proc.pid)) return false
-  const subject = flags.has('f') ? proc.args : proc.comm
+  const subject = flags.has('f') ? proc.match : proc.comm
   const found = patterns.some((pattern) => {
     const re = new RegExp(flags.has('x') ? '^(?:' + pattern + ')$' : pattern, flags.has('i') ? 'i' : '')
     return re.test(subject)
@@ -125,10 +137,13 @@ for (const proc of procs) if (names.includes(proc.comm)) console.log('kill -term
 `
 
 const roots: string[] = []
-afterEach(() => roots.splice(0).forEach((root) => rmSync(root, { recursive: true, force: true })))
+afterEach(() =>
+  roots.splice(0).forEach((root) => rmSync(dirname(root), { recursive: true, force: true }))
+)
 
-function setup(tree: Proc[], os = 'Darwin') {
-  const root = mkdtempSync(join(tmpdir(), 'kill-guard-'))
+function setup(tree: Proc[], os = 'Darwin', folder = 'fixture') {
+  const root = join(mkdtempSync(join(tmpdir(), 'kill-guard-')), folder)
+  mkdirSync(root)
   roots.push(root)
   const guard = join(root, 'guard')
   const bin = join(root, 'bin')
@@ -150,9 +165,12 @@ function setup(tree: Proc[], os = 'Darwin') {
   mkdirSync(join(bundle, 'Contents/Frameworks/Electron Framework.framework'), { recursive: true })
   const procs = tree.map((proc) => ({
     ...proc,
-    pid: proc.pid === 'caller' ? process.pid : proc.pid,
-    args: proc.args.replaceAll('/Applications/Orca.app', bundle)
+    pid: proc.pid === 'caller' ? CALLER_PID : proc.pid,
+    args: proc.args.replaceAll('/Applications/Orca.app', bundle),
+    match: roots.reduce((args, dir) => args.replaceAll(dir, '/fixture'), proc.args)
   }))
+  const listed = (pid: number) =>
+    `  ${pid} ${procs.find((proc) => proc.pid === pid)!.args.slice(0, LISTED_ARGS)}`
   writeFileSync(join(root, 'procs.json'), JSON.stringify(procs))
   for (const [name, source] of [
     ['pgrep', FAKE_PGREP],
@@ -163,11 +181,15 @@ function setup(tree: Proc[], os = 'Darwin') {
     script(join(bin, name), `#!/bin/sh\nexec "${process.execPath}" "${root}/${name}.js" "$@"\n`)
   }
   script(join(bin, 'uname'), `#!/bin/sh\necho ${os}\n`)
+  expect(POSIX_KILL_PATTERN_GUARD.split('"$PPID"')).toHaveLength(3)
   for (const tool of ['pkill', 'killall']) {
     // Why: Linux killall of a path reads each /proc/<pid>/exe; the fixture's proc dir stands in.
     script(
       join(guard, tool),
-      POSIX_KILL_PATTERN_GUARD.replace('proc_root=/proc', `proc_root=${join(root, 'proc')}`)
+      POSIX_KILL_PATTERN_GUARD.replace(
+        'proc_root=/proc',
+        `proc_root=${join(root, 'proc')}`
+      ).replaceAll('"$PPID"', `"${CALLER_PID}"`)
     )
     const dryRun = `[ "$1" = -s ] && exec "${process.execPath}" "${root}/killall-dry-run.js" "$@"\n`
     script(
@@ -184,7 +206,7 @@ function setup(tree: Proc[], os = 'Darwin') {
         PATH: `${guard}:${bin}:${tools}`,
         FAKE_PROCS: join(root, 'procs.json'),
         FAKE_PGREP_LOG: join(root, 'pgrep-log'),
-        FAKE_CALLER: String(process.pid),
+        FAKE_CALLER: String(CALLER_PID),
         FAKE_OS: os
       },
       encoding: 'utf8'
@@ -198,19 +220,19 @@ function setup(tree: Proc[], os = 'Darwin') {
       pgrep: read('pgrep-log')
     }
   }
-  return { root, bundle, run }
+  return { root, listed, run }
 }
 
 describe.skipIf(process.platform === 'win32')('the pkill/killall guard (ORCA-1785)', () => {
   it('refuses the 2026-12-16 command, and pkill never runs', () => {
-    const { run, bundle } = setup(MAC_TREE)
+    const { run, listed } = setup(MAC_TREE)
     const result = run('pkill', '-f', 'next start', '-f', '3147')
     expect(result.log).toBe('')
     expect(result.status).toBe(1)
     expect(result.stderr).toContain('Orca refused this pkill')
     expect(result.stderr).toMatch(/^ {2}60 \/usr\/bin\/login -flpq/m)
-    expect(result.stderr).toContain(`  42 ${bundle}/`)
-    expect(result.stderr).toContain(`  43 ${bundle}/`)
+    expect(result.stderr).toContain(listed(42))
+    expect(result.stderr).toContain(listed(43))
     expect(result.stderr).toContain('1 terminal pane wrapper(s) and 2 Orca process(es)')
     expect(result.stderr).toContain('pgrep -fl <pattern>')
     expect(result.stderr).toContain('kill <pid>')
@@ -231,10 +253,10 @@ describe.skipIf(process.platform === 'win32')('the pkill/killall guard (ORCA-178
   })
 
   it('checks past a leading signal, and refuses a pattern naming the app', () => {
-    const { run, bundle } = setup(MAC_TREE)
+    const { run, listed } = setup(MAC_TREE)
     const result = run('pkill', '-9', '-f', 'Orca Helper')
     expect(result.status).toBe(1)
-    expect(result.stderr).toContain(`  43 ${bundle}/`)
+    expect(result.stderr).toContain(listed(43))
     expect(result.log).toBe('')
   })
 
@@ -268,22 +290,32 @@ describe.skipIf(process.platform === 'win32')('the pkill/killall guard (ORCA-178
   })
 
   it("matches killall's names literally, so parentheses in a helper's name still count", () => {
-    const { run, bundle } = setup(MAC_TREE)
+    const { run, listed } = setup(MAC_TREE)
     const result = run('killall', 'Orca Helper (GPU)')
     expect(result.status).toBe(1)
-    expect(result.stderr).toContain(`  42 ${bundle}/`)
+    expect(result.stderr).toContain(listed(42))
     expect(result.log).toBe('')
   })
 
   it('finds Orca through an app ancestor when no ancestor holds a tty', () => {
-    const headless = MAC_TREE.filter((proc) => proc.pid !== 'caller').concat(
-      { pid: 57, ppid: 40, tty: '??', comm: 'claude', args: '/Users/me/.local/bin/claude' },
-      { pid: 'caller', ppid: 57, tty: '??', comm: 'zsh', args: '/bin/zsh -c pkill' }
-    )
-    const result = setup(headless).run('pkill', '-f', 'next start', '-f', '3147')
+    const result = setup(HEADLESS_TREE).run('pkill', '-f', 'next start', '-f', '3147')
     expect(result.status).toBe(1)
     expect(result.stderr).toContain('2 terminal pane wrapper(s) and 2 Orca process(es)')
     expect(result.log).toBe('')
+  })
+
+  it("counts the same whatever the temp folder is called, even when it holds the tests' patterns (ORCA-1810)", () => {
+    // CI's kill-guard-fEDEju held -f, so the daemon's path matched the second -f pattern.
+    const folder = `kill-guard-f3147-next-${'x'.repeat(64)}`
+    const headless = setup(HEADLESS_TREE, 'Darwin', folder)
+    const result = headless.run('pkill', '-f', 'next start', '-f', '3147')
+    expect(result.stderr).toContain('2 terminal pane wrapper(s) and 2 Orca process(es)')
+    expect(result.stderr).toContain(headless.listed(42))
+    expect(result.log).toBe('')
+    const desktop = setup(MAC_TREE, 'Darwin', folder)
+    const helper = desktop.run('pkill', '-9', '-f', 'Orca Helper')
+    expect(helper.stderr).toContain(desktop.listed(43))
+    expect(helper.log).toBe('')
   })
 
   it('never takes the caller for Orca because its own command line names Orca.app', () => {
@@ -292,12 +324,12 @@ describe.skipIf(process.platform === 'win32')('the pkill/killall guard (ORCA-178
         ? { ...proc, args: `/bin/zsh -c eval 'pkill -f "Orca.app/Contents"'` }
         : proc
     )
-    const { run, bundle } = setup(tree)
+    const { run, listed } = setup(tree)
     const result = run('pkill', '-f', 'Orca.app/Contents')
     expect(result.status).toBe(1)
     expect(result.stderr).toContain('2 Orca process(es)')
-    expect(result.stderr).toContain(`  42 ${bundle}/`)
-    expect(result.stderr).toContain(`  43 ${bundle}/`)
+    expect(result.stderr).toContain(listed(42))
+    expect(result.stderr).toContain(listed(43))
     expect(result.log).toBe('')
   })
 
