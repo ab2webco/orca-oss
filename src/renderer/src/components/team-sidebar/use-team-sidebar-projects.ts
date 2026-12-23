@@ -77,6 +77,7 @@ export function useTeamSidebarProjectRows(leads: readonly TeamSidebarLeadRow[]):
   const worktreesByRepo = useAppStore((s) => s.worktreesByRepo)
   const environments = useAppStore((s) => s.runtimeEnvironments)
   const catalogLoaded = useAppStore((s) => s.runtimeEnvironmentCatalogHydrated)
+  const unlinkedByHost = useAppStore((s) => s.pairedHostUnlinkedRepoIds)
   const hostLabelOf = useTeamSidebarHostLabel()
   const now = useNow(LIVE_REFRESH_MS)
   const selectSignature = useMemo(() => liveSignatureSelector(now), [now])
@@ -86,7 +87,9 @@ export function useTeamSidebarProjectRows(leads: readonly TeamSidebarLeadRow[]):
   const projects = useMemo(() => {
     const hostOf = teamSidebarRepoHostResolver(environments, catalogLoaded)
     const withHosts = repos.map((repo) => {
-      const { hostId, linked } = hostOf(getRepoExecutionHostId(repo))
+      const resolved = hostOf(getRepoExecutionHostId(repo))
+      const { hostId } = resolved
+      const linked = resolved.linked && !unlinkedByHost?.[hostId]?.includes(repo.id)
       const label = hostLabelOf(hostId)
       return {
         id: repo.id,
@@ -97,11 +100,12 @@ export function useTeamSidebarProjectRows(leads: readonly TeamSidebarLeadRow[]):
           : translate('teamSidebar.projects.hostNotLinked', '{{host}} (not linked)', {
               host: label
             }),
-        local: hostId === LOCAL_EXECUTION_HOST_ID
+        local: hostId === LOCAL_EXECUTION_HOST_ID,
+        linked
       }
     })
     return teamSidebarProjects(withHosts, worktreesByRepo)
-  }, [catalogLoaded, environments, hostLabelOf, repos, worktreesByRepo])
+  }, [catalogLoaded, environments, hostLabelOf, repos, unlinkedByHost, worktreesByRepo])
   const rows = useMemo(
     () =>
       projects.map((project): TeamSidebarProjectRow => {

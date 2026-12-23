@@ -52,4 +52,16 @@ describe('openTeamSidebarLocalRepo', () => {
     expect(setActiveRepo).toHaveBeenCalledWith('r-mac')
     expect(select).toHaveBeenCalledWith({ kind: 'project', repoId: 'r-mac', worktreeId: null })
   })
+
+  it('still selects the repo, and rejects nothing, when its worktrees cannot be loaded', async () => {
+    fetchWorktrees.mockRejectedValueOnce(new Error('host gone'))
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+
+    await expect(openTeamSidebarLocalRepo('r-mac')).resolves.toBeUndefined()
+
+    expect(setActiveRepo).toHaveBeenCalledWith('r-mac')
+    expect(select).toHaveBeenCalledWith({ kind: 'project', repoId: 'r-mac', worktreeId: null })
+    expect(warn).toHaveBeenCalledTimes(1)
+    warn.mockRestore()
+  })
 })

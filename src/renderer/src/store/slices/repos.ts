@@ -1300,8 +1300,21 @@ function getFolderWorkspaceCatalogReplacementIdentities(
   return replacedIdentities
 }
 
+type UnlinkedRepoRecorder = (hostId: string, repoIds: string[]) => void
+
+function unlinkedRepoRecorder(set: Parameters<typeof createRepoSlice>[0]): UnlinkedRepoRecorder {
+  return (hostId, repoIds) =>
+    set((s) => ({
+      pairedHostUnlinkedRepoIds: { ...s.pairedHostUnlinkedRepoIds, [hostId]: repoIds }
+    }))
+}
+
 // Why: this computer may hold a paired host's record under an id that host no longer lists (ORCA-1808).
-function relinkLocalCopiesForHost(hostId: string, hostRepos: readonly Repo[]): void {
+function relinkLocalCopiesForHost(
+  hostId: string,
+  hostRepos: readonly Repo[],
+  recordUnlinked?: UnlinkedRepoRecorder
+): void {
   const catalog = hostRepos.map((repo) => ({
     id: repo.id,
     path: repo.path,
@@ -1311,14 +1324,16 @@ function relinkLocalCopiesForHost(hostId: string, hostRepos: readonly Repo[]): v
   try {
     window.api.repos
       ?.relinkForHost?.({ hostId, catalog })
-      ?.catch((error: unknown) => console.warn('[repos] paired-host re-link failed:', error))
+      ?.then((result) => recordUnlinked?.(hostId, result?.unlinkedRepoIds ?? []))
+      .catch((error: unknown) => console.warn('[repos] paired-host re-link failed:', error))
   } catch (error) {
     console.warn('[repos] paired-host re-link failed:', error)
   }
 }
 
 async function fetchRepoCatalogForTarget(
-  target: ReturnType<typeof getActiveRuntimeTarget>
+  target: ReturnType<typeof getActiveRuntimeTarget>,
+  recordUnlinked?: UnlinkedRepoRecorder
 ): Promise<FetchedRepoCatalog> {
   const fetchedRepos =
     target.kind === 'local'
@@ -1331,7 +1346,7 @@ async function fetchRepoCatalogForTarget(
         ).repos
   const repos = fetchedRepos.map((repo) => repoWithFetchedOwner(repo, target))
   if (target.kind !== 'local') {
-    relinkLocalCopiesForHost(getRuntimeTargetHostId(target), repos)
+    relinkLocalCopiesForHost(getRuntimeTargetHostId(target), repos, recordUnlinked)
   }
   return {
     repos,
@@ -1891,6 +1906,8 @@ export type RepoSlice = {
   folderWorkspaces: readonly FolderWorkspace[]
   folderWorkspacePathStatuses: Record<string, FolderWorkspacePathStatusCacheEntry>
   activeRepoId: string | null
+  /** Per paired host, this computer's copies of its projects that it no longer lists and no match re-linked (ORCA-1808). */
+  pairedHostUnlinkedRepoIds: Readonly<Record<string, readonly string[]>>
   // Monotonic sequence so overlapping catalog fetches can drop stale same-host results (#7020).
   reposFetchGeneration: number
   pendingSshRepoReadoptions: readonly SshRepoReadoption[]
@@ -2111,6 +2128,7 @@ export const createRepoSlice: StateCreator<AppState, [], [], RepoSlice> = (set, 
   folderWorkspaces: [],
   folderWorkspacePathStatuses: {},
   activeRepoId: null,
+  pairedHostUnlinkedRepoIds: {},
   reposFetchGeneration: 0,
   pendingSshRepoReadoptions: [],
 
@@ -2175,7 +2193,7 @@ export const createRepoSlice: StateCreator<AppState, [], [], RepoSlice> = (set, 
     const targetHostId = getRuntimeTargetHostId(target)
     claimRepoCatalogGeneration(get, targetHostId, generation)
     try {
-      const catalog = await fetchRepoCatalogForTarget(target)
+      const catalog = await fetchRepoCatalogForTarget(target, unlinkedRepoRecorder(set))
       // A newer same-host fetch superseded us while we awaited — drop this stale result.
       if (!isLatestRepoCatalogGeneration(get, targetHostId, generation)) {
         return
@@ -2242,7 +2260,7 @@ export const createRepoSlice: StateCreator<AppState, [], [], RepoSlice> = (set, 
     claimRepoCatalogGeneration(get, targetHostId, catalogGeneration)
     try {
       const [catalog, visibilitySnapshot] = await Promise.all([
-        fetchRepoCatalogForTarget(target),
+        fetchRepoCatalogForTarget(target, unlinkedRepoRecorder(set)),
         readRuntimeWorktreeVisibilitySnapshot(environmentId)
       ])
       const visibilityDefaults = visibilitySnapshot.defaults
@@ -2433,7 +2451,7 @@ export const createRepoSlice: StateCreator<AppState, [], [], RepoSlice> = (set, 
         }
         claimRepoCatalogGeneration(get, getRuntimeTargetHostId(target), generation)
         const [catalogResult, visibilitySnapshot] = await Promise.all([
-          fetchRepoCatalogForTarget(target).then(
+          fetchRepoCatalogForTarget(target, unlinkedRepoRecorder(set)).then(
             (catalog) => ({ ok: true as const, catalog }),
             (error: unknown) => ({ ok: false as const, error })
           ),

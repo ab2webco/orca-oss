@@ -8639,10 +8639,39 @@ describe('OrcaRuntimeService', () => {
 
     const repo = await runtime.addRepo('/workspace', 'folder', 'runtime:koombea')
 
-    expect(repos).toHaveLength(2)
-    expect(repo.id).not.toBe('repo-local-1')
+    expect(repos).toHaveLength(1)
+    expect(repo.id).toBe('repo-local-1')
     expect(repos[0]).not.toHaveProperty('executionHostId')
   })
+
+  it.each(['runtime:imac-id', 'runtime:imac'])(
+    "refuses to set up a project for %s, one of this computer's own paired hosts (ORCA-1808)",
+    async (hostId) => {
+      const repos: Record<string, unknown>[] = []
+      const runtimeStore = {
+        ...store,
+        getRepos: () => [...repos] as never,
+        addRepo: (repo: Record<string, unknown>) => {
+          repos.push(repo)
+        }
+      }
+      const runtime = new OrcaRuntimeService(runtimeStore as never, undefined, {
+        listSavedEnvironments: () => [{ id: 'imac-id', name: 'imac' }]
+      })
+      const args = { projectId: 'p', hostId, path: '/workspace', kind: 'folder' } as never
+
+      await expect(runtime.setupProjectExistingFolder(args)).rejects.toThrow(/paired host "imac"/)
+      await expect(
+        runtime.setupProjectClone({
+          projectId: 'p',
+          hostId,
+          url: 'https://example.com/a.git',
+          destination: '/workspace'
+        } as never)
+      ).rejects.toThrow(/paired host "imac"/)
+      expect(repos).toEqual([])
+    }
+  )
 
   it('keeps project clone setup on the cloned host-qualified repo', async () => {
     const destination = await mkdtemp(join(tmpdir(), 'orca-runtime-project-clone-'))

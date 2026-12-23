@@ -140,4 +140,24 @@ describe('useTeamSidebarProjectRows', () => {
       { hostId: 'runtime:old-box', label: 'old-box (not linked)', count: 0 }
     ])
   })
+
+  it("reads this computer's copy of a project its host no longer lists as not linked, never the host's own", () => {
+    const host = `runtime:${KOOMBEA_ID}`
+    Object.assign(state, {
+      runtimeEnvironments: [{ id: KOOMBEA_ID, name: 'koombea' }],
+      pairedHostUnlinkedRepoIds: { [host]: ['r-ghost', 'r-ghost-2'] },
+      repos: [
+        { id: 'r-ghost', displayName: 'miku-bot', path: '/a', executionHostId: host },
+        { id: 'r-ghost-2', displayName: 'orca-oss', path: '/b', executionHostId: host },
+        { id: 'r-listed', displayName: 'orca-oss', path: '/b', executionHostId: host }
+      ],
+      worktreesByRepo: { 'r-listed': [{ id: 'w-1', lastActivityAt: now }] }
+    })
+
+    const { result } = renderHook(() => useTeamSidebarProjectRows([]))
+
+    const hostsOf = (name: string) => result.current.rows.find((row) => row.name === name)?.hosts
+    expect(hostsOf('miku-bot')).toEqual([{ hostId: host, label: 'koombea (not linked)', count: 0 }])
+    expect(hostsOf('orca-oss')).toEqual([{ hostId: host, label: 'koombea', count: 1 }])
+  })
 })

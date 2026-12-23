@@ -1,4 +1,6 @@
 import { copyFileSync, existsSync } from 'node:fs'
+import type { Repo } from '../../../shared/types'
+import type { CheckoutProbe } from '../../repo-checkout-probe'
 import type { StoreOwnedPersistedState } from '../loading-store/store-owned-state'
 import {
   applyPairedHostRepoRepair,
@@ -12,8 +14,8 @@ export type PairedHostRepairRunOptions = {
   dataFile: string
   /** Reads the saved environments; it may throw when their file is unreadable. */
   listEnvironments: () => readonly SavedRuntimeEnvironment[]
-  /** The git remote key of the checkout at `path` on this disk; null when it cannot tell. */
-  probeCheckoutRemoteKey: (path: string) => Promise<string | null>
+  /** What sits at `path` on this disk; null when it cannot tell. */
+  probeCheckout: (path: string, kind: 'git' | 'folder') => Promise<CheckoutProbe | null>
   log?: (message: string) => void
   warn?: (message: string) => void
 }
@@ -22,21 +24,38 @@ export function pairedHostRepairBackupPath(dataFile: string): string {
   return `${dataFile}.before-paired-host-repair`
 }
 
+/** A remote on one side only is not the same checkout; an identity never probed (undefined) says nothing. */
+function checkoutMatches(repo: Repo, found: CheckoutProbe | null): boolean {
+  if (repo.kind === 'folder') {
+    return found?.kind === 'folder'
+  }
+  if (found?.kind !== 'git') {
+    return false
+  }
+  const recorded = repo.gitRemoteIdentity
+  if (recorded === undefined) {
+    return true
+  }
+  return found.remoteKey === (recorded?.canonicalKey ?? null)
+}
+
 async function confirmLocalCheckouts(
   state: StoreOwnedPersistedState,
-  probe: PairedHostRepairRunOptions['probeCheckoutRemoteKey']
+  probe: PairedHostRepairRunOptions['probeCheckout']
 ): Promise<Set<string>> {
   const candidates = findLocalCheckoutCandidates(state).filter((repo) => existsSync(repo.path))
-  const keys = await Promise.all(candidates.map((repo) => probe(repo.path).catch(() => null)))
-  const confirmed = new Set<string>()
-  candidates.forEach((repo, index) => {
-    const key = keys[index]
-    const recorded = repo.gitRemoteIdentity?.canonicalKey
-    if (key && (!recorded || recorded === key)) {
-      confirmed.add(repo.id)
-    }
-  })
-  return confirmed
+  const found = await Promise.all(
+    candidates.map(async (repo) => {
+      try {
+        return await probe(repo.path, repo.kind === 'folder' ? 'folder' : 'git')
+      } catch {
+        return null
+      }
+    })
+  )
+  return new Set(
+    candidates.filter((repo, index) => checkoutMatches(repo, found[index])).map((repo) => repo.id)
+  )
 }
 
 function describe(step: PairedHostRepoRepair): string {
@@ -69,7 +88,7 @@ export async function runPairedHostRepoRepair(
     )
     return []
   }
-  const confirmed = await confirmLocalCheckouts(state, options.probeCheckoutRemoteKey)
+  const confirmed = await confirmLocalCheckouts(state, options.probeCheckout)
   const plan = planPairedHostRepoRepair(state, environments, confirmed)
   if (plan.length === 0) {
     return plan

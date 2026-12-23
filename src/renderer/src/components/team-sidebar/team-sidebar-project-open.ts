@@ -8,7 +8,11 @@ import { selectTeamSidebarRow } from './team-sidebar-follow'
 export async function openTeamSidebarLocalRepo(repoId: string): Promise<void> {
   const listed = () => useAppStore.getState().worktreesByRepo[repoId] ?? []
   if (listed().length === 0) {
-    await useAppStore.getState().fetchWorktrees(repoId)
+    // Why: the row still opens the repo when its worktrees cannot load; the click never rejects.
+    await useAppStore
+      .getState()
+      .fetchWorktrees(repoId)
+      .catch((error: unknown) => console.warn('[team-sidebar] could not load worktrees:', error))
   }
   const worktree = listed().find((one) => one.isMainWorktree) ?? listed()[0]
   useAppStore.getState().setActiveRepo(repoId)

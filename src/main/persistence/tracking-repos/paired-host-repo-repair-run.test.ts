@@ -7,6 +7,8 @@ import { pairedHostRepairBackupPath, runPairedHostRepoRepair } from './paired-ho
 
 const KEY = 'github.com/ava/miku-bot'
 const ENVIRONMENTS = [{ id: '46247b2e', name: 'koombea' }]
+const GIT_WITH_KEY = { kind: 'git' as const, remoteKey: KEY }
+const GIT_WITHOUT_REMOTE = { kind: 'git' as const, remoteKey: null }
 
 describe('runPairedHostRepoRepair (ORCA-1808)', () => {
   let dir: string
@@ -54,7 +56,7 @@ describe('runPairedHostRepoRepair (ORCA-1808)', () => {
     const options = {
       dataFile,
       listEnvironments: () => ENVIRONMENTS,
-      probeCheckoutRemoteKey: async () => KEY,
+      probeCheckout: async () => GIT_WITH_KEY,
       log
     }
 
@@ -80,22 +82,34 @@ describe('runPairedHostRepoRepair (ORCA-1808)', () => {
   })
 
   it.each([
-    ['another git remote', async () => 'github.com/someone/else'],
-    ['git cannot answer', async () => null],
+    [
+      'another git remote',
+      KEY,
+      async () => ({ kind: 'git' as const, remoteKey: 'github.com/x/y' })
+    ],
+    ['git finds no remote for a record with one', KEY, async () => GIT_WITHOUT_REMOTE],
+    ['git finds a remote for a record without one', null, async () => GIT_WITH_KEY],
+    ['the checkout is not a git repo', KEY, async () => null],
+    ['git cannot answer or times out', undefined, async () => null],
     [
       'git fails',
+      KEY,
       async () => {
         throw new Error('boom')
       }
     ]
-  ])('changes nothing and keeps no copy when %s', async (_label, probe) => {
+  ])('changes nothing and keeps no copy when %s', async (_label, recorded, probe) => {
     const state = stampedState()
+    state.repos[0].gitRemoteIdentity =
+      typeof recorded === 'string'
+        ? { canonicalKey: recorded, remoteName: 'origin', remoteUrl: 'x' }
+        : recorded
     const before = structuredClone(state)
 
     const plan = await runPairedHostRepoRepair(state, {
       dataFile,
       listEnvironments: () => ENVIRONMENTS,
-      probeCheckoutRemoteKey: probe
+      probeCheckout: probe
     })
 
     expect(plan).toEqual([])
@@ -104,12 +118,12 @@ describe('runPairedHostRepoRepair (ORCA-1808)', () => {
   })
 
   it('does not ask git about a checkout that is not on this disk', async () => {
-    const probe = vi.fn(async () => KEY)
+    const probe = vi.fn(async () => GIT_WITH_KEY)
 
     await runPairedHostRepoRepair(stampedState(join(dir, 'gone')), {
       dataFile,
       listEnvironments: () => ENVIRONMENTS,
-      probeCheckoutRemoteKey: probe
+      probeCheckout: probe
     })
 
     expect(probe).not.toHaveBeenCalled()
@@ -124,7 +138,7 @@ describe('runPairedHostRepoRepair (ORCA-1808)', () => {
       listEnvironments: () => {
         throw new Error(`invalid environments file at ${dir}`)
       },
-      probeCheckoutRemoteKey: async () => KEY,
+      probeCheckout: async () => GIT_WITH_KEY,
       warn
     })
 
@@ -150,16 +164,35 @@ describe('runPairedHostRepoRepair (ORCA-1808)', () => {
       mostInFlight = Math.max(mostInFlight, inFlight)
       await new Promise((resolve) => setTimeout(resolve, 5))
       inFlight -= 1
-      return KEY
+      return GIT_WITH_KEY
     })
 
     await runPairedHostRepoRepair(state, {
       dataFile,
       listEnvironments: () => ENVIRONMENTS,
-      probeCheckoutRemoteKey: probe
+      probeCheckout: probe
     })
 
     expect(probe).toHaveBeenCalledTimes(2)
     expect(mostInFlight).toBe(2)
+  })
+  it.each([
+    ['a folder project found as a folder', 'folder', undefined, { kind: 'folder' as const }],
+    ['a git repo with no remote found without one', 'git', null, GIT_WITHOUT_REMOTE]
+  ])('returns %s to local', async (_label, kind, recorded, found) => {
+    const state = stampedState()
+    state.repos[0] = { ...state.repos[0], kind: kind as 'git' | 'folder' }
+    state.repos[0].gitRemoteIdentity = recorded
+    const probe = vi.fn(async () => found)
+
+    const plan = await runPairedHostRepoRepair(state, {
+      dataFile,
+      listEnvironments: () => ENVIRONMENTS,
+      probeCheckout: probe
+    })
+
+    expect(plan.map((step) => step.kind)).toEqual(['restore-local'])
+    expect(probe).toHaveBeenCalledWith(checkout, kind)
+    expect(state.repos[0].executionHostId).toBeUndefined()
   })
 })

@@ -8,7 +8,9 @@ import {
 } from '../../../shared/execution-host'
 import { normalizeRuntimePathForComparison } from '../../../shared/cross-platform-path'
 import type { StoreOwnedPersistedState } from '../loading-store/store-owned-state'
-import { mergeWorktreeIdentity, mergeWorkspaceSessions } from './worktree-identity-merge'
+import { mergeWorkspaceSessions } from './worktree-identity-merge'
+import { moveRepoKeyedState } from './repo-keyed-state-move'
+import { moveRestoredRepoSessionsToLocal } from './restored-repo-sessions'
 
 export type SavedRuntimeEnvironment = { id: string; name: string }
 
@@ -49,77 +51,12 @@ export function findLocalCheckoutCandidates(state: StoreOwnedPersistedState): Re
   )
 }
 
-const WORKTREE_KEY_PREFIX = 'worktree:'
-
 function isLocalRepo(repo: Repo): boolean {
   return getRepoExecutionHostId(repo) === LOCAL_EXECUTION_HOST_ID
 }
 
 function samePath(a: string, b: string): boolean {
   return normalizeRuntimePathForComparison(a) === normalizeRuntimePathForComparison(b)
-}
-
-/** Moves every repo-id-keyed record from `fromId` to `toId`; the target's own entries win. */
-function moveRepoKeyedState(state: StoreOwnedPersistedState, fromId: string, toId: string): void {
-  const fromPrefix = `${fromId}::`
-  const worktreeIds = new Set(Object.keys(state.worktreeMeta))
-  for (const session of [
-    state.workspaceSession,
-    ...Object.values(state.workspaceSessionsByHostId ?? {})
-  ]) {
-    for (const key of [
-      ...Object.keys(session?.tabsByWorktree ?? {}),
-      ...Object.keys(session?.unifiedTabs ?? {})
-    ]) {
-      worktreeIds.add(
-        key.startsWith(WORKTREE_KEY_PREFIX) ? key.slice(WORKTREE_KEY_PREFIX.length) : key
-      )
-    }
-  }
-  for (const worktreeId of worktreeIds) {
-    if (!worktreeId.startsWith(fromPrefix)) {
-      continue
-    }
-    mergeWorktreeIdentity(state, worktreeId, `${toId}::${worktreeId.slice(fromPrefix.length)}`)
-  }
-  for (const session of [
-    state.workspaceSession,
-    ...Object.values(state.workspaceSessionsByHostId ?? {})
-  ]) {
-    if (session?.activeRepoId === fromId) {
-      session.activeRepoId = toId
-    }
-  }
-  const projects = state.settings.orchestratorGameProjects
-  if (projects?.[fromId]) {
-    state.settings.orchestratorGameProjects = {
-      ...projects,
-      [toId]: { ...projects[fromId], ...projects[toId] }
-    }
-    delete state.settings.orchestratorGameProjects[fromId]
-  }
-  const presets = state.sparsePresetsByRepo[fromId]
-  if (presets) {
-    const kept = state.sparsePresetsByRepo[toId] ?? []
-    const names = new Set(kept.map((preset) => preset.name))
-    state.sparsePresetsByRepo[toId] = [
-      ...kept,
-      ...presets.filter((preset) => !names.has(preset.name))
-    ]
-    delete state.sparsePresetsByRepo[fromId]
-  }
-  const retired = state.retiredWorktreeNamesByRepo
-  const moved = retired?.[fromId]
-  if (retired && moved) {
-    const kept = retired[toId]
-    retired[toId] = kept
-      ? {
-          exhaustedTiers: Math.max(kept.exhaustedTiers, moved.exhaustedTiers),
-          names: [...new Set([...kept.names, ...moved.names])]
-        }
-      : moved
-    delete retired[fromId]
-  }
 }
 
 function withHost(repo: Repo, hostId: ExecutionHostId | null): Repo {
@@ -151,6 +88,7 @@ export function planPairedHostRepoRepair(
 ): PairedHostRepoRepair[] {
   const plan: PairedHostRepoRepair[] = []
   const absorbed = new Set<string>()
+  const restored = new Set<string>()
   for (const repo of state.repos) {
     const host = parseExecutionHostId(repo.executionHostId)
     if (host?.kind !== 'runtime' || repo.connectionId || absorbed.has(repo.id)) {
@@ -158,12 +96,18 @@ export function planPairedHostRepoRepair(
     }
     if (repoHasLocalCheckout(state.worktreeMeta, repo)) {
       if (confirmedLocalRepoIds.has(repo.id)) {
+        // Why: a record this pass restores is local by the time a later one at its path is applied.
         const twin = state.repos.find(
-          (one) => one !== repo && isLocalRepo(one) && samePath(one.path, repo.path)
+          (one) =>
+            one !== repo &&
+            !absorbed.has(one.id) &&
+            (isLocalRepo(one) || restored.has(one.id)) &&
+            samePath(one.path, repo.path)
         )
         if (twin) {
           absorbed.add(twin.id)
         }
+        restored.add(repo.id)
         const from = repo.executionHostId!
         plan.push({
           kind: 'restore-local',
@@ -213,6 +157,9 @@ export function applyPairedHostRepoRepair(
       state.repos[index],
       step.kind === 'host-name-to-id' ? step.to : null
     )
+    if (step.kind === 'restore-local') {
+      moveRestoredRepoSessionsToLocal(state, step.repoId)
+    }
   }
 }
 
@@ -257,6 +204,11 @@ export function relinkStaleHostRepos(
       continue
     }
     const toId = matches[0].id
+    // Why: keyed state moves by id alone, so it would fold into another host's record with that id.
+    if (state.repos.some((one) => one.id === toId && getRepoExecutionHostId(one) !== hostId)) {
+      unlinkedRepoIds.push(repo.id)
+      continue
+    }
     moveRepoKeyedState(state, repo.id, toId)
     const alreadyHeld = state.repos.some(
       (one) => one.id === toId && getRepoExecutionHostId(one) === hostId

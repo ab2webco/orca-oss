@@ -72,4 +72,16 @@ describe('paired-host re-link (ORCA-1808)', () => {
 
     expect(relinkForHost).not.toHaveBeenCalled()
   })
+
+  it('keeps the ids a host could not match, so the sidebar can say they are not linked', async () => {
+    relinkForHost.mockResolvedValue({ changed: false, unlinkedRepoIds: ['ghost'] })
+    const store = createTestStore()
+    store.setState({ settings: { activeRuntimeEnvironmentId: null } as never })
+
+    await store.getState().fetchRuntimeEnvironmentRepos('env-1')
+
+    await vi.waitFor(() =>
+      expect(store.getState().pairedHostUnlinkedRepoIds).toEqual({ 'runtime:env-1': ['ghost'] })
+    )
+  })
 })

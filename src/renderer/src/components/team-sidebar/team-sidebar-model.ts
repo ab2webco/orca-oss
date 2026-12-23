@@ -51,6 +51,8 @@ export type TeamSidebarProjectRepo = {
   hostLabel: string
   /** This computer; its workspaces open first. */
   local: boolean
+  /** False for this computer's copy of a record its host no longer lists (ORCA-1808). */
+  linked?: boolean
 }
 
 export type TeamSidebarProject = {
@@ -105,17 +107,27 @@ function projectOf(
     repo,
     count: (worktreesByRepo[repo.id] ?? []).length
   }))
-  const byHost = new Map<string, { hostId: string; label: string; count: number; local: boolean }>()
+  const byHost = new Map<
+    string,
+    { hostId: string; label: string; count: number; local: boolean; linked: boolean }
+  >()
   for (const { repo, count } of counted) {
     const host = byHost.get(repo.hostId)
+    const linked = repo.linked !== false
     if (host) {
       host.count += count
+      // Why: the host lists the project through another record, so it reads linked.
+      if (linked && !host.linked) {
+        host.label = repo.hostLabel
+        host.linked = true
+      }
     } else {
       byHost.set(repo.hostId, {
         hostId: repo.hostId,
         label: repo.hostLabel,
         count,
-        local: repo.local
+        local: repo.local,
+        linked
       })
     }
   }

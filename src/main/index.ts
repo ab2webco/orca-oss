@@ -96,7 +96,7 @@ import {
 import { startOrchestrationAtLaunch } from './runtime/orchestration/orchestration-startup'
 import { callRuntimeEnvironment } from './ipc/runtime-environment-transport-routing'
 import { listEnvironments, resolveEnvironment } from '../shared/runtime-environment-store'
-import { probeCheckoutRemoteKeyWithin } from './repo-checkout-remote-probe'
+import { probeCheckoutWithin } from './repo-checkout-probe'
 import { getPreferredPairingOffer } from '../shared/runtime-environments'
 import { OrcaRuntimeRpcServer } from './runtime/runtime-rpc'
 import {
@@ -2496,7 +2496,7 @@ void app.whenReady().then(async () => {
     .repairPairedHostRepoRecords({
       listEnvironments: () =>
         listEnvironments(app.getPath('userData')).map(({ id, name }) => ({ id, name })),
-      probeCheckoutRemoteKey: probeCheckoutRemoteKeyWithin(3000)
+      probeCheckout: probeCheckoutWithin(3000)
     })
     .catch((error: unknown) => console.warn('[repos] paired-host record repair skipped:', error))
   // Why configure before any hook install: the shared statusline script is generated at boot
@@ -2933,6 +2933,7 @@ void app.whenReady().then(async () => {
     subscribeAgentStatusEvents: (listener) => agentHookServer.subscribeEnrichedStatus(listener),
     subscribeClaudeCompactions: (listener) => agentHookServer.subscribeClaudeCompactions(listener),
     readGameMcpCalls: (paneKey) => agentHookServer.gameMcpCallsOf(paneKey),
+    listSavedEnvironments: () => listEnvironments(app.getPath('userData')),
     // Why: serve can be promoted in place, so wire the listener from startup; runtime enables desktop-only scanners only for a ready renderer.
     onTerminalSideEffects: (batch: TerminalSideEffectBatch) => {
       if (mainWindow && !mainWindow.isDestroyed()) {
