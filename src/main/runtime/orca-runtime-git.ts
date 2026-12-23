@@ -86,6 +86,7 @@ import { getPullRequestDraftContext } from '../text-generation/pull-request-cont
 import { normalizeRuntimeRelativePath } from './runtime-relative-paths'
 import { awaitWindowsHostGitEnvironmentReady, gitExecFileAsync } from '../git/runner'
 import type { GitRuntimeOptions } from '../git/git-runtime-options'
+import { GAME_MEMBER_REFLOG_ARGS } from '../../shared/orchestrator-game-member-branches'
 import { resolveHostedReviewBodyForGeneration } from '../source-control/pull-request-template'
 import {
   loadPullRequestLinkedIssue,
@@ -261,6 +262,20 @@ export class RuntimeGitCommands {
       return provider.checkIgnoredPaths(target.worktree.path, relativePaths)
     }
     return checkIgnoredPaths(target.worktree.path, relativePaths, localGitOptionsForTarget(target))
+  }
+
+  // Why `log -g`: the SSH relay's git.exec allows `log` but not `reflog`.
+  async getRuntimeGitHeadReflogSubjects(worktreeSelector: string): Promise<string> {
+    const target = await this.host.resolveRuntimeGitTarget(worktreeSelector)
+    if (target.connectionId) {
+      const provider = getSshGitProvider(target.connectionId)
+      if (!provider) {
+        throw new Error(SSH_GIT_PROVIDER_UNAVAILABLE_MESSAGE)
+      }
+      return (await provider.exec(GAME_MEMBER_REFLOG_ARGS, target.worktree.path)).stdout
+    }
+    const options = { ...localGitOptionsForTarget(target), cwd: target.worktree.path }
+    return (await gitExecFileAsync(GAME_MEMBER_REFLOG_ARGS, options)).stdout
   }
 
   // Why: the agent stall timer reads progress through the runtime so a remote-server client

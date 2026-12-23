@@ -19,14 +19,12 @@ import { gamePausedRefusalOf } from './orchestrator-game-paused-refusal'
 import { formatSetupQueue, runtimeCapabilitiesOf } from './orchestrator-game-setup-queue'
 import { gameFleetReportOf, ticketOfMember } from '../../shared/orchestrator-game-fleet-verbs'
 import { gameHostRefusalOf } from '../../shared/orchestrator-game-host-load'
-import { gameReviewUrlKeyOf } from '../../shared/orchestrator-game-review-gate'
 import {
   renderGameReviewBrief,
   type GameReviewBriefInput
 } from '../../shared/orchestrator-game-review-brief'
 import {
   gameReviewerKeyOf,
-  reviewedTicketOf,
   type GameReviewerKind
 } from '../../shared/orchestrator-game-reviewer-key'
 import type { GameAgent, OrchestratorGameState } from '../../shared/orchestrator-game-state'
@@ -36,71 +34,14 @@ import {
   gameReviewerPlacementOf,
   type HostCapabilitiesReader
 } from './orchestrator-game-review-host'
+import {
+  findGameReviewAuthor,
+  gameReviewBranchReadsOf,
+  gameReviewTargetOf,
+  type GameReviewBranchReads
+} from './orchestrator-game-review-author'
 
-type GameReviewTarget = { ticket: string } | { number: number } | { url: string }
-
-/** The PR a reviewer reviews: its author's ticket, its number, or its URL. */
-export function gameReviewTargetOf(raw: string | boolean | undefined): GameReviewTarget {
-  const text = typeof raw === 'string' ? raw.trim() : ''
-  if (/^#?\d+$/.test(text)) {
-    return { number: Number(text.replace('#', '')) }
-  }
-  if (/^https?:\/\//i.test(text)) {
-    return { url: text }
-  }
-  // Why the length: its reviewer key, 7 characters longer, must stay within a member key's 40.
-  if (text.length <= 33 && /^[A-Z][A-Z0-9_]*-\d+$/i.test(text)) {
-    return { ticket: text.toUpperCase() }
-  }
-  throw new RuntimeClientError(
-    'invalid_argument',
-    'Name the PR to review by its ticket (CIN-12), its number (1563) or its URL.'
-  )
-}
-
-const targetText = (one: GameReviewTarget): string =>
-  'ticket' in one ? one.ticket : 'number' in one ? `PR #${one.number}` : one.url
-
-type GameReviewAuthor = GameAgent & { review: NonNullable<GameAgent['review']> }
-
-// Why a ticket is required: the reviewer's key is made from it, whatever the target named.
-const isAuthorOf = (agent: GameAgent, target: GameReviewTarget): agent is GameReviewAuthor => {
-  const ticket = ticketOfMember(agent)
-  const review = agent.review
-  if (!agent.isMember || agent.isLeader || !ticket || reviewedTicketOf(ticket) || !review) {
-    return false
-  }
-  if (review.state !== 'open' && review.state !== 'draft') {
-    return false
-  }
-  return 'ticket' in target
-    ? ticket === target.ticket
-    : 'number' in target
-      ? review.number === target.number
-      : gameReviewUrlKeyOf(review.url) === gameReviewUrlKeyOf(target.url)
-}
-
-/** The lead's member whose open PR the target names; never a reviewer, never a PR no member holds. */
-export function gameReviewAuthorOf(
-  state: Pick<OrchestratorGameState, 'agents'>,
-  target: GameReviewTarget
-): GameReviewAuthor {
-  const authors = state.agents.filter((agent) => isAuthorOf(agent, target))
-  const prs = new Set(authors.map((agent) => gameReviewUrlKeyOf(agent.review.url)))
-  if (authors.length === 0) {
-    throw new RuntimeClientError(
-      'invalid_argument',
-      `No member of this lead has an open PR for ${targetText(target)}; game review reviews a member's open PR.`
-    )
-  }
-  if (prs.size > 1) {
-    throw new RuntimeClientError(
-      'invalid_argument',
-      `${targetText(target)} matches ${prs.size} open PRs (${authors.map((one) => one.review.url).join(', ')}); name one by its URL.`
-    )
-  }
-  return authors[0]!
-}
+export { gameReviewAuthorOf, gameReviewTargetOf } from './orchestrator-game-review-author'
 
 export function refuseBusyReviewer(state: OrchestratorGameState, key: string): void {
   refuseWhileStopped(state, key)
@@ -168,12 +109,13 @@ async function runGameReview(
 /** The PR a reviewer of this kind reviews, its author and its head; refuses a busy reviewer key. */
 export async function readGameReviewSubject(
   { flags, client }: Pick<GameReviewArgs, 'flags' | 'client'>,
-  kind: GameReviewerKind = 'review'
+  kind: GameReviewerKind = 'review',
+  reads: GameReviewBranchReads = gameReviewBranchReadsOf(client)
 ) {
   const target = gameReviewTargetOf(flags.get('target'))
   const response = await readCallerGameState(client)
   const state = response.result
-  const author = gameReviewAuthorOf(state, target)
+  const author = await findGameReviewAuthor(state, target, reads)
   const ticket = ticketOfMember(author) as string
   const key = gameReviewerKeyOf(ticket, kind)
   const { review } = author

@@ -5,7 +5,11 @@ import {
   type GameRedCheckResult
 } from '../../shared/orchestrator-game-red-check'
 import { readCallerGameState } from './orchestrator-game-launch'
-import { gameReviewAuthorOf, gameReviewTargetOf } from './orchestrator-game-review'
+import {
+  findGameReviewAuthor,
+  gameReviewBranchReadsOf,
+  gameReviewTargetOf
+} from './orchestrator-game-review-author'
 
 /** `orca game red-check`: which of a PR's new tests CI saw fail on the base (ORCA-1596). */
 export const ORCHESTRATOR_GAME_RED_CHECK_HANDLERS: Record<string, CommandHandler> = {
@@ -15,7 +19,15 @@ export const ORCHESTRATOR_GAME_RED_CHECK_HANDLERS: Record<string, CommandHandler
     const url =
       'url' in target
         ? target.url
-        : gameReviewAuthorOf((await readCallerGameState(client)).result, target).review.url
+        : (
+            await findGameReviewAuthor(
+              (
+                await readCallerGameState(client)
+              ).result,
+              target,
+              gameReviewBranchReadsOf(client)
+            )
+          ).review.url
     const response = await client.call<GameRedCheckResult>('game.redCheck', { url })
     printResult(response, json, (result) => formatGameRedCheck(result).join('\n'))
   }

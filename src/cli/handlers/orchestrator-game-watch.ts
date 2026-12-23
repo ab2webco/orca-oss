@@ -10,7 +10,7 @@ import { gameLeadSubjectStatesOf } from '../../shared/orchestrator-game-lead-sub
 import type { GameQueueDeparture } from '../../shared/orchestrator-game-queue-departure'
 import type { OrchestratorGameState } from '../../shared/orchestrator-game-state'
 import { readCallerGameState } from './orchestrator-game-board-call'
-import { gameAutoReviewTick } from './orchestrator-game-auto-review'
+import { gameAutoReviewTick, type GameAutoReviewTarget } from './orchestrator-game-auto-review'
 import { startGameReview } from './orchestrator-game-review'
 import { gameCodexReviewDepsOf, startGameCodexReview } from './orchestrator-game-codex-review'
 import {
@@ -163,19 +163,20 @@ function leadTick(
 
 const startReviewOf =
   (client: RuntimeClient, cwd: string) =>
-  async (ticket: string): Promise<{ where: string }> => {
+  async (one: GameAutoReviewTarget): Promise<{ where: string }> => {
+    // Why the number: a ticket names every open PR of its member, and autoReview claimed this one.
     const { reviewed } = await startGameReview({
       client,
       cwd,
-      flags: new Map([['target', ticket]])
+      flags: new Map([['target', String(one.number)]])
     })
     return reviewed
   }
 
 const startSecondReviewOf =
   (client: RuntimeClient, cwd: string) =>
-  async (ticket: string): Promise<{ where: string; single: string | null } | null> => {
-    const flags = new Map([['target', ticket]])
+  async (one: GameAutoReviewTarget): Promise<{ where: string; single: string | null } | null> => {
+    const flags = new Map([['target', String(one.number)]])
     const out = await startGameCodexReview({ client, cwd, flags }, gameCodexReviewDepsOf(), true)
     return out.kind === 'unrisky'
       ? null

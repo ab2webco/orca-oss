@@ -147,7 +147,7 @@ describe('mergePolicy.autoReview in game watch --lead (ORCA-1520)', () => {
   it('starts exactly one reviewer when two watches read the same green head at once', async () => {
     const orca = leadOrca({ now: Date.now() })
     const started: string[] = []
-    const start = async (ticket: string) => {
+    const start = async ({ ticket }: { ticket: string }) => {
       started.push(ticket)
       return { where: 'on m2' }
     }
@@ -169,7 +169,7 @@ describe('mergePolicy.autoReview in game watch --lead (ORCA-1520)', () => {
     const orca = leadOrca(clock)
     const refusal = new RuntimeClientError('cap_reached', 'm1 is at its cap of 4.\nFree one first.')
     const tries: string[] = []
-    const refused = async (ticket: string): Promise<{ where: string }> => {
+    const refused = async ({ ticket }: { ticket: string }): Promise<{ where: string }> => {
       tries.push(ticket)
       throw refusal
     }
@@ -193,7 +193,7 @@ describe('mergePolicy.autoReview in game watch --lead (ORCA-1520)', () => {
       }
     } as unknown as RuntimeClient
     const started: string[] = []
-    const tick = gameAutoReviewTick(old, async (ticket) => {
+    const tick = gameAutoReviewTick(old, async ({ ticket }) => {
       started.push(ticket)
       return { where: 'here' }
     })
@@ -216,11 +216,11 @@ describe('orchestratorGame.secondReview in game watch --lead (ORCA-1615)', () =>
     const calls: string[] = []
     return {
       calls,
-      start: async (ticket: string) => {
+      start: async ({ ticket }: { ticket: string }) => {
         calls.push(`review ${ticket}`)
         return { where: 'on m2' }
       },
-      startSecond: async (ticket: string) => {
+      startSecond: async ({ ticket }: { ticket: string }) => {
         calls.push(`second ${ticket}`)
         if (second instanceof Error) {
           throw second
