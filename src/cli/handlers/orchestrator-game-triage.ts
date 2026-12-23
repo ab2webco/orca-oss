@@ -3,7 +3,11 @@ import type { CommandHandler } from '../dispatch'
 import { printResult } from '../format'
 import { RuntimeClientError } from '../runtime-client'
 import { readCallerGameState } from './orchestrator-game-launch'
-import { gameReviewAuthorOf, gameReviewTargetOf } from './orchestrator-game-review'
+import {
+  findGameReviewAuthor,
+  gameReviewBranchReadsOf,
+  gameReviewTargetOf
+} from './orchestrator-game-review-author'
 import { postGameTicketNote } from './orchestrator-game-ticket-note'
 import { ticketOfMember } from '../../shared/orchestrator-game-fleet-verbs'
 import {
@@ -55,7 +59,7 @@ export function gameTriageHandlers(
       const target = gameReviewTargetOf(flags.get('target'))
       const response = await readCallerGameState(client)
       const state = response.result
-      const author = gameReviewAuthorOf(state, target)
+      const author = await findGameReviewAuthor(state, target, gameReviewBranchReadsOf(client))
       const { url, number, headSha } = author.review
       if (!headSha) {
         throw new RuntimeClientError(

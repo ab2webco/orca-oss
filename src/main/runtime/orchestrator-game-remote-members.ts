@@ -292,6 +292,7 @@ export async function remoteGameMembersOf(
           host: source.hostName,
           environmentId: source.environmentId,
           stateKnown: answer.answered,
+          repo: source.repo ?? null,
           ...(answer.readError ? { readError: answer.readError } : {}),
           ...(source.earlierLead ? { earlierLead: true as const } : {}),
           ...(source.ticketDone ? { ticketDone: true as const } : {}),

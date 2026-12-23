@@ -6,15 +6,15 @@ import type { OrchestratorGameState } from '../../shared/orchestrator-game-state
 /** A member's PR head autoReview starts a reviewer on. */
 export type GameAutoReviewTarget = { ticket: string; url: string; number: number; headSha: string }
 
-/** Starts `game review <ticket>` and says where; throws the refusal `game review` would print. */
-export type GameAutoReviewStart = (ticket: string) => Promise<{ where: string }>
+/** Starts `game review` on the claimed PR and says where; throws the refusal `game review` would print. */
+export type GameAutoReviewStart = (target: GameAutoReviewTarget) => Promise<{ where: string }>
 
 /**
  * Starts secondReview's reviewer on a risky PR (ORCA-1615): Codex, or a blind same-provider one
  * that takes the reviewer's own slot (`single`: why no Codex); null for a PR outside the risky areas.
  */
 export type GameAutoSecondReviewStart = (
-  ticket: string
+  target: GameAutoReviewTarget
 ) => Promise<{ where: string; single: string | null } | null>
 
 const REASON_MAX = 200
@@ -104,7 +104,7 @@ export function gameAutoReviewTick(
         continue
       }
       try {
-        const { where } = await start(one.ticket)
+        const { where } = await start(one)
         lines.push(
           `${one.ticket} ${pr} is green with no review: autoReview started its reviewer ${where}.`
         )
@@ -133,7 +133,7 @@ async function secondReviewOf(
     return { line: null, started: false, single: false }
   }
   try {
-    const started = await startSecond(one.ticket)
+    const started = await startSecond(one)
     if (started === null) {
       return { line: null, started: false, single: false }
     }

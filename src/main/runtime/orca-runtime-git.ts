@@ -26,7 +26,12 @@ import {
 import { withLinkedIssueDraftContext } from '../../shared/source-control-ai-action-variables'
 import type { SourceControlAiOperation } from '../../shared/source-control-ai-types'
 import type { GitProviderStatusOptions } from '../providers/types'
-import { getRemoteCommitUrl, getRemoteFileUrl } from '../git/repo'
+import {
+  getRemoteCommitUrl,
+  getRemoteFileUrl,
+  resolveDefaultBaseRefViaExec,
+  type GitExec
+} from '../git/repo'
 import {
   readWorktreeProgressFingerprint,
   worktreeProgressGitExecOptions
@@ -86,6 +91,12 @@ import { getPullRequestDraftContext } from '../text-generation/pull-request-cont
 import { normalizeRuntimeRelativePath } from './runtime-relative-paths'
 import { awaitWindowsHostGitEnvironmentReady, gitExecFileAsync } from '../git/runner'
 import type { GitRuntimeOptions } from '../git/git-runtime-options'
+import {
+  GAME_MEMBER_GIT_TIMEOUT_MS,
+  GAME_MEMBER_HEADS_ARGS,
+  GAME_MEMBER_REFLOG_ARGS,
+  gameMemberBranchesOf
+} from '../../shared/orchestrator-game-member-branches'
 import { resolveHostedReviewBodyForGeneration } from '../source-control/pull-request-template'
 import {
   loadPullRequestLinkedIssue,
@@ -261,6 +272,33 @@ export class RuntimeGitCommands {
       return provider.checkIgnoredPaths(target.worktree.path, relativePaths)
     }
     return checkIgnoredPaths(target.worktree.path, relativePaths, localGitOptionsForTarget(target))
+  }
+
+  // Why `log -g`: the SSH relay's git.exec allows `log` but not `reflog`.
+  async getRuntimeGameMemberBranches(worktreeSelector: string): Promise<string[]> {
+    const target = await this.host.resolveRuntimeGitTarget(worktreeSelector)
+    const cwd = target.worktree.path
+    let exec: GitExec
+    if (target.connectionId) {
+      const provider = getSshGitProvider(target.connectionId)
+      if (!provider) {
+        throw new Error(SSH_GIT_PROVIDER_UNAVAILABLE_MESSAGE)
+      }
+      exec = (args) => provider.exec(args, cwd)
+    } else {
+      const options = {
+        ...localGitOptionsForTarget(target),
+        cwd,
+        timeout: GAME_MEMBER_GIT_TIMEOUT_MS
+      }
+      exec = (args) => gitExecFileAsync(args, options)
+    }
+    const [reflog, heads, defaultBaseRef] = await Promise.all([
+      exec(GAME_MEMBER_REFLOG_ARGS),
+      exec(GAME_MEMBER_HEADS_ARGS),
+      resolveDefaultBaseRefViaExec(exec)
+    ])
+    return gameMemberBranchesOf({ reflog: reflog.stdout, heads: heads.stdout, defaultBaseRef })
   }
 
   // Why: the agent stall timer reads progress through the runtime so a remote-server client

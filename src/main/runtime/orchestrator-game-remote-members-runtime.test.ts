@@ -10,6 +10,9 @@ import {
   gameLeadAlertsOf
 } from '../../shared/orchestrator-game-lead-alerts'
 
+// A member on imac started in the lead's own repo.
+const IMAC_LEAD_REPO = { host: 'imac', environmentId: 'env_imac', repo: null }
+
 const LEAD_PANE = 'tab-1:11111111-1111-4111-8111-111111111111'
 
 const leadRow = {
@@ -92,7 +95,7 @@ describe("a lead's game state with a member on a paired host (ORCA-824)", () => 
         displayName: 'ORCA-805 gate',
         state: 'idle',
         terminalHandle: 'term_on_imac',
-        remote: { host: 'imac', environmentId: 'env_imac', stateKnown: true },
+        remote: { host: 'imac', environmentId: 'env_imac', stateKnown: true, repo: null },
         worktree: expect.objectContaining({ branch: 'fabolivark/orca-805' })
       })
     ])
@@ -170,8 +173,7 @@ describe("a lead's game state with a member on a paired host (ORCA-824)", () => 
       expect.objectContaining({
         paneKey: `remote:${dispatchId}`,
         remote: {
-          host: 'imac',
-          environmentId: 'env_imac',
+          ...IMAC_LEAD_REPO,
           stateKnown: false,
           readError: 'environment_unavailable'
         }
@@ -254,8 +256,7 @@ describe("a lead's game state with a member on a paired host (ORCA-824)", () => 
 
     for (const state of [closed, forgotten]) {
       expect(state.agents.find((agent) => agent.isMember)?.remote).toEqual({
-        host: 'imac',
-        environmentId: 'env_imac',
+        ...IMAC_LEAD_REPO,
         stateKnown: true,
         gone: true
       })
@@ -271,8 +272,7 @@ describe("a lead's game state with a member on a paired host (ORCA-824)", () => 
 
     const member = state.agents.find((agent) => agent.isMember)
     expect(member?.remote).toEqual({
-      host: 'imac',
-      environmentId: 'env_imac',
+      ...IMAC_LEAD_REPO,
       stateKnown: true,
       starting: true
     })
@@ -382,8 +382,7 @@ describe("a lead's game state with a member on a paired host (ORCA-824)", () => 
         state: 'done',
         terminalHandle: 'term_5c58ff4d',
         remote: {
-          host: 'imac',
-          environmentId: 'env_imac',
+          ...IMAC_LEAD_REPO,
           stateKnown: true,
           earlierLead: true,
           ticketDone: true

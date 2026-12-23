@@ -404,6 +404,7 @@ describe('remote members of a lead (ORCA-824)', () => {
       host: 'imac',
       environmentId: 'env_imac',
       stateKnown: true,
+      repo: null,
       gone: true
     })
   })
@@ -431,6 +432,7 @@ describe('remote members of a lead (ORCA-824)', () => {
       host: 'imac',
       environmentId: 'env_imac',
       stateKnown: true,
+      repo: null,
       gone: true
     })
   })
@@ -451,6 +453,7 @@ describe('remote members of a lead (ORCA-824)', () => {
       host: 'imac',
       environmentId: 'env_imac',
       stateKnown: true,
+      repo: null,
       asleep: true
     })
     expect(member.worktree?.branch).toBe('fabolivark/orca-915')
@@ -855,6 +858,7 @@ describe('remote members an earlier lead launched (ORCA-793)', () => {
           host: 'imac',
           environmentId: 'env_imac',
           stateKnown: true,
+          repo: null,
           earlierLead: true,
           ticketDone: true
         }
@@ -877,6 +881,7 @@ describe('remote members an earlier lead launched (ORCA-793)', () => {
       host: 'imac',
       environmentId: 'env_imac',
       stateKnown: false,
+      repo: null,
       readError: 'environment offline'
     })
   })
