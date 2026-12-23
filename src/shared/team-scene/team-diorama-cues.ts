@@ -1,3 +1,4 @@
+import type { DioramaBoatAway } from './team-diorama-boat-turns'
 import { dioramaLeadRoundOf, type DioramaPace } from './team-diorama-lead-round'
 import type { DioramaIsland, DioramaLayout } from './team-diorama-layout'
 import { dioramaWaterGrid } from './team-diorama-nav'
@@ -139,7 +140,9 @@ export function dioramaAttendCueOf(
   input: TeamSceneInput,
   layout: DioramaLayout,
   now: number,
-  pace: DioramaPace
+  pace: DioramaPace,
+  /** The steward's boats away, as the stage gives the lead's round: its waits for them count. */
+  boatAway?: readonly DioramaBoatAway[]
 ): DioramaCue | null {
   const to = dioramaAskerOf(input, layout) ?? ''
   if (prev ? prev.key === to : to === '') {
@@ -151,20 +154,28 @@ export function dioramaAttendCueOf(
   if (prev.start > now) {
     return { ...prev, key: to }
   }
-  const arrival = arrivalOf(prev, layout, pace)
+  // Why the boats away: timed without its wait at the pier, the lead was taken as arrived while it
+  // still waited, and the next trip set off from the far member (review F1).
+  const arrival = arrivalOf(prev, layout, pace, boatAway)
   const next = { ...cue('attend', to, 'ask', Math.max(now, arrival)), from: prev.key }
   const before = { from: prev.from ?? '', key: prev.key, start: prev.start }
   return arrival > now ? { ...next, before } : next
 }
 
 /** When the lead, on `prev`'s trip, stands at its last member. */
-function arrivalOf(prev: DioramaCue, layout: DioramaLayout, pace: DioramaPace): number {
+function arrivalOf(
+  prev: DioramaCue,
+  layout: DioramaLayout,
+  pace: DioramaPace,
+  boatAway: readonly DioramaBoatAway[] | undefined
+): number {
   const round = dioramaLeadRoundOf({
     layout,
     roads: dioramaRoadNet(layout),
     water: dioramaWaterGrid(layout),
     trip: { from: prev.from || null, to: prev.key || null, start: prev.start },
-    pace
+    pace,
+    boatAway
   })
   return round.steps.at(-1)!.start
 }

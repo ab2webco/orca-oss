@@ -169,7 +169,8 @@ function run(seed: number): string[] {
     now = next
     if (rand() < 0.5) {
       asker = rand() < 0.3 ? null : KEYS[Math.floor(rand() * KEYS.length)]!
-      attend = dioramaAttendCueOf(attend, inputOf(asker), layout, now, pace) ?? undefined
+      const away = dioramaStewardBoatsAway(visits, now)
+      attend = dioramaAttendCueOf(attend, inputOf(asker), layout, now, pace, away) ?? undefined
       const was = attend?.before
       trip = attend
         ? {
@@ -191,7 +192,16 @@ function run(seed: number): string[] {
       })
     }
     const before = [now - 1, now - 0.5, now].map(drawn)
+    const leadWas = dioramaLeadAt(rounds.lead!, now).at
     read()
+    const leadIs = dioramaLeadAt(rounds.lead!, now).at
+    // Why every step: standing, waiting at the pier or walking, a read never moves the lead (F1).
+    if (Math.hypot(leadIs[0] - leadWas[0], leadIs[1] - leadWas[1]) > 1e-6) {
+      const at = (p: readonly number[]) => p.map((v) => v.toFixed(3)).join()
+      return [
+        `seed ${seed} (${pace}) at ${now.toFixed(2)}: lead at ${at(leadWas)}, then ${at(leadIs)}`
+      ]
+    }
     const after = [now - 1, now - 0.5, now].map(drawn)
     const i = before.findIndex((b, j) => b !== after[j])
     if (i !== -1) {

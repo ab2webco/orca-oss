@@ -7,6 +7,7 @@ import {
   teamDioramaMachinesOf,
   type DioramaOrder
 } from '../../../../shared/team-scene/team-diorama-layout'
+import { dioramaStewardBoatsAway } from '../../../../shared/team-scene/team-diorama-steward-trips'
 import { teamSceneFloorsOf } from '../../../../shared/team-scene/team-scene-floors'
 import { teamSceneInputOf } from '../../../../shared/team-scene/team-scene-input'
 import {
@@ -124,7 +125,8 @@ export function TeamSceneDiorama({
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
     // Why the moments live in a ref: each read rebuilds the stage, and a moment keeps playing.
     const at = performance.now() / 1000
-    const cues = dioramaCuesAfter(moments.current, input, layout, at, reduced, look.pace)
+    const away = dioramaStewardBoatsAway(stewardVisits.visits, at)
+    const cues = dioramaCuesAfter(moments.current, input, layout, at, reduced, look.pace, away)
     readSteward(input, at)
     const stage = dioramaStage(renderer, {
       width,

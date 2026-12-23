@@ -9,6 +9,7 @@ import {
 } from './team-office3d-layout'
 import { office3dStewardRoundOf } from './team-office3d-steward-round'
 import { office3dTraffic, office3dTrafficRead } from './team-office3d-traffic'
+import { OFFICE3D_WALK } from './team-office3d-trip'
 import { office3dWalkerAt } from './team-office3d-walkers'
 import type { TeamSceneFloor } from './team-scene-floors'
 import type { TeamSceneInput } from './team-scene-types'
@@ -89,6 +90,25 @@ describe("the steward's trip in the 3D Office", () => {
     const mid = office3dWalkerAt(round, stair.start + stair.dur / 2)
     expect(mid.floor).toBeGreaterThan(1)
     expect(mid.floor).toBeLessThan(1 + UP)
+  })
+
+  it('takes the stair at walking pace along its rise too, so a storey is never a jump', () => {
+    for (const [pace, speed] of [
+      ['normal', 1],
+      ['fast', 2.5]
+    ] as const) {
+      const round = office3dStewardRoundOf({ layout: building(false), key: 'a', move, pace })!
+      const stairs = round.steps.filter((s) => s.kind === 'walk' && s.climb)
+      expect(stairs).toHaveLength(2)
+      for (const s of stairs) {
+        if (s.kind !== 'walk') {
+          continue
+        }
+        const length = Math.hypot(s.cum.at(-1)!, OFFICE3D_BALCONY_Y)
+        expect(s.dur, pace).toBeCloseTo(length / (OFFICE3D_WALK * speed), 6)
+        expect(s.dur, pace).toBeGreaterThan(pace === 'fast' ? 1 : 2.5)
+      }
+    }
   })
 
   it('holds its line at full length at every pace, as the lead does (ORCA-1692)', () => {

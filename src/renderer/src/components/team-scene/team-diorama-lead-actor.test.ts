@@ -2,8 +2,13 @@ import * as THREE from 'three'
 import { describe, expect, it } from 'vitest'
 import {
   DIORAMA_GATE,
-  teamDioramaLayoutOf
+  teamDioramaLayoutOf,
+  type DioramaPoint
 } from '../../../../shared/team-scene/team-diorama-layout'
+import { dioramaBoatAt } from '../../../../shared/team-scene/team-diorama-lead-at'
+import { dioramaWaterGrid } from '../../../../shared/team-scene/team-diorama-nav'
+import { dioramaRoadNet } from '../../../../shared/team-scene/team-diorama-roads'
+import { dioramaStewardRoundOf } from '../../../../shared/team-scene/team-diorama-steward-round'
 import type {
   TeamSceneActivity,
   TeamSceneInput
@@ -228,5 +233,42 @@ describe('the diorama lead at its boat', () => {
       last = boats.map((b) => b.rotation.y)
     }
     expect(maxTurn).toBeLessThan(Math.PI / 6)
+  })
+})
+
+// Review M12: the lead's actor draws every column's boat, so it must follow the steward's rows too.
+describe('the diorama boats while the steward rows one', () => {
+  it('draws the boat where the steward rows it, not moored at home', () => {
+    const world = new THREE.Group()
+    const lead = dioramaLeadActor(kit(), world, {
+      layout,
+      input: team(null),
+      cues: [],
+      lite: true,
+      pace: 'normal'
+    })
+    const trip = dioramaStewardRoundOf({
+      layout,
+      roads: dioramaRoadNet(layout),
+      water: dioramaWaterGrid(layout),
+      pace: 'normal',
+      post: [-3.6, 4.6],
+      key: 'x',
+      start: 10
+    })!
+    lead.shareBoats(trip.round)
+    const row = trip.round.steps.find((s) => s.kind === 'row')!
+    if (row.kind !== 'row') {
+      throw new Error('no row')
+    }
+    const t = row.start + row.dur / 2
+    const home = layout.homeDocks[row.column]!.boat
+    const rowed = dioramaBoatAt(trip.round, row.column, home, t).at
+    expect(Math.hypot(rowed[0] - home[0], rowed[1] - home[1])).toBeGreaterThan(2)
+    lead.tick(t)
+    const near = (at: DioramaPoint) =>
+      world.children.some((c) => Math.hypot(c.position.x - at[0], c.position.z - at[1]) < 0.05)
+    expect(near(rowed)).toBe(true)
+    expect(near(home)).toBe(false)
   })
 })

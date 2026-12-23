@@ -9,6 +9,7 @@ import {
   dioramaIslandCuesOf,
   type DioramaCue
 } from '../../../../shared/team-scene/team-diorama-cues'
+import type { DioramaBoatAway } from '../../../../shared/team-scene/team-diorama-boat-turns'
 import type { DioramaPace } from '../../../../shared/team-scene/team-diorama-lead-round'
 import type { DioramaLayout } from '../../../../shared/team-scene/team-diorama-layout'
 import { teamSceneEventsBetween } from '../../../../shared/team-scene/team-scene-events'
@@ -49,7 +50,9 @@ export function dioramaCuesAfter(
   layout: DioramaLayout,
   now: number,
   reduced: boolean,
-  pace: DioramaPace
+  pace: DioramaPace,
+  /** The steward's boats away at `now`, which the lead's trip waits for. */
+  boatAway?: readonly DioramaBoatAway[]
 ): DioramaCue[] {
   const events = teamSceneEventsBetween(moments.seen, input)
   const added = [
@@ -65,7 +68,8 @@ export function dioramaCuesAfter(
     input,
     layout,
     now,
-    pace
+    pace,
+    boatAway
   )
   const others = live.filter((c) => c.kind !== 'attend')
   moments.cues = reduced ? [] : attend ? [...others, attend] : others

@@ -184,6 +184,12 @@ function run(seed: number): string[] {
       }
     }
     const before = drawnOf(traffic, now)
+    // Why before the read: after a floor change, a past talk on a floor gone reads as one below.
+    const closest = closestTalking(traffic, drawn, now)
+    if (closest <= 1.2) {
+      found.push(`by ${now.toFixed(2)}: lead and steward ${closest.toFixed(2)} apart, both talking`)
+    }
+    drawn = now
     layout = layoutOf(members, floors)
     office3dTrafficRead(traffic, layout, inputOf(members), now, pace)
     const kind = refloor ? 'floors' : roll < 0.25 ? 'join' : roll < 0.45 ? 'ci' : 'moves'
@@ -198,11 +204,6 @@ function run(seed: number): string[] {
     found.push(
       ...broken(traffic, now).map((b) => `read ${read} (${kind}) at ${now.toFixed(2)}: ${b}`)
     )
-    const closest = closestTalking(traffic, drawn, now)
-    if (closest <= 1.2) {
-      found.push(`by ${now.toFixed(2)}: lead and steward ${closest.toFixed(2)} apart, both talking`)
-    }
-    drawn = now
   }
   for (let t = now + 0.25; t < now + 240; t += 0.25) {
     office3dStewardDue(traffic, layout, t, pace)
@@ -219,6 +220,46 @@ describe('the 3D Office traffic over random short runs', () => {
   it('keeps the cab whole, every ride walked, the lead and the steward apart and the past fixed', () => {
     const found = Array.from({ length: 300 }, (_, seed) => run(seed + 1)).flat()
     expect(found.slice(0, 20)).toEqual([])
+  })
+})
+
+// Review F2: the floor change planned the leave and the members read planned it again, so the
+// cab rode with riders booked and nobody in it.
+describe('the 3D Office lift when the floor members ride to goes away', () => {
+  /** Rides to come whose booked riders are not the walkers in them, as sentences. */
+  const miscounted = (traffic: Office3dTraffic, now: number): string[] => {
+    const ridden = walkers(traffic).flatMap((w) => w.steps.filter((s) => s.kind === 'ride'))
+    return traffic.cab!.rides.flatMap((r) => {
+      const riders = ridden.filter(
+        (s) => s.start <= r.start + 1e-6 && Math.abs(s.start + s.dur - r.end) < 1e-6
+      ).length
+      const booked = r.riders ?? 0
+      return r.end > now && r.from !== r.to && booked !== riders
+        ? [`ride at ${r.start.toFixed(2)} booked for ${booked}, ${riders} in it`]
+        : []
+    })
+  }
+
+  it('books one trip out for each: every ride carries the riders booked on it', () => {
+    for (const pace of ['normal', 'fast']) {
+      let members: Member[] = [{ key: 'k0', floor: '', red: false, moved: 0 }]
+      let floors = ['', 'm2']
+      const traffic = office3dTraffic()
+      const read = (now: number) =>
+        office3dTrafficRead(traffic, layoutOf(members, floors), inputOf(members), now, pace)
+      read(0)
+      members = [
+        ...members,
+        ...['k2', 'k3'].map((key) => ({ key, floor: 'm2', red: false, moved: 0 }))
+      ]
+      read(1)
+      const ride = traffic.members.get('k2')!.plan.steps.find((s) => s.kind === 'ride')!
+      const now = ride.start + ride.dur / 4
+      floors = ['']
+      members = members.filter((m) => m.floor !== 'm2')
+      read(now)
+      expect([...broken(traffic, now), ...miscounted(traffic, now)], pace).toEqual([])
+    }
   })
 })
 

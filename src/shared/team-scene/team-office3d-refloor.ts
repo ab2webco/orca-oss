@@ -1,7 +1,7 @@
 import { dioramaPaceOf } from './team-diorama-lead-round'
 import { OFFICE3D_DOOR_SWING, office3dCabCut, office3dCabFloorAt } from './team-office3d-elevator'
 import { OFFICE3D_LIFT, type Office3dLayout } from './team-office3d-layout'
-import { office3dCabOutAt, office3dTripTo } from './team-office3d-members'
+import { office3dCabOutAt } from './team-office3d-members'
 import { office3dPlanner, office3dQueued } from './team-office3d-planner'
 import type { Office3dTraffic } from './team-office3d-traffic'
 import {
@@ -150,7 +150,9 @@ export function office3dRefloor(
       traffic.members.delete(m.key)
     } else if (again) {
       rideOn(m.plan)
-      office3dTripTo(m, m.leaving ? null : m.slot, layout, cab, now, pace, queued)
+      // Why only marked: the members read right after plans it; planned here as well, a leaver got
+      // two trips and the cab rode empty with both riders booked (review F2).
+      m.replan = true
     }
   }
   if (traffic.steward && stewardAway) {

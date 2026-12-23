@@ -45,7 +45,10 @@ export function scene3dStewardRead(
   )
   state.last = input
   state.readAt = now
-  const live = state.visits.filter((v) => endOf(v) > now)
+  // Why a dropped one left out: queued again as new, it came back at the next read.
+  const live = state.visits.filter(
+    (v) => endOf(v) > now && !(v.end !== undefined && v.end <= v.start)
+  )
   const playing = live.filter((v) => v.start <= now)
   const waiting = [...live.filter((v) => v.start > now), ...moves].slice(-QUEUE_MAX)
   let start = Math.max(now, ...playing.map(endOf))

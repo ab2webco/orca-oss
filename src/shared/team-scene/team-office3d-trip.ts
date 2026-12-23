@@ -6,6 +6,7 @@ import {
   OFFICE3D_CALL_PANEL,
   OFFICE3D_DOOR_Z,
   OFFICE3D_LIFT,
+  OFFICE3D_PITCH,
   type Office3dPoint
 } from './team-office3d-layout'
 import type { TeamSceneStewardMove } from './team-scene-types'
@@ -121,11 +122,13 @@ export function office3dTripOf(args: {
   }
   /** A walk that climbs from `from` to `to` floors above `floor`, as up or down a stair. */
   const climb = (from: number, to: number, ...pts: Office3dPoint[]) => {
-    walk(...pts)
-    const last = steps.at(-1)
-    if (last?.kind === 'walk') {
-      last.climb = [from, to]
-    }
+    const path = [here, ...pts]
+    const cum = polyLengths(path)
+    // Why the rise counted: timed by its floor plan alone, a storey's stair took 0.4 s at fast pace.
+    const length = Math.hypot(cum.at(-1)!, (to - from) * OFFICE3D_PITCH)
+    const dur = Math.max(0.2, length / (WALK * speed))
+    push({ kind: 'walk', floor, pts: path, cum, start: t, dur, climb: [from, to] })
+    here = pts.at(-1)!
   }
   const hold = (
     pose: Exclude<Office3dWalkPose, 'walk'>,

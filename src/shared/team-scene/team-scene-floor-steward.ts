@@ -41,15 +41,18 @@ export function teamSceneFloorStewardOf(
 const moveAtOf = (member: TeamMemberCard): number | null =>
   member.steward?.steps.findLast((one) => one.applied && one.lift !== 'same')?.at ?? null
 
+/** A member on another floor the steward rides to. */
+export type TeamSceneStewardCall = { floor: string; member: string }
+
 /**
- * The member on another floor the steward just moved, which it rides to; null when none.
+ * The members on other floors the steward just moved, oldest move first, which it rides to.
  * `seen` keeps each pane's last move, and a pane's first read replays none.
  */
-export function teamSceneStewardedFloorOf(
+export function teamSceneStewardedFloorsOf(
   floors: readonly TeamSceneFloor[],
   seen: Map<string, number | null>
-): { floor: string; member: string } | null {
-  let moved: { floor: string; member: string } | null = null
+): TeamSceneStewardCall[] {
+  const moved: (TeamSceneStewardCall & { at: number })[] = []
   for (const floor of floors) {
     for (const member of floor.members) {
       const at = moveAtOf(member)
@@ -61,10 +64,49 @@ export function teamSceneStewardedFloorOf(
         !floor.lead &&
         floor.reachable
       ) {
-        moved = { floor: floor.key, member: member.paneKey }
+        moved.push({ floor: floor.key, member: member.paneKey, at })
       }
       seen.set(member.paneKey, at)
     }
   }
-  return moved
+  return moved.toSorted((a, b) => a.at - b.at).map(({ floor, member }) => ({ floor, member }))
+}
+
+// Why a few: moves ride a 30 s poll, so an older one waiting longer is no longer news; the 3D
+// Office keeps as many (review F3).
+const CALLS_WAITING_MAX = 3
+
+/** The ride the steward is on or set out for, and the calls waiting behind it. */
+export type TeamSceneStewardCalls = {
+  ride: TeamSceneStewardCall | null
+  waiting: TeamSceneStewardCall[]
+}
+
+/**
+ * The calls after a read: `moved` queue behind the ride, at most three waiting, the oldest dropped.
+ * The next sets out only once the steward is `home` with no ride; one whose member is no longer on
+ * a reachable guest floor is dropped, never kept for a later visit.
+ */
+export function teamSceneStewardCallsAfter(
+  calls: TeamSceneStewardCalls,
+  moved: readonly TeamSceneStewardCall[],
+  floors: readonly TeamSceneFloor[],
+  home: boolean
+): TeamSceneStewardCalls {
+  const waiting = [...calls.waiting, ...moved].slice(-CALLS_WAITING_MAX)
+  if (calls.ride || !home) {
+    return { ride: calls.ride, waiting }
+  }
+  const open = (call: TeamSceneStewardCall) =>
+    floors.some(
+      (f) =>
+        f.key === call.floor &&
+        f.reachable &&
+        !f.lead &&
+        f.members.some((m) => m.paneKey === call.member)
+    )
+  const next = waiting.findIndex(open)
+  return next === -1
+    ? { ride: null, waiting: [] }
+    : { ride: waiting[next]!, waiting: waiting.slice(next + 1) }
 }

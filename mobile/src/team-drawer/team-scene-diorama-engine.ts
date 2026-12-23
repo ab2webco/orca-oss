@@ -11,6 +11,7 @@ import {
   office3dTraffic,
   office3dTrafficRead
 } from '../../../src/shared/team-scene/team-office3d-traffic'
+import { dioramaStewardBoatsAway } from '../../../src/shared/team-scene/team-diorama-steward-trips'
 import type { TeamSceneInput } from '../../../src/shared/team-scene/team-scene-types'
 import {
   scene3dStewardRead,
@@ -172,8 +173,10 @@ export function createTeamSceneDioramaEngine(deps: {
   const figuresStage = (gl: Gl, width: number, status: Colors, want: Figures, at: Read) => {
     const layout = teamDioramaLayoutOf(at.machines, order, width < 300)
     order = layout.order
-    const cues = dioramaCuesAfter(moments, at.input, layout, Date.now() / 1000, reduced, want.pace)
-    scene3dStewardRead(figuresSteward, at.input, Date.now() / 1000)
+    const now = Date.now() / 1000
+    const away = dioramaStewardBoatsAway(figuresSteward.visits, now)
+    const cues = dioramaCuesAfter(moments, at.input, layout, now, reduced, want.pace, away)
+    scene3dStewardRead(figuresSteward, at.input, now)
     return dioramaStage(gl, {
       width,
       dark: deps.dark(),

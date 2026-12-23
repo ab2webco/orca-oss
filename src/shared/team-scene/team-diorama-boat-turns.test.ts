@@ -4,6 +4,7 @@ import {
   dioramaBoatRowsOf,
   type DioramaBoatAway
 } from './team-diorama-boat-turns'
+import { dioramaAttendCueOf, type DioramaCue } from './team-diorama-cues'
 import { teamDioramaLayoutOf, type DioramaMachine, type DioramaPoint } from './team-diorama-layout'
 import { dioramaBoatAt, dioramaLeadAt } from './team-diorama-lead-at'
 import {
@@ -14,6 +15,7 @@ import {
 import { dioramaWaterGrid } from './team-diorama-nav'
 import { dioramaRoadNet } from './team-diorama-roads'
 import { dioramaStewardRoundOf } from './team-diorama-steward-round'
+import type { TeamSceneInput } from './team-scene-types'
 
 // ORCA-1692 review A2: the steward's second hull lay across the lead's and rowed through it. Each
 // column now has one boat; the steward boards it as the lead does, and the two take turns.
@@ -126,6 +128,48 @@ describe('the Figures boat the lead and the steward share (ORCA-1692)', () => {
     const boards = second.steps.find((s) => s.kind === 'board')!
     expect(boards.start).toBeGreaterThanOrEqual(trip.boat!.end)
     expect(boatRules({ lead: second, steward: trip.round }, 0, 160)).toEqual([])
+  })
+
+  // Review F1: the cue took the lead as arrived while it still waited, and the next trip set off
+  // from the far member, so the lead and the boat jumped across the water.
+  it('a new asker while the lead waits on the pier for the boat: the lead stays where it is', () => {
+    const asking = (key: string): TeamSceneInput => ({
+      lead: { key: 'lead', name: 'Lead', characterKey: null, activity: 'working' },
+      advisor: null,
+      members: ['a', 'b', 'x', 'y'].map((k) => ({
+        key: k,
+        name: k,
+        characterKey: null,
+        activity: k === key ? 'needsYou' : 'working',
+        reportId: null,
+        mergedPr: null,
+        site: { stage: 1, broken: false }
+      }))
+    })
+    const trip = steward('x', 10)!
+    const away = [{ ...trip.boat!, start: trip.start }]
+    const tripOf = (cue: DioramaCue): DioramaLeadTrip => ({
+      from: cue.from || null,
+      to: cue.key || null,
+      start: cue.start,
+      before: cue.before
+        ? { from: cue.before.from || null, to: cue.before.key || null, start: cue.before.start }
+        : undefined
+    })
+    const first = dioramaAttendCueOf(undefined, asking('y'), layout, 11, 'normal', away)!
+    const there = lead(tripOf(first), away)
+    const waits = there.steps.find((s) => s.kind === 'hold' && s.start > 11 && s.pose === 'idle')!
+    // A read while it waits, after it would have arrived had the boat been at the pier.
+    const unhindered = lead(tripOf(first)).steps.at(-1)!.start
+    const now = Math.max(unhindered, waits.start) + 0.5
+    expect(now).toBeLessThan(waits.start + waits.dur)
+    const next = dioramaAttendCueOf(first, asking('a'), layout, now, 'normal', away)!
+    const after = lead(tripOf(next), away)
+    for (const t of [now, now + 0.5, waits.start + waits.dur]) {
+      const [was, is] = [dioramaLeadAt(there, t).at, dioramaLeadAt(after, t).at]
+      expect(Math.hypot(is[0] - was[0], is[1] - was[1]), `at ${t.toFixed(2)}`).toBeLessThan(1e-6)
+    }
+    expect(boatRules({ lead: after, steward: trip.round }, 0, 200)).toEqual([])
   })
 
   it('the lead staying over there with the boat: the steward does not row without it', () => {
