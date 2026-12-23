@@ -46,10 +46,25 @@ const reviewableTicketOf = (agent: GameAgent): string | null => {
   return agent.isMember && !agent.isLeader && ticket && !reviewedTicketOf(ticket) ? ticket : null
 }
 
+const currentBranchOf = (member: GameAgent): string | undefined =>
+  member.worktree?.branch.replace(/^refs\/heads\//, '') || undefined
+
+const projectOf = (ticket: string): string => ticket.slice(0, ticket.lastIndexOf('-'))
+
+/** The other tickets of the member's project these texts name; another project's like UTF-8 does not count. */
+const otherTicketsIn = (texts: string[], ticket: string): string[] =>
+  texts
+    .flatMap((text) => ticketsInText(text))
+    .filter((one) => one !== ticket && projectOf(one) === projectOf(ticket))
+
 const isAuthorOf = (agent: GameAgent, target: GameReviewTarget): agent is GameReviewAuthor => {
   const ticket = reviewableTicketOf(agent)
   const review = agent.review
   if (!ticket || !review || (review.state !== 'open' && review.state !== 'draft')) {
+    return false
+  }
+  // Why: a member can sit on a branch another member left; a PR naming that ticket is theirs (R1, R2).
+  if (otherTicketsIn([currentBranchOf(agent) ?? '', review.title ?? ''], ticket).length > 0) {
     return false
   }
   return 'ticket' in target
@@ -144,17 +159,6 @@ function repoOf(state: Pick<OrchestratorGameState, 'worktree'>, member: GameAgen
   }
   return remote.repo ?? repoSelectorOf(state.worktree?.id)
 }
-
-const currentBranchOf = (member: GameAgent): string | undefined =>
-  member.worktree?.branch.replace(/^refs\/heads\//, '') || undefined
-
-const projectOf = (ticket: string): string => ticket.slice(0, ticket.lastIndexOf('-'))
-
-/** The other tickets of the member's project these texts name; another project's like UTF-8 does not count. */
-const otherTicketsIn = (texts: string[], ticket: string): string[] =>
-  texts
-    .flatMap((text) => ticketsInText(text))
-    .filter((one) => one !== ticket && projectOf(one) === projectOf(ticket))
 
 /**
  * Whether a PR from a branch the member left is its own: the branch or title names its ticket and

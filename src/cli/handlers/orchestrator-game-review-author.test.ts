@@ -363,6 +363,81 @@ describe("game review counts a left branch's PR only for the member its ticket n
     )
     expect(methodsOf(calls)).not.toContain('orchestration.taskCreate')
   })
+
+  // CIN-12's member now sits on bo/cin-13, the branch CIN-13's member left with its PR #43.
+  const onCin13 = { id: 'repo1::/wt/cin-12', branch: 'bo/cin-13', displayName: 'CIN-12' }
+  const PR_43_REVIEW = {
+    provider: 'github' as const,
+    number: 43,
+    title: 'feat: horarios (CIN-13)',
+    url: PR_43,
+    state: 'open' as const,
+    ci: 'success' as const,
+    headSha: 'beef0043',
+    gate: 'none' as const
+  }
+
+  it("never takes another ticket's PR on the current branch the state could not read (R1)", async () => {
+    const sitting = author({ worktree: onCin13, review: undefined })
+    const noLeft = { 'id:repo1::/wt/cin-12': [] }
+
+    for (const target of ['CIN-12', '43']) {
+      const { client, calls } = leadOrca(leadState([sitting]), noLeft)
+      await expect(review(client, target)).rejects.toThrow(
+        `No member of this lead has an open PR for ${target === '43' ? 'PR #43' : 'CIN-12'}`
+      )
+      expect(methodsOf(calls)).not.toContain('orchestration.taskCreate')
+    }
+
+    const { client, calls } = leadOrca(leadState([sitting, other()]), {
+      ...noLeft,
+      'id:repo1::/wt/cin-13': ['bo/cin-13']
+    })
+    await review(client, '43')
+    expect(paramsOf(calls, 'orchestration.workerStart')).toMatchObject({ name: 'cin-13-review' })
+  })
+
+  it("names the real author of a PR another member's state shows on its current branch (R2)", async () => {
+    const sitting = author({ worktree: onCin13, review: PR_43_REVIEW })
+    const { client, calls } = leadOrca(leadState([sitting, other()]), {
+      'id:repo1::/wt/cin-12': [],
+      'id:repo1::/wt/cin-13': ['bo/cin-13']
+    })
+
+    await review(client, '43')
+
+    expect(paramsOf(calls, 'orchestration.workerStart')).toMatchObject({ name: 'cin-13-review' })
+    expect(paramsOf(calls, 'game.reviewStarted')).toMatchObject({ url: PR_43 })
+
+    const byTicket = leadOrca(leadState([sitting]), { 'id:repo1::/wt/cin-12': [] })
+    await expect(review(byTicket.client, 'CIN-12')).rejects.toThrow(
+      'No member of this lead has an open PR for CIN-12'
+    )
+  })
+
+  it('still takes a current-branch PR that names no ticket, from the state or read again', async () => {
+    const tidy = { ...PR_43_REVIEW, number: 41, title: 'chore: tidy', url: PR_41, headSha: HEAD_41 }
+    const onSpike = { id: 'repo1::/wt/cin-12', branch: 'ana/spike', displayName: 'CIN-12' }
+    const noLeft = { 'id:repo1::/wt/cin-12': [] }
+
+    for (const target of ['41', 'CIN-12']) {
+      const { client, calls } = leadOrca(
+        leadState([author({ worktree: onSpike, review: tidy })]),
+        noLeft
+      )
+      await review(client, target)
+      expect(paramsOf(calls, 'game.reviewStarted')).toMatchObject({ url: PR_41, headSha: HEAD_41 })
+    }
+
+    const prs = { 'ana/spike': hosted(41, PR_41, HEAD_41, 'open', 'chore: tidy') }
+    const { client, calls } = leadOrca(
+      leadState([author({ worktree: onSpike, review: undefined })]),
+      noLeft,
+      prs
+    )
+    await review(client, 'CIN-12')
+    expect(paramsOf(calls, 'game.reviewStarted')).toMatchObject({ url: PR_41, headSha: HEAD_41 })
+  })
 })
 
 const remoteMember = (host: string, repo?: string | null, overrides: Partial<GameAgent> = {}) =>
