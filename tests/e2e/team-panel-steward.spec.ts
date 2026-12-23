@@ -353,10 +353,10 @@ test("Team cards show the Orca steward's model choice and its moves", async ({
     const tip = orcaPage
       .locator('[data-slot="tooltip-content"]')
       .filter({ hasText: 'Orca steward' })
-    // Why a second move: see the lead spec.
+    // Why wait for the tip to go: a re-hover while the old tip is still closing gets closed by it.
     const leave = async () => {
       await orcaPage.mouse.move(0, 0)
-      await orcaPage.mouse.move(1, 1)
+      await expect(tip).toHaveCount(0)
     }
     const showTip = async () => {
       await leave()

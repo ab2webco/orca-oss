@@ -139,11 +139,10 @@ test("the lead card shows the Orca steward's moves in the lead pane", async ({
   const advisor = card.locator('[data-agent-home-header] [data-agent-home-advisor]')
   const arrow = face.locator('[data-team-steward-mark]')
   const tip = orcaPage.locator('[data-slot="tooltip-content"]').filter({ hasText: 'Orca steward' })
-  // Why a second move: it lands after the leave, as a person's pointer would; each step costs ~10 s
-  // on the CI runner, so no more.
+  // Why wait for the tip to go: a re-hover while the old tip is still closing gets closed by it.
   const leave = async () => {
     await orcaPage.mouse.move(0, 0)
-    await orcaPage.mouse.move(1, 1)
+    await expect(tip).toHaveCount(0)
   }
   const showTip = async () => {
     await leave()
