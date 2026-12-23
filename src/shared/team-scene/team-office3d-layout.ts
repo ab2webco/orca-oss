@@ -314,19 +314,23 @@ export function teamOffice3dLayoutOf(
 // of the chair was drawn over its sitter.
 /**
  * Where a visitor stands to talk with the member at `seat`: in the aisle in front of it, a step to
- * its left, inside the room. The camera looks along the row from the front right, so from there
- * the visitor shows clear of the member's head and body and of its seated neighbours (owner,
- * ORCA-1692; measured on screen at desk 1, a middle desk and the last).
+ * its left (`side` -1, the lead) or right (+1, the steward, so the two never share a spot), inside
+ * the room. The camera looks along the row from the front right, so from there the visitor shows
+ * clear of the member's head and body and of its seated neighbours (owner, ORCA-1692; measured on
+ * screen at desk 1, a middle desk and the last).
  */
 export function office3dStandBeside(
   seat: Office3dSeat,
-  seats: readonly Office3dSeat[]
+  seats: readonly Office3dSeat[],
+  side: -1 | 1 = -1
 ): Office3dPoint {
   const xs = seats.map((s) => s.x)
   const half = seats.length > 1 ? (xs[1]! - xs[0]!) / 2 : SEAT_PITCH / 2
-  // Why the room's edge: a step aside at the first desk went into the side wall.
+  // Why the room's edges: a step aside at the first or last desk went into the side wall.
   const left = Math.min(...xs) - half + WALL_GAP
-  return [Math.max(seat.x - SIDE_STEP, left), OFFICE3D_SEAT_Z + FRONT]
+  const right = Math.max(...xs) + half - WALL_GAP
+  const x = seat.x + side * SIDE_STEP
+  return [Math.min(Math.max(x, left), right), OFFICE3D_SEAT_Z + FRONT]
 }
 
 const SIDE_STEP = 1

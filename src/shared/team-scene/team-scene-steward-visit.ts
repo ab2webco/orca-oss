@@ -99,6 +99,18 @@ function syncStewardBody(
     return
   }
   if (body) {
+    const visit = world.stewardVisit
+    // Why put back: called away to another floor mid-call, it tells this member once back (ORCA-1692).
+    if (
+      input.stewardLeaves &&
+      !body.leaving &&
+      !input.leadless &&
+      visit.call &&
+      visit.stage !== 'back'
+    ) {
+      visit.queue.unshift(visit.call)
+      Object.assign(visit, { stage: 'post', call: null })
+    }
     // Why kept on a guest floor: having told its member, it walks out whatever the input says.
     body.leaving = input.stewardLeaves ?? (input.leadless ? body.leaving : undefined)
   }
@@ -153,12 +165,10 @@ function turnBack(world: TeamSceneWorld, body: TeamSceneBody): void {
 export function stepStewardVisit(world: TeamSceneWorld, width: number): void {
   const visit = world.stewardVisit
   const body = world.bodies.get(KEY)
-  // Why a guest floor keeps its calls: the move lands before the steward's car does.
+  // Why every floor keeps its calls while the steward is away: on a guest floor the move lands
+  // before its car does, and on the lead's it waits for the steward's return (ORCA-1692).
   const guest = world.last?.leadless === true
   if (!body) {
-    if (!guest) {
-      visit.queue.length = 0
-    }
     return
   }
   if (body.leaving) {

@@ -103,6 +103,11 @@ export function office3dRefloor(
   if (lead) {
     traffic.lead = refloor(lead)
   }
+  const steward = traffic.steward
+  const stewardAway = steward !== null && cut && (lost(steward) || replan(steward))
+  if (steward) {
+    traffic.steward = refloor(steward)
+  }
   for (const { m } of members) {
     m.plan = refloor(m.plan)
     m.slot = m.slot ? { ...m.slot, floor: f(m.slot.floor) } : null
@@ -142,10 +147,34 @@ export function office3dRefloor(
       office3dTripTo(m, m.leaving ? null : m.slot, layout, cab, now, pace, queued)
     }
   }
+  if (traffic.steward && stewardAway) {
+    traffic.steward = stewardHome(traffic.steward, now)
+    traffic.stewardTrips = []
+  }
   if (traffic.lead && leadReplan) {
     rideOn(traffic.lead)
     traffic.lead = leadHome(traffic.lead, layout, now, pace, queued, leadLost)
   }
+}
+
+/**
+ * The steward's plan up to `now`, then a blink where it stands and back in its office's chair, where
+ * the actor seats it once no step is left; its waiting visits are dropped (ORCA-1692).
+ */
+function stewardHome(plan: Office3dRound, now: number): Office3dRound {
+  const kept = plan.steps
+    .filter((s) => s.start < now)
+    .map((s) => (s.start + s.dur > now ? { ...s, dur: now - s.start } : s))
+  const at = office3dWalkerAt(plan, now)
+  const spot = { floor: at.floor, at: at.at }
+  const blink: Office3dStep = {
+    kind: 'jump',
+    from: spot,
+    to: spot,
+    start: now,
+    dur: OFFICE3D_JUMP / 2
+  }
+  return { ...plan, steps: [...kept, ...(at.pose === 'gone' ? [] : [blink])] }
 }
 
 /** The lead's plan up to `now`, or until it is out of the cab it is in, then straight back to its desk. */

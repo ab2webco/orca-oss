@@ -4,7 +4,6 @@ import { office3dCab } from '../../../../shared/team-scene/team-office3d-elevato
 import type { Office3dRound } from '../../../../shared/team-scene/team-office3d-trip'
 import { office3dDev } from './team-office3d-dev'
 import { office3dLeadVisit } from './team-office3d-lead-visit'
-import { layoutTeamSceneBubbles } from './team-scene-bubble-layout'
 import { teamSceneLeadLineText } from './team-scene-lead-line-text'
 
 const roundFor = (reason: 'joined' | 'ciRed'): Office3dRound => ({
@@ -81,13 +80,13 @@ describe("the lead's visit in the 3D Office", () => {
     expect(teamSceneLeadLineText('joined', 'Mario')).toContain('Mario')
   })
 
-  it("gives the visited member's face, and the line laid out around it leaves the face clear", () => {
+  it("gives the visited member's face on screen, for its line to keep clear of", () => {
     const { member, visit } = setup('ciRed')
     const camera = new THREE.PerspectiveCamera(40, 2, 0.1, 100)
     camera.position.set(3, 4, 14)
     camera.lookAt(3, 1, 4)
     camera.updateMatrixWorld()
-    const size = { width: 400, height: 200 }
+    const size = { width: 880, height: 440 }
     visit.tick(11)
     const said = visit.says(camera, size)!
     const head = member.head.getWorldPosition(new THREE.Vector3()).project(camera)
@@ -99,14 +98,20 @@ describe("the lead's visit in the 3D Office", () => {
     expect(hx).toBeLessThan(face.left + face.width)
     expect(hy).toBeGreaterThan(face.top)
     expect(hy).toBeLessThan(face.top + face.height)
-    const request = { key: 'lead', anchor: { x: said.x, top: said.top }, width: 120, height: 30 }
-    const clear = layoutTeamSceneBubbles([request], size, { obstacles: [face] })
-    const over = (b: { left: number; top: number; width: number; height: number }) =>
-      b.left < face.left + face.width &&
-      face.left < b.left + b.width &&
-      b.top < face.top + face.height &&
-      face.top < b.top + b.height
-    expect(clear).toHaveLength(1)
-    expect(clear.some(over)).toBe(false)
+    // Laid out around it in the real building: team-office3d-welcome-view.test.ts.
+  })
+
+  it('keeps the face box still while the member nods its answer, so the line is not re-keyed', () => {
+    const { visit } = setup('ciRed')
+    const camera = new THREE.PerspectiveCamera(40, 2, 0.1, 100)
+    camera.position.set(3, 4, 14)
+    camera.lookAt(3, 1, 4)
+    camera.updateMatrixWorld()
+    const faces = new Set<string>()
+    for (let t = 10; t < 14; t += 1 / 30) {
+      visit.tick(t)
+      faces.add(JSON.stringify(visit.says(camera, { width: 1400, height: 700 })!.face))
+    }
+    expect(faces.size).toBeLessThanOrEqual(2)
   })
 })

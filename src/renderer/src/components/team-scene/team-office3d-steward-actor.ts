@@ -30,6 +30,7 @@ export function office3dStewardActor(
 } {
   const room = layout.floors.find((f) => f.lead && f.stewardOffice)?.stewardOffice ?? null
   const figure = office3dDev('steward', 'steward')
+  figure.g.name = 'office3d-steward'
   world.add(figure.g)
   figure.g.visible = room !== null
   let told: TeamSceneStewardMove | null = null

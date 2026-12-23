@@ -6,7 +6,7 @@ import {
   OFFICE3D_PITCH,
   OFFICE3D_SEAT_Z,
   OFFICE3D_WING_WIDTH,
-  office3dStandBehind,
+  office3dStandBeside,
   type Office3dLayout,
   type Office3dPoint
 } from './team-office3d-layout'
@@ -69,7 +69,7 @@ export function office3dStewardRoundOf(args: {
   cab?: Office3dCab
   queued?: (floor: number, t: number) => number
 }): Office3dRound | null {
-  const { speed, holdScale, jump } = dioramaPaceOf(args.pace)
+  const { speed, jump } = dioramaPaceOf(args.pace)
   const floors = args.layout.floors
   const leadFloor = floors.findIndex((f) => f.lead && f.stewardOffice)
   const lead = floors[leadFloor]
@@ -89,7 +89,7 @@ export function office3dStewardRoundOf(args: {
     jump,
     queued: args.queued
   })
-  const stand = office3dStandBehind(seat)
+  const stand = office3dStandBeside(seat, floors[floor]!.seats, 1)
   const face: Office3dPoint = [seat.x, OFFICE3D_SEAT_Z]
   const legs = office3dStewardWayOut(lead.width, room)
   if (jump) {
@@ -106,7 +106,8 @@ export function office3dStewardRoundOf(args: {
     }
     trip.goTo(floor, stand)
   }
-  trip.hold('talk', OFFICE3D_STEWARD_TELL * holdScale, face, {
+  // Why unscaled by pace: a faster pace hurries the walks, never the reading (owner, ORCA-1692).
+  trip.hold('talk', OFFICE3D_STEWARD_TELL, face, {
     key: args.key,
     reason: 'stewarded',
     move: args.move
@@ -115,7 +116,9 @@ export function office3dStewardRoundOf(args: {
     trip.jumpTo(leadFloor + UP, room.chair)
   } else {
     trip.goTo(leadFloor, legs.at(-1)!.pts.at(-1)!)
-    for (const [i, leg] of legs.entries().toArray().toReversed()) {
+    // Why an index loop: the phone's older WebViews lack iterator helpers such as toArray.
+    for (let i = legs.length - 1; i >= 0; i--) {
+      const leg = legs[i]!
       // Why the leg before's last point: reversed, a leg ends where the one before it ended.
       const back = [...leg.pts.toReversed().slice(1), legs[i - 1]?.pts.at(-1) ?? room.chair]
       if (leg.down) {

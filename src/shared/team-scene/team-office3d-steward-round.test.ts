@@ -8,8 +8,10 @@ import {
   type Office3dPoint
 } from './team-office3d-layout'
 import { office3dStewardRoundOf } from './team-office3d-steward-round'
+import { office3dTraffic, office3dTrafficRead } from './team-office3d-traffic'
 import { office3dWalkerAt } from './team-office3d-walkers'
 import type { TeamSceneFloor } from './team-scene-floors'
+import type { TeamSceneInput } from './team-scene-types'
 
 const card = (paneKey: string) => ({ paneKey }) as unknown as TeamMemberCard
 const host = (name: string): TeamHost =>
@@ -87,5 +89,58 @@ describe("the steward's trip in the 3D Office", () => {
     const mid = office3dWalkerAt(round, stair.start + stair.dur / 2)
     expect(mid.floor).toBeGreaterThan(1)
     expect(mid.floor).toBeLessThan(1 + UP)
+  })
+
+  it('holds its line at full length at every pace, as the lead does (ORCA-1692)', () => {
+    const tells = ['normal', 'fast', 'direct'].map(
+      (pace) =>
+        office3dStewardRoundOf({ layout: building(false), key: 'c', move, pace })!.steps.find(
+          (s) => s.kind === 'hold' && s.note
+        )!.dur
+    )
+    expect(new Set(tells).size).toBe(1)
+  })
+
+  it('keeps at most three visits waiting, dropping the oldest, as the 2D queue does', () => {
+    const six = teamOffice3dLayoutOf([floor('', ['a', 'b', 'c']), floor('m2', ['d', 'e', 'f'])], {
+      leadAdvisor: false,
+      steward: true
+    })
+    const keys = ['a', 'b', 'c', 'd', 'e', 'f']
+    const team = (moved: string[], at = 1): TeamSceneInput => ({
+      lead: { key: 'lead', name: 'Lead', characterKey: null, activity: 'working' },
+      advisor: null,
+      steward: true,
+      members: keys.map((key) => ({
+        key,
+        name: key,
+        characterKey: null,
+        activity: 'working' as const,
+        reportId: null,
+        mergedPr: null,
+        site: { stage: 1, broken: false },
+        ...(moved.includes(key) ? { steward: { ...move, at } } : {})
+      }))
+    })
+    const traffic = office3dTraffic()
+    office3dTrafficRead(traffic, six, team([]), 0, 'normal')
+    office3dTrafficRead(traffic, six, team(keys), 1, 'normal')
+    const told = () =>
+      traffic.steward!.steps.flatMap((s) => (s.kind === 'hold' && s.note?.key ? [s.note.key] : []))
+    expect(told()).toEqual(['d', 'e', 'f'])
+    // d is under way and e, f wait; two more moves: the oldest waiting one, e, gives way.
+    office3dTrafficRead(
+      traffic,
+      six,
+      {
+        ...team(keys),
+        members: team(keys).members.map((m) =>
+          m.key === 'a' || m.key === 'b' ? { ...m, steward: { ...move, at: 9 } } : m
+        )
+      },
+      2,
+      'normal'
+    )
+    expect(told()).toEqual(['d', 'f', 'a', 'b'])
   })
 })

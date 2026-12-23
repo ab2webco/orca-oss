@@ -56,7 +56,7 @@ export function dioramaStewardRoundOf(args: {
   leadSpots?: readonly DioramaPoint[]
 }): { round: DioramaLeadRound; tell: { start: number; dur: number }; end: number } | null {
   const { layout, roads, water, post, key } = args
-  const { speed, holdScale, jump } = dioramaPaceOf(args.pace)
+  const { speed, jump } = dioramaPaceOf(args.pace)
   const island = layout.islands.find((isl) => isl.plots.some((p) => p.key === key))
   const plot = island?.plots.find((p) => p.key === key)
   if (!island || !plot) {
@@ -112,7 +112,8 @@ export function dioramaStewardRoundOf(args: {
     plan.walk(landAt.end, to, true)
   }
   go(post, spot, true)
-  const tell = { start: plan.now(), dur: DIORAMA_STEWARD_TELL * holdScale }
+  // Why unscaled by pace: a faster pace hurries the trip, never the reading (owner, ORCA-1692).
+  const tell = { start: plan.now(), dur: DIORAMA_STEWARD_TELL }
   plan.push({ kind: 'hold', at: spot, face: stand, pose: 'talk', ...tell })
   go(spot, post, false)
   const end = plan.now()

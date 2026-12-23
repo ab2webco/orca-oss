@@ -1,7 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import { teamDioramaLayoutOf, type DioramaMachine } from './team-diorama-layout'
 import { dioramaBoatAt, dioramaLeadAt } from './team-diorama-lead-at'
-import { dioramaLeadRoundOf, type DioramaLeadRound } from './team-diorama-lead-round'
+import {
+  dioramaLeadRoundOf,
+  type DioramaLeadRound,
+  type DioramaPace
+} from './team-diorama-lead-round'
 import { dioramaWaterGrid } from './team-diorama-nav'
 import { dioramaRoadNet } from './team-diorama-roads'
 import {
@@ -96,5 +100,21 @@ describe("the steward's trips in Figures (ORCA-1692)", () => {
     }
     // Hulls are 0.86 wide: centres more than 1.1 apart side by side never touch.
     expect(closest).toBeGreaterThan(1.1)
+  })
+
+  it('holds its line at full length at every pace, as the lead does (ORCA-1692)', () => {
+    for (const pace of ['normal', 'fast', 'direct'] as DioramaPace[]) {
+      const trip = dioramaStewardRoundOf({
+        layout,
+        roads,
+        water,
+        pace,
+        post,
+        key: 'x',
+        start: 10,
+        leadRows: []
+      })!
+      expect(trip.tell.dur, pace).toBe(DIORAMA_STEWARD_TELL)
+    }
   })
 })

@@ -143,15 +143,17 @@ describe('the 3D Office on the phone (ORCA-1334)', () => {
     expect(second!.args.traffic).toBe(first!.args.traffic)
   })
 
-  it("hands the Office's steward to its traffic, not to the stage, and keeps the phone's words (ORCA-1692)", () => {
+  it('gives a team with a steward its office and walks the steward from it (ORCA-1692)', () => {
     const { one, offices } = officeEngine()
     one.motion(true, false)
     one.take(office)
-    one.input(input, undefined, floors)
+    one.input({ ...input, steward: true }, undefined, floors)
     const [first] = offices()
     expect(first!.args).not.toHaveProperty('steward')
     expect(first!.args.words).toEqual(words)
-    expect(first!.args.traffic).toHaveProperty('steward')
+    const layout = first!.args.layout as { floors: { stewardOffice?: boolean }[] }
+    expect(layout.floors.some((f) => f.stewardOffice)).toBe(true)
+    expect((first!.args.traffic as { steward: unknown }).steward).not.toBeNull()
   })
 
   it('waits for the read that carries the floors before it builds the Office', () => {

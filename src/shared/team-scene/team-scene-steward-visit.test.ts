@@ -147,6 +147,28 @@ describe('the Orca steward in the scene', () => {
     expect(told).toEqual(['a', 'b'])
   })
 
+  it('tells a member on the lead floor once back, when called to another floor before telling it', () => {
+    const members = [member('a'), member('b', raise)]
+    const world = moved(members, { steward: true })
+    run(world, 0.2, 640)
+    applyTeamSceneInput(world, input(members, { steward: true, stewardLeaves: true }), OFFICE)
+    run(world, 20, 640, () => stewardOf(world) === undefined)
+    expect(stewardOf(world)).toBeUndefined()
+    applyTeamSceneInput(world, input(members), OFFICE)
+    run(world, 5, 640)
+    const back = { steward: true as const, stewardEnters: true as const }
+    applyTeamSceneInput(world, input(members, back), OFFICE)
+    const told: string[] = []
+    run(world, 30, 640, () => {
+      const says = stewardSaysOf(world)?.key
+      if (says && told.at(-1) !== says) {
+        told.push(says)
+      }
+      return false
+    })
+    expect(told).toEqual(['b'])
+  })
+
   it('on a floor the lead does not stand on, comes in by the elevator, tells its member and rides off', () => {
     const away = { leadless: true as const }
     const world = moved([member('a', raise)], away)

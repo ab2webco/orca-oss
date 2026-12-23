@@ -29,7 +29,9 @@ const floorOf = (keys: string[]): TeamSceneFloor => ({
   taken: 0,
   free: 5 - keys.length
 })
-const inputOf = (keys: string[], red: string[] = []): TeamSceneInput => ({
+const MOVE = { at: 1, lift: 'raise' as const, to: 'Opus 5.5 · high', moment: 'editing' }
+const inputOf = (keys: string[], red: string[] = [], moved: string[] = []): TeamSceneInput => ({
+  ...(moved.length > 0 ? { steward: true as const } : {}),
   lead: { key: 'lead', name: 'Lead', characterKey: null, activity: 'working' },
   advisor: null,
   members: keys.map((key) => ({
@@ -40,7 +42,8 @@ const inputOf = (keys: string[], red: string[] = []): TeamSceneInput => ({
     reportId: null,
     mergedPr: null,
     site: { stage: 1, broken: false },
-    ...(red.includes(key) ? { ci: 'failure' as const } : {})
+    ...(red.includes(key) ? { ci: 'failure' as const } : {}),
+    ...(moved.includes(key) ? { steward: MOVE } : {})
   }))
 })
 const layoutOf = (keys: string[]) =>
@@ -79,16 +82,25 @@ function visitAt(
   width: number,
   before: string[],
   after: string[],
-  reason: 'joined' | 'ciRed',
+  reason: 'joined' | 'ciRed' | 'stewarded',
   key: string,
   red: string[] = []
 ) {
+  const moved = reason === 'stewarded' ? [key] : []
   const traffic = office3dTraffic()
-  office3dTrafficRead(traffic, layoutOf(before), inputOf(before), 0, 'normal')
+  const steward = moved.length > 0
+  office3dTrafficRead(
+    traffic,
+    layoutOf(before),
+    { ...inputOf(before), ...(steward ? { steward: true as const } : {}) },
+    0,
+    'normal'
+  )
   const layout = layoutOf(after)
-  const input = inputOf(after, red)
+  const input = inputOf(after, red, moved)
   office3dTrafficRead(traffic, layout, input, 10, 'normal')
-  const hold = traffic.lead!.steps.find((s) => s.kind === 'hold' && s.note?.reason === reason)!
+  const walker = steward ? traffic.steward! : traffic.lead!
+  const hold = walker.steps.find((s) => s.kind === 'hold' && s.note?.reason === reason)!
   expect(hold, reason).toBeDefined()
   let drawn: { scene: THREE.Scene; camera: THREE.Camera } | null = null
   const fake = {
@@ -117,16 +129,19 @@ function visitAt(
   const { scene, camera } = drawn!
   scene.updateMatrixWorld(true)
   const height = stage.height
-  const lead = coreBox(scene.getObjectByName('office3d-lead')!, camera, width, height)
+  const name = steward ? 'office3d-steward' : 'office3d-lead'
+  const lead = coreBox(scene.getObjectByName(name)!, camera, width, height)
   const over = (k: string) =>
     covered(lead, coreBox(scene.getObjectByName(`office3d-member-${k}`)!, camera, width, height))
-  const said = stage.lead()!
-  const face = said.face
-  const line = layoutTeamSceneBubbles(
-    [{ key: 'lead', anchor: { x: said.x, top: said.top }, width: 220, height: 40 }],
-    { width, height },
-    { obstacles: [face] }
-  )
+  const said = steward ? null : stage.lead()!
+  const face = said?.face ?? { left: 0, top: 0, width: 0, height: 0 }
+  const line = !said
+    ? [{ left: -1, top: -1, width: 0, height: 0 }]
+    : layoutTeamSceneBubbles(
+        [{ key: 'lead', anchor: { x: said.x, top: said.top }, width: 220, height: 40 }],
+        { width, height },
+        { obstacles: [face] }
+      )
   const faceCovered = line.some(
     (b) =>
       b.left < face.left + face.width &&
@@ -144,20 +159,32 @@ function visitAt(
   return result
 }
 
-describe("the 3D Office lead's visit, as the camera sees it", () => {
-  const cases: [string, string[], string[], 'joined' | 'ciRed', string, string[]][] = [
-    ['a red CI at desk 1', ['a', 'b', 'c'], ['a', 'b', 'c'], 'ciRed', 'a', ['a']],
-    ['a red CI at a middle desk', ['a', 'b', 'c'], ['a', 'b', 'c'], 'ciRed', 'b', ['b']],
+describe("the 3D Office lead's and steward's visits, as the camera sees them", () => {
+  const cases: [string, string[], string[], 'joined' | 'ciRed' | 'stewarded', string, string[]][] =
     [
-      'a red CI at the last desk',
-      ['a', 'b', 'c', 'd', 'e'],
-      ['a', 'b', 'c', 'd', 'e'],
-      'ciRed',
-      'e',
-      ['e']
-    ],
-    ['a welcome at desk 3', ['a', 'b'], ['a', 'b', 'n'], 'joined', 'n', []]
-  ]
+      ['a red CI at desk 1', ['a', 'b', 'c'], ['a', 'b', 'c'], 'ciRed', 'a', ['a']],
+      ['a red CI at a middle desk', ['a', 'b', 'c'], ['a', 'b', 'c'], 'ciRed', 'b', ['b']],
+      [
+        'a red CI at the last desk',
+        ['a', 'b', 'c', 'd', 'e'],
+        ['a', 'b', 'c', 'd', 'e'],
+        'ciRed',
+        'e',
+        ['e']
+      ],
+      ['a welcome at desk 3', ['a', 'b'], ['a', 'b', 'n'], 'joined', 'n', []],
+      // The steward's tell: the same rule, on its own side, never the lead's spot (ORCA-1692).
+      ['the steward at desk 1', ['a', 'b', 'c'], ['a', 'b', 'c'], 'stewarded', 'a', []],
+      ['the steward at a middle desk', ['a', 'b', 'c'], ['a', 'b', 'c'], 'stewarded', 'b', []],
+      [
+        'the steward at the last desk',
+        ['a', 'b', 'c', 'd', 'e'],
+        ['a', 'b', 'c', 'd', 'e'],
+        'stewarded',
+        'e',
+        []
+      ]
+    ]
   for (const width of [880, 1400]) {
     it.each(cases)(
       `leaves the head and torso clear for %s at ${width} px`,

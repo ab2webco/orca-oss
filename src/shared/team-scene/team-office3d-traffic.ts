@@ -6,7 +6,7 @@ import { office3dQueued, type Office3dQueue } from './team-office3d-planner'
 import { office3dRefloor, type Office3dFloorKeys } from './team-office3d-refloor'
 import { office3dStewardRoundOf } from './team-office3d-steward-round'
 import { teamSceneEventsBetween } from './team-scene-events'
-import type { TeamSceneInput } from './team-scene-types'
+import type { TeamSceneInput, TeamSceneStewardMove } from './team-scene-types'
 
 // Why kept across reads: the stage is rebuilt on every read of the team, and a trip already under
 // way must carry on, not restart; only a change between two reads starts a new one (ORCA-1317).
@@ -18,6 +18,8 @@ export type Office3dTraffic = {
   lead: Office3dRound | null
   /** The steward's visits from its office (ORCA-1692); null while the team has none. */
   steward: Office3dRound | null
+  /** Each steward visit laid out, from its start: a waiting one can give way to a newer one. */
+  stewardTrips: { start: number; key: string; move: TeamSceneStewardMove }[]
   /** Each member's place, seat and trip; one that left stays until it is out of the door. */
   members: Map<string, Office3dMember>
   /** The call-panel lines the lead and the members share. */
@@ -31,6 +33,7 @@ export const office3dTraffic = (): Office3dTraffic => ({
   last: null,
   lead: null,
   steward: null,
+  stewardTrips: [],
   members: new Map(),
   queue: new Map(),
   floors: null
@@ -123,6 +126,8 @@ export function office3dTrafficRead(
   traffic.lead = { steps: [...kept, ...trip.steps], total: Infinity, cab: traffic.cab }
 }
 
+const STEWARD_QUEUE_MAX = 3
+
 /** Busy until its last step that is not sitting at its desk; sitting there is not busy. */
 const busyUntil = (round: Office3dRound, now: number): number =>
   round.steps
@@ -147,13 +152,28 @@ function office3dStewardRead(
     return
   }
   const moves = prev
-    ? teamSceneEventsBetween(prev, input).flatMap((e) => (e.kind === 'stewarded' ? [e] : []))
+    ? teamSceneEventsBetween(prev, input).flatMap((e) =>
+        e.kind === 'stewarded' ? [{ key: e.key, move: e.move }] : []
+      )
     : []
   if (!traffic.steward) {
     traffic.steward = { steps: [], total: Infinity, cab: traffic.cab! }
+    traffic.stewardTrips = []
   }
-  let start = busyUntil(traffic.steward, now)
-  for (const one of moves) {
+  if (moves.length === 0) {
+    return
+  }
+  const waiting = traffic.stewardTrips.filter((t) => t.start > now)
+  // Why at most three, the oldest dropped: an older move waiting longer is no longer news, as in
+  // the 2D queue and the old visit queue (ORCA-1692).
+  const told = [...waiting, ...moves].slice(-STEWARD_QUEUE_MAX)
+  let start = waiting[0]?.start ?? busyUntil(traffic.steward, now)
+  const kept = traffic.steward.steps
+    .filter((s) => s.start < start)
+    .map((s) => (s.start + s.dur > start ? { ...s, dur: start - s.start } : s))
+  traffic.steward = { steps: kept, total: Infinity, cab: traffic.cab! }
+  traffic.stewardTrips = traffic.stewardTrips.filter((t) => t.start <= now)
+  for (const one of told) {
     const trip = office3dStewardRoundOf({
       layout,
       key: one.key,
@@ -166,10 +186,12 @@ function office3dStewardRead(
     if (!trip) {
       continue
     }
-    const kept = traffic.steward.steps
-      .filter((s) => s.start < start)
-      .map((s) => (s.start + s.dur > start ? { ...s, dur: start - s.start } : s))
-    traffic.steward = { steps: [...kept, ...trip.steps], total: Infinity, cab: traffic.cab! }
+    traffic.steward = {
+      steps: [...traffic.steward.steps, ...trip.steps],
+      total: Infinity,
+      cab: traffic.cab!
+    }
+    traffic.stewardTrips.push({ start, key: one.key, move: one.move })
     start = busyUntil(traffic.steward, start)
   }
 }

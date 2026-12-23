@@ -107,4 +107,17 @@ describe("the 3D Office lead's visit", () => {
     expect(x).toBeGreaterThan(a!.x - 1)
     expect(x).toBeGreaterThan(0)
   })
+  it("stands the steward on the other side, never on the lead's spot, inside the room", () => {
+    const floor = teamOffice3dLayoutOf([floorOf(['a', 'b', 'c', 'd', 'e'])], {
+      leadAdvisor: false
+    }).floors.find((f) => f.lead)!
+    const xs = floor.seats.map((s) => s.x)
+    for (const seat of floor.seats) {
+      const lead = office3dStandBeside(seat, floor.seats)
+      const steward = office3dStandBeside(seat, floor.seats, 1)
+      expect(dist(lead, steward), seat.key ?? '').toBeGreaterThan(1.4)
+      expect(steward[0]).toBeGreaterThanOrEqual(seat.x)
+      expect(steward[0]).toBeLessThan(Math.max(...xs) + 1.1)
+    }
+  })
 })

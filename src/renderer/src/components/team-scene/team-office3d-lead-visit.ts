@@ -22,6 +22,7 @@ const TURN = 1.2
 // Why how far round: a seated member faces its desk; turning all the way would put its back to us.
 const TURN_TOWARD = 0.7
 const FOLDER = 0xd9b26a
+const FACE_GRID = 16
 
 /**
  * The lead's visit to a member's desk in the 3D Office: its line, the member turning to answer, and
@@ -108,13 +109,17 @@ export function office3dLeadVisit(args: {
         )
     const xs = corners.map((c) => xOf(c.x))
     const ys = corners.map((c) => yOf(c.y))
+    // Why on a coarse grid, outward: the answering member nods, and a face box that moved each
+    // frame re-keyed the line, rendering it again and flickering crowded camera buttons.
+    const lo = (v: number) => Math.floor(v / FACE_GRID) * FACE_GRID
+    const hi = (v: number) => Math.ceil(v / FACE_GRID) * FACE_GRID
     const face =
       corners.length > 0
         ? {
-            left: Math.min(...xs),
-            top: Math.min(...ys),
-            width: Math.max(...xs) - Math.min(...xs),
-            height: Math.max(...ys) - Math.min(...ys)
+            left: lo(Math.min(...xs)),
+            top: lo(Math.min(...ys)),
+            width: hi(Math.max(...xs)) - lo(Math.min(...xs)),
+            height: hi(Math.max(...ys)) - lo(Math.min(...ys))
           }
         : { left: 0, top: 0, width: 0, height: 0 }
     return {

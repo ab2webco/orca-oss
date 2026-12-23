@@ -145,3 +145,49 @@ describe('the 3D Office lift when a floor appears or disappears mid-ride (ORCA-1
     expect(end.at[0]).toBeCloseTo(moved.floors[1]!.office!.desk[0], 5)
   })
 })
+
+describe('the 3D steward when a floor goes away (ORCA-1692)', () => {
+  const stewarded = (...floors: TeamSceneFloor[]) =>
+    teamOffice3dLayoutOf(floors, { leadAdvisor: false, steward: true })
+  const withSteward = (members: TeamSceneMemberInput[]): TeamSceneInput => ({
+    ...input(members),
+    steward: true
+  })
+  const move = { at: 1, lift: 'raise' as const, to: 'Opus 5.5 · high', moment: 'editing' }
+
+  it('blinks home from a visit on a floor whose number changed, never drawn above the building', () => {
+    const traffic = office3dTraffic()
+    const before = stewarded(floor('', ['a']), floor('m2', ['c']), floor('m3', ['d']))
+    office3dTrafficRead(
+      traffic,
+      before,
+      withSteward([member('a'), member('c'), member('d')]),
+      0,
+      'normal'
+    )
+    const moved = [member('a'), member('c'), member('d', { steward: move })]
+    office3dTrafficRead(traffic, before, withSteward(moved), 1, 'normal')
+    expect(traffic.steward).not.toBeNull()
+    const tell = traffic.steward!.steps.find(
+      (s) => s.kind === 'hold' && s.note?.reason === 'stewarded'
+    )!
+    const mid = tell.start + tell.dur / 2
+    const after = stewarded(floor('', ['a']), floor('m3', ['d']))
+    office3dTrafficRead(
+      traffic,
+      after,
+      withSteward([member('a'), member('d', { steward: move })]),
+      mid,
+      'normal'
+    )
+    const top = after.floors.length - 1
+    for (let t = mid; t < mid + 60; t += 0.05) {
+      const at = office3dWalkerAt(traffic.steward!, t)
+      if (at.pose !== 'gone') {
+        expect(at.floor, `steward at ${t.toFixed(2)}`).toBeLessThanOrEqual(top + 1e-6)
+      }
+    }
+    expect(traffic.steward!.steps.every((s) => s.start + s.dur <= mid + 1)).toBe(true)
+    expect(traffic.stewardTrips).toEqual([])
+  })
+})

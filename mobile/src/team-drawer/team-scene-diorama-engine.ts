@@ -150,6 +150,7 @@ export function createTeamSceneDioramaEngine(deps: {
   ) => {
     const layout = teamOffice3dLayoutOf(floors, {
       leadAdvisor: input.advisor !== null,
+      steward: input.steward === true,
       previous: officeOrder
     })
     officeOrder = layout.order
