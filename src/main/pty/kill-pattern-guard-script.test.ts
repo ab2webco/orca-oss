@@ -169,8 +169,11 @@ function setup(tree: Proc[], os = 'Darwin', folder = 'fixture') {
     args: proc.args.replaceAll('/Applications/Orca.app', bundle),
     match: roots.reduce((args, dir) => args.replaceAll(dir, '/fixture'), proc.args)
   }))
+  // Why bytes: the guard's awk substr counts bytes, so a non-ASCII temp path ends its line sooner.
   const listed = (pid: number) =>
-    `  ${pid} ${procs.find((proc) => proc.pid === pid)!.args.slice(0, LISTED_ARGS)}`
+    `  ${pid} ${Buffer.from(procs.find((proc) => proc.pid === pid)!.args)
+      .subarray(0, LISTED_ARGS)
+      .toString('utf8')}`
   writeFileSync(join(root, 'procs.json'), JSON.stringify(procs))
   for (const [name, source] of [
     ['pgrep', FAKE_PGREP],
@@ -188,7 +191,7 @@ function setup(tree: Proc[], os = 'Darwin', folder = 'fixture') {
       join(guard, tool),
       POSIX_KILL_PATTERN_GUARD.replace(
         'proc_root=/proc',
-        `proc_root=${join(root, 'proc')}`
+        `proc_root='${join(root, 'proc')}'`
       ).replaceAll('"$PPID"', `"${CALLER_PID}"`)
     )
     const dryRun = `[ "$1" = -s ] && exec "${process.execPath}" "${root}/killall-dry-run.js" "$@"\n`
