@@ -2494,7 +2494,8 @@ void app.whenReady().then(async () => {
   // host's (ORCA-1808), and the repair asks git whether the checkout is on this disk.
   await store
     .repairPairedHostRepoRecords({
-      environments: listEnvironments(app.getPath('userData')).map(({ id, name }) => ({ id, name })),
+      listEnvironments: () =>
+        listEnvironments(app.getPath('userData')).map(({ id, name }) => ({ id, name })),
       probeCheckoutRemoteKey: probeCheckoutRemoteKeyWithin(3000)
     })
     .catch((error: unknown) => console.warn('[repos] paired-host record repair skipped:', error))

@@ -10,10 +10,12 @@ import {
 
 export type PairedHostRepairRunOptions = {
   dataFile: string
-  environments: readonly SavedRuntimeEnvironment[]
+  /** Reads the saved environments; it may throw when their file is unreadable. */
+  listEnvironments: () => readonly SavedRuntimeEnvironment[]
   /** The git remote key of the checkout at `path` on this disk; null when it cannot tell. */
   probeCheckoutRemoteKey: (path: string) => Promise<string | null>
   log?: (message: string) => void
+  warn?: (message: string) => void
 }
 
 export function pairedHostRepairBackupPath(dataFile: string): string {
@@ -24,17 +26,16 @@ async function confirmLocalCheckouts(
   state: StoreOwnedPersistedState,
   probe: PairedHostRepairRunOptions['probeCheckoutRemoteKey']
 ): Promise<Set<string>> {
+  const candidates = findLocalCheckoutCandidates(state).filter((repo) => existsSync(repo.path))
+  const keys = await Promise.all(candidates.map((repo) => probe(repo.path).catch(() => null)))
   const confirmed = new Set<string>()
-  for (const repo of findLocalCheckoutCandidates(state)) {
-    if (!existsSync(repo.path)) {
-      continue
-    }
-    const key = await probe(repo.path).catch(() => null)
+  candidates.forEach((repo, index) => {
+    const key = keys[index]
     const recorded = repo.gitRemoteIdentity?.canonicalKey
     if (key && (!recorded || recorded === key)) {
       confirmed.add(repo.id)
     }
-  }
+  })
   return confirmed
 }
 
@@ -57,8 +58,19 @@ export async function runPairedHostRepoRepair(
   state: StoreOwnedPersistedState,
   options: PairedHostRepairRunOptions
 ): Promise<PairedHostRepoRepair[]> {
+  let environments: readonly SavedRuntimeEnvironment[]
+  try {
+    environments = options.listEnvironments()
+  } catch (error) {
+    // Why: the error message can carry the user's data path; the log names ids only.
+    const name = error instanceof Error ? error.name : typeof error
+    ;(options.warn ?? console.warn)(
+      `[repos] paired-host repair skipped: saved environments unreadable (${name})`
+    )
+    return []
+  }
   const confirmed = await confirmLocalCheckouts(state, options.probeCheckoutRemoteKey)
-  const plan = planPairedHostRepoRepair(state, options.environments, confirmed)
+  const plan = planPairedHostRepoRepair(state, environments, confirmed)
   if (plan.length === 0) {
     return plan
   }

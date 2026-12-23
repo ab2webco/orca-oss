@@ -53,7 +53,7 @@ describe('runPairedHostRepoRepair (ORCA-1808)', () => {
     const log = vi.fn()
     const options = {
       dataFile,
-      environments: ENVIRONMENTS,
+      listEnvironments: () => ENVIRONMENTS,
       probeCheckoutRemoteKey: async () => KEY,
       log
     }
@@ -94,7 +94,7 @@ describe('runPairedHostRepoRepair (ORCA-1808)', () => {
 
     const plan = await runPairedHostRepoRepair(state, {
       dataFile,
-      environments: ENVIRONMENTS,
+      listEnvironments: () => ENVIRONMENTS,
       probeCheckoutRemoteKey: probe
     })
 
@@ -108,10 +108,58 @@ describe('runPairedHostRepoRepair (ORCA-1808)', () => {
 
     await runPairedHostRepoRepair(stampedState(join(dir, 'gone')), {
       dataFile,
-      environments: ENVIRONMENTS,
+      listEnvironments: () => ENVIRONMENTS,
       probeCheckoutRemoteKey: probe
     })
 
     expect(probe).not.toHaveBeenCalled()
+  })
+  it('warns, changes nothing and keeps no copy when the saved environments cannot be read', async () => {
+    const state = stampedState()
+    const before = structuredClone(state)
+    const warn = vi.fn()
+
+    const plan = await runPairedHostRepoRepair(state, {
+      dataFile,
+      listEnvironments: () => {
+        throw new Error(`invalid environments file at ${dir}`)
+      },
+      probeCheckoutRemoteKey: async () => KEY,
+      warn
+    })
+
+    expect(plan).toEqual([])
+    expect(state).toEqual(before)
+    expect(() => readFileSync(pairedHostRepairBackupPath(dataFile))).toThrow()
+    expect(warn).toHaveBeenCalledTimes(1)
+    expect(warn.mock.calls.join('')).not.toContain(dir)
+  })
+
+  it('asks git about every candidate checkout at once, so startup waits for one probe, not their sum', async () => {
+    const second = join(dir, 'other-bot')
+    mkdirSync(second)
+    const state = stampedState()
+    state.repos.push({ ...state.repos[0], id: 'other', path: second })
+    state.worktreeMeta[`other::${second}`] = {
+      ...state.worktreeMeta[`stale::${state.repos[0].path}`]
+    }
+    let inFlight = 0
+    let mostInFlight = 0
+    const probe = vi.fn(async () => {
+      inFlight += 1
+      mostInFlight = Math.max(mostInFlight, inFlight)
+      await new Promise((resolve) => setTimeout(resolve, 5))
+      inFlight -= 1
+      return KEY
+    })
+
+    await runPairedHostRepoRepair(state, {
+      dataFile,
+      listEnvironments: () => ENVIRONMENTS,
+      probeCheckoutRemoteKey: probe
+    })
+
+    expect(probe).toHaveBeenCalledTimes(2)
+    expect(mostInFlight).toBe(2)
   })
 })
