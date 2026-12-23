@@ -31,7 +31,9 @@ const stewardOf = (session: string, moves: [number, typeof sonnet, typeof sonnet
   }) as GameMemberSteward
 const T0 = Date.UTC(2026, 10, 17, 12)
 // Why so long: the owner asked that the lead's whole line read with a long member name too.
-const LONG = 'Bartholomew-Maximiliano · ORCA-499 Code'
+// The scene says the character, the part before " · ", so that part is the 31-character name.
+const LONG_CHARACTER = 'Bartholomew-Maximiliano-Ignatio'
+const LONG = `${LONG_CHARACTER} · ORCA-499 Code`
 const base = (): SeededMember[] => [
   { name: 'Mario · ORCA-401 Code', state: 'working', review: 'open' },
   {
@@ -101,7 +103,7 @@ test('the 3D Office plays a new member, a red CI and the steward on another floo
     const joined = [...base(), { name: LONG, state: 'working' }]
     await seedOfficeTeam(electronApp, { members: joined })
     await expect(canvas).toHaveAttribute('data-office3d-lead-says', /^joined:/, { timeout: 90_000 })
-    await expect(bubble).toContainText(LONG)
+    await expect(bubble).toContainText(LONG_CHARACTER)
     const since = Date.now()
     await shoot('visit-1-joined')
     await expect(canvas).toHaveAttribute('data-office3d-lead-says', '', {
