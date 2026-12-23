@@ -139,6 +139,14 @@ test("the lead card shows the Orca steward's moves in the lead pane", async ({
   const advisor = card.locator('[data-agent-home-header] [data-agent-home-advisor]')
   const arrow = face.locator('[data-team-steward-mark]')
   const tip = orcaPage.locator('[data-slot="tooltip-content"]').filter({ hasText: 'Orca steward' })
+  // Why retried: once in a run a re-hover after the pointer left did not reopen the tooltip.
+  const showTip = async () => {
+    await expect(async () => {
+      await orcaPage.mouse.move(0, 0)
+      await face.hover()
+      await expect(tip).toBeVisible({ timeout: 2_000 })
+    }).toPass({ timeout: 20_000 })
+  }
   // The narrowest panel and a wide one, each in both themes, with the face's hover open.
   const capture = async (name: string) => {
     for (const [width, px] of [PANEL_WIDTHS[0], PANEL_WIDTHS[2]]) {
@@ -148,16 +156,15 @@ test("the lead card shows the Orca steward's moves in the lead pane", async ({
         await report()
         const overflow = await panel.evaluate((node) => node.scrollWidth - node.clientWidth)
         expect(overflow, `panel overflows: ${name} ${width} ${theme}`).toBeLessThanOrEqual(0)
-        await face.hover()
-        await expect(tip).toBeVisible()
+        await showTip()
         const panelWidth = Math.round((await panel.boundingBox())!.width)
         await orcaPage.screenshot({
           animations: 'disabled',
           path: testInfo.outputPath(`${name}-${width}-${panelWidth}px-${theme}.png`)
         })
-        await orcaPage.mouse.move(0, 0)
       }
     }
+    await orcaPage.mouse.move(0, 0)
     await orcaPage.evaluate(() => window.__store!.getState().setRightSidebarWidth(350))
   }
 
@@ -181,7 +188,7 @@ test("the lead card shows the Orca steward's moves in the lead pane", async ({
     await expect(arrow).toHaveCount(0)
     await expect(card).not.toContainText('no change yet')
     await expect(card.locator('[data-team-steward-step]')).toHaveCount(0)
-    await face.hover()
+    await showTip()
     await expect(tip).toContainText("Picks each agent's model and effort as its work changes.")
     await expect(tip).toContainText('No change yet')
     await capture(`${shown}-no-change`)
@@ -195,7 +202,7 @@ test("the lead card shows the Orca steward's moves in the lead pane", async ({
       'aria-label',
       /^Orca steward: Last change: ↑ Up to Opus 5\.5 · high, /
     )
-    await face.hover()
+    await showTip()
     await expect(tip).toContainText('Last change: ↑ Up to Opus 5.5 · high')
     await capture(`${shown}-recent-change`)
   }

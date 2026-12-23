@@ -109,6 +109,50 @@ describe('AgentHomeStewardMark', () => {
     expect(changes?.querySelectorAll('[data-team-steward-step]')).toHaveLength(1)
   })
 
+  // The checks the member card's folded line carried, now on the changes its face opens.
+  it('opens its plan and latest moves, oldest first, marking one not applied', () => {
+    const mark = face(
+      render({
+        phase: 'implement',
+        plan: 'deviated',
+        steps: [
+          {
+            at: NOW,
+            moment: 'plan',
+            from: 'Haiku 5.5 · low',
+            to: 'Sonnet 5.5 · medium',
+            applied: true,
+            lift: 'raise'
+          },
+          {
+            at: NOW,
+            moment: 'edit',
+            from: 'Sonnet 5.5 · medium',
+            to: 'Opus 5.5 · high',
+            applied: false,
+            lift: 'raise'
+          }
+        ]
+      })
+    )!
+    expect(document.querySelectorAll('[data-team-steward-step]')).toHaveLength(0)
+    act(() => mark.click())
+    const changes = document.querySelector('[data-agent-home-steward-changes]')!
+    expect(changes.querySelector('[data-team-steward-plan]')?.textContent).toBe(
+      'Off the plan · implement'
+    )
+    const steps = [...changes.querySelectorAll('[data-team-steward-step]')].map(
+      (one) => one.textContent
+    )
+    expect(steps).toHaveLength(2)
+    expect(steps[0]).toContain("the lead's plan · Haiku 5.5 · low → Sonnet 5.5 · medium")
+    expect(steps[1]).toMatch(
+      /editing code · Sonnet 5\.5 · medium → Opus 5\.5 · high \(not applied\)$/
+    )
+    // The last applied change is the one its hover names.
+    expect(mark.getAttribute('aria-label')).toContain('↑ Up to Sonnet 5.5 · medium')
+  })
+
   it('says no change yet in the changes it opens when it has none', () => {
     const mark = face(render(NONE))!
     act(() => mark.click())
