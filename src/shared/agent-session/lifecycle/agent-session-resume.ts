@@ -83,8 +83,6 @@ export type SleepingAgentSessionRecord = {
   origin?: 'worktree-sleep' | 'quit' | 'live'
   /** Explicit-sleep finished panes resume only when their own tab opens; mobile wake must not mount/respawn every slept tab (#11598). */
   restoreOnTabOpenOnly?: boolean
-  /** Set on a record the paired-host repair moved to another owner (ORCA-1808): kept, never auto-resumed. */
-  automaticResumeHeld?: boolean
   /** The handle main named this pane by when Agent Sleep stopped it; the pane answers to it again after a restart. */
   terminalHandle?: string
 }

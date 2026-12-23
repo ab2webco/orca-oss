@@ -114,16 +114,17 @@ function measuredState(): StoreOwnedPersistedState {
 /** Loads the repaired file the way boot does, then opens its main checkout. */
 async function openAfterStart(state: StoreOwnedPersistedState): Promise<void> {
   const sessions = state.workspaceSessionsByHostId ?? {}
-  const { session } = await fetchWorkspaceSessionWithRuntimeHostOwners(
-    {
-      get: async (hostId?: ExecutionHostId): Promise<WorkspaceSessionState> =>
-        hostId
-          ? (sessions[hostId] ?? ({ tabsByWorktree: {} } as unknown as WorkspaceSessionState))
-          : state.workspaceSession
-    },
-    state.repos,
-    ENVIRONMENTS.map((one) => `runtime:${one.id}` as ExecutionHostId)
-  )
+  const { session, runtimeHostIdByWorkspaceSessionKey } =
+    await fetchWorkspaceSessionWithRuntimeHostOwners(
+      {
+        get: async (hostId?: ExecutionHostId): Promise<WorkspaceSessionState> =>
+          hostId
+            ? (sessions[hostId] ?? ({ tabsByWorktree: {} } as unknown as WorkspaceSessionState))
+            : state.workspaceSession
+      },
+      state.repos,
+      ENVIRONMENTS.map((one) => `runtime:${one.id}` as ExecutionHostId)
+    )
   const worktree = (id: string, path: string, isMainWorktree: boolean) => ({
     id,
     repoId: 'stale',
@@ -140,11 +141,9 @@ async function openAfterStart(state: StoreOwnedPersistedState): Promise<void> {
       stale: [worktree(MAIN, PATH, true), worktree(FEATURE, `${PATH}-feature`, false)]
     },
     activeRepoId: 'stale',
-    activeWorktreeId: MAIN,
-    tabsByWorktree: session.tabsByWorktree,
-    terminalLayoutsByTabId: session.terminalLayoutsByTabId ?? {},
-    sleepingAgentSessionsByPaneKey: session.sleepingAgentSessionsByPaneKey ?? {}
+    activeWorktreeId: MAIN
   } as never)
+  useAppStore.getState().hydrateWorkspaceSession(session, { runtimeHostIdByWorkspaceSessionKey })
 }
 
 function resumedSessionIds(): string[] {
