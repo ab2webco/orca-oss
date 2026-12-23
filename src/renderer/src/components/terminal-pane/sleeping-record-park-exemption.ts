@@ -16,7 +16,11 @@ export function selectSleepingRecordParkExemptTabIds(
     if (record.worktreeId !== worktreeId) {
       continue
     }
-    if (record.automaticResumeBlockedBy || isPassiveCompletedHibernationEvidence(record)) {
+    if (
+      record.automaticResumeBlockedBy ||
+      record.automaticResumeHeld ||
+      isPassiveCompletedHibernationEvidence(record)
+    ) {
       continue
     }
     const tabId = record.tabId ?? record.paneKey.slice(0, record.paneKey.indexOf(':'))

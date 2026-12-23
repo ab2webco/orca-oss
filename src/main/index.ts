@@ -96,6 +96,7 @@ import {
 import { startOrchestrationAtLaunch } from './runtime/orchestration/orchestration-startup'
 import { callRuntimeEnvironment } from './ipc/runtime-environment-transport-routing'
 import { listEnvironments, resolveEnvironment } from '../shared/runtime-environment-store'
+import { probeCheckoutWithin } from './repo-checkout-probe'
 import { getPreferredPairingOffer } from '../shared/runtime-environments'
 import { OrcaRuntimeRpcServer } from './runtime/runtime-rpc'
 import {
@@ -2489,6 +2490,15 @@ void app.whenReady().then(async () => {
   logStartupMilestone('store-loaded')
   // Why: apply initial fallback WSL distro from store settings for global git/CLI calls.
   setDefaultWslDistroOverride(store.getSettings().terminalWindowsWslDistro ?? null)
+  // Why after git setup: a paired host's setup could stamp this computer's own project as that
+  // host's (ORCA-1808), and the repair asks git whether the checkout is on this disk.
+  await store
+    .repairPairedHostRepoRecords({
+      listEnvironments: () =>
+        listEnvironments(app.getPath('userData')).map(({ id, name }) => ({ id, name })),
+      probeCheckout: probeCheckoutWithin(3000)
+    })
+    .catch((error: unknown) => console.warn('[repos] paired-host record repair skipped:', error))
   // Why configure before any hook install: the shared statusline script is generated at boot
   // install and on vault pinning, and both must honor the persisted item choice.
   configureClaudeStatusLineItemsSource(() => store?.getSettings().claudeStatusLineItems)
@@ -2923,6 +2933,7 @@ void app.whenReady().then(async () => {
     subscribeAgentStatusEvents: (listener) => agentHookServer.subscribeEnrichedStatus(listener),
     subscribeClaudeCompactions: (listener) => agentHookServer.subscribeClaudeCompactions(listener),
     readGameMcpCalls: (paneKey) => agentHookServer.gameMcpCallsOf(paneKey),
+    listSavedEnvironments: () => listEnvironments(app.getPath('userData')),
     // Why: serve can be promoted in place, so wire the listener from startup; runtime enables desktop-only scanners only for a ready renderer.
     onTerminalSideEffects: (batch: TerminalSideEffectBatch) => {
       if (mainWindow && !mainWindow.isDestroyed()) {

@@ -467,4 +467,23 @@ describe('repos:create', () => {
     expect(result).toHaveProperty('repo.badgeColor', '#ef4444')
     expect(mockStore.addRepo).not.toHaveBeenCalled()
   })
+
+  it("creates this computer's project when a paired host's project sits at the same path (ORCA-1808)", async () => {
+    const paired = {
+      id: 'paired-repo',
+      path: tmpPath('shared-name'),
+      displayName: 'shared-name',
+      kind: 'git',
+      badgeColor: '#ef4444',
+      executionHostId: 'runtime:koombea'
+    }
+    mockStore.getRepos.mockReturnValue([paired])
+
+    const result = await callCreate({ parentPath: '/tmp', name: 'shared-name', kind: 'git' })
+
+    expect(result).not.toEqual({ repo: paired })
+    expect(mockStore.addRepo).toHaveBeenCalledWith(
+      expect.objectContaining({ path: tmpPath('shared-name') })
+    )
+  })
 })

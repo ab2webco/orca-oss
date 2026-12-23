@@ -77,6 +77,7 @@ describe('teamSidebarProjects', () => {
         key: 'orca-oss',
         repoId: 'r1',
         repoIds: ['r1'],
+        localRepoId: 'r1',
         name: 'orca-oss',
         workspaceCount: 2,
         latestWorktreeId: 'w2',
@@ -91,6 +92,7 @@ describe('teamSidebarProjects', () => {
         key: 'site',
         repoId: 'r2',
         repoIds: ['r2'],
+        localRepoId: 'r2',
         name: 'site',
         workspaceCount: 0,
         latestWorktreeId: null,
@@ -142,6 +144,21 @@ describe('teamSidebarProjects', () => {
       }
     )
     expect([project.repoId, project.latestWorktreeId]).toEqual(['r-imac', 'imac-a'])
+  })
+
+  it('names this computer first when the project is set up here, even with no workspace', () => {
+    const [here, elsewhere] = teamSidebarProjects(
+      [
+        { id: 'r-m1', displayName: 'miku-bot', ...m1 },
+        { id: 'r-local', displayName: 'miku-bot', ...local },
+        { id: 'r-imac', displayName: 'site', ...imac }
+      ],
+      { 'r-m1': [{ id: 'm1-a', lastActivityAt: 5 }] }
+    )
+    expect(here.hosts.map((host) => host.label)).toEqual(['This computer', 'm1'])
+    expect(here.localRepoId).toBe('r-local')
+    // Why null: the row offers to add a project this computer does not hold (ORCA-1808).
+    expect(elsewhere.localRepoId).toBeNull()
   })
 })
 

@@ -51,6 +51,8 @@ export type TeamSidebarProjectRepo = {
   hostLabel: string
   /** This computer; its workspaces open first. */
   local: boolean
+  /** False for this computer's copy of a record its host no longer lists (ORCA-1808). */
+  linked?: boolean
 }
 
 export type TeamSidebarProject = {
@@ -59,6 +61,8 @@ export type TeamSidebarProject = {
   /** The repo a click opens: the one holding latestWorktreeId, else this computer's. */
   repoId: string
   repoIds: string[]
+  /** This computer's repo of the project; null when it is not set up here (ORCA-1808). */
+  localRepoId: string | null
   name: string
   workspaceCount: number
   /** The workspace a click opens; null when the project has none loaded. */
@@ -103,17 +107,27 @@ function projectOf(
     repo,
     count: (worktreesByRepo[repo.id] ?? []).length
   }))
-  const byHost = new Map<string, { hostId: string; label: string; count: number; local: boolean }>()
+  const byHost = new Map<
+    string,
+    { hostId: string; label: string; count: number; local: boolean; linked: boolean }
+  >()
   for (const { repo, count } of counted) {
     const host = byHost.get(repo.hostId)
+    const linked = repo.linked !== false
     if (host) {
       host.count += count
+      // Why: the host lists the project through another record, so it reads linked.
+      if (linked && !host.linked) {
+        host.label = repo.hostLabel
+        host.linked = true
+      }
     } else {
       byHost.set(repo.hostId, {
         hostId: repo.hostId,
         label: repo.hostLabel,
         count,
-        local: repo.local
+        local: repo.local,
+        linked
       })
     }
   }
@@ -126,10 +140,12 @@ function projectOf(
   const worktrees = repos.flatMap((repo) =>
     (worktreesByRepo[repo.id] ?? []).map((one) => ({ ...one, hostId: repo.hostId }))
   )
+  const localRepoId = repos.find((repo) => repo.local)?.id ?? null
   return {
     key: name,
-    repoId: opened?.repoId ?? (repos.find((repo) => repo.local) ?? repos[0]).id,
+    repoId: opened?.repoId ?? localRepoId ?? repos[0].id,
     repoIds: repos.map((repo) => repo.id),
+    localRepoId,
     name,
     workspaceCount: counted.reduce((sum, one) => sum + one.count, 0),
     latestWorktreeId: opened?.worktree.id ?? null,

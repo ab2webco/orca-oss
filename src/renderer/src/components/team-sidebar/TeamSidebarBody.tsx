@@ -12,6 +12,7 @@ import { teamMemberSelectionOf, teamSidebarHostGroups } from './team-sidebar-mod
 import { useTeamSidebarQuestions } from './use-team-sidebar-questions'
 import { useTeamSidebarStore } from './team-sidebar-store'
 import { selectTeamSidebarRow } from './team-sidebar-follow'
+import { openTeamSidebarLocalRepo } from './team-sidebar-project-open'
 import { useRestoreTeamSelection } from './use-restore-team-selection'
 import { useStartTeam } from '@/components/team-panel/use-start-team'
 import { TeamSidebarAddMenu } from './TeamSidebarAddMenu'
@@ -42,6 +43,10 @@ function selectTeamSidebarProject(row: TeamSidebarProjectRow): void {
   const lead = row.leads.find((one) => one.current) ?? row.leads[0]
   if (lead) {
     selectTeamSidebarLead(lead)
+    return
+  }
+  if (row.latestWorktreeId === null && row.localRepoId) {
+    void openTeamSidebarLocalRepo(row.localRepoId)
     return
   }
   selectTeamSidebarRow({ kind: 'project', repoId: row.repoId, worktreeId: row.latestWorktreeId })

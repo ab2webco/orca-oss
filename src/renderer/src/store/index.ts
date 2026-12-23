@@ -62,6 +62,7 @@ import {
 } from '@/lib/renderer-memory-profile'
 import { estimateStateCollectionKB } from '@/lib/state-collection-byte-estimate'
 import { agentStatusesFrom } from './slices/agent-statuses-by-pane-key'
+import { installHeldSleepingAgentGuard } from '@/lib/held-sleeping-agent-guard'
 
 export const useAppStore = create<AppState>()((...a) => {
   // Why: the inner api is only reachable here, before create() copies subscribe onto the hook.
@@ -117,6 +118,7 @@ export const useAppStore = create<AppState>()((...a) => {
   }
 })
 
+installHeldSleepingAgentGuard(useAppStore)
 registerHttpLinkStoreAccessor(() => useAppStore.getState())
 registerRuntimeHttpLinkBrowserOpener(async (request) => {
   const { openWorkspaceBrowserTab } = await import('@/lib/workspace-browser-tab-open')

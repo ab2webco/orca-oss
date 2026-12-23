@@ -1,6 +1,7 @@
 /* eslint-disable max-lines -- Why: OrcaRuntimeService still owns the mutable live graph, PTY handles, waiters, mobile floor/layout state, and managed-worktree reconciliation. Stateless browser and file command adapters live beside it; the remaining split points need state-owner extraction before enforcing max-lines. */
 /* eslint-disable unicorn/no-useless-spread -- Why: waiter sets and handle keys are cloned intentionally before mutation so resolution and rejection can safely remove entries while iterating. */
 /* eslint-disable no-control-regex -- Why: terminal normalization must strip ANSI and OSC control sequences from PTY output before returning bounded text to agents. */
+import { repoHasLocalCheckout } from '../persistence/tracking-repos/paired-host-repo-repair'
 import { agentProcessFamilyOf } from './agent-process-family'
 import {
   agentCliAutoUpdateFor,
@@ -4120,6 +4121,7 @@ export class OrcaRuntimeService {
     | ((listener: (event: RuntimeAgentStatusEvent) => void) => () => void)
     | null
   private readonly readGameMcpCallsFn: ((paneKey: string) => readonly GameActivityCall[]) | null
+  private readonly listSavedEnvironmentsFn: (() => readonly { id: string; name: string }[]) | null
   // Why null without the hook server: no PostCompact can reach it, so the lead's state says nothing.
   private readonly gameLeadCompactions: GameLeadCompactionLog | null
   private readonly gameActivityMemory = new GameActivityMemory()
@@ -4617,6 +4619,8 @@ export class OrcaRuntimeService {
       ) => () => void
       // Why: the game's activity rules read recent MCP calls the hook server keeps in memory.
       readGameMcpCalls?: (paneKey: string) => readonly GameActivityCall[]
+      // Why: a setup for one of this computer's own paired hosts must reach that host, not run here (ORCA-1808).
+      listSavedEnvironments?: () => readonly { id: string; name: string }[]
       // Why: a lead's compactions come from Claude's PostCompact hook, which the hook server hears (ORCA-1338).
       subscribeClaudeCompactions?: (listener: (compaction: ClaudeCompaction) => void) => () => void
       onTerminalSideEffects?: (batch: TerminalSideEffectBatch) => void
@@ -4712,6 +4716,7 @@ export class OrcaRuntimeService {
     this.onTerminalAgentStatus = deps?.onTerminalAgentStatus ?? null
     this.subscribeAgentStatusEventsFn = deps?.subscribeAgentStatusEvents ?? null
     this.readGameMcpCallsFn = deps?.readGameMcpCalls ?? null
+    this.listSavedEnvironmentsFn = deps?.listSavedEnvironments ?? null
     const compactions = deps?.subscribeClaudeCompactions
       ? new GameLeadCompactionLog({
           filePath: join(app.getPath('userData'), 'orchestrator-game-lead-compactions.json')
@@ -21745,6 +21750,27 @@ export class OrcaRuntimeService {
     return result
   }
 
+  private assertHostIsNotThisComputersPairedHost(hostId: ExecutionHostId | null | undefined): void {
+    const host = parseExecutionHostId(hostId)
+    if (host?.kind !== 'runtime' || !this.listSavedEnvironmentsFn) {
+      return
+    }
+    let environments: readonly { id: string; name: string }[]
+    try {
+      environments = this.listSavedEnvironmentsFn()
+    } catch {
+      return
+    }
+    const paired = environments.find(
+      (one) => one.id === host.environmentId || one.name === host.environmentId
+    )
+    if (paired) {
+      throw new Error(
+        `${hostId} is the paired host "${paired.name}"; set the project up on that host, where it runs.`
+      )
+    }
+  }
+
   async setupProjectExistingFolder(
     args: ProjectHostSetupExistingFolderArgs
   ): Promise<ProjectHostSetupResult> {
@@ -21752,6 +21778,7 @@ export class OrcaRuntimeService {
       throw new Error('runtime_unavailable')
     }
     assertProjectHostSetupHostIsSupported(args.hostId)
+    this.assertHostIsNotThisComputersPairedHost(args.hostId)
     const knownRepoIds = new Set(this.listRepos().map((repo) => repo.id))
     const repo = await this.addRepo(
       args.path,
@@ -21764,6 +21791,7 @@ export class OrcaRuntimeService {
   async setupProjectClone(args: ProjectHostSetupCloneArgs): Promise<ProjectHostSetupResult> {
     // Why: guard before cloneRepo, which would otherwise clone to the local disk.
     assertProjectHostSetupHostIsSupported(args.hostId)
+    this.assertHostIsNotThisComputersPairedHost(args.hostId)
     const knownRepoIds = new Set(this.listRepos().map((repo) => repo.id))
     const repo = await this.cloneRepo(args.url, args.destination, args.hostId)
     return this.completeProjectHostSetup(
@@ -22270,13 +22298,26 @@ export class OrcaRuntimeService {
       throw new Error(`Not a valid git repository: ${path}`)
     }
 
-    const existing = this.store.getRepos().find((repo) => {
-      if (!runtimePathsEqual(repo.path, path)) {
-        return false
-      }
-      return runtimeRepoMatchesExecutionHost(repo, executionHostId)
-    })
+    const forRuntimeHost = parseExecutionHostId(executionHostId)?.kind === 'runtime'
+    const atPath = this.store
+      .getRepos()
+      .filter(
+        (repo) =>
+          runtimePathsEqual(repo.path, path) &&
+          runtimeRepoMatchesExecutionHost(repo, executionHostId)
+      )
+    const existing =
+      (forRuntimeHost && atPath.find((repo) => repo.executionHostId === executionHostId)) ||
+      atPath[0]
     if (existing) {
+      // Why: an unstamped repo this computer runs itself is its own project, which it reports as is (ORCA-1808).
+      if (
+        forRuntimeHost &&
+        existing.executionHostId == null &&
+        repoHasLocalCheckout(this.store.getAllWorktreeMeta(), existing)
+      ) {
+        return existing
+      }
       // Only a runtime host backfills a legacy unstamped repo. An unstamped repo is
       // indistinguishable from a genuine local repo (both have null executionHostId and
       // connectionId), so we never stamp local/ssh onto it — that would re-attribute a

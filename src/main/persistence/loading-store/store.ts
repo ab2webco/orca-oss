@@ -368,6 +368,15 @@ import {
 } from '../scheduling-automations/automation-schedule-operations'
 import { migrateWorktreeIdentity as migrateWorktreeIdentityOperation } from '../tracking-repos/worktree-identity-migration'
 import {
+  relinkStaleHostRepos as relinkStaleHostReposOperation,
+  type HostCatalogRepo,
+  type PairedHostRepoRepair
+} from '../tracking-repos/paired-host-repo-repair'
+import {
+  runPairedHostRepoRepair,
+  type PairedHostRepairRunOptions
+} from '../tracking-repos/paired-host-repo-repair-run'
+import {
   updateSettings as updateSettingsOperation,
   type SettingsMutationOperations
 } from '../applying-settings/settings-update'
@@ -2439,6 +2448,30 @@ export class Store {
     hostId?: ExecutionHostId
   ): Repo | null {
     return this.getRepoUpdateOperations().updateRepo(id, updates, hostId)
+  }
+
+  /** Load-time repair of this computer's projects a paired host's setup stamped (ORCA-1808). */
+  async repairPairedHostRepoRecords(
+    options: Omit<PairedHostRepairRunOptions, 'dataFile'>
+  ): Promise<PairedHostRepoRepair[]> {
+    const plan = await runPairedHostRepoRepair(this.state, { ...options, dataFile: this.dataFile })
+    if (plan.length > 0) {
+      this.syncProjectHostSetupCompatibilityState()
+      this.scheduleSave()
+    }
+    return plan
+  }
+
+  relinkStaleHostRepos(
+    hostId: ExecutionHostId,
+    catalog: readonly HostCatalogRepo[]
+  ): { changed: boolean; unlinkedRepoIds: string[] } {
+    const result = relinkStaleHostReposOperation(this.state, hostId, catalog)
+    if (result.changed) {
+      this.syncProjectHostSetupCompatibilityState()
+      this.scheduleSave()
+    }
+    return result
   }
 
   private syncProjectHostSetupCompatibilityState(): void {

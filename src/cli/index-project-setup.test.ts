@@ -243,6 +243,41 @@ describe('orca cli worktree awareness', () => {
     process.exitCode = priorExitCode
   })
 
+  it("refuses to set up a paired host through this computer's runtime (ORCA-1808)", async () => {
+    listEnvironmentsMock.mockReturnValue([{ id: '46247b2e', name: 'koombea' }])
+    const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {})
+    const errSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const priorExitCode = process.exitCode
+
+    for (const host of ['runtime:koombea', 'runtime:46247b2e']) {
+      await main(
+        [
+          'project',
+          'setup-existing-folder',
+          '--project',
+          'github:ava/miku-bot',
+          '--host',
+          host,
+          '--path',
+          '/tmp/miku-bot',
+          '--json'
+        ],
+        '/tmp'
+      )
+    }
+
+    expect(callMock).not.toHaveBeenCalledWith(
+      'projectHostSetup.setupExistingFolder',
+      expect.anything()
+    )
+    expect([...logSpy.mock.calls, ...errSpy.mock.calls].flat().join('\n')).toContain(
+      'orca --environment koombea project'
+    )
+    expect(process.exitCode).toBe(1)
+
+    process.exitCode = priorExitCode
+  })
+
   it('rejects remote repo.add relative paths instead of resolving against client cwd', async () => {
     const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {})
     const errSpy = vi.spyOn(console, 'error').mockImplementation(() => {})

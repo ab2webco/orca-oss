@@ -1785,6 +1785,8 @@ function createReposApi(): NonNullable<Partial<PreloadApi>['repos']> {
     removeForHost: () => {
       throw new Error('Forgetting a host is unavailable in paired web clients.')
     },
+    // Why: a paired web client keeps no copies of another host's records to re-link.
+    relinkForHost: async () => ({ changed: false, unlinkedRepoIds: [] }),
     reorder: async ({ orderedIds }) => callRuntimeResult('repo.reorder', { orderedIds }),
     // Why: this persists desktop-owned local/SSH rows; paired web clients own one runtime and use repo.reorder directly.
     reorderForHost: async () => {

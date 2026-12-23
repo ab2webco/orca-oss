@@ -1,5 +1,6 @@
 import React from 'react'
-import { ChevronRight, Crown, Folder, Pin, PinOff } from 'lucide-react'
+import { ChevronRight, Crown, Folder, FolderPlus, Pin, PinOff } from 'lucide-react'
+import { useAppStore } from '@/store'
 import { cn } from '@/lib/utils'
 import { translate } from '@/i18n/i18n'
 import { Button } from '@/components/ui/button'
@@ -70,6 +71,7 @@ export function TeamSidebarProjectRowView({
   const pinLabel = pinned
     ? translate('teamSidebar.projects.unpin', 'Unpin')
     : translate('teamSidebar.projects.pin', 'Pin to top')
+  const addHereLabel = translate('teamSidebar.projects.addHere', 'Add on this computer')
   return (
     <div className="group/row relative" data-team-sidebar-project-row={row.key}>
       <button
@@ -169,6 +171,20 @@ export function TeamSidebarProjectRowView({
         </button>
       ) : null}
       <div className="absolute right-2 top-1 hidden group-focus-within/row:flex group-hover/row:flex">
+        {row.localRepoId === null ? (
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-xs"
+            data-team-sidebar-project-add-here=""
+            aria-label={addHereLabel}
+            title={addHereLabel}
+            className="size-5 text-muted-foreground"
+            onClick={() => useAppStore.getState().openModal('add-repo')}
+          >
+            <FolderPlus className="size-3" />
+          </Button>
+        ) : null}
         <Button
           type="button"
           variant="ghost"

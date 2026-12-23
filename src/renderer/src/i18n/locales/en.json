@@ -22359,7 +22359,9 @@
       "showTabs": "Show agent tabs",
       "hideTabs": "Hide agent tabs",
       "tabsOne": "1 tab",
-      "tabsMany": "{{count}} tabs"
+      "tabsMany": "{{count}} tabs",
+      "addHere": "Add on this computer",
+      "hostNotLinked": "{{host}} (not linked)"
     },
     "leads": {
       "unproven": "Not shown running",

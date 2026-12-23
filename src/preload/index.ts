@@ -758,6 +758,7 @@ const api = {
     remove: (args) => ipcRenderer.invoke('repos:remove', args),
 
     removeForHost: (args) => ipcRenderer.invoke('repos:removeForHost', args),
+    relinkForHost: (args) => ipcRenderer.invoke('repos:relinkForHost', args),
 
     reorder: (args) => ipcRenderer.invoke('repos:reorder', args),
 

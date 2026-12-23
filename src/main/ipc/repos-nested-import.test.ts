@@ -516,4 +516,37 @@ describe('projectGroups IPC validation', () => {
 
     expect(result.projects[0].error).toBe('Repository could not be imported')
   })
+
+  it("imports this computer's checkout when a paired host's project sits at the same path (ORCA-1808)", async () => {
+    const tempRoot = await mkdtemp(join(tmpdir(), 'orca-nested-paired-path-'))
+    try {
+      const repoPath = join(tempRoot, 'miku-bot')
+      await mkdir(join(repoPath, '.git'), { recursive: true })
+      vi.mocked(isGitRepo).mockImplementation((path: string) => path === repoPath)
+      vi.mocked(getGitRepoRoot).mockImplementation((path: string) => path)
+      mockStore.getRepos.mockReturnValue([
+        {
+          id: 'paired-repo',
+          path: repoPath,
+          displayName: 'miku-bot',
+          badgeColor: '#22c55e',
+          addedAt: 1,
+          kind: 'git',
+          executionHostId: 'runtime:koombea'
+        }
+      ])
+
+      const result = await handlers.get('projectGroups:importNested')!(null, {
+        parentPath: tempRoot,
+        groupName: '',
+        projectPaths: [repoPath],
+        mode: 'separate'
+      })
+
+      expect(result).toMatchObject({ importedCount: 1, alreadyKnownCount: 0 })
+      expect(mockStore.addRepo).toHaveBeenCalledWith(expect.objectContaining({ path: repoPath }))
+    } finally {
+      await rm(tempRoot, { recursive: true, force: true })
+    }
+  })
 })

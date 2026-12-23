@@ -454,4 +454,26 @@ describe('repos:add + repos:clone', () => {
     expect(result).toEqual({ repo: existing })
     expect(mockStore.addRepo).not.toHaveBeenCalled()
   })
+
+  it("registers this computer's folder when a paired host's project sits at the same path (ORCA-1808)", async () => {
+    const paired = {
+      id: 'paired-repo',
+      path: '/tmp/from-add',
+      displayName: 'from-add',
+      kind: 'git',
+      badgeColor: '#22c55e',
+      executionHostId: 'runtime:koombea'
+    }
+    mockStore.getRepos.mockReturnValue([paired])
+    vi.mocked(getGitRepoRoot).mockReturnValue('/tmp/from-add')
+
+    const result = await handlers.get('repos:add')!(null, { path: '/tmp/from-add', kind: 'git' })
+
+    expect(mockStore.addRepo).toHaveBeenCalledWith(
+      expect.objectContaining({ path: '/tmp/from-add', kind: 'git' })
+    )
+    expect(mockStore.addRepo.mock.calls[0][0]).not.toHaveProperty('executionHostId')
+    expect(result).not.toEqual({ repo: paired })
+    expect(mockStore.updateRepo).not.toHaveBeenCalledWith('paired-repo', expect.anything())
+  })
 })

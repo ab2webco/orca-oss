@@ -22,6 +22,14 @@ export function wakeSleepingAgentPaneInBackground(paneKey: string): SleepingAgen
   if (!record) {
     return 'not-sleeping'
   }
+  if (record.automaticResumeHeld) {
+    // Why: a held record waits for exactly this by-hand wake; the pane's cold restore reads the store.
+    const { automaticResumeHeld: _released, ...released } = record
+    useAppStore.setState((s) => ({
+      sleepingAgentSessionsByPaneKey: { ...s.sleepingAgentSessionsByPaneKey, [paneKey]: released }
+    }))
+    return wakeSleepingAgentPaneInBackground(paneKey)
+  }
   const { worktreeId } = record
   const target = getProviderSessionClaimKey(record)
   // Why pre-claim: mounted panes skip claimed sessions, so only this pane's wakes in place.

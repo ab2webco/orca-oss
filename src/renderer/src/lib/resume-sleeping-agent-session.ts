@@ -168,8 +168,9 @@ export function resumeSleepingAgentSessionsForWorktree(
   const validWorktreeRecords = worktreeRecords.filter(
     (record) => !isInvalidWorktreeActivationRecord(record)
   )
+  // Why: a held record never launches, so it must not outrank and clear a record that may.
   const activeWorktreeRecords = validWorktreeRecords.filter(
-    (record) => !isPassiveCompletedHibernationEvidence(record)
+    (record) => !isPassiveCompletedHibernationEvidence(record) && !record.automaticResumeHeld
   )
   const activeClaimKeys = new Set(activeWorktreeRecords.map(getProviderSessionClaimKey))
   const newestActiveRecordByClaimKey = getNewestActiveRecordsByClaimKey(activeWorktreeRecords)
@@ -188,7 +189,10 @@ export function resumeSleepingAgentSessionsForWorktree(
     if (options?.skipClaimKeys?.has(claimKey)) {
       continue
     }
-    if (record.automaticResumeBlockedBy === 'legacy-orchestration-worker') {
+    if (
+      record.automaticResumeBlockedBy === 'legacy-orchestration-worker' ||
+      record.automaticResumeHeld
+    ) {
       continue
     }
     if (isInvalidWorktreeActivationRecord(record)) {
