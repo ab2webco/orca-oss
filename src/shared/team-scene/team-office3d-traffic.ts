@@ -2,7 +2,7 @@ import { office3dCab, type Office3dCab } from './team-office3d-elevator'
 import type { Office3dLayout } from './team-office3d-layout'
 import { office3dLeadRoundOf, type Office3dRound } from './team-office3d-walkers'
 import { office3dMembersRead, type Office3dMember } from './team-office3d-members'
-import { office3dQueued, type Office3dQueue } from './team-office3d-planner'
+import { office3dQueueTrial, type Office3dQueue } from './team-office3d-planner'
 import { office3dRefloor, type Office3dFloorKeys } from './team-office3d-refloor'
 import { office3dCabUnbook } from './team-office3d-cab-unbook'
 import {
@@ -116,16 +116,20 @@ export function office3dTrafficRead(
   // desk read as the lead greeting nobody (owner, ORCA-1692).
   const arrivals = brief.map((key) => traffic.members.get(key)?.plan.steps.at(-1)?.start ?? now)
   let start = Math.max(now, busyUntil, ...arrivals)
-  const plan = () =>
-    office3dLeadRoundOf({
+  let giveBack = (): void => {}
+  const plan = () => {
+    const trial = office3dQueueTrial(traffic.queue)
+    giveBack = trial.giveBack
+    return office3dLeadRoundOf({
       layout,
       needs: talk,
       visits: brief,
       pace,
       start,
       cab: traffic.cab!,
-      queued: office3dQueued(traffic.queue)
+      queued: trial.queued
     })
+  }
   let trip = plan()
   // Why it waits: the steward already talks by a neighbouring desk, on the spot the lead would take.
   for (let tries = 0; tries < OFFICE3D_CLASH_TRIES; tries++) {
@@ -134,6 +138,7 @@ export function office3dTrafficRead(
       break
     }
     office3dCabUnbook(traffic.cab, trip.steps)
+    giveBack()
     start = clash
     trip = plan()
   }

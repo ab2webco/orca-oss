@@ -8,6 +8,7 @@ import {
   type TeamSceneFloor,
   type TeamSceneFloorLegs
 } from '../../../../shared/team-scene/team-scene-floors'
+import type { TeamSceneStewardTell } from '../../../../shared/team-scene/team-scene-floor-steward'
 import { teamSceneLegCar } from '../../../../shared/team-scene/team-scene-ride-legs'
 import { usePrefersReducedMotion } from '@/hooks/usePrefersReducedMotion'
 import { Button } from '@/components/ui/button'
@@ -125,6 +126,7 @@ function FloorStage({
   onUnplaced,
   level,
   legs,
+  tells,
   onBoarded,
   aboveView,
   onAskers,
@@ -135,6 +137,7 @@ function FloorStage({
   floor: TeamSceneFloor
   level: number
   legs: TeamSceneFloorLegs
+  tells: readonly TeamSceneStewardTell[] | undefined
   onBoarded: (rider: string) => void
   /** How far above the scroller's visible top this floor starts, in px; negative when below it. */
   aboveView: number
@@ -147,10 +150,10 @@ function FloorStage({
   const painter = useMemo(makePainter, [makePainter])
   const input = useMemo(
     () => ({
-      ...teamSceneFloorInputOf(model, floor, legs),
+      ...teamSceneFloorInputOf(model, floor, legs, tells),
       ...(unconfirmed ? { unconfirmed: true as const } : {})
     }),
-    [model, floor, legs, unconfirmed]
+    [model, floor, legs, tells, unconfirmed]
   )
   const plateRef = useRef<HTMLSpanElement>(null)
   const [plate, setPlate] = useState<TeamSceneRect | null>(null)
@@ -279,7 +282,7 @@ export function TeamSceneBuilding(props: Props): React.JSX.Element {
     {
       lead: teamSceneRideOf(floors),
       advisor: advisorFloor === null ? null : { floor: advisorFloor, member: null },
-      steward: steward.ride
+      steward: steward.ride && { floor: steward.ride.floor, member: steward.ride.tells[0]!.member }
     },
     leadFloor,
     reducedMotion,
@@ -368,6 +371,7 @@ export function TeamSceneBuilding(props: Props): React.JSX.Element {
               floor={floor}
               level={floors.indexOf(floor)}
               legs={legs}
+              tells={steward.ride?.tells}
               onBoarded={onBoarded}
               aboveView={scrollTop - index * row}
               onAskers={onAskers}

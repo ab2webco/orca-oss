@@ -1,5 +1,9 @@
 import type { TeamHost, TeamMachine, TeamMemberCard, TeamSection } from '../team-panel-model-types'
-import { teamSceneFloorStewardOf, teamSceneStewardOn } from './team-scene-floor-steward'
+import {
+  teamSceneFloorStewardOf,
+  teamSceneStewardOn,
+  type TeamSceneStewardTell
+} from './team-scene-floor-steward'
 import { teamSceneInputOf } from './team-scene-input'
 import type { TeamSceneLeg } from './team-scene-ride-legs'
 import type { TeamSceneInput } from './team-scene-types'
@@ -101,7 +105,9 @@ const HOME: TeamSceneLeg = { stage: 'home' }
 export function teamSceneFloorInputOf(
   model: Parameters<typeof teamSceneInputOf>[0],
   floor: TeamSceneFloor,
-  legs: TeamSceneFloorLegs = HOME_LEGS
+  legs: TeamSceneFloorLegs = HOME_LEGS,
+  /** The moves the steward's ride tells on its guest floor. */
+  tells: readonly TeamSceneStewardTell[] = []
 ): TeamSceneInput {
   const advisor = advisorOn(floor, legs.advisor)
   const { steward: _floorOnly, ...input } = teamSceneInputOf({
@@ -122,7 +128,10 @@ export function teamSceneFloorInputOf(
     ...teamSceneFloorStewardOf(
       Boolean(model.lead.steward) || model.members.some((m) => m.steward),
       teamSceneStewardOn(floor, legs.steward ?? HOME)
-    )
+    ),
+    ...(!floor.lead && legs.steward?.stage === 'there' && floor.key === legs.steward.away
+      ? { stewardTells: tells.map((t) => ({ key: t.member, move: t.move })) }
+      : {})
   }
 }
 

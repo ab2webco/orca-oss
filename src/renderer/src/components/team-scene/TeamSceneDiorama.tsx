@@ -7,7 +7,10 @@ import {
   teamDioramaMachinesOf,
   type DioramaOrder
 } from '../../../../shared/team-scene/team-diorama-layout'
-import { dioramaStewardBoatsAway } from '../../../../shared/team-scene/team-diorama-steward-trips'
+import {
+  dioramaStewardBoatsAway,
+  dioramaStewardRoundsAway
+} from '../../../../shared/team-scene/team-diorama-steward-trips'
 import { teamSceneFloorsOf } from '../../../../shared/team-scene/team-scene-floors'
 import { teamSceneInputOf } from '../../../../shared/team-scene/team-scene-input'
 import {
@@ -126,7 +129,17 @@ export function TeamSceneDiorama({
     // Why the moments live in a ref: each read rebuilds the stage, and a moment keeps playing.
     const at = performance.now() / 1000
     const away = dioramaStewardBoatsAway(stewardVisits.visits, at)
-    const cues = dioramaCuesAfter(moments.current, input, layout, at, reduced, look.pace, away)
+    const stewards = dioramaStewardRoundsAway(stewardVisits.visits, at)
+    const cues = dioramaCuesAfter(
+      moments.current,
+      input,
+      layout,
+      at,
+      reduced,
+      look.pace,
+      away,
+      stewards
+    )
     readSteward(input, at)
     const stage = dioramaStage(renderer, {
       width,

@@ -17,6 +17,7 @@ import {
 } from './team-office3d-walkers'
 
 const CAB_CAPACITY = 3
+const QUEUE_HOLD = 12
 
 /** The building's call-panel lines, per floor: when each one waiting there will have boarded. */
 export type Office3dQueue = Map<number, number[]>
@@ -30,9 +31,36 @@ export const office3dQueued =
   (floor: number, t: number): number => {
     // Why held 12 s and up to 6 places: a shorter hold or a cap let two stand on one spot.
     const waits = (queue.get(floor) ?? []).filter((until) => until > t)
-    queue.set(floor, [...waits, t + 12])
+    queue.set(floor, [...waits, t + QUEUE_HOLD])
     return Math.min(waits.length, 5)
   }
+/**
+ * Places in the call-panel lines for one trial trip, and `giveBack` to take every one of them out
+ * again when the trip is laid out anew, so the next in line does not stand behind nobody (review F4).
+ */
+export function office3dQueueTrial(queue: Office3dQueue): {
+  queued: (floor: number, t: number) => number
+  giveBack: () => void
+} {
+  const taken: [number, number][] = []
+  const place = office3dQueued(queue)
+  return {
+    queued: (floor, t) => {
+      taken.push([floor, t + QUEUE_HOLD])
+      return place(floor, t)
+    },
+    giveBack: () => {
+      for (const [floor, until] of taken.splice(0)) {
+        const line = queue.get(floor) ?? []
+        const i = line.indexOf(until)
+        if (i !== -1) {
+          queue.set(floor, [...line.slice(0, i), ...line.slice(i + 1)])
+        }
+      }
+    }
+  }
+}
+
 // Why two lanes: members walking opposite ways pass each other instead of through each other.
 export const office3dLaneOf = (fromX: number, toX: number): number => (toX >= fromX ? 3.8 : 4.4)
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { dioramaBoatAwayOf, dioramaBoatRowsOf } from './team-diorama-boat-turns'
-import { dioramaAttendCueOf, type DioramaCue } from './team-diorama-cues'
+import { dioramaAttendCueOf, dioramaCueTripOf, type DioramaCue } from './team-diorama-cues'
 import { teamDioramaLayoutOf, type DioramaMachine } from './team-diorama-layout'
 import { dioramaBoatAt, dioramaLeadAt } from './team-diorama-lead-at'
 import {
@@ -9,9 +9,14 @@ import {
   type DioramaLeadTrip,
   type DioramaPace
 } from './team-diorama-lead-round'
+import { DIORAMA_LEAD_LINE } from './team-diorama-lead-talks'
 import { dioramaWaterGrid } from './team-diorama-nav'
-import { dioramaRoadNet } from './team-diorama-roads'
-import { dioramaStewardBoatsAway, dioramaStewardTripsOf } from './team-diorama-steward-trips'
+import { DIORAMA_BODY_CLEAR, dioramaRoadNet } from './team-diorama-roads'
+import {
+  dioramaStewardBoatsAway,
+  dioramaStewardRoundsAway,
+  dioramaStewardTripsOf
+} from './team-diorama-steward-trips'
 import type { Scene3dStewardVisit } from './team-scene3d-steward'
 import type { TeamSceneInput } from './team-scene-types'
 
@@ -109,6 +114,34 @@ function boatRules(rounds: Record<string, DioramaLeadRound>, from: number, to: n
   return out
 }
 
+/** Saying its line: the steward's tell, or the lead's first seconds by the member it reached. */
+const talking = (round: DioramaLeadRound, t: number) =>
+  round.steps.some(
+    (s) =>
+      s.kind === 'hold' &&
+      s.pose === 'talk' &&
+      t >= s.start &&
+      t < s.start + Math.min(s.dur, DIORAMA_LEAD_LINE)
+  )
+
+/** Review F3: the lead and the steward a body apart while either says its line, every 50 ms. */
+function apartRules(rounds: Record<string, DioramaLeadRound>, from: number, to: number): string[] {
+  const { lead, ...stewards } = rounds
+  for (const steward of Object.values(stewards)) {
+    for (let t = from; t < to; t += 0.05) {
+      if (!talking(lead!, t) && !talking(steward, t)) {
+        continue
+      }
+      const [l, s] = [dioramaLeadAt(lead!, t).at, dioramaLeadAt(steward, t).at]
+      const gap = Math.hypot(l[0] - s[0], l[1] - s[1])
+      if (gap < DIORAMA_BODY_CLEAR - 1e-6) {
+        return [`the lead and the steward ${gap.toFixed(2)} apart at ${t.toFixed(2)}`]
+      }
+    }
+  }
+  return []
+}
+
 const inputOf = (asker: string | null): TeamSceneInput => ({
   lead: { key: 'lead', name: 'Lead', characterKey: null, activity: 'working' },
   advisor: null,
@@ -152,7 +185,8 @@ function run(seed: number): string[] {
         pace,
         post,
         leadAway: dioramaBoatAwayOf(lead, layout),
-        leadSpots: end?.kind === 'hold' ? [end.at] : []
+        leadSpots: end?.kind === 'hold' ? [end.at] : [],
+        lead
       },
       now
     )
@@ -162,7 +196,7 @@ function run(seed: number): string[] {
   read()
   for (let i = 0; i < 8; i++) {
     const next = now + 1 + rand() * 25
-    const broke = boatRules(rounds, now, next)
+    const broke = [...boatRules(rounds, now, next), ...apartRules(rounds, now, next)]
     if (broke.length > 0) {
       return [`seed ${seed} (${pace}) by ${next.toFixed(2)}: ${broke[0]}`]
     }
@@ -170,18 +204,10 @@ function run(seed: number): string[] {
     if (rand() < 0.5) {
       asker = rand() < 0.3 ? null : KEYS[Math.floor(rand() * KEYS.length)]!
       const away = dioramaStewardBoatsAway(visits, now)
-      attend = dioramaAttendCueOf(attend, inputOf(asker), layout, now, pace, away) ?? undefined
-      const was = attend?.before
-      trip = attend
-        ? {
-            from: attend.from || null,
-            to: attend.key || null,
-            start: attend.start,
-            before: was
-              ? { from: was.from || null, to: was.key || null, start: was.start }
-              : undefined
-          }
-        : trip
+      const stewards = dioramaStewardRoundsAway(visits, now)
+      attend =
+        dioramaAttendCueOf(attend, inputOf(asker), layout, now, pace, away, stewards) ?? undefined
+      trip = attend ? dioramaCueTripOf({ ...attend, from: attend.from ?? '' }) : trip
     } else {
       const key = KEYS[Math.floor(rand() * KEYS.length)]!
       const ready = Math.max(now, ...visits.map((v) => v.end ?? v.start))
@@ -210,7 +236,7 @@ function run(seed: number): string[] {
       ]
     }
   }
-  const broke = boatRules(rounds, now, now + 200)
+  const broke = [...boatRules(rounds, now, now + 200), ...apartRules(rounds, now, now + 200)]
   return broke.length > 0 ? [`seed ${seed} (${pace}) after: ${broke[0]}`] : []
 }
 

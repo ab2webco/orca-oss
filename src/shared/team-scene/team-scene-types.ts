@@ -75,6 +75,8 @@ export type TeamSceneInput = {
   stewardEnters?: true
   /** The steward rides off this floor: it walks into the elevator and is gone. */
   stewardLeaves?: true
+  /** On a guest floor, the moves the steward rode here to tell; it tells nothing else there. */
+  stewardTells?: readonly { key: string; move: TeamSceneStewardMove }[]
 }
 
 export type TeamSceneEvent =

@@ -1,4 +1,5 @@
 import type { DioramaBoatAway } from './team-diorama-boat-turns'
+import type { DioramaLeadRound } from './team-diorama-lead-round'
 import { dioramaStewardRoundOf } from './team-diorama-steward-round'
 import type { Scene3dStewardVisit } from './team-scene3d-steward'
 
@@ -58,3 +59,13 @@ export const dioramaStewardBoatsAway = (
   visits: readonly Scene3dStewardVisit[],
   now: number
 ): DioramaBoatAway[] => visits.flatMap((v) => (v.boat && v.start <= now ? [v.boat] : []))
+
+/** The steward's trips already begun by `now`, as laid out: the lead keeps a body off them. */
+export const dioramaStewardRoundsAway = (
+  visits: readonly Scene3dStewardVisit[],
+  now: number
+): DioramaLeadRound[] =>
+  visits.flatMap((v) => {
+    const kept = laid.get(v)
+    return kept && kept.start <= now && kept.end > now ? [kept.round] : []
+  })

@@ -1,6 +1,6 @@
 import type { Office3dLayout } from './team-office3d-layout'
 import { office3dCabUnbook } from './team-office3d-cab-unbook'
-import { office3dQueued } from './team-office3d-planner'
+import { office3dQueueTrial } from './team-office3d-planner'
 import { office3dStewardRoundOf } from './team-office3d-steward-round'
 import type { Office3dTraffic } from './team-office3d-traffic'
 import { office3dVisitClashEnd } from './team-office3d-visit-clash'
@@ -67,16 +67,20 @@ export function office3dStewardDue(
   while (traffic.stewardWaiting.length > 0 && office3dBusyUntil(traffic.steward, now) <= now) {
     const one = traffic.stewardWaiting.shift()!
     let start = now
-    const plan = () =>
-      office3dStewardRoundOf({
+    let giveBack = (): void => {}
+    const plan = () => {
+      const trial = office3dQueueTrial(traffic.queue)
+      giveBack = trial.giveBack
+      return office3dStewardRoundOf({
         layout,
         key: one.key,
         move: one.move,
         pace,
         start,
         cab: traffic.cab!,
-        queued: office3dQueued(traffic.queue)
+        queued: trial.queued
       })
+    }
     let trip = plan()
     // Why it waits: the lead talks by a neighbouring desk, on the spot the steward would take.
     for (let tries = 0; trip && tries < OFFICE3D_CLASH_TRIES; tries++) {
@@ -85,6 +89,7 @@ export function office3dStewardDue(
         break
       }
       office3dCabUnbook(traffic.cab!, trip.steps)
+      giveBack()
       start = clash
       trip = plan()
     }

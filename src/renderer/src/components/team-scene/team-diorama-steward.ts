@@ -74,7 +74,8 @@ export function dioramaSteward(
           post,
           stands: args.stands,
           leadAway: dioramaBoatAwayOf(args.lead, layout),
-          leadSpots
+          leadSpots,
+          lead: args.lead
         },
         visits.readAt ?? -Infinity
       )

@@ -12,6 +12,7 @@ import {
 } from './team-diorama-lead-round'
 import type { DioramaGrid } from './team-diorama-nav'
 import type { DioramaRoadNet } from './team-diorama-roads'
+import { dioramaLinesClash } from './team-diorama-lead-talks'
 import { dioramaTalkSpotOf, dioramaTripOf } from './team-diorama-trip'
 
 // Why its own trip: the owner saw the steward grow in beside a member on another island and shrink
@@ -20,6 +21,8 @@ import { dioramaTalkSpotOf, dioramaTripOf } from './team-diorama-trip'
 /** Seconds it stands by the member with its raise or lower and its line. */
 export const DIORAMA_STEWARD_TELL = 4
 const JUMP = 1.6
+const CLEAR_STEP = 1
+const CLEAR_WAIT = 40
 
 /**
  * One visit of the steward from its post: to a spot beside `key`, rowing the column's boat when the
@@ -41,6 +44,8 @@ export function dioramaStewardRoundOf(args: {
   leadAway?: readonly DioramaBoatAway[]
   /** Where the lead stands talking, so the two never take one spot. */
   leadSpots?: readonly DioramaPoint[]
+  /** The lead's trip, laid out first: the steward keeps a body off it while either speaks. */
+  lead?: DioramaLeadRound
 }): {
   round: DioramaLeadRound
   start: number
@@ -48,6 +53,18 @@ export function dioramaStewardRoundOf(args: {
   end: number
   boat: DioramaBoatAway | null
 } | null {
+  const first = boatTripOf(args)
+  // Why later: laid out after the lead's, a trip that passes it while either speaks waits (review F3).
+  for (let delay = 0; args.lead && delay <= CLEAR_WAIT; delay += CLEAR_STEP) {
+    const trip = delay === 0 ? first : boatTripOf({ ...args, start: args.start + delay })
+    if (!trip || !dioramaLinesClash(args.lead, trip.round, trip.start, trip.end)) {
+      return trip
+    }
+  }
+  return first
+}
+
+function boatTripOf(args: Parameters<typeof dioramaStewardRoundOf>[0]) {
   const probe = stewardTripOf(args, args.start)
   if (!probe?.boat) {
     return probe

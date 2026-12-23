@@ -4,7 +4,7 @@ import {
   dioramaBoatRowsOf,
   type DioramaBoatAway
 } from './team-diorama-boat-turns'
-import { dioramaAttendCueOf, type DioramaCue } from './team-diorama-cues'
+import { dioramaAttendCueOf, dioramaCueTripOf, type DioramaCue } from './team-diorama-cues'
 import { teamDioramaLayoutOf, type DioramaMachine, type DioramaPoint } from './team-diorama-layout'
 import { dioramaBoatAt, dioramaLeadAt } from './team-diorama-lead-at'
 import {
@@ -148,14 +148,8 @@ describe('the Figures boat the lead and the steward share (ORCA-1692)', () => {
     })
     const trip = steward('x', 10)!
     const away = [{ ...trip.boat!, start: trip.start }]
-    const tripOf = (cue: DioramaCue): DioramaLeadTrip => ({
-      from: cue.from || null,
-      to: cue.key || null,
-      start: cue.start,
-      before: cue.before
-        ? { from: cue.before.from || null, to: cue.before.key || null, start: cue.before.start }
-        : undefined
-    })
+    const tripOf = (cue: DioramaCue): DioramaLeadTrip =>
+      dioramaCueTripOf({ ...cue, from: cue.from ?? '' })
     const first = dioramaAttendCueOf(undefined, asking('y'), layout, 11, 'normal', away)!
     const there = lead(tripOf(first), away)
     const waits = there.steps.find((s) => s.kind === 'hold' && s.start > 11 && s.pose === 'idle')!

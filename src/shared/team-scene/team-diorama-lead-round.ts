@@ -2,7 +2,13 @@ import { DIORAMA_GATE, type DioramaLayout, type DioramaPoint } from './team-dior
 import { dioramaBoatFreeAt, type DioramaBoatAway } from './team-diorama-boat-turns'
 import type { DioramaGrid } from './team-diorama-nav'
 import type { DioramaRoadNet } from './team-diorama-roads'
-import { dioramaTalkSpotOf, dioramaTripOf } from './team-diorama-trip'
+import {
+  dioramaHoldUntil,
+  dioramaMoveClear,
+  dioramaStewardSpotsOf,
+  dioramaStewardsHome
+} from './team-diorama-lead-talks'
+import { dioramaClearTalkSpotOf, dioramaTalkSpotOf, dioramaTripOf } from './team-diorama-trip'
 
 // Why a plan, not a simulation: the lead's trip is laid out once per read of the team, so any
 // moment of it is a pure lookup and reduced motion can show one still frame of it. It never loops:
@@ -70,6 +76,10 @@ export type DioramaLeadTrip = {
   to: string | null
   start: number
   before?: DioramaLeadTrip
+  /** When it was planned: after `before`, the lead sets out once there, but not before this. */
+  planned?: number
+  /** The steward's trips under way when this one was planned: the lead keeps a body off them. */
+  stewards?: readonly DioramaLeadRound[]
 }
 
 /**
@@ -87,16 +97,19 @@ export function dioramaLeadRoundOf(args: {
   stands?: ReadonlyMap<string, DioramaPoint>
   /** When the steward, which set out first, has a column's boat away: the lead waits for it. */
   boatAway?: readonly DioramaBoatAway[]
+  /** For a cue's timing only: it waits for every steward trip, so it is never taken as arrived early. */
+  waitForEverySteward?: boolean
 }): DioramaLeadRound {
   const { layout, roads, water, pace, trip } = args
-  // Why only those set out before this trip: a later one gave way to it, so the trip stays as laid.
-  const stewardAway = (args.boatAway ?? []).filter((a) => a.start <= trip.start)
   const { speed, jump } = dioramaPaceOf(pace)
   const first = trip.before ? dioramaLeadRoundOf({ ...args, trip: trip.before }) : null
   const arrived = first ? first.steps.at(-1)!.start : LONG_AGO
   const steps: DioramaLeadStep[] = first ? first.steps.slice(0, -1) : []
   // Why its own arrival: the cue timed `before` without where members stand, so it can be a bit off.
-  const plan = dioramaTripOf({ roads, water, speed, start: first ? arrived : trip.start, steps })
+  const departs = first ? Math.max(arrived, trip.planned ?? -Infinity) : trip.start
+  // Why only those set out before it leaves: a later one gave way to it, so the trip stays as laid.
+  const stewardAway = (args.boatAway ?? []).filter((a) => a.start <= departs)
+  const plan = dioramaTripOf({ roads, water, speed, start: departs, steps })
   const placeOf = (key: string | null) => {
     for (const island of key === null ? [] : layout.islands) {
       const plot = island.plots.find((p) => p.key === key)
@@ -109,8 +122,22 @@ export function dioramaLeadRoundOf(args: {
   const gate = roads.on(DIORAMA_GATE)
   const from = placeOf(trip.from)
   const to = placeOf(trip.to)
-  const start = from ? dioramaTalkSpotOf(roads, args.stands, from.stand, trip.from!) : gate
-  const end = to ? dioramaTalkSpotOf(roads, args.stands, to.stand, trip.to!) : gate
+  const stood = first?.steps.at(-1)
+  // Why where the last trip left it: that spot may have been picked clear of the steward's lines.
+  const start =
+    stood?.kind === 'hold'
+      ? stood.at
+      : from
+        ? dioramaTalkSpotOf(roads, args.stands, from.stand, trip.from!)
+        : gate
+  const stewards = (trip.stewards ?? []).filter((r) => r.steps.at(-1)!.start > departs)
+  const taken = dioramaStewardSpotsOf(stewards, departs)
+  // Why the taken spots, then waits if none is clear: it stood inside the steward (review F3).
+  const clear = to && dioramaClearTalkSpotOf(roads, args.stands, to.stand, trip.to!, taken)
+  const end = clear ?? (to ? dioramaTalkSpotOf(roads, args.stands, to.stand, trip.to!) : gate)
+  const route = { roads, water, speed }
+  const walk = (a: DioramaPoint, b: DioramaPoint, last = false) =>
+    dioramaMoveClear(plan, route, stewards, a, (p) => p.walk(a, b), last && to ? end : null)
   const away = (p: typeof from) => (p && !p.island.home && p.island.dock ? p.island : null)
   const fromIsland = away(from)
   const toIsland = away(to)
@@ -135,10 +162,15 @@ export function dioramaLeadRoundOf(args: {
     dur: plan.now() - arrived
   })
   let here = start
+  if (args.waitForEverySteward) {
+    dioramaHoldUntil(plan, start, dioramaStewardsHome(stewards))
+  }
   const same = start[0] === end[0] && start[1] === end[1]
   // Why: a jump between two spots that are the same is a blink in mid-air, not a move.
   if (jump && !same) {
-    plan.push({ kind: 'jump', from: start, to: end, start: plan.now(), dur: JUMP })
+    const leap = (p: typeof plan) =>
+      p.push({ kind: 'jump', from: start, to: end, start: p.now(), dur: JUMP })
+    dioramaMoveClear(plan, route, stewards, start, leap, to ? end : null)
     here = end
   } else if (fromIsland !== toIsland || fromIsland === null) {
     for (const island of [fromIsland, toIsland]) {
@@ -148,7 +180,7 @@ export function dioramaLeadRoundOf(args: {
       }
       const outbound = island === toIsland
       const [setOff, landAt] = outbound ? [dock, island.dock!] : [island.dock!, dock]
-      plan.walk(here, setOff.end)
+      walk(here, setOff.end)
       const free = outbound ? dioramaBoatFreeAt(stewardAway, island.column, plan.now(), 0) : 0
       if (free > plan.now()) {
         const hold = { at: setOff.end, face: null, pose: 'idle' as const, start: plan.now() }
@@ -161,7 +193,7 @@ export function dioramaLeadRoundOf(args: {
     }
   }
   if (!same && here !== end) {
-    plan.walk(here, end)
+    walk(here, end, true)
   }
   steps.push(
     to

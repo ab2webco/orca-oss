@@ -91,14 +91,23 @@ export function dioramaTripOf(args: {
 
 // Why apart and beside: the lead talks from the road a step away, never inside the member, never
 // between the camera and it (it hid the asker, ORCA-1336), and never inside another member.
-export function dioramaTalkSpotOf(
+export const dioramaTalkSpotOf = (
   roads: DioramaRoadNet,
   stands: ReadonlyMap<string, DioramaPoint> | undefined,
   stand: DioramaPoint,
   key: string,
   /** Spots another walker already takes there, as the lead's beside the steward's. */
   taken: readonly DioramaPoint[] = []
-): DioramaPoint {
+): DioramaPoint => talkSpotOf(roads, stands, stand, key, taken, false)!
+
+function talkSpotOf(
+  roads: DioramaRoadNet,
+  stands: ReadonlyMap<string, DioramaPoint> | undefined,
+  stand: DioramaPoint,
+  key: string,
+  taken: readonly DioramaPoint[],
+  clearOnly: boolean
+): DioramaPoint | null {
   const others = [...[...(stands ?? [])].filter(([k]) => k !== key).map(([, at]) => at), ...taken]
   const spots = [
     ...TALK_FROM.map(([dx, dz]) => roads.on([stand[0] + dx, stand[1] + dz])),
@@ -118,5 +127,16 @@ export function dioramaTalkSpotOf(
       others.every((o) => away(p, o) >= DIORAMA_BODY_CLEAR)
   )
   const best = [...fits].sort((p, q) => away(p, stand) - away(q, stand))[0]
-  return best ?? spots.find((p) => away(p, stand) >= TALK_APART) ?? spots[0]!
+  return clearOnly
+    ? (best ?? null)
+    : (best ?? spots.find((p) => away(p, stand) >= TALK_APART) ?? spots[0]!)
 }
+
+/** As dioramaTalkSpotOf, but null when every spot is taken or too close to another walker. */
+export const dioramaClearTalkSpotOf = (
+  roads: DioramaRoadNet,
+  stands: ReadonlyMap<string, DioramaPoint> | undefined,
+  stand: DioramaPoint,
+  key: string,
+  taken: readonly DioramaPoint[]
+): DioramaPoint | null => talkSpotOf(roads, stands, stand, key, taken, true)

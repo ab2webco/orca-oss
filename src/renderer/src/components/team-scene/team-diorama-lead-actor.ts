@@ -1,7 +1,11 @@
 import { FIGURES_LEAD_LOOK } from '../../../../shared/team-scene/team-scene-member-looks'
 import type * as THREE from 'three'
 import { scene3dHeadOf } from './team-scene3d-head'
-import { dioramaAskerOf, type DioramaCue } from '../../../../shared/team-scene/team-diorama-cues'
+import {
+  dioramaAskerOf,
+  dioramaCueTripOf,
+  type DioramaCue
+} from '../../../../shared/team-scene/team-diorama-cues'
 import {
   dioramaBoatRowsOf,
   type DioramaBoatAway
@@ -14,6 +18,7 @@ import {
   type DioramaPace,
   dioramaLeadRoundOf
 } from '../../../../shared/team-scene/team-diorama-lead-round'
+import { DIORAMA_LEAD_LINE } from '../../../../shared/team-scene/team-diorama-lead-talks'
 import { dioramaWaterGrid } from '../../../../shared/team-scene/team-diorama-nav'
 import { dioramaRoadNet } from '../../../../shared/team-scene/team-diorama-roads'
 import type { TeamSceneInput } from '../../../../shared/team-scene/team-scene-types'
@@ -24,14 +29,11 @@ import { dioramaMage } from './team-diorama-mage'
 import { DIORAMA_SIT_LIFT, poseDioramaFigure } from './team-diorama-poses'
 
 /** Seconds its line shows once it reaches a member who asked; at least as long as the Office's. */
-const LINE_SECONDS = 4.5
 
 const tripOf = (cues: readonly DioramaCue[], asker: string | null): DioramaLeadTrip => {
   const attend = cues.find((c) => c.kind === 'attend')
-  const was = attend?.before
-  const before = was ? { from: was.from || null, to: was.key || null, start: was.start } : undefined
   return attend
-    ? { from: attend.from || null, to: attend.key || null, start: attend.start, before }
+    ? dioramaCueTripOf({ ...attend, from: attend.from ?? '' })
     : { from: asker, to: asker, start: 0 }
 }
 
@@ -119,7 +121,7 @@ export function dioramaLeadActor(
   }
   // Why a few seconds: it stays by the asker for good, and its words are for when it arrives.
   const arrived = round.steps.at(-1)!
-  const speaking = { from: arrived.start, to: arrived.start + LINE_SECONDS }
+  const speaking = { from: arrived.start, to: arrived.start + DIORAMA_LEAD_LINE }
   let now = -Infinity
   const said = (camera: THREE.Camera, size: { width: number; height: number }) => {
     const key = trip.to

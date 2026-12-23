@@ -3,6 +3,7 @@ import type { TeamHost, TeamMemberCard } from '../team-panel-model-types'
 import {
   teamSceneStewardCallsAfter,
   teamSceneStewardedFloorsOf,
+  type TeamSceneStewardCall,
   type TeamSceneStewardCalls
 } from './team-scene-floor-steward'
 import { teamSceneFloorInputOf, teamSceneFloorsOf } from './team-scene-floors'
@@ -88,11 +89,13 @@ describe('one steward across the building', () => {
     const raised = [card('peach', local, 2), card('yoshi', gpu, 1)]
     expect(teamSceneStewardedFloorsOf(floorsOf(raised), seen)).toEqual([])
     const far = [card('peach', local, 2), card('yoshi', gpu, 3)]
-    expect(teamSceneStewardedFloorsOf(floorsOf(far), seen)).toEqual([want('gpu-box', 'yoshi')])
+    const moved = teamSceneStewardedFloorsOf(floorsOf(far), seen)
+    expect(moved.map((c) => [c.floor, whoOf(c)])).toEqual([['gpu-box', 'yoshi']])
   })
 })
 
-const want = (floor: string, member: string) => ({ floor, member })
+const whoOf = (call: TeamSceneStewardCall | null): string =>
+  call?.tells.map((t) => t.member).join('+') ?? ''
 
 // Review F3: only the last guest floor moved in a read was kept, and a move during a ride was lost.
 describe("the steward's calls to other floors in the building", () => {
@@ -123,11 +126,11 @@ describe("the steward's calls to other floors in the building", () => {
       const moved = teamSceneStewardedFloorsOf(floors, seen)
       calls = teamSceneStewardCallsAfter(calls, moved, floors, !read.during)
       if (calls.ride && !read.during) {
-        out.push(calls.ride.member)
+        out.push(whoOf(calls.ride))
         calls = { ...calls, ride: null }
         calls = teamSceneStewardCallsAfter(calls, [], floors, true)
         while (calls.ride) {
-          out.push(calls.ride.member)
+          out.push(whoOf(calls.ride))
           calls = teamSceneStewardCallsAfter({ ...calls, ride: null }, [], floors, true)
         }
       }
@@ -139,14 +142,14 @@ describe("the steward's calls to other floors in the building", () => {
     const seen = new Map<string, number | null>()
     teamSceneStewardedFloorsOf(team({}), seen)
     const moved = teamSceneStewardedFloorsOf(team({ m1: 5, m2: 3 }), seen)
-    expect(moved.map((c) => c.member)).toEqual(['m2', 'm1'])
+    expect(moved.map(whoOf)).toEqual(['m2', 'm1'])
     const first = teamSceneStewardCallsAfter({ ride: null, waiting: [] }, moved, team({}), true)
-    expect(first.ride?.member).toBe('m2')
-    expect(first.waiting.map((c) => c.member)).toEqual(['m1'])
+    expect(whoOf(first.ride)).toBe('m2')
+    expect(first.waiting.map(whoOf)).toEqual(['m1'])
     const away = teamSceneStewardCallsAfter({ ...first, ride: null }, [], team({}), false)
     expect(away.ride).toBeNull()
     const back = teamSceneStewardCallsAfter(away, [], team({}), true)
-    expect(back.ride?.member).toBe('m1')
+    expect(whoOf(back.ride)).toBe('m1')
   })
 
   it('rides after the ride under way to a member moved during it', () => {
@@ -164,10 +167,10 @@ describe("the steward's calls to other floors in the building", () => {
       team({}),
       false
     )
-    expect(during.ride?.member).toBe('m1')
-    expect(during.waiting.map((c) => c.member)).toEqual(['m3'])
+    expect(whoOf(during.ride)).toBe('m1')
+    expect(during.waiting.map(whoOf)).toEqual(['m3'])
     const next = teamSceneStewardCallsAfter({ ...during, ride: null }, [], team({}), true)
-    expect(next.ride?.member).toBe('m3')
+    expect(whoOf(next.ride)).toBe('m3')
   })
 
   it('keeps three waiting, drops the oldest, and never replays one dropped or gone', () => {

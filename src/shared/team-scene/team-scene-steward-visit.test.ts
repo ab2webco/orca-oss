@@ -174,7 +174,12 @@ describe('the Orca steward in the scene', () => {
     const world = moved([member('a', raise)], away)
     run(world, 1, 640)
     expect(stewardOf(world)).toBeUndefined()
-    const arrives = { ...away, steward: true as const, stewardEnters: true as const }
+    const arrives = {
+      ...away,
+      steward: true as const,
+      stewardEnters: true as const,
+      stewardTells: [{ key: 'a', move: raise }]
+    }
     applyTeamSceneInput(world, input([member('a', raise)], arrives), OFFICE)
     expect(stewardOf(world)!.x).toBeGreaterThan(0.95)
     run(world, 12, 640, () => stewardSaysOf(world) !== null)

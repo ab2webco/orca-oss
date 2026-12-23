@@ -58,6 +58,13 @@ export function applyStewardInput(
 ): void {
   syncStewardBody(world, input, make)
   const { queue } = world.stewardVisit
+  // Why a guest floor queues nothing itself: it tells only what the ride brought (review F1, F2).
+  if (input.leadless) {
+    if (!input.steward) {
+      queue.length = 0
+    }
+    return
+  }
   for (const event of events) {
     if (event.kind === 'stewarded') {
       queue.push({ key: event.key, move: event.move })
@@ -66,7 +73,10 @@ export function applyStewardInput(
   queue.splice(0, Math.max(0, queue.length - QUEUE_MAX))
 }
 
-type StewardInput = Pick<TeamSceneInput, 'steward' | 'stewardEnters' | 'stewardLeaves' | 'leadless'>
+type StewardInput = Pick<
+  TeamSceneInput,
+  'steward' | 'stewardEnters' | 'stewardLeaves' | 'leadless' | 'stewardTells'
+>
 
 /**
  * Stands it at its post while the team has a steward; out of a visit, takes it off otherwise. In
@@ -88,7 +98,9 @@ function syncStewardBody(
     world.bodies.set(KEY, body)
     world.stewardVisit = {
       ...createStewardVisit(),
-      queue: world.stewardVisit.queue
+      queue: input.leadless
+        ? (input.stewardTells ?? []).map(({ key, move }) => ({ key, move }))
+        : world.stewardVisit.queue
     }
     if (input.stewardEnters && !input.leadless) {
       body.target = STEWARD_POST
@@ -123,7 +135,7 @@ function stepStewardLeaving(world: TeamSceneWorld, body: TeamSceneBody): void {
     world.bodies.delete(KEY)
     world.stewardVisit = {
       ...createStewardVisit(),
-      queue: world.stewardVisit.queue
+      queue: world.last?.leadless ? [] : world.stewardVisit.queue
     }
     teamSceneBoard(world, 'steward')
   }
@@ -165,8 +177,7 @@ function turnBack(world: TeamSceneWorld, body: TeamSceneBody): void {
 export function stepStewardVisit(world: TeamSceneWorld, width: number): void {
   const visit = world.stewardVisit
   const body = world.bodies.get(KEY)
-  // Why every floor keeps its calls while the steward is away: on a guest floor the move lands
-  // before its car does, and on the lead's it waits for the steward's return (ORCA-1692).
+  // Why the lead's floor keeps its calls while the steward is away: they wait for its return.
   const guest = world.last?.leadless === true
   if (!body) {
     return
