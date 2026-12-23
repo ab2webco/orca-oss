@@ -41,6 +41,7 @@ export type DioramaStage = {
   /** The steward's line and where its head is, while it stands by a member. */
   steward: () => Scene3dStewardSays | null
   stewardWhere: () => Scene3dStewardWhere
+  stewardLeg: () => string
   /** The lead's line for its first seconds by a member who asked, else null. */
   lead: () => { key: string; x: number; top: number; feet: number } | null
 }
@@ -117,8 +118,22 @@ export function dioramaStage(
 
   const ticks = [...built.ticks, ...dioramaHomeProps(kit, world, lite)]
   const stands = new Map([...built.stands].map(([key, s]) => [key, s.at] as const))
-  const lead = dioramaLeadActor(kit, world, { layout, input, cues, lite, pace: args.pace, stands })
-  const cast = dioramaCast(kit, world, { layout, views, input, cues, lite, stands: built.stands })
+  const lead = dioramaLeadActor(kit, world, {
+    layout,
+    input,
+    cues,
+    lite,
+    pace: args.pace,
+    stands
+  })
+  const cast = dioramaCast(kit, world, {
+    layout,
+    views,
+    input,
+    cues,
+    lite,
+    stands: built.stands
+  })
   ticks.push(...dioramaRises(world, cues), lead.tick, ...cast.ticks)
   const advisor = input.advisor ? dioramaAdvisor(kit, world, cues, lite, input.advisor.line) : null
   if (advisor) {
@@ -258,6 +273,7 @@ export function dioramaStage(
     },
     steward: () => steward?.says(fit.camera, { width: args.width, height: fit.height }) ?? null,
     stewardWhere: () => steward?.where() ?? '',
+    stewardLeg: () => steward?.leg() ?? '',
     lead: () => lead.says(fit.camera, { width: args.width, height: fit.height }),
     // Why the sun too: its shadow map lives outside the world, and leaked on every rebuild.
     dispose: () => {

@@ -57,13 +57,20 @@ test('the 3D Office plays a new member, a red CI and the steward on another floo
   orcaPage
 }, testInfo) => {
   test.setTimeout(600_000)
-  const { dispose } = await openOfficeTeam(electronApp, orcaPage, { members: base() })
+  const { dispose } = await openOfficeTeam(electronApp, orcaPage, {
+    members: base()
+  })
   try {
     const panel = agentHome(orcaPage)
     await writeSettings(orcaPage, {
       orchestratorGame: {
         scene: 'quest',
-        panel: { look: 'game', style: 'office', diorama: true, quality: 'high' }
+        panel: {
+          look: 'game',
+          style: 'office',
+          diorama: true,
+          quality: 'high'
+        }
       }
     })
     await setWindowWidth(electronApp, orcaPage, 1440)
@@ -84,7 +91,9 @@ test('the 3D Office plays a new member, a red CI and the steward on another floo
     await setTheme(orcaPage, 'dark')
     const stage = panel.locator('[data-team-scene-office3d]')
     const canvas = panel.locator('canvas[data-office3d-floors]')
-    await expect(canvas).toHaveAttribute('data-scene-steward', 'post', { timeout: 30_000 })
+    await expect(canvas).toHaveAttribute('data-scene-steward', 'post', {
+      timeout: 30_000
+    })
     const shoot = (name: string) => stage.screenshot({ path: testInfo.outputPath(`${name}.png`) })
     const bubble = stage.locator('[data-scene-bubble="lead"]')
 
@@ -95,7 +104,9 @@ test('the 3D Office plays a new member, a red CI and the steward on another floo
     await expect(bubble).toContainText(LONG)
     const since = Date.now()
     await shoot('visit-1-joined')
-    await expect(canvas).toHaveAttribute('data-office3d-lead-says', '', { timeout: 30_000 })
+    await expect(canvas).toHaveAttribute('data-office3d-lead-says', '', {
+      timeout: 30_000
+    })
     expect(Date.now() - since).toBeGreaterThanOrEqual(3_000)
 
     // 2. Mario's CI goes red: the lead walks over, says so, and Mario turns to answer.
@@ -103,11 +114,15 @@ test('the 3D Office plays a new member, a red CI and the steward on another floo
       m.name.startsWith('Mario') ? { ...m, ci: 'failure' as const } : m
     )
     await seedOfficeTeam(electronApp, { members: red })
-    await expect(canvas).toHaveAttribute('data-office3d-lead-says', /^ciRed:/, { timeout: 90_000 })
+    await expect(canvas).toHaveAttribute('data-office3d-lead-says', /^ciRed:/, {
+      timeout: 90_000
+    })
     await expect(bubble).toContainText('Mario')
     await expect(bubble).toContainText('CI is red')
     await shoot('visit-2-ci-red')
-    await expect(canvas).toHaveAttribute('data-office3d-lead-says', '', { timeout: 30_000 })
+    await expect(canvas).toHaveAttribute('data-office3d-lead-says', '', {
+      timeout: 30_000
+    })
 
     // 3. The steward raises Yoshi on the gpu-box floor: out of its office, down, the lift, and back.
     const now = Date.now()
@@ -123,11 +138,108 @@ test('the 3D Office plays a new member, a red CI and the steward on another floo
         : m
     )
     await seedOfficeTeam(electronApp, { members: raised })
-    await expect(canvas).toHaveAttribute('data-scene-steward', 'visit', { timeout: 60_000 })
-    await expect(stage.locator('[data-scene-bubble="steward"]')).toBeVisible({ timeout: 90_000 })
+    await expect(canvas).toHaveAttribute('data-scene-steward', 'visit', {
+      timeout: 60_000
+    })
+    await expect(stage.locator('[data-scene-bubble="steward"]')).toBeVisible({
+      timeout: 90_000
+    })
     await shoot('visit-3-steward-tells')
-    await expect(canvas).toHaveAttribute('data-scene-steward', 'post', { timeout: 120_000 })
+    await expect(canvas).toHaveAttribute('data-scene-steward', 'post', {
+      timeout: 120_000
+    })
     await shoot('visit-3-steward-back')
+  } finally {
+    dispose()
+  }
+})
+
+// ORCA-1692: the owner asked for a real crossing at full size: the Figures steward walks to its boat,
+// rows to Yoshi's island on gpu-box, tells it, and rows back to its post. Record with ORCA_E2E_RECORD_VIDEO=1.
+test('the Figures steward rows to a member on another island and back', async ({
+  electronApp,
+  orcaPage
+}, testInfo) => {
+  test.setTimeout(600_000)
+  const { dispose } = await openOfficeTeam(electronApp, orcaPage, {
+    members: base()
+  })
+  try {
+    const panel = agentHome(orcaPage)
+    await writeSettings(orcaPage, {
+      orchestratorGame: {
+        scene: 'quest',
+        panel: {
+          look: 'game',
+          style: 'figures',
+          diorama: true,
+          quality: 'high'
+        }
+      }
+    })
+    await setWindowWidth(electronApp, orcaPage, 1440)
+    await orcaPage.evaluate(() => {
+      const state = window.__store!.getState()
+      state.setRightSidebarOpen(true)
+      state.setRightSidebarTab('agent')
+      state.setRightSidebarWidth(4000)
+    })
+    await openLeadHome(orcaPage)
+    const settled = panel.locator('[data-team-scene-webgl="off"], canvas[data-diorama-islands]')
+    await expect(settled.first()).toBeAttached({ timeout: 60_000 })
+    const webgl = await panel
+      .locator('[data-team-scene-webgl]')
+      .getAttribute('data-team-scene-webgl')
+    test.skip(webgl !== 'on', `WebGL is ${webgl} on this host: Figures draws its 2D fallback`)
+    await expandHomeScene(orcaPage)
+    await setTheme(orcaPage, 'dark')
+    const stage = panel.locator('[data-team-scene-diorama]')
+    const canvas = panel.locator('canvas[data-diorama-islands]')
+    await expect(canvas).not.toHaveAttribute('data-diorama-islands', '1', {
+      timeout: 30_000
+    })
+    await expect(canvas).toHaveAttribute('data-scene-steward', 'post', {
+      timeout: 30_000
+    })
+    const shoot = (name: string) => stage.screenshot({ path: testInfo.outputPath(`${name}.png`) })
+    await shoot('figures-1-post')
+
+    const raised = base().map((m) =>
+      m.name.startsWith('Yoshi')
+        ? {
+            ...m,
+            steward: stewardOf('s-yoshi', [
+              [T0, haiku, sonnet],
+              [Date.now(), sonnet, opus]
+            ])
+          }
+        : m
+    )
+    await seedOfficeTeam(electronApp, { members: raised })
+    const leg = (value: string | RegExp, timeout: number) =>
+      expect(canvas).toHaveAttribute('data-diorama-steward-leg', value, {
+        timeout
+      })
+    await expect(canvas).toHaveAttribute('data-scene-steward', 'visit', {
+      timeout: 60_000
+    })
+    // Why board or row: boarding lasts under a second, and the poll may land just after it.
+    await leg(/^(board|row)$/, 90_000)
+    await shoot('figures-2-boarding')
+    await leg('row', 60_000)
+    await orcaPage.waitForTimeout(1_000)
+    await shoot('figures-3-mid-water')
+    // Reached the member: the steward stands by Yoshi and says its raise.
+    await leg('tell', 90_000)
+    await expect(stage.locator('[data-scene-bubble="steward"]')).toBeVisible({
+      timeout: 10_000
+    })
+    await shoot('figures-4-beside-member')
+    // Returned: it rows home and stands at its post again.
+    await leg(/^back-/, 30_000)
+    await leg('', 120_000)
+    await expect(canvas).toHaveAttribute('data-scene-steward', 'post')
+    await shoot('figures-5-back-at-post')
   } finally {
     dispose()
   }
@@ -139,7 +251,9 @@ test('every scene at rest, with and without Jev, in both themes', async ({
   orcaPage
 }, testInfo) => {
   test.setTimeout(600_000)
-  const { dispose } = await openOfficeTeam(electronApp, orcaPage, { members: base() })
+  const { dispose } = await openOfficeTeam(electronApp, orcaPage, {
+    members: base()
+  })
   try {
     const panel = agentHome(orcaPage)
     await setWindowWidth(electronApp, orcaPage, 1440)

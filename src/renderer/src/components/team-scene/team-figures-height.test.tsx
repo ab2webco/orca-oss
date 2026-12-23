@@ -12,7 +12,9 @@ vi.mock('../../../../shared/team-scene/team-diorama-layout', () => ({
   teamDioramaLayoutOf: () => ({ islands: [], order: {} }),
   teamDioramaMachinesOf: () => []
 }))
-vi.mock('../../../../shared/team-scene/team-scene-floors', () => ({ teamSceneFloorsOf: () => [] }))
+vi.mock('../../../../shared/team-scene/team-scene-floors', () => ({
+  teamSceneFloorsOf: () => []
+}))
 vi.mock('../../../../shared/team-scene/team-scene-input', () => ({
   teamSceneInputOf: () => ({ members: [], advisor: null })
 }))
@@ -34,6 +36,7 @@ vi.mock('./team-diorama-stage', () => ({
     light: () => {},
     steward: () => null,
     stewardWhere: () => '',
+    stewardLeg: () => '',
     lead: () => null
   }))
 }))

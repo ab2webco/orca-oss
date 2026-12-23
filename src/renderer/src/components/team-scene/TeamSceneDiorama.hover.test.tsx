@@ -11,7 +11,9 @@ vi.mock('../../../../shared/team-scene/team-diorama-layout', () => ({
   teamDioramaLayoutOf: () => ({ islands: [], order: {} }),
   teamDioramaMachinesOf: () => []
 }))
-vi.mock('../../../../shared/team-scene/team-scene-floors', () => ({ teamSceneFloorsOf: () => [] }))
+vi.mock('../../../../shared/team-scene/team-scene-floors', () => ({
+  teamSceneFloorsOf: () => []
+}))
 vi.mock('../../../../shared/team-scene/team-scene-input', () => ({
   teamSceneInputOf: () => ({ members: [], advisor: null })
 }))
@@ -29,6 +31,7 @@ const stage = {
   light: vi.fn(),
   steward: () => null,
   stewardWhere: () => '',
+  stewardLeg: () => '',
   lead: () => null
 }
 vi.mock('./team-diorama-stage', () => ({
@@ -100,7 +103,11 @@ describe('the Figures 3D wiring', () => {
       <TeamSceneDiorama model={{} as TeamPanelGameModel} onNoWebgl={() => {}} members={members} />
     )
     const el = canvasOf(container)
-    fireEvent.pointerDown(el, { clientX: 60, clientY: 50, pointerType: 'mouse' })
+    fireEvent.pointerDown(el, {
+      clientX: 60,
+      clientY: 50,
+      pointerType: 'mouse'
+    })
     fireEvent.click(el, { clientX: 61, clientY: 50 })
     expect(open).toHaveBeenCalledTimes(1)
     stage.pick.mockReturnValue(null)

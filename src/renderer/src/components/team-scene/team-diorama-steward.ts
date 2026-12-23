@@ -47,6 +47,8 @@ export function dioramaSteward(
   says: (camera: THREE.Camera, size: { width: number; height: number }) => Scene3dStewardSays | null
   focus: () => THREE.Vector3 | null
   where: () => Scene3dStewardWhere
+  /** The trip's current leg (walk, board, row, jump, tell, back), '' at its post. */
+  leg: () => string
 } {
   const { layout, visits } = args
   const figure = dioramaFigure(kit, FIGURES_STEWARD_LOOK, { lite: args.lite })
@@ -88,7 +90,10 @@ export function dioramaSteward(
         return [{ visit, ...trip }]
       })
     : []
-  const rows = { steps: trips.flatMap((one) => one.round.steps), total: Infinity }
+  const rows = {
+    steps: trips.flatMap((one) => one.round.steps),
+    total: Infinity
+  }
   const boats = layout.islands.flatMap((isl) => {
     const dock = layout.homeDocks[isl.column]
     if (isl.home || !dock || !isl.dock) {
@@ -99,6 +104,7 @@ export function dioramaSteward(
   })
   let told: TeamSceneStewardMove | null = null
   let visiting = false
+  let leg = ''
   const head = new THREE.Vector3()
   const tick = (t: number) => {
     for (const b of boats) {
@@ -108,6 +114,7 @@ export function dioramaSteward(
     told = null
     const trip = trips.find((one) => t >= one.visit.start && t < one.end)
     visiting = trip !== undefined
+    leg = ''
     figure.g.visible = post !== null
     if (!post) {
       return
@@ -132,6 +139,8 @@ export function dioramaSteward(
       figure.g.rotation.y = Math.atan2(at.heading[0], at.heading[1])
     }
     const telling = t >= trip.tell.start && t < trip.tell.start + trip.tell.dur
+    const step = trip.round.steps.find((s) => t >= s.start && t < s.start + s.dur)
+    leg = telling ? 'tell' : t >= trip.tell.start ? `back-${step?.kind ?? ''}` : (step?.kind ?? '')
     poseDioramaFigure(figure, telling ? 'talk' : at.pose === 'talk' ? 'talk' : at.pose, t)
     if (telling) {
       told = trip.visit.move
@@ -155,13 +164,19 @@ export function dioramaSteward(
     const f = figure.g.getWorldPosition(new THREE.Vector3()).project(camera)
     return Math.abs(f.x) > 1 || Math.abs(f.y) > 1
       ? null
-      : { move: told, x: Math.round(((p.x + 1) / 2) * size.width), top: yOf(p.y), feet: yOf(f.y) }
+      : {
+          move: told,
+          x: Math.round(((p.x + 1) / 2) * size.width),
+          top: yOf(p.y),
+          feet: yOf(f.y)
+        }
   }
   return {
     figure,
     tick,
     says,
     focus: () => (visiting ? figure.g.position : null),
-    where: () => (visiting ? 'visit' : figure.g.visible ? 'post' : '')
+    where: () => (visiting ? 'visit' : figure.g.visible ? 'post' : ''),
+    leg: () => leg
   }
 }

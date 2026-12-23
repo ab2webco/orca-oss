@@ -116,7 +116,10 @@ describe('the Orca steward on a 3D stage (ORCA-1386)', () => {
   })
 
   it('the Office stage draws it and gives its line, only while it stands by the member', () => {
-    const layout = teamOffice3dLayoutOf([floor('', ['a'])], { leadAdvisor: false, steward: true })
+    const layout = teamOffice3dLayoutOf([floor('', ['a'])], {
+      leadAdvisor: false,
+      steward: true
+    })
     const { input, traffic, at } = officeVisit(['a'], 'a', layout)
     const fake = {
       shadowMap: { enabled: false },
@@ -129,7 +132,12 @@ describe('the Orca steward on a 3D stage (ORCA-1386)', () => {
     const stage = office3dStage(fake, {
       width: 350,
       dark: false,
-      status: { attention: '#e40014', done: '#15803d', working: '#0369a1', risk: '#b45309' },
+      status: {
+        attention: '#e40014',
+        done: '#15803d',
+        working: '#0369a1',
+        risk: '#b45309'
+      },
       input,
       layout,
       pace: 'normal',
@@ -170,7 +178,12 @@ describe('the Orca steward on a 3D stage (ORCA-1386)', () => {
         width: 220,
         height: 176,
         dark: false,
-        status: { attention: '#e40014', done: '#15803d', working: '#0369a1', risk: '#b45309' },
+        status: {
+          attention: '#e40014',
+          done: '#15803d',
+          working: '#0369a1',
+          risk: '#b45309'
+        },
         input,
         layout,
         pace: 'normal',
@@ -184,7 +197,13 @@ describe('the Orca steward on a 3D stage (ORCA-1386)', () => {
       expect(said!.feet).toBeGreaterThanOrEqual(0)
       expect(said!.feet).toBeLessThanOrEqual(176)
       const anchor = scene3dLineAnchorOf(said!)
-      const bubble = { key: 'steward', anchor, width: 170, height: 58, yields: true }
+      const bubble = {
+        key: 'steward',
+        anchor,
+        width: 170,
+        height: 58,
+        yields: true
+      }
       expect(layoutTeamSceneBubbles([bubble], { width: 220, height: 176 }), key).toHaveLength(1)
     }
   })
@@ -193,7 +212,10 @@ describe('the Orca steward on a 3D stage (ORCA-1386)', () => {
   // steward off the bottom; while a visit is under way it follows the steward instead.
   it('keeps the visit in frame at the min, default and max panel widths', () => {
     const keys = ['a', 'b', 'c', 'd']
-    const layout = teamOffice3dLayoutOf([floor('', keys)], { leadAdvisor: false, steward: true })
+    const layout = teamOffice3dLayoutOf([floor('', keys)], {
+      leadAdvisor: false,
+      steward: true
+    })
     let drawn: { scene: THREE.Scene; camera: THREE.Camera } | null = null
     const fake = {
       shadowMap: { enabled: false },
@@ -213,7 +235,12 @@ describe('the Orca steward on a 3D stage (ORCA-1386)', () => {
           width,
           height: 176,
           dark: false,
-          status: { attention: '#e40014', done: '#15803d', working: '#0369a1', risk: '#b45309' },
+          status: {
+            attention: '#e40014',
+            done: '#15803d',
+            working: '#0369a1',
+            risk: '#b45309'
+          },
           input,
           layout,
           pace: 'normal',
@@ -255,7 +282,15 @@ describe('the Orca steward on a 3D stage (ORCA-1386)', () => {
   it("in Figures, stands by each member on the lead's side, its line inside the 220 px frame", () => {
     const keys = ['mario', 'luigi', 'peach', 'yoshi']
     const layout = teamDioramaLayoutOf([
-      { key: '', name: '', home: true, reachable: true, members: keys, cap: null, taken: 0 }
+      {
+        key: '',
+        name: '',
+        home: true,
+        reachable: true,
+        members: keys,
+        cap: null,
+        taken: 0
+      }
     ])
     const fake = {
       shadowMap: { enabled: false },
@@ -273,7 +308,12 @@ describe('the Orca steward on a 3D stage (ORCA-1386)', () => {
       const stage = dioramaStage(fake, {
         width: 220,
         dark: true,
-        status: { attention: '#e40014', done: '#15803d', working: '#0369a1', risk: '#b45309' },
+        status: {
+          attention: '#e40014',
+          done: '#15803d',
+          working: '#0369a1',
+          risk: '#b45309'
+        },
         input,
         layout,
         views: dioramaViewsOf(input),
@@ -301,7 +341,15 @@ describe('the Orca steward on a 3D stage (ORCA-1386)', () => {
   it('in Figures, puts the steward at its post under the pointer, so its Team face lights it', () => {
     const keys = ['mario', 'luigi']
     const layout = teamDioramaLayoutOf([
-      { key: '', name: '', home: true, reachable: true, members: keys, cap: null, taken: 0 }
+      {
+        key: '',
+        name: '',
+        home: true,
+        reachable: true,
+        members: keys,
+        cap: null,
+        taken: 0
+      }
     ])
     let drawn: { scene: THREE.Scene; camera: THREE.Camera } | null = null
     const fake = {
@@ -315,13 +363,21 @@ describe('the Orca steward on a 3D stage (ORCA-1386)', () => {
         drawn = { scene, camera }
       }
     } as unknown as THREE.WebGLRenderer
-    const input = { ...team(...keys.map((k) => member(k))), steward: true as const }
+    const input = {
+      ...team(...keys.map((k) => member(k))),
+      steward: true as const
+    }
     const visits = visitsFor(keys, 'mario')
     visits.last = { ...visits.last!, steward: true }
     const stage = dioramaStage(fake, {
       width: 880,
       dark: false,
-      status: { attention: '#e40014', done: '#15803d', working: '#0369a1', risk: '#b45309' },
+      status: {
+        attention: '#e40014',
+        done: '#15803d',
+        working: '#0369a1',
+        risk: '#b45309'
+      },
       input,
       layout,
       views: dioramaViewsOf(input),
@@ -347,8 +403,24 @@ describe('the Orca steward on a 3D stage (ORCA-1386)', () => {
   // Owner, ORCA-1692: it grew in beside a member on another island and shrank away.
   it('in Figures, rows its own boat to a member on another island and back, at full size', () => {
     const layout = teamDioramaLayoutOf([
-      { key: '', name: '', home: true, reachable: true, members: ['a'], cap: null, taken: 0 },
-      { key: 'm2', name: 'm2', home: false, reachable: true, members: ['x'], cap: 2, taken: 0 }
+      {
+        key: '',
+        name: '',
+        home: true,
+        reachable: true,
+        members: ['a'],
+        cap: null,
+        taken: 0
+      },
+      {
+        key: 'm2',
+        name: 'm2',
+        home: false,
+        reachable: true,
+        members: ['x'],
+        cap: 2,
+        taken: 0
+      }
     ])
     let drawn: THREE.Scene | null = null
     const fake = {
@@ -362,13 +434,21 @@ describe('the Orca steward on a 3D stage (ORCA-1386)', () => {
         drawn = scene
       }
     } as unknown as THREE.WebGLRenderer
-    const input = { ...team(member('a'), member('x', move('raise'))), steward: true as const }
+    const input = {
+      ...team(member('a'), member('x', move('raise'))),
+      steward: true as const
+    }
     const visits = visitsFor(['a', 'x'], 'x')
     visits.last = { ...visits.last!, steward: true }
     const stage = dioramaStage(fake, {
       width: 880,
       dark: false,
-      status: { attention: '#e40014', done: '#15803d', working: '#0369a1', risk: '#b45309' },
+      status: {
+        attention: '#e40014',
+        done: '#15803d',
+        working: '#0369a1',
+        risk: '#b45309'
+      },
       input,
       layout,
       views: dioramaViewsOf(input),
@@ -383,8 +463,12 @@ describe('the Orca steward on a 3D stage (ORCA-1386)', () => {
     let last: THREE.Vector3 | null = null
     let farthest = Infinity
     let spoke = false
+    const legs: string[] = []
     for (let t = 9; t < 70; t += 0.05) {
       stage.draw(t)
+      if (stage.stewardLeg() !== legs.at(-1)) {
+        legs.push(stage.stewardLeg())
+      }
       const f = drawn!.getObjectByName('diorama-steward')!
       expect(f.visible, `${t}`).toBe(true)
       scale ??= f.scale.x
@@ -400,6 +484,13 @@ describe('the Orca steward on a 3D stage (ORCA-1386)', () => {
     expect(farthest).toBeLessThan(3.5)
     expect(spoke).toBe(true)
     expect(stage.stewardWhere()).toBe('post')
+    // The e2e clip waits on these legs in this order, so they must all show up.
+    const order = ['walk', 'board', 'row', 'tell', 'back-row', '']
+    let from = legs.indexOf('')
+    for (const l of order) {
+      from = legs.indexOf(l, from + 1)
+      expect(from, `${l} in ${legs.join(' ')}`).toBeGreaterThan(0)
+    }
     expect(visits.visits[0]!.end).toBeGreaterThan(visits.visits[0]!.start + 10)
   })
 })
