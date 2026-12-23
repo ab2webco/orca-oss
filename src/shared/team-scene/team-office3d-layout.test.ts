@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { TeamHost, TeamMemberCard } from '../team-panel-model-types'
 import type { TeamSceneFloor } from './team-scene-floors'
 import {
-  OFFICE3D_BALCONY_DEPTH,
+  OFFICE3D_STEWARD_DESK,
   OFFICE3D_BALCONY_Y,
   OFFICE3D_LOBBY,
   OFFICE3D_WING_WIDTH,
@@ -154,15 +154,20 @@ describe('one Jev per machine, only where its plugin has spoken', () => {
     const room = lead.controlRoom!
     expect(room.x + room.width).toBeCloseTo(office.x)
     expect(room.chair[0] + 0.4).toBeLessThanOrEqual(office.x)
-    // Its chair and desk sit inside its office, the chair clear of the stair in the back right corner.
-    for (const [x, z] of [office.chair, office.desk]) {
-      expect(x).toBeGreaterThan(office.x + 0.4)
-      expect(x).toBeLessThan(office.x + office.width - 0.4)
-      expect(z).toBeLessThan(OFFICE3D_BALCONY_DEPTH)
-    }
-    const stair = { x: office.x + office.width - 0.6, z: 0.85, r: 0.5 }
-    const chairToStair = Math.hypot(office.chair[0] - stair.x, office.chair[1] - stair.z)
-    expect(chairToStair).toBeGreaterThan(stair.r + 0.4)
+    // Lead review: the desk stays inside the side glass and back from the front glass and the
+    // floor's edge, so its base never hangs over the slab from the camera.
+    const desk = OFFICE3D_STEWARD_DESK
+    expect(office.desk[0] - desk.width / 2).toBeGreaterThanOrEqual(office.x + 0.1)
+    expect(office.desk[0] + desk.width / 2).toBeLessThanOrEqual(office.x + office.width - 0.1)
+    expect(office.desk[1] + desk.depth / 2).toBeLessThanOrEqual(office.depth - 0.5)
+    expect(office.chair[1]).toBeLessThan(office.desk[1] - desk.depth / 2)
+    const chairToStair = Math.hypot(
+      office.chair[0] - office.stair[0],
+      office.chair[1] - office.stair[1]
+    )
+    expect(chairToStair).toBeGreaterThan(0.5 + 0.4)
+    // Jev and the steward sit apart, the partition and the stair between them.
+    expect(office.chair[0] - room.chair[0]).toBeGreaterThanOrEqual(2.1)
     // Without a steward, Jev keeps the whole balcony.
     expect(of(true, false)[1]!.controlRoom!.width).toBe(OFFICE3D_WING_WIDTH)
   })

@@ -1,7 +1,6 @@
 import * as THREE from 'three'
 import type { Office3dFloor } from '../../../../shared/team-scene/team-office3d-layout'
 import type { TeamSceneMemberInput } from '../../../../shared/team-scene/team-scene-types'
-import { TEAM_STEWARD_NAME } from '../../../../shared/team-panel-steward'
 import type { DioramaKit } from './team-diorama-kit'
 import { office3dDev } from './team-office3d-dev'
 import type { Office3dPalette } from './team-office3d-floor'
@@ -62,7 +61,7 @@ export function office3dFloorWing(args: {
       )
     })
   }
-  const steward = office3dStewardOffice(kit, X, floor, dark, TEAM_STEWARD_NAME)
+  const steward = office3dStewardOffice(kit, X, floor, dark)
   if (steward) {
     world.add(steward.group)
     wing.expandByObject(steward.group)

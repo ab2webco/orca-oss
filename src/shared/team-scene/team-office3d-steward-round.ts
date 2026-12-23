@@ -24,15 +24,15 @@ const REST = 4
 const UP = OFFICE3D_BALCONY_Y / OFFICE3D_PITCH
 
 /**
- * Its way from its chair to the lead office's door: round its chair, down the spiral stair, then
+ * Its way from its chair to the lead office's door: behind its chair, down the spiral stair, then
  * right of the lead's desk and in front of the guest chairs, never through the lead or its desk.
  * The stair leg carries `down`: the floors it descends.
  */
 export function office3dStewardWayOut(
   officeX: number,
-  room: { x: number; chair: Office3dPoint }
+  room: { chair: Office3dPoint; stair: Office3dPoint }
 ): { pts: Office3dPoint[]; down: number }[] {
-  const stair: Office3dPoint = [officeX + OFFICE3D_WING_WIDTH - 0.6, 0.85]
+  const { stair } = room
   const spiral: Office3dPoint[] = Array.from({ length: 11 }, (_, i) => {
     const a = Math.PI * 2 - (i / 10) * Math.PI * 2.5
     return [stair[0] + Math.sin(a) * 0.25, stair[1] + Math.cos(a) * 0.25]
@@ -40,7 +40,7 @@ export function office3dStewardWayOut(
   const right = officeX + OFFICE3D_WING_WIDTH - 0.3
   return [
     {
-      pts: [[room.x + 0.2, room.chair[1]], [room.x + 0.2, 1.1], spiral[0]!],
+      pts: [[room.chair[0], 1.2], spiral[0]!],
       down: 0
     },
     { pts: spiral.slice(1), down: UP },

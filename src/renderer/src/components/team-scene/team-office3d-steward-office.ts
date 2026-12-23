@@ -1,5 +1,8 @@
 import * as THREE from 'three'
-import type { Office3dFloor } from '../../../../shared/team-scene/team-office3d-layout'
+import {
+  OFFICE3D_STEWARD_DESK,
+  type Office3dFloor
+} from '../../../../shared/team-scene/team-office3d-layout'
 import type { DioramaKit } from './team-diorama-kit'
 import { office3dChair, type Office3dPalette } from './team-office3d-floor'
 import { office3dCanvas, paintOffice3dStewardScreen } from './team-office3d-screens'
@@ -7,19 +10,17 @@ import { office3dBalconyStair, office3dGlass, office3dGlassSide } from './team-o
 
 // Why its screen at the stage's repaint pace: a canvas upload each frame costs more than it shows.
 const REPAINT = 0.4
-const PLATE_FONT = '600 30px Geist, ui-sans-serif, system-ui, sans-serif'
 
 /**
  * The steward's own office (owner, ORCA-1692): the balcony's right end, behind a glass partition,
- * with its desk, screen, chair and name plate. The same room whether Jev's control room is beside
+ * with its desk, tablet and chair. The same room whether Jev's control room is beside
  * it or not, so the steward never seems to move house; the stair from the lead's office arrives here.
  */
 export function office3dStewardOffice(
   k: DioramaKit,
   X: Office3dPalette,
   floor: Office3dFloor,
-  night: boolean,
-  name: string
+  night: boolean
 ): { group: THREE.Group; tick: (t: number) => void } | null {
   const room = floor.stewardOffice
   if (!room) {
@@ -35,52 +36,34 @@ export function office3dStewardOffice(
   // The partition: glass on its left, toward Jev's room or the open balcony, and the rail in front.
   office3dGlassSide(k, X, g, h, depth, false)
   mesh(box(W, 0.9, 0.04), office3dGlass(), W / 2, 0.45, depth, g, false)
-  office3dBalconyStair(k, X, g, W - 0.6, room.y - floor.y)
-  // The desk faces the room, as the lead's does below, its screen toward the steward.
+  office3dBalconyStair(k, X, g, room.stair[0] - room.x, room.y - floor.y)
+  // The desk faces the room, as the lead's does below; a tablet lies on it, low enough that the
+  // steward's face and chest show over it (lead review, ORCA-1692).
   const [dx, dz] = [room.desk[0] - room.x, room.desk[1]]
-  mesh(box(1.2, 0.08, 0.55), mat(0x7a4f32), dx, 0.98, dz, g)
-  mesh(box(1.1, 0.86, 0.06), mat(0x6a4329), dx, 0.5, dz + 0.24, g)
+  const { width: dw, depth: dd } = OFFICE3D_STEWARD_DESK
+  mesh(box(dw, 0.08, dd), mat(0x7a4f32), dx, 0.98, dz, g)
+  mesh(box(dw - 0.1, 0.86, 0.06), mat(0x6a4329), dx, 0.5, dz + dd / 2 - 0.03, g)
   const screen = office3dCanvas(200, 130)
-  mesh(box(0.62, 0.42, 0.05), mat(X.monitor), dx, 1.32, dz - 0.14, g)
+  const tablet = new THREE.Group()
+  tablet.position.set(dx, 1.05, dz - 0.05)
+  tablet.rotation.x = 1.2
+  g.add(tablet)
+  mesh(box(0.46, 0.3, 0.025), mat(X.monitor), 0, 0, 0, tablet)
   if (screen) {
     const face = mesh(
-      new THREE.PlaneGeometry(0.56, 0.36),
+      new THREE.PlaneGeometry(0.42, 0.26),
       k.basic(0xffffff, { map: screen.tex }),
-      dx,
-      1.32,
-      dz - 0.17,
-      g,
+      0,
+      0,
+      -0.014,
+      tablet,
       false
     )
     face.rotation.y = Math.PI
   }
-  // Its name on the desk's front, where the camera reads it.
-  const plate = office3dCanvas(320, 56)
-  if (plate) {
-    plate.redraw((c, w, ph) => {
-      c.fillStyle = 'rgba(12,14,18,0.78)'
-      c.beginPath()
-      c.roundRect(0, 0, w, ph, 10)
-      c.fill()
-      c.font = PLATE_FONT
-      c.fillStyle = '#f7f8f9'
-      c.textAlign = 'center'
-      c.textBaseline = 'middle'
-      c.fillText(name, w / 2, ph / 2 + 1, w - 20)
-    })
-    mesh(
-      new THREE.PlaneGeometry(0.86, 0.15),
-      k.basic(0xffffff, { map: plate.tex, transparent: true }),
-      dx,
-      0.66,
-      dz + 0.275,
-      g,
-      false
-    )
-  }
   office3dChair(k, X, g, room.chair[0] - room.x, room.chair[1], Math.PI)
   if (night) {
-    k.glow(g, dx, 1.32, dz - 0.3, 0x5ee0e0, 1.6, 0.25)
+    k.glow(g, dx, 1.2, dz - 0.2, 0x5ee0e0, 1.2, 0.2)
   }
   let painted = -Infinity
   const tick = (t: number) => {

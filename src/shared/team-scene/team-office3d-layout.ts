@@ -35,6 +35,8 @@ export const OFFICE3D_BALCONY_Y = 4.6
 export const OFFICE3D_BALCONY_DEPTH = 3.1
 /** The steward's office: the right end of that balcony, where the stair from the lead's office arrives. */
 export const OFFICE3D_STEWARD_WIDTH = 1.9
+/** The steward's desk top, so its mesh and the layout's checks share one size. */
+export const OFFICE3D_STEWARD_DESK = { width: 1, depth: 0.55 }
 
 const SEAT_PITCH = 2.2
 const MIN_SEATS = 5
@@ -68,6 +70,8 @@ export type Office3dStewardOffice = {
   /** Its chair, facing the room, and the desk in front of it. */
   chair: Office3dPoint
   desk: Office3dPoint
+  /** The spiral stair's axis, from the lead's office below. */
+  stair: Office3dPoint
 }
 
 export type Office3dFloor = {
@@ -170,8 +174,8 @@ function controlRoomOf(
   }
 }
 
-// Why left of the stair, the desk to the front: the stair keeps the back right corner, so the
-// steward sits clear of it and faces the room, as the lead does below.
+// Why the stair at the back left: the desk and chair then sit back and right, clear of the front
+// glass, the floor's edge and Jev beyond the partition (lead review, ORCA-1692).
 function stewardOfficeOf(y: number, width: number): Office3dStewardOffice {
   const x = width + OFFICE3D_WING_WIDTH - OFFICE3D_STEWARD_WIDTH
   return {
@@ -179,8 +183,9 @@ function stewardOfficeOf(y: number, width: number): Office3dStewardOffice {
     y: y + OFFICE3D_BALCONY_Y,
     width: OFFICE3D_STEWARD_WIDTH,
     depth: OFFICE3D_BALCONY_DEPTH,
-    chair: [x + 0.7, 1.9],
-    desk: [x + 0.75, 2.5]
+    chair: [x + 1.25, 1.55],
+    desk: [x + 1.2, 2.15],
+    stair: [x + 0.55, 0.85]
   }
 }
 
