@@ -58,6 +58,7 @@
     "../src/main/persistence/loading-store/store-owned-state.ts",
     "../src/main/persistence/tracking-repos/held-sleeping-agents.ts",
     "../src/main/persistence/tracking-repos/paired-host-repo-repair.ts",
+    "../src/main/persistence/tracking-repos/repo-worktree-host-stamps.ts",
     "../src/main/persistence/tracking-repos/repo-keyed-state-move.ts",
     "../src/main/persistence/tracking-repos/restored-repo-sessions.ts",
     "../src/main/persistence/tracking-repos/worktree-identity-merge.ts",

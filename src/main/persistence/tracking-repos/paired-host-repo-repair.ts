@@ -12,6 +12,11 @@ import { mergeWorkspaceSessions } from './worktree-identity-merge'
 import { moveRepoKeyedState } from './repo-keyed-state-move'
 import { moveRestoredRepoSessionsToLocal } from './restored-repo-sessions'
 import { holdRepoSleepingAgents, holdSleepingAgents } from './held-sleeping-agents'
+import {
+  nameStampsOnRuntimeRepo,
+  restampRepoWorktrees,
+  strayStampsOnLocalRepo
+} from './repo-worktree-host-stamps'
 
 export type SavedRuntimeEnvironment = { id: string; name: string }
 
@@ -22,6 +27,7 @@ export type PairedHostRepoRepair =
   | { kind: 'restore-local'; repoId: string; from: string; absorbedRepoId: string | null }
   | { kind: 'host-name-to-id'; repoId: string; from: string; to: ExecutionHostId }
   | { kind: 'session-name-to-id'; from: string; to: ExecutionHostId }
+  | { kind: 'worktree-host'; repoId: string; from: string; to: ExecutionHostId }
 
 type WorktreeMetaHosts = Readonly<Record<string, { hostId?: string | null } | undefined>>
 
@@ -42,12 +48,19 @@ export function repoHasLocalCheckout(
   )
 }
 
-/** Records stamped with a paired host whose main checkout this computer recorded; the caller checks the disk. */
-export function findLocalCheckoutCandidates(state: StoreOwnedPersistedState): Repo[] {
+/**
+ * Records whose main checkout this computer recorded and that are stamped with a paired host, or are
+ * local with rows still naming one; the caller checks the disk.
+ */
+export function findLocalCheckoutCandidates(
+  state: StoreOwnedPersistedState,
+  environments: readonly SavedRuntimeEnvironment[] = []
+): Repo[] {
   return state.repos.filter(
     (repo) =>
-      parseExecutionHostId(repo.executionHostId)?.kind === 'runtime' &&
       !repo.connectionId &&
+      (parseExecutionHostId(repo.executionHostId)?.kind === 'runtime' ||
+        (isLocalRepo(repo) && strayStampsOnLocalRepo(state, repo, environments).length > 0)) &&
       repoHasLocalCheckout(state.worktreeMeta, repo)
   )
 }
@@ -90,6 +103,8 @@ export function planPairedHostRepoRepair(
   const plan: PairedHostRepoRepair[] = []
   const absorbed = new Set<string>()
   const restored = new Set<string>()
+  const twinOf = new Map<string, string>()
+  const finalHosts = new Map<Repo, ExecutionHostId>()
   for (const repo of state.repos) {
     const host = parseExecutionHostId(repo.executionHostId)
     if (host?.kind !== 'runtime' || repo.connectionId || absorbed.has(repo.id)) {
@@ -107,8 +122,10 @@ export function planPairedHostRepoRepair(
         )
         if (twin) {
           absorbed.add(twin.id)
+          twinOf.set(repo.id, twin.id)
         }
         restored.add(repo.id)
+        finalHosts.set(repo, LOCAL_EXECUTION_HOST_ID)
         const from = repo.executionHostId!
         plan.push({
           kind: 'restore-local',
@@ -122,8 +139,17 @@ export function planPairedHostRepoRepair(
     const to = environmentIdForName(environments, repo.executionHostId)
     if (to) {
       plan.push({ kind: 'host-name-to-id', repoId: repo.id, from: repo.executionHostId!, to })
+      finalHosts.set(repo, to)
     }
   }
+  plan.push(
+    ...planWorktreeHostSteps(state, environments, confirmedLocalRepoIds, {
+      absorbed,
+      restored,
+      twinOf,
+      finalHosts
+    })
+  )
   for (const key of Object.keys(state.workspaceSessionsByHostId ?? {})) {
     const to = environmentIdForName(environments, key)
     if (to) {
@@ -131,6 +157,53 @@ export function planPairedHostRepoRepair(
     }
   }
   return plan
+}
+
+/**
+ * Rows of a record keep the host they were written under, so a record whose host the repair changes, or
+ * an earlier start already changed, carries rows naming the old one; they follow the record's host.
+ */
+function planWorktreeHostSteps(
+  state: StoreOwnedPersistedState,
+  environments: readonly SavedRuntimeEnvironment[],
+  confirmedLocalRepoIds: ReadonlySet<string>,
+  pass: {
+    absorbed: ReadonlySet<string>
+    restored: ReadonlySet<string>
+    twinOf: ReadonlyMap<string, string>
+    finalHosts: ReadonlyMap<Repo, ExecutionHostId>
+  }
+): PairedHostRepoRepair[] {
+  const hostOf = (one: Repo): ExecutionHostId =>
+    pass.finalHosts.get(one) ?? getRepoExecutionHostId(one)
+  const steps: PairedHostRepoRepair[] = []
+  for (const repo of state.repos) {
+    if (repo.connectionId || pass.absorbed.has(repo.id)) {
+      continue
+    }
+    const hostId = hostOf(repo)
+    if (hostId !== LOCAL_EXECUTION_HOST_ID) {
+      if (parseExecutionHostId(hostId)?.kind === 'runtime') {
+        for (const from of nameStampsOnRuntimeRepo(state, repo.id, hostId, environments)) {
+          steps.push({ kind: 'worktree-host', repoId: repo.id, from, to: hostId })
+        }
+      }
+      continue
+    }
+    const restoredNow = pass.restored.has(repo.id) && pass.finalHosts.has(repo)
+    if (
+      !restoredNow &&
+      !(confirmedLocalRepoIds.has(repo.id) && repoHasLocalCheckout(state.worktreeMeta, repo))
+    ) {
+      continue
+    }
+    const twinId = pass.twinOf.get(repo.id)
+    const stray = strayStampsOnLocalRepo(state, repo, environments, twinId ? [twinId] : [], hostOf)
+    for (const from of stray) {
+      steps.push({ kind: 'worktree-host', repoId: repo.id, from, to: LOCAL_EXECUTION_HOST_ID })
+    }
+  }
+  return steps
 }
 
 export function applyPairedHostRepoRepair(
@@ -148,6 +221,10 @@ export function applyPairedHostRepoRepair(
       holdSleepingAgents(moved)
       sessions[step.to] = kept ? mergeWorkspaceSessions(kept, moved) : moved
       delete sessions[step.from as ExecutionHostId]
+      continue
+    }
+    if (step.kind === 'worktree-host') {
+      restampRepoWorktrees(state, step.repoId, step.from, step.to)
       continue
     }
     if (step.kind === 'restore-local') {

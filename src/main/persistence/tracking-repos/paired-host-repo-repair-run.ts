@@ -41,9 +41,12 @@ function checkoutMatches(repo: Repo, found: CheckoutProbe | null): boolean {
 
 async function confirmLocalCheckouts(
   state: StoreOwnedPersistedState,
+  environments: readonly SavedRuntimeEnvironment[],
   probe: PairedHostRepairRunOptions['probeCheckout']
 ): Promise<Set<string>> {
-  const candidates = findLocalCheckoutCandidates(state).filter((repo) => existsSync(repo.path))
+  const candidates = findLocalCheckoutCandidates(state, environments).filter((repo) =>
+    existsSync(repo.path)
+  )
   const found = await Promise.all(
     candidates.map(async (repo) => {
       try {
@@ -66,6 +69,8 @@ function describe(step: PairedHostRepoRepair): string {
       return `repo ${step.repoId} ${step.from} -> ${step.to}`
     case 'session-name-to-id':
       return `sessions ${step.from} -> ${step.to}`
+    case 'worktree-host':
+      return `worktrees of repo ${step.repoId} ${step.from} -> ${step.to}`
   }
 }
 
@@ -88,7 +93,7 @@ export async function runPairedHostRepoRepair(
     )
     return []
   }
-  const confirmed = await confirmLocalCheckouts(state, options.probeCheckout)
+  const confirmed = await confirmLocalCheckouts(state, environments, options.probeCheckout)
   const plan = planPairedHostRepoRepair(state, environments, confirmed)
   if (plan.length === 0) {
     return plan

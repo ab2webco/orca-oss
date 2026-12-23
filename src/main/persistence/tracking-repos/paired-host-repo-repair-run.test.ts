@@ -195,4 +195,30 @@ describe('runPairedHostRepoRepair (ORCA-1808)', () => {
     expect(probe).toHaveBeenCalledWith(checkout, kind)
     expect(state.repos[0].executionHostId).toBeUndefined()
   })
+
+  it('heals rows an earlier start left naming the paired host once git confirms the checkout, and asks git nothing on the next start', async () => {
+    const state = stampedState()
+    delete state.repos[0].executionHostId
+    state.worktreeMeta[`stale::${checkout}-one`] = {
+      ...state.worktreeMeta[`stale::${checkout}`],
+      hostId: 'runtime:paired'
+    }
+    const probe = vi.fn(async () => GIT_WITH_KEY)
+    const log = vi.fn()
+    const options = { dataFile, listEnvironments: () => ENVIRONMENTS, probeCheckout: probe, log }
+
+    const first = await runPairedHostRepoRepair(state, options)
+
+    expect(first.map((step) => step.kind)).toEqual(['worktree-host'])
+    expect(probe).toHaveBeenCalledTimes(1)
+    expect(state.worktreeMeta[`stale::${checkout}-one`].hostId).toBe('local')
+    expect(log).toHaveBeenCalledWith(
+      expect.stringContaining('worktrees of repo stale runtime:paired -> local')
+    )
+    expect(log.mock.calls.join('')).not.toContain(checkout)
+    expect(readFileSync(pairedHostRepairBackupPath(dataFile), 'utf8')).toBe('{"before":true}')
+
+    expect(await runPairedHostRepoRepair(state, options)).toEqual([])
+    expect(probe).toHaveBeenCalledTimes(1)
+  })
 })
