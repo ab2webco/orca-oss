@@ -14,7 +14,7 @@ import type {
   DioramaPace,
   DioramaLeadRound
 } from '../../../../shared/team-scene/team-diorama-lead-round'
-import type { DioramaLayout } from '../../../../shared/team-scene/team-diorama-layout'
+import type { DioramaLayout, DioramaPoint } from '../../../../shared/team-scene/team-diorama-layout'
 import { teamSceneEventsBetween } from '../../../../shared/team-scene/team-scene-events'
 import type { TeamSceneInput } from '../../../../shared/team-scene/team-scene-types'
 
@@ -57,7 +57,9 @@ export function dioramaCuesAfter(
   /** The steward's boats away at `now`, which the lead's trip waits for. */
   boatAway?: readonly DioramaBoatAway[],
   /** The steward's lines under way at `now`, which the lead keeps off. */
-  stewardRounds?: readonly DioramaLeadRound[]
+  stewardRounds?: readonly DioramaLeadRound[],
+  /** Where each member stands as the stage draws it. */
+  stands?: ReadonlyMap<string, DioramaPoint>
 ): DioramaCue[] {
   const events = teamSceneEventsBetween(moments.seen, input)
   const added = [
@@ -75,7 +77,8 @@ export function dioramaCuesAfter(
     now,
     pace,
     boatAway,
-    stewardRounds
+    stewardRounds,
+    stands
   )
   const others = live.filter((c) => c.kind !== 'attend')
   moments.cues = reduced ? [] : attend ? [...others, attend] : others

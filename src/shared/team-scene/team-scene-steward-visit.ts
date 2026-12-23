@@ -89,6 +89,11 @@ export function applyStewardInput(
     if (tookOf.get(world) !== took && input.stewardTells.length > 0) {
       visit.queue = input.stewardTells.map(({ key, move }) => ({ key, move }))
       visit.home = true
+    } else if (input.stewardTells.length === 0) {
+      // Why dropped with no done: the list moved on (told unseen, or its limit), and a floor drawn
+      // again later would tell those moves long after they happened (review F2).
+      visit.queue = []
+      delete visit.home
     }
     tookOf.set(world, took)
     return

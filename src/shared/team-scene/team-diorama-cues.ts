@@ -178,7 +178,9 @@ export function dioramaAttendCueOf(
   /** The steward's boats away, as the stage gives the lead's round: its waits for them count. */
   boatAway?: readonly DioramaBoatAway[],
   /** The steward's lines under way, which the lead's round may wait for. */
-  stewardRounds?: readonly DioramaLeadRound[]
+  stewardRounds?: readonly DioramaLeadRound[],
+  /** Where each member stands as the stage draws it, so the kept trip is timed as it is drawn. */
+  stands?: ReadonlyMap<string, DioramaPoint>
 ): DioramaCue | null {
   const to = dioramaAskerOf(input, layout) ?? ''
   if (prev ? prev.key === to : to === '') {
@@ -191,7 +193,7 @@ export function dioramaAttendCueOf(
   }
   // Why the boats away: timed without its wait at the pier, the lead was taken as arrived while it
   // still waited, and the next trip set off from the far member (review F1).
-  const timing = { layout, pace, boatAway }
+  const timing = { layout, pace, boatAway, stands }
   const departs = departureOf(prev, timing)
   if (departs > now) {
     return { ...prev, key: to, stewards }
@@ -228,6 +230,7 @@ type CueTiming = {
   layout: DioramaLayout
   pace: DioramaPace
   boatAway: readonly DioramaBoatAway[] | undefined
+  stands: ReadonlyMap<string, DioramaPoint> | undefined
 }
 
 /** When the lead sets out on `prev`, as its round times it now. */
@@ -237,8 +240,8 @@ const departureOf = (prev: DioramaCue, timing: CueTiming): number =>
     : prev.start
 
 /**
- * When the lead, on `trip`, stands at its last member. Why every line by default: the cue does
- * not know where members stand, so it cannot tell which spot is clear; counted late, the lead's
+ * When the lead, on `trip`, stands at its last member. Why every line by default: a steward
+ * line may end before or after the lead comes by, and counted late, the lead's
  * next trip is replayed from its real round, never jumps.
  */
 function arrivalOf(trip: DioramaLeadTrip, timing: CueTiming, waitForEverySteward = true): number {
@@ -249,6 +252,7 @@ function arrivalOf(trip: DioramaLeadTrip, timing: CueTiming, waitForEverySteward
     water: dioramaWaterGrid(layout),
     trip,
     pace: timing.pace,
+    stands: timing.stands,
     boatAway: timing.boatAway,
     waitForEverySteward
   })

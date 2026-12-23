@@ -11,6 +11,7 @@ import {
   dioramaStewardBoatsAway,
   dioramaStewardRoundsAway
 } from '../../../../shared/team-scene/team-diorama-steward-trips'
+import { dioramaMemberStandsOf } from '../../../../shared/team-scene/team-diorama-member-stands'
 import { teamSceneFloorsOf } from '../../../../shared/team-scene/team-scene-floors'
 import { teamSceneInputOf } from '../../../../shared/team-scene/team-scene-input'
 import {
@@ -138,7 +139,8 @@ export function TeamSceneDiorama({
       reduced,
       look.pace,
       away,
-      stewards
+      stewards,
+      dioramaMemberStandsOf(layout, views)
     )
     readSteward(input, at)
     const stage = dioramaStage(renderer, {

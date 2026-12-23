@@ -16,11 +16,14 @@ const NONE: TeamSceneStewardCalls = { ride: null, waiting: [] }
  * The call the steward is on: a ride to a member on another floor, or its own floor's moves told
  * there, one at a time and the next once it is home, until it boards back, is back at its post, or
  * the limit passes. A ride's limit counts only once it set out, since it may wait on the lead's
- * car; its own floor's, from the start, a limit for each move it tells.
+ * car; its own floor's, from the start, a limit for each move it tells. Its own floor's moves
+ * count as told at once while that floor is not drawn, since no frame would tell them.
  */
 export function useTeamSceneStewardRide(
   floors: readonly TeamSceneFloor[],
-  travelling: boolean
+  travelling: boolean,
+  /** The lead's floor is scrolled away or not mounted: nothing there draws the steward. */
+  homeUnseen = false
 ): { call: TeamSceneStewardCall | null; done: () => void; homeDone: () => void } {
   const seen = useRef(new Map<string, number | null>())
   const [calls, setCalls] = useState(NONE)
@@ -40,6 +43,13 @@ export function useTeamSceneStewardRide(
         : old,
     []
   )
+  // Why as walksUnseen does for rides: an unseen floor never ends its round, and each of its moves
+  // held the next guest ride for the whole limit (review F2).
+  useEffect(() => {
+    if (call && home && homeUnseen) {
+      setCalls((old) => (old.ride === call ? afterHome(old) : old))
+    }
+  }, [call, home, homeUnseen, afterHome])
   useEffect(() => {
     if (!call || !(travelling || home)) {
       return

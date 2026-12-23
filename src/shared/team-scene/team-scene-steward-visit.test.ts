@@ -207,4 +207,30 @@ describe('the Orca steward in the scene', () => {
     expect(stewardOf(queued)).toMatchObject(STEWARD_POST)
     expect(stewardSaysOf(queued)).toBeNull()
   })
+
+  // ORCA-1692 review F2 (b3dabe2): the list moved on while the lead floor drew no frames, and its
+  // old moves stayed queued, told about 150 s late once the floor was drawn again.
+  it("drops the lead floor's moves when the building's list moves on before it tells them", () => {
+    const on = { steward: true as const }
+    const members = [member('a', raise), member('b', raise)]
+    const world = createTeamSceneWorld()
+    applyTeamSceneInput(world, input(members, on), OFFICE)
+    settleTeamScene(world)
+    const tells = [
+      { key: 'a', move: raise },
+      { key: 'b', move: raise }
+    ]
+    applyTeamSceneInput(world, input(members, { ...on, stewardTells: tells }), OFFICE)
+    applyTeamSceneInput(world, input(members, { ...on, stewardTells: [] }), OFFICE)
+    const told: string[] = []
+    run(world, 30, 640, () => {
+      const says = stewardSaysOf(world)?.key
+      if (says) {
+        told.push(says)
+      }
+      return false
+    })
+    expect(told).toEqual([])
+    expect(atPost(world, 640)).toBe(true)
+  })
 })

@@ -281,7 +281,11 @@ export function TeamSceneBuilding(props: Props): React.JSX.Element {
   const advisorFloor = useAdvisorRide(floors)
   const views = useTeamFloorViews()
   const [stewardOut, setStewardOut] = useState(false)
-  const steward = useTeamSceneStewardRide(floors, stewardOut)
+  const steward = useTeamSceneStewardRide(
+    floors,
+    stewardOut,
+    views.hidden.has(leadFloor) || (zoomed !== null && zoomed.key !== leadFloor)
+  )
   // Why only another floor's: its own floor's moves it tells there, with no ride (review F2).
   const ride = steward.call && steward.call.floor !== leadFloor ? steward.call : null
   const { legs, onBoarded: boarded } = useTeamSceneRideLegs(
