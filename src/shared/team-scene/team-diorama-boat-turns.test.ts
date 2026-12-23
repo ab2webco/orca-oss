@@ -150,14 +150,23 @@ describe('the Figures boat the lead and the steward share (ORCA-1692)', () => {
     const away = [{ ...trip.boat!, start: trip.start }]
     const tripOf = (cue: DioramaCue): DioramaLeadTrip =>
       dioramaCueTripOf({ ...cue, from: cue.from ?? '' })
-    const first = dioramaAttendCueOf(undefined, asking('y'), layout, 11, 'normal', away)!
+    const first = dioramaAttendCueOf(
+      undefined,
+      asking('y'),
+      layout,
+      11,
+      'normal',
+      away,
+      [],
+      new Map()
+    )!
     const there = lead(tripOf(first), away)
     const waits = there.steps.find((s) => s.kind === 'hold' && s.start > 11 && s.pose === 'idle')!
     // A read while it waits, after it would have arrived had the boat been at the pier.
-    const unhindered = lead(tripOf(first)).steps.at(-1)!.start
+    const unhindered = lead({ ...tripOf(first), boats: [] }).steps.at(-1)!.start
     const now = Math.max(unhindered, waits.start) + 0.5
     expect(now).toBeLessThan(waits.start + waits.dur)
-    const next = dioramaAttendCueOf(first, asking('a'), layout, now, 'normal', away)!
+    const next = dioramaAttendCueOf(first, asking('a'), layout, now, 'normal', away, [], new Map())!
     const after = lead(tripOf(next), away)
     for (const t of [now, now + 0.5, waits.start + waits.dur]) {
       const [was, is] = [dioramaLeadAt(there, t).at, dioramaLeadAt(after, t).at]

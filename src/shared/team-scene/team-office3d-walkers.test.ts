@@ -40,7 +40,8 @@ const floor = (
   free: 5 - keys.length,
   ...over
 })
-const layout = (...floors: TeamSceneFloor[]) => teamOffice3dLayoutOf(floors, { leadAdvisor: true })
+const layout = (...floors: TeamSceneFloor[]) =>
+  teamOffice3dLayoutOf(floors, { steward: false, leadAdvisor: true })
 const building = () => layout(floor('', ['a', 'b']), floor('m2', ['c']), floor('gpu', ['d']))
 
 const talksOf = (round: ReturnType<typeof office3dLeadRoundOf>) =>

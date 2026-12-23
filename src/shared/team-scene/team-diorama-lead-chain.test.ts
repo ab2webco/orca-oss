@@ -119,10 +119,9 @@ function asks(
       })
     }
     const asker = KEYS[i % KEYS.length]!
-    // Why both rounds at the read's stands: a member taking a new spot moves the lead with it
-    // whatever the cue does; only a jump the new cue makes is measured here.
-    stands = standsOf(asker, state)
+    // Why the last read's stands: where the lead was drawn is where the last stage put it.
     const was = dioramaLeadAt(roundAt(now), now).at
+    stands = standsOf(asker, state)
     dioramaStewardTripsOf(visits, { layout, roads, water, pace, post, lead: roundAt(now) }, now)
     cue =
       dioramaAttendCueOf(
@@ -133,7 +132,7 @@ function asks(
         pace,
         dioramaStewardBoatsAway(visits, now),
         dioramaStewardRoundsAway(visits, now),
-        stands
+        stands ?? new Map()
       ) ?? undefined
     const round = roundAt(now)
     const is = dioramaLeadAt(round, now).at

@@ -21,6 +21,7 @@ const floor = (key: string, keys: string[]): TeamSceneFloor => ({
   free: 5 - keys.length
 })
 const layout = teamOffice3dLayoutOf([floor('', ['a', 'b']), floor('m2', ['c'])], {
+  steward: false,
   leadAdvisor: false
 })
 const member = (key: string, over: Partial<TeamSceneMemberInput> = {}): TeamSceneMemberInput => ({
@@ -87,9 +88,11 @@ describe("the 3D Office lead's events", () => {
   // ORCA-1336 C2, from the Mac recording: Ho joined on m2 and the lead stood ~9 s at the lift door.
   it('stays at its desk while a joiner rides up, then waits at the panel only for the cab', () => {
     const before = teamOffice3dLayoutOf([floor('', ['a', 'b']), floor('m2', ['c'])], {
+      steward: false,
       leadAdvisor: false
     })
     const after = teamOffice3dLayoutOf([floor('', ['a', 'b']), floor('m2', ['c', 'ho'])], {
+      steward: false,
       leadAdvisor: false
     })
     const traffic = office3dTraffic()
@@ -124,6 +127,7 @@ describe("the 3D Office lead's events", () => {
 describe('riders in the cab', () => {
   it('keep their side-by-side spots for the whole ride, never closer than 0.4', () => {
     const shared = teamOffice3dLayoutOf([floor('', ['a']), floor('m2', ['c', 'd'])], {
+      steward: false,
       leadAdvisor: false
     })
     const busy = [member('a'), member('c'), member('d')]

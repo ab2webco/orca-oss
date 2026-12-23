@@ -20,8 +20,7 @@ import { teamSceneRectsFromAbove, type TeamSceneRect } from './team-scene-bubble
 import { TeamSceneElevatorShaft } from './TeamSceneElevatorShaft'
 import { teamSceneLabel } from './team-scene-copy'
 import { useTeamBuildingScroll, useTeamFloorViews } from './use-team-building-scroll'
-import { useTeamSceneRideLegs } from './use-team-scene-ride-legs'
-import { useTeamSceneStewardRide } from './use-team-scene-steward-ride'
+import { useTeamSceneBuildingRides } from './use-team-scene-building-rides'
 import { teamSceneWhoOf } from './team-scene-who'
 import type { TeamSceneWho } from './team-scene-hit'
 import { TeamBuildingResizeHandle } from './TeamBuildingResizeHandle'
@@ -280,36 +279,13 @@ export function TeamSceneBuilding(props: Props): React.JSX.Element {
   const envelope = useTubeEnvelope(floors, reducedMotion)
   const advisorFloor = useAdvisorRide(floors)
   const views = useTeamFloorViews()
-  const [stewardOut, setStewardOut] = useState(false)
-  const steward = useTeamSceneStewardRide(
+  const { steward, legs, onBoarded } = useTeamSceneBuildingRides({
     floors,
-    stewardOut,
-    views.hidden.has(leadFloor) || (zoomed !== null && zoomed.key !== leadFloor)
-  )
-  // Why only another floor's: its own floor's moves it tells there, with no ride (review F2).
-  const ride = steward.call && steward.call.floor !== leadFloor ? steward.call : null
-  const { legs, onBoarded: boarded } = useTeamSceneRideLegs(
-    {
-      lead: teamSceneRideOf(floors),
-      advisor: advisorFloor === null ? null : { floor: advisorFloor, member: null },
-      steward: ride && { floor: ride.floor, member: ride.tells[0]!.member }
-    },
-    leadFloor,
+    advisorFloor,
     reducedMotion,
-    views.hidden
-  )
-  const stewardStage = legs.steward.stage
-  useEffect(() => setStewardOut(stewardStage !== 'home'), [stewardStage])
-  const { done } = steward
-  const onBoarded = useCallback(
-    (rider: string) => {
-      if (rider === 'steward' && stewardStage === 'there') {
-        done()
-      }
-      boarded(rider)
-    },
-    [boarded, done, stewardStage]
-  )
+    hidden: views.hidden,
+    homeUnseen: views.hidden.has(leadFloor) || (zoomed !== null && zoomed.key !== leadFloor)
+  })
   const car = teamSceneLegCar(
     [legs.lead, legs.steward, legs.advisor].find((leg) => leg.stage !== 'home') ?? legs.lead,
     leadFloor

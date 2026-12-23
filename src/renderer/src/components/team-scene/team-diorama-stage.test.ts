@@ -50,8 +50,8 @@ const stageOf = () => {
     }
   } as unknown as THREE.WebGLRenderer
   const moments = dioramaMoments()
-  dioramaCuesAfter(moments, input, layout, 0, false, 'normal')
-  const cues = dioramaCuesAfter(moments, input, layout, 5, false, 'normal')
+  dioramaCuesAfter(moments, input, layout, 0, false, 'normal', [], [], new Map())
+  const cues = dioramaCuesAfter(moments, input, layout, 5, false, 'normal', [], [], new Map())
   vi.stubGlobal('window', { devicePixelRatio: 1 })
   const stage = dioramaStage(renderer, {
     width: 350,

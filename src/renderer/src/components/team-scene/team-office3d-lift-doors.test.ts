@@ -124,7 +124,7 @@ function expectDoorsOpen(
 describe('boarding and leaving the cab', () => {
   const building = teamOffice3dLayoutOf(
     [floor('', ['a', 'b']), floor('koombea', ['c']), floor('m1', ['d'])],
-    { leadAdvisor: false }
+    { steward: false, leadAdvisor: false }
   )
   const team = [member('a'), member('b'), member('c'), member('d')]
 
@@ -171,6 +171,7 @@ describe('boarding and leaving the cab', () => {
     office3dTrafficRead(traffic, building, input(red), 1, 'normal')
     const ride = traffic.lead!.steps.find((s) => s.kind === 'ride')!
     const two = teamOffice3dLayoutOf([floor('', ['a', 'b']), floor('koombea', ['c'])], {
+      steward: false,
       leadAdvisor: false
     })
     const left = [member('a'), member('b'), member('c')]
@@ -187,12 +188,13 @@ describe('boarding and leaving the cab', () => {
 describe('stepping out after a floor change or a re-plan', () => {
   const three = teamOffice3dLayoutOf(
     [floor('', ['a', 'b']), floor('koombea', ['c']), floor('m1', ['d'])],
-    { leadAdvisor: false }
+    { steward: false, leadAdvisor: false }
   )
   const two = teamOffice3dLayoutOf([floor('', ['a', 'b']), floor('koombea', ['c'])], {
+    steward: false,
     leadAdvisor: false
   })
-  const one = teamOffice3dLayoutOf([floor('', ['a', 'b'])], { leadAdvisor: false })
+  const one = teamOffice3dLayoutOf([floor('', ['a', 'b'])], { steward: false, leadAdvisor: false })
   const team = [member('a'), member('b'), member('c'), member('d')]
 
   for (const share of [0.2, 0.5, 0.8]) {
@@ -239,6 +241,7 @@ describe('stepping out after a floor change or a re-plan', () => {
     const ride = traffic.lead!.steps.find((s) => s.kind === 'ride')!
     const after = ride.start + ride.dur + 0.1
     const noKoombea = teamOffice3dLayoutOf([floor('', ['a', 'b']), floor('m1', ['d'])], {
+      steward: false,
       leadAdvisor: false
     })
     const left = [member('a'), member('b'), member('d', { ci: 'failure' })]

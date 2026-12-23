@@ -39,9 +39,9 @@ const kit = () =>
   dioramaKit(DAY, { attention: '#e40014', done: '#15803d', working: '#0369a1', risk: '#b45309' })
 const leadAt = (input: TeamSceneInput, reads: number[]) => {
   const moments = dioramaMoments()
-  let cues = dioramaCuesAfter(moments, input, layout, reads[0]!, false, 'normal')
+  let cues = dioramaCuesAfter(moments, input, layout, reads[0]!, false, 'normal', [], [], new Map())
   for (const at of reads.slice(1)) {
-    cues = dioramaCuesAfter(moments, input, layout, at, false, 'normal')
+    cues = dioramaCuesAfter(moments, input, layout, at, false, 'normal', [], [], new Map())
   }
   return dioramaLeadActor(kit(), new THREE.Group(), {
     layout,
@@ -88,9 +88,9 @@ describe('the diorama lead whose asker is answered on the way', () => {
   const moved = new Map([['b', [stand('b')[0] - 1.5, stand('b')[1] + 1] as [number, number]]])
   const stageAfter = (reads: Reads, stands?: typeof moved) => {
     const moments = dioramaMoments()
-    let cues = dioramaCuesAfter(moments, team(null), layout, 0, false, 'normal')
+    let cues = dioramaCuesAfter(moments, team(null), layout, 0, false, 'normal', [], [], new Map())
     for (const [at, asking] of reads) {
-      cues = dioramaCuesAfter(moments, team(asking), layout, at, false, 'normal')
+      cues = dioramaCuesAfter(moments, team(asking), layout, at, false, 'normal', [], [], new Map())
     }
     const input = team(reads.at(-1)![1])
     const args = { layout, input, cues, lite: true, pace: 'normal' as const, stands }
@@ -158,9 +158,9 @@ describe('the diorama lead whose asker is answered on the way', () => {
 describe('the diorama lead at its boat', () => {
   const trip = (reads: [number, string | null][]) => {
     const moments = dioramaMoments()
-    let cues = dioramaCuesAfter(moments, team(null), layout, 0, false, 'normal')
+    let cues = dioramaCuesAfter(moments, team(null), layout, 0, false, 'normal', [], [], new Map())
     for (const [at, asking] of reads) {
-      cues = dioramaCuesAfter(moments, team(asking), layout, at, false, 'normal')
+      cues = dioramaCuesAfter(moments, team(asking), layout, at, false, 'normal', [], [], new Map())
     }
     const input = team(reads.at(-1)![1])
     return dioramaLeadActor(kit(), new THREE.Group(), {
@@ -213,9 +213,9 @@ describe('the diorama lead at its boat', () => {
   ])('turns the boat a little at a time %s', (_, reads, from) => {
     const world = new THREE.Group()
     const moments = dioramaMoments()
-    let cues = dioramaCuesAfter(moments, team(null), layout, 0, false, 'normal')
+    let cues = dioramaCuesAfter(moments, team(null), layout, 0, false, 'normal', [], [], new Map())
     for (const [at, asking] of reads) {
-      cues = dioramaCuesAfter(moments, team(asking), layout, at, false, 'normal')
+      cues = dioramaCuesAfter(moments, team(asking), layout, at, false, 'normal', [], [], new Map())
     }
     const input = team(reads.at(-1)![1])
     const lead = dioramaLeadActor(kit(), world, { layout, input, cues, lite: true, pace: 'normal' })

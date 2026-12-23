@@ -1,4 +1,4 @@
-import type { DioramaBoatAway } from './team-diorama-boat-turns'
+import { dioramaBoatsJoined, type DioramaBoatAway } from './team-diorama-boat-turns'
 import {
   dioramaLeadRoundOf,
   type DioramaLeadTrip,
@@ -28,6 +28,8 @@ export type DioramaCueTrip = {
   key: string
   start: number
   stewards?: readonly DioramaLeadRound[]
+  boats?: readonly DioramaBoatAway[]
+  stands?: ReadonlyMap<string, DioramaPoint>
   before?: DioramaCueTrip
   planned?: number
   fromTaken?: readonly DioramaPoint[]
@@ -39,6 +41,8 @@ export const dioramaCueTripOf = (c: DioramaCueTrip): DioramaLeadTrip => ({
   to: c.key || null,
   start: c.start,
   ...(c.stewards ? { stewards: c.stewards } : {}),
+  ...(c.boats?.length ? { boats: c.boats } : {}),
+  ...(c.stands ? { stands: c.stands } : {}),
   ...(c.before ? { before: dioramaCueTripOf(c.before) } : {}),
   ...(c.planned === undefined ? {} : { planned: c.planned }),
   ...(c.fromTaken?.length ? { fromTaken: c.fromTaken } : {})
@@ -59,6 +63,10 @@ export type DioramaCue = {
   planned?: number
   /** `attend` only: the steward's lines under way when it was planned, which the lead keeps off. */
   stewards?: readonly DioramaLeadRound[]
+  /** `attend` only: the steward's boats away when it was planned, which the lead waits for. */
+  boats?: readonly DioramaBoatAway[]
+  /** `attend` only: where members stood when it was planned, so a later state re-times nothing. */
+  stands?: ReadonlyMap<string, DioramaPoint>
   /** `attend` only, without `before`: the tell spots its last stop was kept clear of. */
   fromTaken?: readonly DioramaPoint[]
 }
@@ -176,34 +184,46 @@ export function dioramaAttendCueOf(
   now: number,
   pace: DioramaPace,
   /** The steward's boats away, as the stage gives the lead's round: its waits for them count. */
-  boatAway?: readonly DioramaBoatAway[],
+  boatAway: readonly DioramaBoatAway[],
   /** The steward's lines under way, which the lead's round may wait for. */
-  stewardRounds?: readonly DioramaLeadRound[],
+  stewardRounds: readonly DioramaLeadRound[],
   /** Where each member stands as the stage draws it, so the kept trip is timed as it is drawn. */
-  stands?: ReadonlyMap<string, DioramaPoint>
+  stands: ReadonlyMap<string, DioramaPoint>
 ): DioramaCue | null {
   const to = dioramaAskerOf(input, layout) ?? ''
   if (prev ? prev.key === to : to === '') {
     return prev ?? null
   }
   // Why kept in the cue: read again later, a line begun since would re-route a trip under way.
-  const stewards = stewardRounds ?? []
+  const stewards = stewardRounds
+  // Why kept like the lines: a visit ended is dropped from the next read, and a round that no
+  // longer waited for its boat moved the lead on at once (review F3).
+  const boats = [...boatAway]
   if (!prev) {
-    return { ...cue('attend', to, 'ask', now), from: '', stewards }
+    return { ...cue('attend', to, 'ask', now), from: '', stewards, boats, stands }
   }
   // Why the boats away: timed without its wait at the pier, the lead was taken as arrived while it
   // still waited, and the next trip set off from the far member (review F1).
   const timing = { layout, pace, boatAway, stands }
   const departs = departureOf(prev, timing)
   if (departs > now) {
-    return { ...prev, key: to, stewards }
+    return {
+      ...prev,
+      key: to,
+      stewards,
+      boats: dioramaBoatsJoined(prev.boats ?? [], boats),
+      stands: standsWith(prev.stands ?? stands, stands, to)
+    }
   }
   const trip = dioramaCueTripOf({ ...prev, from: prev.from ?? '' })
   // Why its round's arrival, not the late count: `start` says when the lead sets out on it.
   const next = {
     ...cue('attend', to, 'ask', Math.max(now, arrivalOf(trip, timing, false))),
     from: prev.key,
-    stewards
+    stewards,
+    boats,
+    // Why the last asker's spot as it was: the lead stands there now, where that trip put it.
+    stands: standsWith(stands, prev.stands ?? stands, prev.key)
   }
   const left = dioramaTripTakenOf(prev)
   // Why none behind it once there, by the late count: the lead stands at its last spot, found
@@ -221,16 +241,28 @@ export function dioramaAttendCueOf(
     // Why kept without a trip before it: its spot is still the one picked when it was planned.
     planned: prev.planned ?? prev.start,
     stewards: prev.stewards,
+    ...(prev.boats?.length ? { boats: prev.boats } : {}),
+    ...(prev.stands ? { stands: prev.stands } : {}),
     ...(taken.length > 0 ? { fromTaken: taken } : {})
   }
   return { ...next, before, planned: now }
 }
 
+/** `base`, with `key`'s stand taken from `from`. */
+const standsWith = (
+  base: ReadonlyMap<string, DioramaPoint>,
+  from: ReadonlyMap<string, DioramaPoint>,
+  key: string
+): ReadonlyMap<string, DioramaPoint> => {
+  const at = from.get(key)
+  return at ? new Map([...base, [key, at]]) : base
+}
+
 type CueTiming = {
   layout: DioramaLayout
   pace: DioramaPace
-  boatAway: readonly DioramaBoatAway[] | undefined
-  stands: ReadonlyMap<string, DioramaPoint> | undefined
+  boatAway: readonly DioramaBoatAway[]
+  stands: ReadonlyMap<string, DioramaPoint>
 }
 
 /** When the lead sets out on `prev`, as its round times it now. */

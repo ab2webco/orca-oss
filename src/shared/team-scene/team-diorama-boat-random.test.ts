@@ -1,24 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { dioramaBoatAwayOf, dioramaBoatRowsOf } from './team-diorama-boat-turns'
-import { dioramaAttendCueOf, dioramaCueTripOf, type DioramaCue } from './team-diorama-cues'
+import type { DioramaAction } from './team-diorama-actions'
+import { dioramaBoatRowsOf } from './team-diorama-boat-turns'
 import { teamDioramaLayoutOf, type DioramaMachine } from './team-diorama-layout'
 import { dioramaBoatAt, dioramaLeadAt } from './team-diorama-lead-at'
-import {
-  dioramaLeadRoundOf,
-  type DioramaLeadRound,
-  type DioramaLeadTrip,
-  type DioramaPace
-} from './team-diorama-lead-round'
+import type { DioramaLeadRound, DioramaPace } from './team-diorama-lead-round'
 import { DIORAMA_LEAD_LINE } from './team-diorama-lead-talks'
-import { dioramaWaterGrid } from './team-diorama-nav'
-import { DIORAMA_BODY_CLEAR, dioramaRoadNet } from './team-diorama-roads'
-import {
-  dioramaStewardBoatsAway,
-  dioramaStewardRoundsAway,
-  dioramaStewardTripsOf
-} from './team-diorama-steward-trips'
-import type { Scene3dStewardVisit } from './team-scene3d-steward'
-import type { TeamSceneInput } from './team-scene-types'
+import { DIORAMA_BODY_CLEAR } from './team-diorama-roads'
+import { dioramaReadHarness, type DioramaReadTeam } from './team-diorama-read-test-harness'
 
 // ORCA-1692 review: seeded short runs of the lead sent to members and back and steward moves, at
 // every pace, checking each column's one boat as each read lays the two out.
@@ -45,8 +33,6 @@ const layout = teamDioramaLayoutOf([
   machine('m2', { members: ['x', 'y'] }),
   machine('m3', { members: ['p', 'q'] })
 ])
-const roads = dioramaRoadNet(layout)
-const water = dioramaWaterGrid(layout)
 const KEYS = ['a', 'b', 'x', 'y', 'p', 'q']
 const PACES: DioramaPace[] = ['normal', 'fast', 'direct']
 const post: [number, number] = [-3.6, 4.6]
@@ -142,28 +128,17 @@ function apartRules(rounds: Record<string, DioramaLeadRound>, from: number, to: 
   return []
 }
 
-const inputOf = (asker: string | null): TeamSceneInput => ({
-  lead: { key: 'lead', name: 'Lead', characterKey: null, activity: 'working' },
-  advisor: null,
-  members: KEYS.map((key) => ({
-    key,
-    name: key,
-    characterKey: null,
-    activity: key === asker ? 'needsYou' : 'working',
-    reportId: null,
-    mergedPr: null,
-    site: { stage: 1, broken: false }
-  }))
-})
+const STATES: DioramaAction[] = ['build', 'inspect', 'wait', 'repair', 'idle', 'cheer']
 
-/** One short run as the stage reads it; the first rule it broke, with when. */
+/**
+ * One short run read as the clients read it (the steward's finished visits dropped, members at
+ * their real stands, and reads that change nothing in between); the first rule it broke, with when.
+ */
 function run(seed: number): string[] {
   const rand = random(seed)
   const pace = PACES[Math.floor(rand() * PACES.length)]!
-  const visits: Scene3dStewardVisit[] = []
-  let trip: DioramaLeadTrip = { from: null, to: null, start: 0 }
-  let attend: DioramaCue | undefined
-  let asker: string | null = null
+  const scene = dioramaReadHarness({ layout, keys: KEYS, pace, post })
+  let team: DioramaReadTeam = { asker: null, states: {}, moves: {} }
   let now = 0
   let rounds: Record<string, DioramaLeadRound> = {}
   let spans: { start: number; end: number; round: DioramaLeadRound }[] = []
@@ -172,68 +147,71 @@ function run(seed: number): string[] {
     const s = spans.find((x) => t >= x.start && t < x.end)
     return (s ? dioramaLeadAt(s.round, t).at : post).map((v) => v.toFixed(3)).join()
   }
-  const read = () => {
-    const boatAway = dioramaStewardBoatsAway(visits, now)
-    const lead = dioramaLeadRoundOf({ layout, roads, water, pace, trip, boatAway })
-    const end = lead.steps.at(-1)
-    const trips = dioramaStewardTripsOf(
-      visits,
-      {
-        layout,
-        roads,
-        water,
-        pace,
-        post,
-        leadAway: dioramaBoatAwayOf(lead, layout),
-        leadSpots: end?.kind === 'hold' ? [end.at] : [],
-        lead
-      },
-      now
-    )
-    rounds = { lead, ...Object.fromEntries(trips.map((t, i) => [`steward ${i}`, t.round])) }
+  const read = (why: string): string[] => {
+    // Why now only: a visit over in the last second is dropped, and the past is drawn already.
+    const times = [now]
+    const before = times.map(drawn)
+    const { was, is } = scene.read(team, now)
+    const trips = scene.trips()
+    rounds = {
+      lead: scene.lead(),
+      ...Object.fromEntries(trips.map((t, i) => [`steward ${i}`, t.round]))
+    }
     spans = trips.map((t) => ({ start: t.start, end: t.end, round: t.round }))
+    const at = (p: readonly number[]) => p.map((v) => v.toFixed(3)).join()
+    // Why every read: standing, waiting at the pier or walking, a read never moves the lead (F1, F3).
+    if (Math.hypot(is[0] - was[0], is[1] - was[1]) > 1e-6) {
+      return [
+        `seed ${seed} (${pace}) ${why} at ${now.toFixed(2)}: lead at ${at(was)}, then ${at(is)}`
+      ]
+    }
+    const after = times.map(drawn)
+    const k = before.findIndex((b, n) => b !== after[n])
+    return k === -1
+      ? []
+      : [
+          `seed ${seed} (${pace}) ${why} at ${now.toFixed(2)}: steward drawn at ${before[k]}, then ${after[k]}`
+        ]
   }
-  read()
-  for (let i = 0; i < 8; i++) {
+  read('first read')
+  let moves = 0
+  for (let i = 0; i < 10; i++) {
     const next = now + 1 + rand() * 25
+    // Why reads that change nothing: a width or theme change reads the team again (F3).
+    for (const quiet of [now + rand() * (next - now), now + rand() * (next - now)].sort()) {
+      const broke = [...boatRules(rounds, now, quiet), ...apartRules(rounds, now, quiet)]
+      if (broke.length > 0) {
+        return [`seed ${seed} (${pace}) by ${quiet.toFixed(2)}: ${broke[0]}`]
+      }
+      now = quiet
+      const found = read('quiet read')
+      if (found.length > 0) {
+        return found
+      }
+    }
     const broke = [...boatRules(rounds, now, next), ...apartRules(rounds, now, next)]
     if (broke.length > 0) {
       return [`seed ${seed} (${pace}) by ${next.toFixed(2)}: ${broke[0]}`]
     }
     now = next
-    if (rand() < 0.5) {
-      asker = rand() < 0.3 ? null : KEYS[Math.floor(rand() * KEYS.length)]!
-      const away = dioramaStewardBoatsAway(visits, now)
-      const stewards = dioramaStewardRoundsAway(visits, now)
-      attend =
-        dioramaAttendCueOf(attend, inputOf(asker), layout, now, pace, away, stewards) ?? undefined
-      trip = attend ? dioramaCueTripOf({ ...attend, from: attend.from ?? '' }) : trip
+    const roll = rand()
+    if (roll < 0.45) {
+      team = { ...team, asker: rand() < 0.3 ? null : KEYS[Math.floor(rand() * KEYS.length)]! }
+    } else if (roll < 0.8) {
+      const key = KEYS[Math.floor(rand() * KEYS.length)]!
+      moves += 1
+      const move = { at: moves, lift: 'raise', to: 'Opus', moment: 'editing' } as const
+      team = { ...team, moves: { ...team.moves, [key]: move } }
     } else {
       const key = KEYS[Math.floor(rand() * KEYS.length)]!
-      const ready = Math.max(now, ...visits.map((v) => v.end ?? v.start))
-      visits.push({
-        key,
-        move: { at: now, lift: 'raise', to: 'Opus', moment: 'editing' },
-        start: ready
-      })
+      team = {
+        ...team,
+        states: { ...team.states, [key]: STATES[Math.floor(rand() * STATES.length)]! }
+      }
     }
-    const before = [now - 1, now - 0.5, now].map(drawn)
-    const leadWas = dioramaLeadAt(rounds.lead!, now).at
-    read()
-    const leadIs = dioramaLeadAt(rounds.lead!, now).at
-    // Why every step: standing, waiting at the pier or walking, a read never moves the lead (F1).
-    if (Math.hypot(leadIs[0] - leadWas[0], leadIs[1] - leadWas[1]) > 1e-6) {
-      const at = (p: readonly number[]) => p.map((v) => v.toFixed(3)).join()
-      return [
-        `seed ${seed} (${pace}) at ${now.toFixed(2)}: lead at ${at(leadWas)}, then ${at(leadIs)}`
-      ]
-    }
-    const after = [now - 1, now - 0.5, now].map(drawn)
-    const i = before.findIndex((b, j) => b !== after[j])
-    if (i !== -1) {
-      return [
-        `seed ${seed} (${pace}) at ${now.toFixed(2)}: steward drawn at ${before[i]}, then ${after[i]}`
-      ]
+    const found = read('read')
+    if (found.length > 0) {
+      return found
     }
   }
   const broke = [...boatRules(rounds, now, now + 200), ...apartRules(rounds, now, now + 200)]

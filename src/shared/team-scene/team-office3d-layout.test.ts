@@ -41,6 +41,7 @@ const remoteFloor = (name: string, over: Partial<TeamSceneFloor> = {}) =>
 describe('the 3D Office building', () => {
   it('stacks the shared lobby at the bottom, then the lead floor, then each machine a pitch apart', () => {
     const { floors } = teamOffice3dLayoutOf([floor(), remoteFloor('m2'), remoteFloor('gpu')], {
+      steward: false,
       leadAdvisor: false
     })
     expect(floors.map((f) => [f.key, f.name, f.y, f.lead, f.lobby ?? false])).toEqual([
@@ -56,6 +57,7 @@ describe('the 3D Office building', () => {
 
   it("seats members first, then other sessions' desks, then the cap's free ones", () => {
     const [, f] = teamOffice3dLayoutOf([floor({ taken: 2, free: 1 })], {
+      steward: false,
       leadAdvisor: false
     }).floors
     expect(f!.seats.map((s) => [s.kind, s.key])).toEqual([
@@ -70,12 +72,14 @@ describe('the 3D Office building', () => {
 
   it('always draws at least five desks, and a crowded row shrinks each desk to keep its gaps', () => {
     const [, small] = teamOffice3dLayoutOf([floor({ members: [card('a')], free: 0 })], {
+      steward: false,
       leadAdvisor: false
     }).floors
     expect(small!.seats).toHaveLength(5)
     expect(small!.scale).toBe(1)
     const crowd = Array.from({ length: 9 }, (_, i) => card(`m${i}`))
     const [, big] = teamOffice3dLayoutOf([floor({ members: crowd, free: 0 })], {
+      steward: false,
       leadAdvisor: false
     }).floors
     expect(big!.seats).toHaveLength(9)
@@ -88,9 +92,11 @@ describe('the 3D Office building', () => {
 
   it('keeps each member on its desk when another leaves, and a newcomer takes the hole', () => {
     const first = teamOffice3dLayoutOf([floor({ members: [card('a'), card('b'), card('c')] })], {
+      steward: false,
       leadAdvisor: false
     })
     const after = teamOffice3dLayoutOf([floor({ members: [card('a'), card('c'), card('d')] })], {
+      steward: false,
       leadAdvisor: false,
       previous: first.order
     })
@@ -98,7 +104,10 @@ describe('the 3D Office building', () => {
   })
 
   it("puts the lead's office on the lead's floor only", () => {
-    const { floors } = teamOffice3dLayoutOf([floor(), remoteFloor('m2')], { leadAdvisor: false })
+    const { floors } = teamOffice3dLayoutOf([floor(), remoteFloor('m2')], {
+      steward: false,
+      leadAdvisor: false
+    })
     expect(floors[1]!.office?.x).toBe(floors[1]!.width)
     expect(floors[0]!.office).toBeNull()
     expect(floors[2]!.office).toBeNull()
@@ -121,7 +130,7 @@ describe('one Jev per machine, only where its plugin has spoken', () => {
   it('gives a floor without its Jev no control room, and the lead floor a balcony', () => {
     const { floors } = teamOffice3dLayoutOf(
       [floor(), remoteFloor('m2', { members: [decided('x')] }), remoteFloor('gpu')],
-      { leadAdvisor: true }
+      { steward: false, leadAdvisor: true }
     )
     expect(floors[0]!.controlRoom).toBeNull()
     expect(floors[1]!.controlRoom).toMatchObject({

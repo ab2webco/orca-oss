@@ -33,6 +33,7 @@ const floor = (key: string, keys: string[]): TeamSceneFloor => ({
   free: 6 - keys.length
 })
 const layout = teamOffice3dLayoutOf([floor('', ['a', 'b']), floor('m2', ['c', 'd', 'e', 'f'])], {
+  steward: false,
   leadAdvisor: false
 })
 const m = (key: string, over: Partial<TeamSceneMemberInput> = {}): TeamSceneMemberInput => ({
@@ -290,9 +291,7 @@ describe('the call-panel line', () => {
     const traffic = office3dTraffic()
     const l = teamOffice3dLayoutOf(
       [floor('', ['a', 'b', 'c', 'g', 'h']), floor('m2', ['d', 'e'])],
-      {
-        leadAdvisor: false
-      }
+      { steward: false, leadAdvisor: false }
     )
     const keys = ['a', 'b', 'c', 'g', 'h', 'd', 'e']
     office3dTrafficRead(traffic, l, input(keys.map((k) => m(k))), 0, 'normal')

@@ -48,12 +48,18 @@ function holdFor(
   const traffic = office3dTraffic()
   office3dTrafficRead(
     traffic,
-    teamOffice3dLayoutOf([floorOf(before.map((m) => m.key))], { leadAdvisor: false }),
+    teamOffice3dLayoutOf([floorOf(before.map((m) => m.key))], {
+      steward: false,
+      leadAdvisor: false
+    }),
     input(before),
     0,
     'normal'
   )
-  const layout = teamOffice3dLayoutOf([floorOf(after.map((m) => m.key))], { leadAdvisor: false })
+  const layout = teamOffice3dLayoutOf([floorOf(after.map((m) => m.key))], {
+    steward: false,
+    leadAdvisor: false
+  })
   office3dTrafficRead(traffic, layout, input(after), 10, 'normal')
   const hold = traffic.lead!.steps.find((s) => s.kind === 'hold' && s.note?.reason === reason)
   expect(hold, reason).toBeDefined()
@@ -94,6 +100,7 @@ describe("the 3D Office lead's visit", () => {
   })
   it('stands in the aisle in front of the member it visits, a step to its left, inside the room', () => {
     const floor = teamOffice3dLayoutOf([floorOf(['a', 'b', 'n'])], {
+      steward: false,
       leadAdvisor: false
     }).floors.find((f) => f.lead)!
     const [a, b] = floor.seats
@@ -109,6 +116,7 @@ describe("the 3D Office lead's visit", () => {
   })
   it("stands the steward on the other side, never on the lead's spot, inside the room", () => {
     const floor = teamOffice3dLayoutOf([floorOf(['a', 'b', 'c', 'd', 'e'])], {
+      steward: false,
       leadAdvisor: false
     }).floors.find((f) => f.lead)!
     const xs = floor.seats.map((s) => s.x)

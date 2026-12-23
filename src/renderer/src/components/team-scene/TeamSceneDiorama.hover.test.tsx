@@ -18,7 +18,7 @@ vi.mock('../../../../shared/team-scene/team-scene-input', () => ({
   teamSceneInputOf: () => ({ members: [], advisor: null })
 }))
 vi.mock('./team-diorama-read', () => ({
-  dioramaCuesAfter: () => [],
+  dioramaReadCues: () => [],
   dioramaMoments: () => ({}),
   dioramaViewsOf: () => new Map()
 }))

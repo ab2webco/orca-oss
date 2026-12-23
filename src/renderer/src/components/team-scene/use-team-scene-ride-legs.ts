@@ -83,25 +83,33 @@ export function useTeamSceneRideLegs(
         // Why the steward's own word: it boards on the far floor once it has told its member.
         const done = (rider: Rider): boolean =>
           rider === 'steward' && boarded === rider && prev[rider].stage === 'there'
-        const wants = teamSceneCarWants(wantsRef.current, prev)
-        const after = (leg: TeamSceneLeg, rider: Rider, boards: boolean): TeamSceneLeg =>
-          teamSceneLegAfter(leg, {
-            want: done(rider) ? null : (wants[rider] ?? null),
-            now,
-            home,
-            boarded: boards
-          })
-        // Why twice: a rider setting out from a floor out of view boards the moment it sets out.
-        const step = (rider: Rider): TeamSceneLeg => {
-          const next = after(prev[rider], rider, boarded === rider)
-          return walksUnseen(next, hiddenRef.current) || done(rider)
-            ? after(next, rider, true)
-            : next
+        const stepAll = (from: Legs, first: boolean): Legs => {
+          const wants = teamSceneCarWants(wantsRef.current, from)
+          const after = (leg: TeamSceneLeg, rider: Rider, boards: boolean): TeamSceneLeg =>
+            teamSceneLegAfter(leg, {
+              want: done(rider) ? null : (wants[rider] ?? null),
+              now,
+              home,
+              boarded: boards
+            })
+          // Why twice: a rider setting out from a floor out of view boards the moment it sets out.
+          const step = (rider: Rider): TeamSceneLeg => {
+            const next = after(from[rider], rider, first && boarded === rider)
+            return walksUnseen(next, hiddenRef.current) || (first && done(rider))
+              ? after(next, rider, true)
+              : next
+          }
+          return { lead: step('lead'), advisor: step('advisor'), steward: step('steward') }
         }
-        const next = {
-          lead: step('lead'),
-          advisor: step('advisor'),
-          steward: step('steward')
+        // Why stepped again on the new legs: the car freed by a rider coming home is free now, and
+        // no later change of wants or timer would hand it to the rider it refused (review F1).
+        let next = stepAll(prev, true)
+        for (let pass = 0; pass < RIDERS.length; pass++) {
+          const again = stepAll(next, false)
+          if (JSON.stringify(again) === JSON.stringify(next)) {
+            break
+          }
+          next = again
         }
         return JSON.stringify(next) === JSON.stringify(prev) ? prev : next
       }),

@@ -35,7 +35,7 @@ const UP = OFFICE3D_BALCONY_Y / OFFICE3D_PITCH
 
 describe("the steward's trip in the 3D Office", () => {
   it('needs its office: a team without one gets no trip', () => {
-    const layout = teamOffice3dLayoutOf([floor('', ['a'])], { leadAdvisor: false })
+    const layout = teamOffice3dLayoutOf([floor('', ['a'])], { steward: false, leadAdvisor: false })
     expect(office3dStewardRoundOf({ layout, key: 'a', move, pace: undefined })).toBeNull()
   })
 

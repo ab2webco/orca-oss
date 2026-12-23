@@ -80,7 +80,7 @@ describe('the 3D Office stage, readable at every width', () => {
       ...args,
       width: 350,
       input: input([member('a', 'working')]),
-      layout: teamOffice3dLayoutOf([floor('', ['a'])], { leadAdvisor: true })
+      layout: teamOffice3dLayoutOf([floor('', ['a'])], { steward: false, leadAdvisor: true })
     })
     stage.draw(1)
     const scene = r.scenes.at(-1)!
@@ -105,7 +105,7 @@ describe('the 3D Office stage, readable at every width', () => {
   // office and hid the lead and its asker, at every panel width in Show all.
   it("keeps the lead floor's chip left of the lead's office in Show all, at 219 and 349", () => {
     const keys = ['a', 'b', 'c', 'd', 'e', 'f', 'g']
-    const layout = teamOffice3dLayoutOf([floor('', keys)], { leadAdvisor: true })
+    const layout = teamOffice3dLayoutOf([floor('', keys)], { steward: false, leadAdvisor: true })
     const office = layout.floors.find((f) => f.office)!
     // A chip is as wide as its text: about 16 px a letter in its 30 px Geist.
     const ctx: object = new Proxy(
@@ -174,7 +174,7 @@ describe('the 3D Office stage, readable at every width', () => {
         width: 447,
         ...args,
         input: input([...keys, 'fi', 'gu'].map((k) => member(k, 'working'))),
-        layout: teamOffice3dLayoutOf(floors, { leadAdvisor: true }),
+        layout: teamOffice3dLayoutOf(floors, { steward: false, leadAdvisor: true }),
         view
       })
       for (let t = 0; t < 8; t += 0.1) {
@@ -240,7 +240,7 @@ describe('the 3D Office stage, readable at every width', () => {
         height: 176,
         ...args,
         input: input(keys.map((k) => member(k, 'working'))),
-        layout: teamOffice3dLayoutOf([floor('', keys)], { leadAdvisor: true }),
+        layout: teamOffice3dLayoutOf([floor('', keys)], { steward: false, leadAdvisor: true }),
         view: dioramaView(),
         covered: band
       })

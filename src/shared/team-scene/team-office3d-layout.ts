@@ -257,7 +257,7 @@ export function teamOffice3dLayoutOf(
   args: {
     leadAdvisor: boolean
     /** The team has a steward, so the lead's floor has its office (ORCA-1692). */
-    steward?: boolean
+    steward: boolean
     previous?: Record<string, (string | null)[]>
   }
 ): Office3dLayout {

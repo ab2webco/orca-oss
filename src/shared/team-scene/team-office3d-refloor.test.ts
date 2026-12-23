@@ -21,7 +21,7 @@ const floor = (key: string, keys: string[], lead = key === ''): TeamSceneFloor =
   free: Math.max(0, 5 - keys.length)
 })
 const building = (...floors: TeamSceneFloor[]) =>
-  teamOffice3dLayoutOf(floors, { leadAdvisor: false })
+  teamOffice3dLayoutOf(floors, { steward: false, leadAdvisor: false })
 const member = (key: string, over: Partial<TeamSceneMemberInput> = {}): TeamSceneMemberInput => ({
   key,
   name: key,

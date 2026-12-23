@@ -1,5 +1,9 @@
 import { DIORAMA_GATE, type DioramaLayout, type DioramaPoint } from './team-diorama-layout'
-import { dioramaBoatFreeAt, type DioramaBoatAway } from './team-diorama-boat-turns'
+import {
+  dioramaBoatFreeAt,
+  dioramaBoatsJoined,
+  type DioramaBoatAway
+} from './team-diorama-boat-turns'
 import type { DioramaGrid } from './team-diorama-nav'
 import type { DioramaRoadNet } from './team-diorama-roads'
 import {
@@ -81,6 +85,10 @@ export type DioramaLeadTrip = {
   planned?: number
   /** The steward's trips under way when this one was planned: the lead keeps a body off them. */
   stewards?: readonly DioramaLeadRound[]
+  /** The steward's boats away when it was planned: still waited for once their visit is dropped. */
+  boats?: readonly DioramaBoatAway[]
+  /** Where members stood when it was planned: a member's later state does not re-time it. */
+  stands?: ReadonlyMap<string, DioramaPoint>
   /** Without `before`: the steward's tell spots its last stop, by `from`, was kept clear of. */
   fromTaken?: readonly DioramaPoint[]
 }
@@ -104,6 +112,7 @@ export function dioramaLeadRoundOf(args: {
   waitForEverySteward?: boolean
 }): DioramaLeadRound {
   const { layout, roads, water, pace, trip } = args
+  const stands = trip.stands ?? args.stands
   const { speed, jump } = dioramaPaceOf(pace)
   const first = trip.before ? dioramaLeadRoundOf({ ...args, trip: trip.before }) : null
   const arrived = first ? first.steps.at(-1)!.start : LONG_AGO
@@ -111,13 +120,15 @@ export function dioramaLeadRoundOf(args: {
   // Why its own arrival: the cue timed `before` without where members stand, so it can be a bit off.
   const departs = first ? Math.max(arrived, trip.planned ?? -Infinity) : trip.start
   // Why only those set out before it leaves: a later one gave way to it, so the trip stays as laid.
-  const stewardAway = (args.boatAway ?? []).filter((a) => a.start <= departs)
+  const stewardAway = dioramaBoatsJoined(trip.boats ?? [], args.boatAway ?? []).filter(
+    (a) => a.start <= departs
+  )
   const plan = dioramaTripOf({ roads, water, speed, start: departs, steps })
   const placeOf = (key: string | null) => {
     for (const island of key === null ? [] : layout.islands) {
       const plot = island.plots.find((p) => p.key === key)
       if (plot) {
-        return { island, stand: args.stands?.get(key!) ?? dioramaStandOf(plot) }
+        return { island, stand: stands?.get(key!) ?? dioramaStandOf(plot) }
       }
     }
     return null
@@ -127,8 +138,8 @@ export function dioramaLeadRoundOf(args: {
   const to = placeOf(trip.to)
   // Why the taken spots, then waits if none is clear: it stood inside the steward (review F3).
   const spotOf = (place: { stand: DioramaPoint }, key: string, taken: readonly DioramaPoint[]) =>
-    dioramaClearTalkSpotOf(roads, args.stands, place.stand, key, taken) ??
-    dioramaTalkSpotOf(roads, args.stands, place.stand, key)
+    dioramaClearTalkSpotOf(roads, stands, place.stand, key, taken) ??
+    dioramaTalkSpotOf(roads, stands, place.stand, key)
   const stood = first?.steps.at(-1)
   // Why where the last trip left it: that spot may have been picked clear of the steward's lines.
   const start =

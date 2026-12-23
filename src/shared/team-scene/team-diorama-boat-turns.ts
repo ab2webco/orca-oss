@@ -7,6 +7,15 @@ import type { DioramaLeadRound } from './team-diorama-lead-round'
 /** A column's boat away from its home dock: from stepping into it there until stepping out again. */
 export type DioramaBoatAway = { column: number; start: number; end: number }
 
+/** Both lists of boats away, each boat once. */
+export const dioramaBoatsJoined = (
+  a: readonly DioramaBoatAway[],
+  b: readonly DioramaBoatAway[]
+): DioramaBoatAway[] => [
+  ...a,
+  ...b.filter((x) => !a.some((y) => y.column === x.column && y.start === x.start))
+]
+
 const near = (a: readonly number[], b: readonly number[]) =>
   Math.abs(a[0]! - b[0]!) < 1e-6 && Math.abs(a[1]! - b[1]!) < 1e-6
 
