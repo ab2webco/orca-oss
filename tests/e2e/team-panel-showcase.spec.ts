@@ -678,10 +678,11 @@ test('the Lumen team in the Team panel: Office across four machines, Figures and
     await openMemberHome(orcaPage, { text: 'Pico' })
     await expect(panel.locator('[data-agent-home-ticket]')).toHaveText('LUM-14')
     await expect(orcaPage.getByText(/Could not open/)).toBeHidden({ timeout: 20_000 })
-    // Why open it: the steward's log is one folded row on a Home by default (owner, ORCA-1652).
-    await panel.locator('[data-team-steward-folded="closed"] [data-team-steward-fold]').click()
-    await expect(panel.locator('[data-team-steward-folded="open"]')).toHaveCount(1)
-    await expect(panel.locator('[data-team-steward-step]')).toHaveCount(2)
+    // Why open it: the steward's log opens from its face in the Home's header (owner, ORCA-1692).
+    await panel.locator('[data-agent-home-header] [data-agent-home-steward]').click()
+    await expect(
+      orcaPage.locator('[data-agent-home-steward-changes] [data-team-steward-step]')
+    ).toHaveCount(2)
     for (const theme of ['dark', 'light'] as const) {
       await setTheme(orcaPage, theme)
       await orcaPage.waitForTimeout(800)

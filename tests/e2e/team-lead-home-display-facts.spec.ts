@@ -172,14 +172,12 @@ test('the lead Home shows the queue and the steward once, with the Display on or
   const marks = panel.locator('[data-team-steward-mark]')
   await orcaPage.setViewportSize({ width: 1440, height: 900 })
 
-  // Display off: Home's own line names the queue, and the steward's move shows once, in its fold.
+  // Display off: Home's own line names the queue, and the steward's move shows once, on its face.
   await expect(queueLine).toHaveText('Queued: 2 · next #1928', { timeout: 30_000 })
   await expect(carousel).toHaveCount(0)
   await expect(marks).toHaveCount(1)
-  await expect(panel.locator('[data-agent-home-lead-detail] [data-team-steward-mark]')).toHaveText(
-    '↑'
-  )
-  await expect(panel.locator('[data-agent-home-header] [data-team-steward-mark]')).toHaveCount(0)
+  await expect(panel.locator('[data-agent-home-steward] [data-team-steward-mark]')).toHaveText('↑')
+  await expect(panel.locator('[data-agent-home-meta] [data-team-steward-mark]')).toHaveCount(0)
   expect(await shownTimes(orcaPage, '#1928')).toBe(1)
   await orcaPage.mouse.move(0, 0)
   await panel.screenshot({ animations: 'disabled', path: testInfo.outputPath('display-off.png') })

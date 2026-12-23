@@ -21060,8 +21060,7 @@
           "paysBack": "the switch pays for its cache rewrite",
           "upward": "the work needed a bigger model"
         }
-      },
-      "noChange": "no change yet"
+      }
     },
     "firstRun": {
       "title": "Start a team",
@@ -22418,6 +22417,10 @@
       "lookScene": "Scene",
       "messages": "Messages",
       "advisorMark": "{{name}}, advisor ({{source}})",
+      "stewardNoChange": "No change yet",
+      "stewardLast": "Last change: {{change}}, {{time}}",
+      "stewardRole": "Picks each agent's model and effort as its work changes.",
+      "stewardChanges": "{{name}}, latest changes",
       "now": "Now",
       "teamNow": "Team now",
       "needsYouOne": "1 needs you",

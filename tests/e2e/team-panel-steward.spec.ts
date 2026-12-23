@@ -280,11 +280,14 @@ test("Team cards show the Orca steward's model choice and its moves", async ({
     }
     const model = panel.locator('[data-agent-home-meta] [data-team-model]')
     // ORCA-1692: a raise a minute ago shows the shared mark; a hold or a kept pick does not.
-    // ORCA-1758: once, in the steward fold when the Home has one, else beside the model.
+    // Once, on the steward's face in the member Home's header (owner, ORCA-1692).
     const mark = panel.locator('[data-team-steward-mark]')
     await openCard(raised)
     await expect(model).toHaveText('Sonnet 5.5 → Opus 5.5 · high')
     await expect(mark).toHaveCount(1)
+    await expect(
+      panel.locator('[data-agent-home-header] [data-agent-home-steward] [data-team-steward-mark]')
+    ).toHaveCount(1)
     await expect(mark).toContainText('↑')
     await openCard(routed)
     await expect(model).toHaveText('Sonnet 5.5 → Opus 5.5 · high')
@@ -322,7 +325,7 @@ test("Team cards show the Orca steward's model choice and its moves", async ({
     }
     await capture('list', 720)
 
-    // The detail says why: the steward's reason, and folded under one line its plan and moves.
+    // The detail says why: the steward's reason; its plan and moves open from its face.
     const pinnedCard = await openCard(pinned)
     await expect(pinnedCard.locator('[data-team-detail="modelChoice"] dd')).toHaveText(
       'kept the model pinned at launch (Orca steward)'
@@ -335,16 +338,30 @@ test("Team cards show the Orca steward's model choice and its moves", async ({
     await expect(raisedCard.locator('[data-team-detail="modelChoice"] dd')).toHaveText(
       'editing code (Orca steward)'
     )
-    // The member Home folds the steward to one line; a click opens its moves in place (ORCA-1652).
-    const fold = raisedCard.locator('[data-team-steward-fold]')
-    await expect(fold).toHaveAttribute('aria-expanded', 'false')
-    await expect(fold).toContainText('Opus 5.5 · high')
+    // The member Home shows the steward as a face in its header, no loose line in the card; its
+    // hover names the last change and a click opens its moves (owner, ORCA-1692).
+    const face = raisedCard.locator('[data-agent-home-header] [data-agent-home-steward]')
+    await expect(face).toHaveAttribute(
+      'aria-label',
+      /^Orca steward: Last change: ↑ Up to Opus 5\.5 · high, /
+    )
     await expect(raisedCard.locator('[data-team-steward-step]')).toHaveCount(0)
-    await capture('card-folded', 900, async () => {
+    await expect(raisedCard.locator('[data-team-card-detail]')).not.toContainText('Steward ·')
+    await capture('card-face', 900, async () => {
       await raisedCard.evaluate((node) => node.scrollIntoView({ block: 'start' }))
     })
-    await fold.click()
-    const detail = raisedCard.locator('[data-team-steward-folded="open"]')
+    await face.hover()
+    const tip = orcaPage
+      .locator('[data-slot="tooltip-content"]')
+      .filter({ hasText: 'Orca steward' })
+    await expect(tip).toContainText("Picks each agent's model and effort as its work changes.")
+    await expect(tip).toContainText('Last change: ↑ Up to Opus 5.5 · high')
+    await capture('card-face-hover', 900, async () => {
+      await face.hover()
+      await expect(tip).toBeVisible()
+    })
+    await face.click()
+    const detail = orcaPage.locator('[data-agent-home-steward-changes]')
     await expect(detail.locator('[data-team-steward-plan]')).toHaveText(
       "Following the lead's plan · implement"
     )

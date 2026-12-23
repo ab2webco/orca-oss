@@ -28,7 +28,6 @@ export function AgentHomeHeader({
   repoId,
   actions,
   model = null,
-  steward = null,
   project = null,
   meta = NO_META,
   onOpen
@@ -47,8 +46,6 @@ export function AgentHomeHeader({
   actions: React.ReactNode
   /** The model, after the host on the muted facts line, in the UI font (ORCA-1652). */
   model?: string | null
-  /** The steward's last move while recent, as `↑ Steward`, after the model (ORCA-1692). */
-  steward?: string | null
   /** The project, first on the facts line: the lead Home reads `project · host · model` (ORCA-1652). */
   project?: string | null
   /** More facts after the model: branch, phase, age. */
@@ -164,14 +161,6 @@ export function AgentHomeHeader({
             <>
               {' · '}
               <span data-team-model="">{model}</span>
-            </>
-          ) : null}
-          {steward ? (
-            <>
-              {' '}
-              <span data-team-steward-mark="" className="font-mono text-foreground/80">
-                {steward}
-              </span>
             </>
           ) : null}
           {meta
