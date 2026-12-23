@@ -69,7 +69,7 @@ export function teamSceneStewardedFloorsOf(
       seen.set(member.paneKey, at)
     }
   }
-  return moved.toSorted((a, b) => a.at - b.at).map(({ floor, member }) => ({ floor, member }))
+  return [...moved].sort((a, b) => a.at - b.at).map(({ floor, member }) => ({ floor, member }))
 }
 
 // Why a few: moves ride a 30 s poll, so an older one waiting longer is no longer news; the 3D

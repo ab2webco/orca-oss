@@ -117,6 +117,6 @@ export function dioramaTalkSpotOf(
       shown(p) &&
       others.every((o) => away(p, o) >= DIORAMA_BODY_CLEAR)
   )
-  const best = fits.toSorted((p, q) => away(p, stand) - away(q, stand))[0]
+  const best = [...fits].sort((p, q) => away(p, stand) - away(q, stand))[0]
   return best ?? spots.find((p) => away(p, stand) >= TALK_APART) ?? spots[0]!
 }
