@@ -143,4 +143,45 @@ describe("the steward's trip in the 3D Office", () => {
     )
     expect(told()).toEqual(['d', 'f', 'a', 'b'])
   })
+
+  it('gives back the cab rides of the visits it drops, so no ride carries nobody', () => {
+    const six = teamOffice3dLayoutOf([floor('', ['a', 'b', 'c']), floor('m2', ['d', 'e', 'f'])], {
+      leadAdvisor: false,
+      steward: true
+    })
+    const keys = ['a', 'b', 'c', 'd', 'e', 'f']
+    const team = (moved: Record<string, number>): TeamSceneInput => ({
+      lead: { key: 'lead', name: 'Lead', characterKey: null, activity: 'working' },
+      advisor: null,
+      steward: true,
+      members: keys.map((key) => ({
+        key,
+        name: key,
+        characterKey: null,
+        activity: 'working' as const,
+        reportId: null,
+        mergedPr: null,
+        site: { stage: 1, broken: false },
+        ...(moved[key] ? { steward: { ...move, at: moved[key] } } : {})
+      }))
+    })
+    const traffic = office3dTraffic()
+    office3dTrafficRead(traffic, six, team({}), 0, 'normal')
+    office3dTrafficRead(traffic, six, team({ d: 1, e: 1, f: 1 }), 1, 'normal')
+    office3dTrafficRead(traffic, six, team({ d: 1, e: 1, f: 1, a: 2, b: 2 }), 2, 'normal')
+    const walkers = [
+      traffic.lead!,
+      traffic.steward!,
+      ...[...traffic.members.values()].map((m) => m.plan)
+    ]
+    const ridden = walkers.flatMap((w) => w.steps.filter((s) => s.kind === 'ride'))
+    const empty = traffic.cab!.rides.filter(
+      (r) =>
+        (r.riders ?? 0) > 0 &&
+        !ridden.some(
+          (s) => Math.abs(s.start - r.start) < 1e-6 && Math.abs(s.start + s.dur - r.end) < 1e-6
+        )
+    )
+    expect(empty).toEqual([])
+  })
 })

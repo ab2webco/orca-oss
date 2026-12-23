@@ -160,6 +160,7 @@ export function TeamSceneDiorama({
       showSteward(stage.steward(), stage.height, leadLine(stage.lead()))
       el.dataset.sceneSteward = stage.stewardWhere()
       el.dataset.dioramaStewardLeg = stage.stewardLeg()
+      el.dataset.dioramaStewardWater = stage.stewardWater()
     }
     setFitted(stage.fitted)
     let raf = 0,

@@ -8,7 +8,7 @@ import type {
 import { dioramaWalkGrid, dioramaWaterGrid } from '../../../../shared/team-scene/team-diorama-nav'
 import { dioramaRoadNet } from '../../../../shared/team-scene/team-diorama-roads'
 import {
-  dioramaStewardMooringOf,
+  dioramaStewardHomeMooringOf,
   dioramaStewardRoundOf
 } from '../../../../shared/team-scene/team-diorama-steward-round'
 import { FIGURES_STEWARD_LOOK } from '../../../../shared/team-scene/team-scene-member-looks'
@@ -49,6 +49,8 @@ export function dioramaSteward(
   where: () => Scene3dStewardWhere
   /** The trip's current leg (walk, board, row, jump, tell, back), '' at its post. */
   leg: () => string
+  /** 'open' while its boat is in the middle of a row, clear of both berths; '' otherwise. */
+  water: () => string
 } {
   const { layout, visits } = args
   const figure = dioramaFigure(kit, FIGURES_STEWARD_LOOK, { lite: args.lite })
@@ -99,12 +101,13 @@ export function dioramaSteward(
     if (isl.home || !dock || !isl.dock) {
       return []
     }
-    const home = dioramaStewardMooringOf(dock, isl.dock.boat).boat
+    const home = dioramaStewardHomeMooringOf(dock, isl.dock.boat).boat
     return [{ column: isl.column, home, boat: dioramaBoat(kit, world) }]
   })
   let told: TeamSceneStewardMove | null = null
   let visiting = false
   let leg = ''
+  let afloat = ''
   const head = new THREE.Vector3()
   const tick = (t: number) => {
     for (const b of boats) {
@@ -115,6 +118,7 @@ export function dioramaSteward(
     const trip = trips.find((one) => t >= one.visit.start && t < one.end)
     visiting = trip !== undefined
     leg = ''
+    afloat = ''
     figure.g.visible = post !== null
     if (!post) {
       return
@@ -141,6 +145,9 @@ export function dioramaSteward(
     const telling = t >= trip.tell.start && t < trip.tell.start + trip.tell.dur
     const step = trip.round.steps.find((s) => t >= s.start && t < s.start + s.dur)
     leg = telling ? 'tell' : t >= trip.tell.start ? `back-${step?.kind ?? ''}` : (step?.kind ?? '')
+    // Why the middle of the row: a still of the crossing taken as the row began showed the dock.
+    const k = step?.kind === 'row' ? (t - step.start) / step.dur : -1
+    afloat = k > 0.35 && k < 0.65 ? 'open' : ''
     poseDioramaFigure(figure, telling ? 'talk' : at.pose === 'talk' ? 'talk' : at.pose, t)
     if (telling) {
       told = trip.visit.move
@@ -177,6 +184,7 @@ export function dioramaSteward(
     says,
     focus: () => (visiting ? figure.g.position : null),
     where: () => (visiting ? 'visit' : figure.g.visible ? 'post' : ''),
-    leg: () => leg
+    leg: () => leg,
+    water: () => afloat
   }
 }

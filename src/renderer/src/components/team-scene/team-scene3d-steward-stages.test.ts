@@ -464,11 +464,13 @@ describe('the Orca steward on a 3D stage (ORCA-1386)', () => {
     let farthest = Infinity
     let spoke = false
     const legs: string[] = []
+    const waters: string[] = []
     for (let t = 9; t < 70; t += 0.05) {
       stage.draw(t)
       if (stage.stewardLeg() !== legs.at(-1)) {
         legs.push(stage.stewardLeg())
       }
+      waters.push(`${stage.stewardLeg()}:${stage.stewardWater()}`)
       const f = drawn!.getObjectByName('diorama-steward')!
       expect(f.visible, `${t}`).toBe(true)
       scale ??= f.scale.x
@@ -492,5 +494,10 @@ describe('the Orca steward on a 3D stage (ORCA-1386)', () => {
       expect(from, `${l} in ${legs.join(' ')}`).toBeGreaterThan(0)
     }
     expect(visits.visits[0]!.end).toBeGreaterThan(visits.visits[0]!.start + 10)
+    // The clip's mid-water still waits on 'open': only mid-row, never at a berth.
+    expect(waters).toContain('row:open')
+    expect(
+      waters.filter((w) => w.endsWith(':open') && !w.startsWith('row') && !w.startsWith('back-row'))
+    ).toEqual([])
   })
 })

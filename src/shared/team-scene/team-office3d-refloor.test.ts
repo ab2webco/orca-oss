@@ -191,3 +191,66 @@ describe('the 3D steward when a floor goes away (ORCA-1692)', () => {
     expect(traffic.stewardTrips).toEqual([])
   })
 })
+
+describe('the 3D steward on its balcony when floors change (delta review R2)', () => {
+  const stewarded = (...floors: TeamSceneFloor[]) =>
+    teamOffice3dLayoutOf(floors, { leadAdvisor: false, steward: true })
+  const team = (moved: boolean, keys: string[]): TeamSceneInput => ({
+    ...input(
+      keys.map((k) =>
+        member(
+          k,
+          moved && k === 'a'
+            ? { steward: { at: 1, lift: 'raise', to: 'Opus', moment: 'edit' } }
+            : {}
+        )
+      )
+    ),
+    steward: true
+  })
+  const three = stewarded(floor('', ['a']), floor('m2', ['c']), floor('m3', ['d']))
+  const levels = (traffic: Office3dTraffic, from: number, to: number) => {
+    const out: number[] = []
+    for (let t = from; t < to; t += 0.05) {
+      const at = office3dWalkerAt(traffic.steward!, t)
+      if (at.pose !== 'gone') {
+        out.push(at.floor)
+      }
+    }
+    return out
+  }
+  const tells = (traffic: Office3dTraffic) =>
+    traffic.steward!.steps.filter((s) => s.kind === 'hold' && s.note?.reason === 'stewarded')
+
+  it('A: seated after a visit, stays in its chair when a floor above goes away', () => {
+    const traffic = office3dTraffic()
+    office3dTrafficRead(traffic, three, team(false, ['a', 'c', 'd']), 0, 'normal')
+    office3dTrafficRead(traffic, three, team(true, ['a', 'c', 'd']), 1, 'normal')
+    const balcony = office3dWalkerAt(traffic.steward!, 200).floor
+    const two = stewarded(floor('', ['a']), floor('m3', ['d']))
+    office3dTrafficRead(traffic, two, team(true, ['a', 'd']), 200, 'normal')
+    for (const level of levels(traffic, 200, 210)) {
+      expect(level).toBeCloseTo(balcony)
+    }
+  })
+
+  it("B: walking to a member on the lead's floor, keeps its tell when a floor above goes away", () => {
+    const traffic = office3dTraffic()
+    office3dTrafficRead(traffic, three, team(false, ['a', 'c', 'd']), 0, 'normal')
+    office3dTrafficRead(traffic, three, team(true, ['a', 'c', 'd']), 1, 'normal')
+    expect(tells(traffic)).toHaveLength(1)
+    const two = stewarded(floor('', ['a']), floor('m3', ['d']))
+    office3dTrafficRead(traffic, two, team(true, ['a', 'd']), 2, 'normal')
+    expect(tells(traffic)).toHaveLength(1)
+  })
+
+  it('C: mid-visit, a floor added above the lead never lifts it a storey', () => {
+    const traffic = office3dTraffic()
+    const two = stewarded(floor('', ['a']), floor('m3', ['d']))
+    office3dTrafficRead(traffic, two, team(false, ['a', 'd']), 0, 'normal')
+    office3dTrafficRead(traffic, two, team(true, ['a', 'd']), 1, 'normal')
+    office3dTrafficRead(traffic, three, team(true, ['a', 'c', 'd']), 2, 'normal')
+    const lead = three.floors.findIndex((f) => f.lead)
+    expect(Math.max(...levels(traffic, 2, 120))).toBeLessThan(lead + 1)
+  })
+})

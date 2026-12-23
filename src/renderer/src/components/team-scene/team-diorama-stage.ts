@@ -42,6 +42,8 @@ export type DioramaStage = {
   steward: () => Scene3dStewardSays | null
   stewardWhere: () => Scene3dStewardWhere
   stewardLeg: () => string
+  /** 'open' while the steward's boat is mid-row, for a spec's still of the crossing. */
+  stewardWater: () => string
   /** The lead's line for its first seconds by a member who asked, else null. */
   lead: () => { key: string; x: number; top: number; feet: number } | null
 }
@@ -278,6 +280,7 @@ export function dioramaStage(
     steward: () => steward?.says(fit.camera, { width: args.width, height: fit.height }) ?? null,
     stewardWhere: () => steward?.where() ?? '',
     stewardLeg: () => steward?.leg() ?? '',
+    stewardWater: () => steward?.water() ?? '',
     lead: () => lead.says(fit.camera, { width: args.width, height: fit.height }),
     // Why the sun too: its shadow map lives outside the world, and leaked on every rebuild.
     dispose: () => {

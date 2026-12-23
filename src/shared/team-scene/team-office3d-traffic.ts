@@ -4,7 +4,9 @@ import { office3dLeadRoundOf, type Office3dRound } from './team-office3d-walkers
 import { office3dMembersRead, type Office3dMember } from './team-office3d-members'
 import { office3dQueued, type Office3dQueue } from './team-office3d-planner'
 import { office3dRefloor, type Office3dFloorKeys } from './team-office3d-refloor'
+import { office3dCabUnbook } from './team-office3d-cab-unbook'
 import { office3dStewardRoundOf } from './team-office3d-steward-round'
+import { office3dVisitClashEnd } from './team-office3d-visit-clash'
 import { teamSceneEventsBetween } from './team-scene-events'
 import type { TeamSceneInput, TeamSceneStewardMove } from './team-scene-types'
 
@@ -109,16 +111,28 @@ export function office3dTrafficRead(
   // Why after the newcomers sit: they walk in from the lobby and ride up, and a welcome at an empty
   // desk read as the lead greeting nobody (owner, ORCA-1692).
   const arrivals = brief.map((key) => traffic.members.get(key)?.plan.steps.at(-1)?.start ?? now)
-  const start = Math.max(now, busyUntil, ...arrivals)
-  const trip = office3dLeadRoundOf({
-    layout,
-    needs: talk,
-    visits: brief,
-    pace,
-    start,
-    cab: traffic.cab,
-    queued: office3dQueued(traffic.queue)
-  })
+  let start = Math.max(now, busyUntil, ...arrivals)
+  const plan = () =>
+    office3dLeadRoundOf({
+      layout,
+      needs: talk,
+      visits: brief,
+      pace,
+      start,
+      cab: traffic.cab!,
+      queued: office3dQueued(traffic.queue)
+    })
+  let trip = plan()
+  // Why it waits: the steward already talks by a neighbouring desk, on the spot the lead would take.
+  for (let tries = 0; tries < CLASH_TRIES; tries++) {
+    const clash = office3dVisitClashEnd(trip.steps, traffic.steward?.steps ?? [])
+    if (clash === null) {
+      break
+    }
+    office3dCabUnbook(traffic.cab, trip.steps)
+    start = clash
+    trip = plan()
+  }
   // Why cut at the trip's start: it sits until the event, then gets up, never both at once.
   const kept = traffic.lead.steps
     .filter((s) => s.start < start)
@@ -127,6 +141,7 @@ export function office3dTrafficRead(
 }
 
 const STEWARD_QUEUE_MAX = 3
+const CLASH_TRIES = 4
 
 /** Busy until its last step that is not sitting at its desk; sitting there is not busy. */
 const busyUntil = (round: Office3dRound, now: number): number =>
@@ -164,6 +179,7 @@ function office3dStewardRead(
     return
   }
   const waiting = traffic.stewardTrips.filter((t) => t.start > now)
+  const dropFrom = waiting[0]?.start
   // Why at most three, the oldest dropped: an older move waiting longer is no longer news, as in
   // the 2D queue and the old visit queue (ORCA-1692).
   const told = [...waiting, ...moves].slice(-STEWARD_QUEUE_MAX)
@@ -171,18 +187,36 @@ function office3dStewardRead(
   const kept = traffic.steward.steps
     .filter((s) => s.start < start)
     .map((s) => (s.start + s.dur > start ? { ...s, dur: start - s.start } : s))
+  if (dropFrom !== undefined) {
+    office3dCabUnbook(
+      traffic.cab!,
+      traffic.steward.steps.filter((s) => s.start >= dropFrom)
+    )
+  }
   traffic.steward = { steps: kept, total: Infinity, cab: traffic.cab! }
   traffic.stewardTrips = traffic.stewardTrips.filter((t) => t.start <= now)
   for (const one of told) {
-    const trip = office3dStewardRoundOf({
-      layout,
-      key: one.key,
-      move: one.move,
-      pace,
-      start,
-      cab: traffic.cab!,
-      queued: office3dQueued(traffic.queue)
-    })
+    const plan = () =>
+      office3dStewardRoundOf({
+        layout,
+        key: one.key,
+        move: one.move,
+        pace,
+        start,
+        cab: traffic.cab!,
+        queued: office3dQueued(traffic.queue)
+      })
+    let trip = plan()
+    // Why it waits: the lead talks by a neighbouring desk, on the spot the steward would take.
+    for (let tries = 0; trip && tries < CLASH_TRIES; tries++) {
+      const clash = office3dVisitClashEnd(trip.steps, traffic.lead?.steps ?? [])
+      if (clash === null) {
+        break
+      }
+      office3dCabUnbook(traffic.cab!, trip.steps)
+      start = clash
+      trip = plan()
+    }
     if (!trip) {
       continue
     }

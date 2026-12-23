@@ -37,6 +37,7 @@ vi.mock('./team-diorama-stage', () => ({
     steward: () => null,
     stewardWhere: () => '',
     stewardLeg: () => '',
+    stewardWater: () => '',
     lead: () => null
   }))
 }))

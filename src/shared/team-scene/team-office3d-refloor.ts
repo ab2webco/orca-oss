@@ -24,12 +24,16 @@ const keysOf = (layout: Office3dLayout): Office3dFloorKeys => ({
   lead: layout.floors.find((f) => f.lead)?.key ?? ''
 })
 
+// Why down, not to the nearest: the steward's balcony is half a storey above its floor, and rounded
+// up it read as the floor above, so a change there moved or dropped it (delta review R2).
+const floorOfLevel = (x: number): number => Math.floor(x + 1e-6)
+
 /** An old floor index, maybe mid-ride, as a new one; a floor that went away becomes the one below. */
 function renumberOf(prev: readonly string[], next: readonly string[]) {
   const index = new Map(next.map((key, i) => [key, i]))
   const moved = prev.map((key) => index.get(key))
   return (x: number): number => {
-    const base = Math.max(0, Math.min(prev.length - 1, Math.round(x)))
+    const base = Math.max(0, Math.min(prev.length - 1, floorOfLevel(x)))
     for (let j = base; j >= 0; j--) {
       const to = moved[j]
       if (to !== undefined) {
@@ -70,7 +74,7 @@ export function office3dRefloor(
     return
   }
   const f = renumberOf(prev.keys, next.keys)
-  const gone = (x: number) => !next.keys.includes(prev.keys[Math.round(x)] ?? '\0')
+  const gone = (x: number) => !next.keys.includes(prev.keys[floorOfLevel(x)] ?? '\0')
   const cut = prev.lead !== next.lead || prev.keys.some((key) => !next.keys.includes(key))
   // Read before re-numbering: who stands on a floor that went away, and who still needs the cab.
   const lost = (plan: Office3dRound) => {

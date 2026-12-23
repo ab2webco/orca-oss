@@ -32,6 +32,7 @@ const stage = {
   steward: () => null,
   stewardWhere: () => '',
   stewardLeg: () => '',
+  stewardWater: () => '',
   lead: () => null
 }
 vi.mock('./team-diorama-stage', () => ({

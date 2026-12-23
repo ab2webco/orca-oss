@@ -11,6 +11,7 @@ import { dioramaRoadNet } from './team-diorama-roads'
 import {
   DIORAMA_STEWARD_TELL,
   dioramaStewardMooringOf,
+  dioramaStewardHomeMooringOf,
   dioramaStewardRoundOf,
   type DioramaRowWindow
 } from './team-diorama-steward-round'
@@ -90,7 +91,7 @@ describe("the steward's trips in Figures (ORCA-1692)", () => {
     const column = layout.islands.find((i) => !i.home)!.column
     const leadHome = layout.homeDocks[column]!.boat
     const island = layout.islands.find((i) => !i.home)!
-    const mineHome = dioramaStewardMooringOf(layout.homeDocks[column]!, island.dock!.boat).boat
+    const mineHome = dioramaStewardHomeMooringOf(layout.homeDocks[column]!, island.dock!.boat).boat
     let closest = Infinity
     for (let t = 0; t < trip.end + 5; t += 0.05) {
       const a = dioramaBoatAt(lead, column, leadHome, t)
@@ -116,5 +117,35 @@ describe("the steward's trips in Figures (ORCA-1692)", () => {
       })!
       expect(trip.tell.dur, pace).toBe(DIORAMA_STEWARD_TELL)
     }
+  })
+
+  it("rows from a berth of its own at the lead's island: never through the lead's moored boat or the pier", () => {
+    const trip = visit('x')
+    const island = layout.islands.find((i) => !i.home)!
+    const column = island.column
+    const dock = layout.homeDocks[column]!
+    const leadBoat = dock.boat
+    const mineHome = dioramaStewardHomeMooringOf(dock, island.dock!.boat).boat
+    // The home pier as drawn: 1 wide, from the shore at z 8.3, 1.8 long; a hull 1.38 wide, 2.7 long.
+    const pier = { x0: dock.end[0] - 0.5, x1: dock.end[0] + 0.5, z0: 8.3, z1: 10.1 }
+    const HULL = 1.38
+    let rowed = false
+    for (let t = 10; t < trip.end + 2; t += 0.05) {
+      const b = dioramaBoatAt(trip.round, column, mineHome, t)
+      rowed ||= b.moving
+      expect(Math.hypot(b.at[0] - leadBoat[0], b.at[1] - leadBoat[1]), `${t}`).toBeGreaterThan(HULL)
+      const [hx, hz] = b.heading
+        ? [b.heading[0] / Math.hypot(...b.heading), b.heading[1] / Math.hypot(...b.heading)]
+        : [0, 1]
+      for (const along of [-1.36, 0, 1.36, 1.8]) {
+        for (const across of [-HULL / 2, 0, HULL / 2]) {
+          const x = b.at[0] + hx * along - hz * across
+          const z = b.at[1] + hz * along + hx * across
+          const inPier = x > pier.x0 && x < pier.x1 && z > pier.z0 && z < pier.z1
+          expect(inPier, `hull in the pier at ${t.toFixed(2)}`).toBe(false)
+        }
+      }
+    }
+    expect(rowed).toBe(true)
   })
 })

@@ -101,17 +101,28 @@ describe("the lead's visit in the 3D Office", () => {
     // Laid out around it in the real building: team-office3d-welcome-view.test.ts.
   })
 
-  it('keeps the face box still while the member nods its answer, so the line is not re-keyed', () => {
-    const { visit } = setup('ciRed')
-    const camera = new THREE.PerspectiveCamera(40, 2, 0.1, 100)
-    camera.position.set(3, 4, 14)
-    camera.lookAt(3, 1, 4)
-    camera.updateMatrixWorld()
-    const faces = new Set<string>()
-    for (let t = 10; t < 14; t += 1 / 30) {
-      visit.tick(t)
-      faces.add(JSON.stringify(visit.says(camera, { width: 1400, height: 700 })!.face))
+  it.each([
+    [1400, 14],
+    [1400, 11],
+    [1000, 12.5]
+  ])(
+    'keeps the face box still while the member nods its answer, at %i px with the camera at z %d',
+    (width, z) => {
+      const { visit } = setup('ciRed')
+      const camera = new THREE.PerspectiveCamera(40, 2, 0.1, 100)
+      camera.position.set(3, 4, z)
+      camera.lookAt(3, 1, 4)
+      camera.updateMatrixWorld()
+      let changes = 0
+      let last = ''
+      for (let t = 10; t < 14; t += 1 / 30) {
+        visit.tick(t)
+        const face = JSON.stringify(visit.says(camera, { width, height: width / 2 })!.face)
+        changes += last !== '' && face !== last ? 1 : 0
+        last = face
+      }
+      // Why changes, not distinct boxes: two boxes taking turns re-keyed the line every turn.
+      expect(changes).toBe(0)
     }
-    expect(faces.size).toBeLessThanOrEqual(2)
-  })
+  )
 })

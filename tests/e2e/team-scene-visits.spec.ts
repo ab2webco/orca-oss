@@ -216,8 +216,8 @@ test('the Figures steward rows to a member on another island and back', async ({
     // Why board or row: boarding lasts under a second, and the poll may land just after it.
     await leg(/^(board|row)$/, 90_000)
     await shoot('figures-2-boarding')
-    await leg('row', 60_000)
-    await orcaPage.waitForTimeout(1_000)
+    // Why the middle of the row: a still as the row began still showed the boat at the dock.
+    await expect(canvas).toHaveAttribute('data-diorama-steward-water', 'open', { timeout: 60_000 })
     await shoot('figures-3-mid-water')
     // Reached the member: the steward stands by Yoshi and says its raise.
     await leg('tell', 90_000)

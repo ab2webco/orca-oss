@@ -18,6 +18,8 @@ const JUMP = 1.6
 /** Its boat lies this far out from the pier's line, and this far back from the end along it. */
 const BESIDE = 0.8
 const BACK = 1.2
+const HOME_BESIDE = -2.4
+const HOME_BACK = -1.6
 
 /** A row of the lead's: the steward waits on the dock while the lead's boat is out on that column. */
 export type DioramaRowWindow = { column: number; start: number; dur: number }
@@ -27,14 +29,33 @@ export type DioramaRowWindow = { column: number; start: number; dur: number }
  * facing `other`, the column's far dock. The lead's boat lies off the end and rows away from the
  * shore, so it never passes the steward's, and the steward steps down from the pier beside it.
  */
-export function dioramaStewardMooringOf(dock: DioramaDock, other: DioramaPoint): DioramaDock {
+export function dioramaStewardMooringOf(
+  dock: DioramaDock,
+  other: DioramaPoint,
+  beside = BESIDE,
+  back = BACK
+): DioramaDock {
   const [dx, dz] = [dock.boat[0] - dock.end[0], dock.boat[1] - dock.end[1]]
   const len = Math.hypot(dx, dz) || 1
   const [ux, uz] = [dx / len, dz / len]
   const toward = -uz * (other[0] - dock.boat[0]) + ux * (other[1] - dock.boat[1]) > 0 ? 1 : -1
-  const end: DioramaPoint = [dock.end[0] - ux * BACK, dock.end[1] - uz * BACK]
-  return { end, boat: [end[0] - toward * uz * BESIDE, end[1] + toward * ux * BESIDE] }
+  const end: DioramaPoint = [dock.end[0] - ux * back, dock.end[1] - uz * back]
+  return { end, boat: [end[0] - toward * uz * beside, end[1] + toward * ux * beside] }
 }
+
+/**
+ * Its mooring at the lead's island, where the lead's boat lies off the pier's end: a hull's width
+ * clear of the pier and abreast of the lead's boat, not through either (owner's Figures clip,
+ * ORCA-1692). The far island has no moored boat, so its mooring stays close in.
+ */
+export const dioramaStewardHomeMooringOf = (
+  dock: DioramaDock,
+  other: DioramaPoint
+): DioramaDock => ({
+  // Why it boards from the pier's end: its berth lies out in the water, past the planks.
+  end: dock.end,
+  boat: dioramaStewardMooringOf(dock, other, HOME_BESIDE, HOME_BACK).boat
+})
 
 /**
  * One visit of the steward from its post at `start`: to a spot beside `key`, rowing its own boat
@@ -67,7 +88,7 @@ export function dioramaStewardRoundOf(args: {
   const plan = dioramaTripOf({ roads, water, speed, start: args.start })
   const home = island.home ? null : layout.homeDocks[island.column]
   const away = home && island.dock
-  const mine = away ? dioramaStewardMooringOf(home, island.dock!.boat) : null
+  const mine = away ? dioramaStewardHomeMooringOf(home, island.dock!.boat) : null
   const theirs = away ? dioramaStewardMooringOf(island.dock!, home.boat) : null
   // Waits on the pier, standing, until the lead's boat is not out on this column for its whole row.
   const waitToRow = (at: DioramaPoint, from: DioramaPoint, to: DioramaPoint) => {

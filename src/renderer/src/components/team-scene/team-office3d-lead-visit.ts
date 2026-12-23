@@ -23,6 +23,7 @@ const TURN = 1.2
 const TURN_TOWARD = 0.7
 const FOLDER = 0xd9b26a
 const FACE_GRID = 16
+const FACE_PAD = 10
 
 /**
  * The lead's visit to a member's desk in the 3D Office: its line, the member turning to answer, and
@@ -79,6 +80,7 @@ export function office3dLeadVisit(args: {
     }
   }
   const head = new THREE.Vector3()
+  let held: { key: string; face: Office3dLeadSays['face'] } | null = null
   const says = (camera: THREE.Camera, size: { width: number; height: number }) => {
     if (!note || !lead.g.visible) {
       return null
@@ -109,19 +111,35 @@ export function office3dLeadVisit(args: {
         )
     const xs = corners.map((c) => xOf(c.x))
     const ys = corners.map((c) => yOf(c.y))
-    // Why on a coarse grid, outward: the answering member nods, and a face box that moved each
-    // frame re-keyed the line, rendering it again and flickering crowded camera buttons.
-    const lo = (v: number) => Math.floor(v / FACE_GRID) * FACE_GRID
-    const hi = (v: number) => Math.ceil(v / FACE_GRID) * FACE_GRID
-    const face =
+    // Why held while the face stays inside it: the answering member nods, and a face box that
+    // moved, even between two grid cells, re-keyed the line, rendering it again and flickering
+    // crowded camera buttons (delta review R4). Padded and snapped outward, so it still covers it.
+    const raw =
       corners.length > 0
-        ? {
-            left: lo(Math.min(...xs)),
-            top: lo(Math.min(...ys)),
-            width: hi(Math.max(...xs)) - lo(Math.min(...xs)),
-            height: hi(Math.max(...ys)) - lo(Math.min(...ys))
-          }
-        : { left: 0, top: 0, width: 0, height: 0 }
+        ? { x0: Math.min(...xs), x1: Math.max(...xs), y0: Math.min(...ys), y1: Math.max(...ys) }
+        : null
+    const kept =
+      raw &&
+      held &&
+      held.key === note.key &&
+      raw.x0 >= held.face.left &&
+      raw.y0 >= held.face.top &&
+      raw.x1 <= held.face.left + held.face.width &&
+      raw.y1 <= held.face.top + held.face.height
+    if (raw && !kept) {
+      const lo = (v: number) => Math.floor((v - FACE_PAD) / FACE_GRID) * FACE_GRID
+      const hi = (v: number) => Math.ceil((v + FACE_PAD) / FACE_GRID) * FACE_GRID
+      held = {
+        key: note.key,
+        face: {
+          left: lo(raw.x0),
+          top: lo(raw.y0),
+          width: hi(raw.x1) - lo(raw.x0),
+          height: hi(raw.y1) - lo(raw.y0)
+        }
+      }
+    }
+    const face = raw && held ? held.face : { left: 0, top: 0, width: 0, height: 0 }
     return {
       face,
       key: note.key,
