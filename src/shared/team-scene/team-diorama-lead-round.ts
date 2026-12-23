@@ -1,6 +1,7 @@
 import { DIORAMA_GATE, type DioramaLayout, type DioramaPoint } from './team-diorama-layout'
-import { polyLengths, type DioramaGrid } from './team-diorama-nav'
-import { DIORAMA_BODY_CLEAR, type DioramaRoadNet } from './team-diorama-roads'
+import type { DioramaGrid } from './team-diorama-nav'
+import type { DioramaRoadNet } from './team-diorama-roads'
+import { dioramaTalkSpotOf, dioramaTripOf } from './team-diorama-trip'
 
 // Why a plan, not a simulation: the lead's trip is laid out once per read of the team, so any
 // moment of it is a pure lookup and reduced motion can show one still frame of it. It never loops:
@@ -53,30 +54,9 @@ export const dioramaStandOf = (plot: { x: number; z: number }): DioramaPoint => 
   plot.z + 1.2
 ]
 
-/** The camera's ground direction (team-diorama-camera's DIORAMA_VIEW): it looks from +x, +z. */
-export const DIORAMA_VIEW_XZ: DioramaPoint = [1, 1]
+export { DIORAMA_VIEW_XZ } from './team-diorama-trip'
 
-const WALK = 1.8
-const ROW = 1.5
-/** A step into or out of the boat takes this long on top of its walk, and so does sitting down. */
-const STEP_IN = 0.3
-const SIT_DOWN = 0.6
 const JUMP = 1.6
-const TALK_APART = 1.3
-const TALK_FROM: DioramaPoint[] = [
-  [0, 1.2],
-  [0, 2],
-  [1.4, 0],
-  [-1.4, 0],
-  [0, -1.4]
-]
-/** Further road spots around a member, nearest first, for when the five above would hide it. */
-const TALK_RING: DioramaPoint[] = [1.6, 2.2, 2.8].flatMap((r) =>
-  Array.from({ length: 16 }, (_, i): DioramaPoint => {
-    const a = (i / 16) * Math.PI * 2
-    return [r * Math.cos(a), r * Math.sin(a)]
-  })
-)
 /** Before any read: the boat a lead stayed by is already moored at that island. */
 const LONG_AGO = -1e6
 
@@ -111,46 +91,7 @@ export function dioramaLeadRoundOf(args: {
   const arrived = first ? first.steps.at(-1)!.start : LONG_AGO
   const steps: DioramaLeadStep[] = first ? first.steps.slice(0, -1) : []
   // Why its own arrival: the cue timed `before` without where members stand, so it can be a bit off.
-  let t = first ? arrived : trip.start
-  const push = (step: DioramaLeadStep) => {
-    steps.push(step)
-    t += step.dur
-  }
-  const walk = (from: DioramaPoint, to: DioramaPoint): DioramaPoint => {
-    const pts = roads.route(from, to)
-    const cum = polyLengths(pts)
-    push({ kind: 'walk', pts, cum, start: t, dur: cum.at(-1)! / (WALK * speed) + 0.5 / speed })
-    return pts.at(-1)!
-  }
-  // Why the moorings in place of the path's ends: the grid starts and ends at cell centres a bit
-  // off them, so the lead stepped onto a boat that was not there; a stub to them turned it (ORCA-1550).
-  const row = (column: number, from: DioramaPoint, to: DioramaPoint) => {
-    const pts = [from, ...water.path(from, to).slice(1, -1), to]
-    const cum = polyLengths(pts)
-    push({
-      kind: 'row',
-      column,
-      pts,
-      cum,
-      start: t,
-      dur: cum.at(-1)! / (ROW * speed) + 1.2 / speed
-    })
-  }
-  const board = (dockEnd: DioramaPoint, boat: DioramaPoint, into: boolean) => {
-    const walkDur = Math.hypot(boat[0] - dockEnd[0], boat[1] - dockEnd[1]) / (WALK * speed)
-    const stepOf = (sitting: boolean) =>
-      sitting
-        ? { from: boat, to: boat, sitting, dur: SIT_DOWN / speed }
-        : {
-            from: into ? dockEnd : boat,
-            to: into ? boat : dockEnd,
-            sitting,
-            dur: walkDur + STEP_IN / speed
-          }
-    for (const sitting of into ? [false, true] : [true, false]) {
-      push({ kind: 'board', into, start: t, ...stepOf(sitting) })
-    }
-  }
+  const plan = dioramaTripOf({ roads, water, speed, start: first ? arrived : trip.start, steps })
   const placeOf = (key: string | null) => {
     for (const island of key === null ? [] : layout.islands) {
       const plot = island.plots.find((p) => p.key === key)
@@ -160,35 +101,11 @@ export function dioramaLeadRoundOf(args: {
     }
     return null
   }
-  // Why apart and beside: the lead talks from the road a step away, never inside the member, never
-  // between the camera and it (it hid the asker, ORCA-1336), and never inside another member.
-  const talkSpotOf = (stand: DioramaPoint, key: string): DioramaPoint => {
-    const others = [...(args.stands ?? [])].filter(([k]) => k !== key).map(([, at]) => at)
-    const spots = [
-      ...TALK_FROM.map(([dx, dz]) => roads.on([stand[0] + dx, stand[1] + dz])),
-      ...TALK_RING.map(([dx, dz]) => roads.on([stand[0] + dx, stand[1] + dz]))
-    ]
-    const away = (p: DioramaPoint, q: DioramaPoint) => Math.hypot(p[0] - q[0], p[1] - q[1])
-    const shown = (p: DioramaPoint) => {
-      const [dx, dz] = [p[0] - stand[0], p[1] - stand[1]]
-      const [vx, vz] = DIORAMA_VIEW_XZ
-      const side = Math.abs(dx * vz - dz * vx) / Math.hypot(vx, vz)
-      return side >= DIORAMA_BODY_CLEAR || dx * vx + dz * vz <= 0
-    }
-    const fits = spots.filter(
-      (p) =>
-        away(p, stand) >= TALK_APART &&
-        shown(p) &&
-        others.every((o) => away(p, o) >= DIORAMA_BODY_CLEAR)
-    )
-    const best = fits.toSorted((p, q) => away(p, stand) - away(q, stand))[0]
-    return best ?? spots.find((p) => away(p, stand) >= TALK_APART) ?? spots[0]!
-  }
   const gate = roads.on(DIORAMA_GATE)
   const from = placeOf(trip.from)
   const to = placeOf(trip.to)
-  const start = from ? talkSpotOf(from.stand, trip.from!) : gate
-  const end = to ? talkSpotOf(to.stand, trip.to!) : gate
+  const start = from ? dioramaTalkSpotOf(roads, args.stands, from.stand, trip.from!) : gate
+  const end = to ? dioramaTalkSpotOf(roads, args.stands, to.stand, trip.to!) : gate
   const away = (p: typeof from) => (p && !p.island.home && p.island.dock ? p.island : null)
   const fromIsland = away(from)
   const toIsland = away(to)
@@ -210,13 +127,13 @@ export function dioramaLeadRoundOf(args: {
     face: from?.stand ?? null,
     pose: from ? 'talk' : 'idle',
     start: arrived,
-    dur: t - arrived
+    dur: plan.now() - arrived
   })
   let here = start
   const same = start[0] === end[0] && start[1] === end[1]
   // Why: a jump between two spots that are the same is a blink in mid-air, not a move.
   if (jump && !same) {
-    push({ kind: 'jump', from: start, to: end, start: t, dur: JUMP })
+    plan.push({ kind: 'jump', from: start, to: end, start: plan.now(), dur: JUMP })
     here = end
   } else if (fromIsland !== toIsland || fromIsland === null) {
     for (const island of [fromIsland, toIsland]) {
@@ -226,20 +143,20 @@ export function dioramaLeadRoundOf(args: {
       }
       const outbound = island === toIsland
       const [setOff, landAt] = outbound ? [dock, island.dock!] : [island.dock!, dock]
-      walk(here, setOff.end)
-      board(setOff.end, setOff.boat, true)
-      row(island.column, setOff.boat, landAt.boat)
-      board(landAt.end, landAt.boat, false)
+      plan.walk(here, setOff.end)
+      plan.board(setOff.end, setOff.boat, true)
+      plan.row(island.column, setOff.boat, landAt.boat)
+      plan.board(landAt.end, landAt.boat, false)
       here = landAt.end
     }
   }
   if (!same && here !== end) {
-    walk(here, end)
+    plan.walk(here, end)
   }
   steps.push(
     to
-      ? { kind: 'hold', at: end, face: to.stand, pose: 'talk', start: t, dur: Infinity }
-      : { kind: 'hold', at: end, face: null, pose: 'idle', start: t, dur: Infinity }
+      ? { kind: 'hold', at: end, face: to.stand, pose: 'talk', start: plan.now(), dur: Infinity }
+      : { kind: 'hold', at: end, face: null, pose: 'idle', start: plan.now(), dur: Infinity }
   )
   return { steps, total: Infinity }
 }

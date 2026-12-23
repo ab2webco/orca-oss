@@ -1,8 +1,7 @@
 import * as THREE from 'three'
 import type { DioramaPlotView } from '../../../../shared/team-scene/team-diorama-actions'
 import type { DioramaCue } from '../../../../shared/team-scene/team-diorama-cues'
-import type { DioramaLayout, DioramaPoint } from '../../../../shared/team-scene/team-diorama-layout'
-import { dioramaWalkGrid } from '../../../../shared/team-scene/team-diorama-nav'
+import type { DioramaLayout } from '../../../../shared/team-scene/team-diorama-layout'
 import type { DioramaPace } from '../../../../shared/team-scene/team-diorama-lead-round'
 import type { TeamSceneInput } from '../../../../shared/team-scene/team-scene-types'
 import type { TeamSceneStatusColors } from './team-scene-painter-marks'
@@ -24,15 +23,10 @@ import { dioramaRises } from './team-diorama-rise'
 import { dioramaHomeProps } from './team-diorama-camp'
 import { dioramaAim, dioramaFollow, dioramaSpanOf, type DioramaView } from './team-diorama-view'
 import { dioramaWorld, type DioramaWords } from './team-diorama-world-meshes'
-import { FIGURES_STEWARD_LOOK } from '../../../../shared/team-scene/team-scene-member-looks'
 import type { Scene3dStewardVisits } from '../../../../shared/team-scene/team-scene3d-steward'
-import { dioramaFigure, type DioramaFigure } from './team-diorama-figures'
-import type { DioramaKit } from './team-diorama-kit'
-import {
-  scene3dStewardActor,
-  type Scene3dStewardSays,
-  type Scene3dStewardWhere
-} from './team-scene3d-steward-actor'
+import type { DioramaFigure } from './team-diorama-figures'
+import { dioramaSteward } from './team-diorama-steward'
+import type { Scene3dStewardSays, Scene3dStewardWhere } from './team-scene3d-steward-says'
 
 export type DioramaStage = {
   height: number
@@ -138,9 +132,10 @@ export function dioramaStage(
     ? dioramaSteward(kit, world, {
         layout,
         visits: args.steward,
-        cast: cast.figures,
-        lead: lead.figure.g,
-        lite
+        pace: args.pace,
+        lite,
+        stands,
+        lead: lead.round
       })
     : null
   ticks.push(...(steward ? [steward.tick] : []))
@@ -269,62 +264,4 @@ export function dioramaStage(
   }
 }
 
-// Why beside the member as the camera sees it: in front it hid the member, behind it was hidden.
-const VIEW = new THREE.Vector2(1, 1).normalize()
-const ASIDE = 1.1
-const APPROACH = 2
-
 const STEWARD_HEIGHT = 2
-// Why front left of the gate: on the home island, off the lead's road and clear of Jev's tower.
-const STEWARD_POST: DioramaPoint = [-3.6, 4.6]
-const STEWARD_FACES: DioramaPoint = [0.4, 2.6]
-
-/**
- * The Orca steward (ORCA-1386): at its post on the home island while the team has one, it walks
- * to a member there and back (ORCA-1692); to another island's member it walks up from behind.
- */
-function dioramaSteward(
-  kit: DioramaKit,
-  world: THREE.Object3D,
-  args: {
-    layout: DioramaLayout
-    visits: Scene3dStewardVisits
-    cast: ReadonlyMap<string, DioramaFigure>
-    lead: THREE.Object3D
-    lite: boolean
-  }
-): ReturnType<typeof scene3dStewardActor> & { figure: DioramaFigure } {
-  const { layout, cast } = args
-  const figure = dioramaFigure(kit, FIGURES_STEWARD_LOOK, { lite: args.lite })
-  world.add(figure.g)
-  const walk = dioramaWalkGrid(layout)
-  const home = layout.islands.find((isl) => isl.home)
-  const post = home ? walk.spot(STEWARD_POST) : null
-  // Why where the lead stood at this read: a lead walking past mid-visit must not flip its side.
-  const leadAt = args.lead.position.clone()
-  const actor = scene3dStewardActor(
-    figure,
-    args.visits,
-    (key) => {
-      const member = cast.get(key)?.g
-      if (!member?.visible) {
-        return null
-      }
-      const { x, z } = member.position
-      // Why the lead's side: the camera keeps the lead in frame, and on the far side, by a member at
-      // the 219 px frame's edge, the steward's line found no room (ORCA-1692).
-      const toLead = (leadAt.x - x) * VIEW.y - (leadAt.z - z) * VIEW.x
-      const side = toLead < 0 ? -1 : 1
-      const shoulder = [x + side * VIEW.y * ASIDE, z - side * VIEW.x * ASIDE] as const
-      const onHome = home?.plots.some((plot) => plot.key === key)
-      const path = post && onHome ? walk.path(post, [shoulder[0], shoulder[1]]) : []
-      if (path.length >= 2) {
-        return { path, face: [x, z], y: 0, scale: 1, fromPost: true }
-      }
-      const from = [shoulder[0] - VIEW.x * APPROACH, shoulder[1] - VIEW.y * APPROACH] as const
-      return { path: [from, shoulder], face: [x, z], y: 0, scale: 1 }
-    },
-    post ? { at: post, face: STEWARD_FACES, y: 0, scale: 1 } : null
-  )
-  return { ...actor, figure }
-}

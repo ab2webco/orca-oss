@@ -10,7 +10,7 @@ import type { DioramaFigure } from './team-diorama-figures'
 import { poseDioramaFigure } from './team-diorama-poses'
 import { office3dDev } from './team-office3d-dev'
 import { OFFICE3D_SIT_Y, poseOffice3dSeated } from './team-office3d-seated-poses'
-import type { Scene3dStewardSays, Scene3dStewardWhere } from './team-scene3d-steward-actor'
+import type { Scene3dStewardSays, Scene3dStewardWhere } from './team-scene3d-steward-says'
 
 /**
  * The steward in the 3D Office (owner, ORCA-1692): at its desk in its office it sits and types; for

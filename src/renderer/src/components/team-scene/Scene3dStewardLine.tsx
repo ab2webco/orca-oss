@@ -9,7 +9,7 @@ import { DioramaCameraButtons } from './DioramaCameraButtons'
 import { TeamSceneBubbles, type TeamSceneSpeech } from './TeamSceneBubbles'
 import type { TeamSceneRect } from './team-scene-bubble-layout'
 import type { DioramaCameraMode } from './team-diorama-view'
-import type { Scene3dStewardSays } from './team-scene3d-steward-actor'
+import type { Scene3dStewardSays } from './team-scene3d-steward-says'
 
 type Line = { speeches: TeamSceneSpeech[]; height: number }
 const keyOf = (l: Line | null) =>

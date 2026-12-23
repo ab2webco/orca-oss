@@ -6,8 +6,6 @@ import {
   type Office3dLayout
 } from '../../../../shared/team-scene/team-office3d-layout'
 import {
-  SCENE3D_STEWARD_TELL,
-  SCENE3D_STEWARD_WALK,
   scene3dStewardRead,
   scene3dStewardVisits
 } from '../../../../shared/team-scene/team-scene3d-steward'
@@ -21,9 +19,7 @@ import { teamDioramaLayoutOf } from '../../../../shared/team-scene/team-diorama-
 import { dioramaCuesAfter, dioramaMoments, dioramaViewsOf } from './team-diorama-read'
 import { dioramaStage } from './team-diorama-stage'
 import { office3dStewardActor } from './team-office3d-steward-actor'
-import { office3dDev } from './team-office3d-dev'
 import { office3dStage } from './team-office3d-stage'
-import { scene3dStewardActor } from './team-scene3d-steward-actor'
 import { dioramaView } from './team-diorama-view'
 import { scene3dLineAnchorOf } from './Scene3dStewardLine'
 import { layoutTeamSceneBubbles } from './team-scene-bubble-layout'
@@ -86,111 +82,10 @@ const officeVisit = (keys: string[], key: string, layout: Office3dLayout) => {
   const tell = traffic.steward?.steps.find((s) => s.kind === 'hold' && s.note)
   return { input, traffic, at: tell ? tell.start + tell.dur / 2 : Number.NaN }
 }
-const TELL_AT = 10 + SCENE3D_STEWARD_WALK + SCENE3D_STEWARD_TELL / 2
 
 vi.stubGlobal('window', { devicePixelRatio: 1 })
 
 describe('the Orca steward on a 3D stage (ORCA-1386)', () => {
-  it('walks from its path start to the shoulder, faces the member, then walks back out', () => {
-    const figure = office3dDev('steward', 'steward')
-    const place = {
-      path: [
-        [0, 4],
-        [2, 4],
-        [2, 3]
-      ] as const,
-      face: [3, 2] as const,
-      y: 9,
-      scale: 1
-    }
-    const actor = scene3dStewardActor(figure, visitsFor(['a'], 'a'), () => place, null)
-    actor.tick(9)
-    expect(figure.g.visible).toBe(false)
-    actor.tick(10)
-    expect([figure.g.position.x, figure.g.position.z]).toEqual([0, 4])
-    actor.tick(TELL_AT)
-    expect(figure.g.visible).toBe(true)
-    expect([figure.g.position.x, figure.g.position.z]).toEqual([2, 3])
-    expect(figure.baseY).toBe(9)
-    expect(figure.g.rotation.y).toBeCloseTo(Math.atan2(1, -1))
-    actor.tick(10 + 2 * SCENE3D_STEWARD_WALK + SCENE3D_STEWARD_TELL - 0.001)
-    expect(figure.g.position.x).toBeCloseTo(0, 2)
-    actor.tick(10 + 2 * SCENE3D_STEWARD_WALK + SCENE3D_STEWARD_TELL)
-    expect(figure.g.visible).toBe(false)
-  })
-
-  // ORCA-1692: the owner saw a figure come out of nowhere and fade; it now keeps a post.
-  it('stands at its post while the team has a steward, and walks out from it and back to it', () => {
-    const figure = office3dDev('steward', 'steward')
-    const visits = visitsFor(['a'], 'a')
-    const post = { at: [-1, 5] as const, face: [0, 0] as const, y: 9, scale: 1 }
-    const place = {
-      path: [
-        [-1, 5],
-        [2, 4],
-        [2, 3]
-      ] as const,
-      face: [3, 2] as const,
-      y: 9,
-      scale: 1,
-      fromPost: true as const
-    }
-    const actor = scene3dStewardActor(figure, visits, () => place, post)
-    const scale = figure.g.scale.x
-    actor.tick(9)
-    expect(figure.g.visible, 'no steward in the team').toBe(false)
-    expect(actor.where()).toBe('')
-    visits.last = { ...visits.last!, steward: true }
-    actor.tick(9)
-    expect(figure.g.visible).toBe(true)
-    expect([figure.g.position.x, figure.g.position.z, figure.baseY]).toEqual([-1, 5, 9])
-    expect(figure.g.rotation.y).toBeCloseTo(Math.atan2(1, -5))
-    expect(actor.focus(), 'a camera follows its visits only').toBeNull()
-    expect(actor.where()).toBe('post')
-    actor.tick(10.2)
-    expect(actor.focus()).not.toBeNull()
-    expect(actor.where()).toBe('visit')
-    expect(figure.g.scale.x, 'walks off its post at full size').toBeCloseTo(scale)
-    actor.tick(TELL_AT)
-    expect([figure.g.position.x, figure.g.position.z]).toEqual([2, 3])
-    actor.tick(10 + 2 * SCENE3D_STEWARD_WALK + SCENE3D_STEWARD_TELL + 1)
-    expect(figure.g.visible).toBe(true)
-    expect([figure.g.position.x, figure.g.position.z]).toEqual([-1, 5])
-  })
-
-  it('raises its free arm for a raise and lowers it for a lower, and says why only meanwhile', () => {
-    const camera = new THREE.OrthographicCamera(-10, 10, 10, -10, 0.1, 100)
-    camera.position.set(0, 5, 30)
-    camera.updateMatrixWorld(true)
-    const size = { width: 400, height: 300 }
-    const arms = (lift: 'raise' | 'lower') => {
-      const figure = office3dDev('steward', 'steward')
-      const place = {
-        path: [
-          [-2, 0],
-          [0, 0]
-        ] as const,
-        face: [0, -1] as const,
-        y: 0,
-        scale: 1
-      }
-      const actor = scene3dStewardActor(figure, visitsFor(['a'], 'a', lift), () => place, null)
-      actor.tick(10.5)
-      expect(actor.says(camera, size)).toBeNull()
-      actor.tick(TELL_AT)
-      const said = actor.says(camera, size)
-      expect(said?.move.lift).toBe(lift)
-      expect(said!.x).toBeGreaterThan(180)
-      expect(said!.x).toBeLessThan(220)
-      // Its feet are at 225 px with this camera; the line sits over its head, above them.
-      expect(said!.top).toBeGreaterThan(0)
-      expect(said!.top).toBeLessThan(225 - 30)
-      return figure.arms[1]!.rotation.z
-    }
-    expect(arms('raise')).toBeGreaterThan(2)
-    expect(arms('lower')).toBeLessThan(0.5)
-  })
-
   it('in the Office, sits at its desk at rest, keeps its size on the visit and tells the member there', () => {
     const layout = teamOffice3dLayoutOf([floor('', ['a']), floor('m2', ['b'])], {
       leadAdvisor: false,
@@ -388,11 +283,18 @@ describe('the Orca steward on a 3D stage (ORCA-1386)', () => {
         view: dioramaView(),
         steward: visitsFor(keys, key, 'lower')
       })
-      stage.draw(TELL_AT)
-      const said = stage.steward()
-      expect(said, key).not.toBeNull()
-      expect(said!.x, key).toBeGreaterThanOrEqual(16)
-      expect(said!.x, key).toBeLessThanOrEqual(220 - 16)
+      // Its trip now walks, or rows, at its own pace: every moment it speaks, its line fits.
+      let spoke = 0
+      for (let t = 10; t < 60; t += 0.25) {
+        stage.draw(t)
+        const said = stage.steward()
+        if (said) {
+          spoke++
+          expect(said.x, `${key} ${t}`).toBeGreaterThanOrEqual(16)
+          expect(said.x, `${key} ${t}`).toBeLessThanOrEqual(220 - 16)
+        }
+      }
+      expect(spoke, key).toBeGreaterThan(0)
     }
   })
 
@@ -440,5 +342,64 @@ describe('the Orca steward on a 3D stage (ORCA-1386)', () => {
       }
     }
     expect(hits.has('steward')).toBe(true)
+  })
+
+  // Owner, ORCA-1692: it grew in beside a member on another island and shrank away.
+  it('in Figures, rows its own boat to a member on another island and back, at full size', () => {
+    const layout = teamDioramaLayoutOf([
+      { key: '', name: '', home: true, reachable: true, members: ['a'], cap: null, taken: 0 },
+      { key: 'm2', name: 'm2', home: false, reachable: true, members: ['x'], cap: 2, taken: 0 }
+    ])
+    let drawn: THREE.Scene | null = null
+    const fake = {
+      shadowMap: { enabled: false },
+      setPixelRatio: vi.fn(),
+      clearDepth: vi.fn(),
+      setClearColor: vi.fn(),
+      setSize: vi.fn(),
+      render: (scene: THREE.Scene, camera: THREE.Camera) => {
+        camera.updateMatrixWorld()
+        drawn = scene
+      }
+    } as unknown as THREE.WebGLRenderer
+    const input = { ...team(member('a'), member('x', move('raise'))), steward: true as const }
+    const visits = visitsFor(['a', 'x'], 'x')
+    visits.last = { ...visits.last!, steward: true }
+    const stage = dioramaStage(fake, {
+      width: 880,
+      dark: false,
+      status: { attention: '#e40014', done: '#15803d', working: '#0369a1', risk: '#b45309' },
+      input,
+      layout,
+      views: dioramaViewsOf(input),
+      cues: [],
+      lite: true,
+      pace: 'normal',
+      view: dioramaView(),
+      steward: visits
+    })
+    const island = layout.islands.find((i) => !i.home)!
+    let scale: number | null = null
+    let last: THREE.Vector3 | null = null
+    let farthest = Infinity
+    let spoke = false
+    for (let t = 9; t < 70; t += 0.05) {
+      stage.draw(t)
+      const f = drawn!.getObjectByName('diorama-steward')!
+      expect(f.visible, `${t}`).toBe(true)
+      scale ??= f.scale.x
+      expect(f.scale.x, `${t}`).toBeCloseTo(scale)
+      if (last) {
+        expect(f.position.distanceTo(last), `${t}`).toBeLessThan(0.3)
+      }
+      last = f.position.clone()
+      const plot = island.plots[0]!
+      farthest = Math.min(farthest, Math.hypot(f.position.x - plot.x, f.position.z - plot.z))
+      spoke ||= stage.steward() !== null
+    }
+    expect(farthest).toBeLessThan(3.5)
+    expect(spoke).toBe(true)
+    expect(stage.stewardWhere()).toBe('post')
+    expect(visits.visits[0]!.end).toBeGreaterThan(visits.visits[0]!.start + 10)
   })
 })

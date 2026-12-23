@@ -4,6 +4,7 @@ import { dioramaAskerOf, type DioramaCue } from '../../../../shared/team-scene/t
 import type { DioramaLayout, DioramaPoint } from '../../../../shared/team-scene/team-diorama-layout'
 import { dioramaBoatAt, dioramaLeadAt } from '../../../../shared/team-scene/team-diorama-lead-at'
 import {
+  type DioramaLeadRound,
   type DioramaLeadTrip,
   type DioramaPace,
   dioramaLeadRoundOf
@@ -45,6 +46,8 @@ export function dioramaLeadActor(
   tick: (t: number) => void
   /** The height of what it rests on: the ground, or the boat's deck while it rows. */
   ground: () => number
+  /** Its trip, so the steward's boat keeps out of its way. */
+  round: DioramaLeadRound
 } {
   const { layout, input } = args
   const lead = dioramaFigure(k, FIGURES_LEAD_LOOK, { lead: true, lite: args.lite })
@@ -91,5 +94,5 @@ export function dioramaLeadActor(
     lastT = t
     poseDioramaFigure(lead, at.pose === 'talk' ? 'talk' : at.pose, t)
   }
-  return { figure: lead, tick, ground: () => ground }
+  return { figure: lead, tick, ground: () => ground, round }
 }

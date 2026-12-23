@@ -40,7 +40,7 @@ import {
   office3dRoomCounter
 } from './team-office3d-cast'
 import { office3dStewardActor } from './team-office3d-steward-actor'
-import type { Scene3dStewardSays, Scene3dStewardWhere } from './team-scene3d-steward-actor'
+import type { Scene3dStewardSays, Scene3dStewardWhere } from './team-scene3d-steward-says'
 import { office3dFloorWing } from './team-office3d-floor-wing'
 import { office3dAcrossFloors, office3dRenderByFloor } from './team-office3d-floor-passes'
 import { scene3dHoverMark, scene3dPick } from './team-scene3d-pick'
