@@ -153,6 +153,38 @@ describe('AgentHomeStewardMark', () => {
     expect(mark.getAttribute('aria-label')).toContain('↑ Up to Sonnet 5.5 · medium')
   })
 
+  // Why both: the face is a tooltip around a popover trigger, and either could keep the other shut.
+  it('shows its tooltip again on a second hover, and after its changes open and close', async () => {
+    const mark = face(render(RAISED))!
+    const tip = () => document.querySelector('[data-slot="tooltip-content"]')
+    const hover = async () => {
+      await act(async () => {
+        fireEvent.pointerEnter(mark, { pointerType: 'mouse' })
+        fireEvent.pointerMove(mark, { pointerType: 'mouse' })
+        await new Promise((done) => setTimeout(done, 450))
+      })
+    }
+    const leave = async () => {
+      await act(async () => {
+        fireEvent.pointerLeave(mark, { pointerType: 'mouse' })
+        await new Promise((done) => setTimeout(done, 450))
+      })
+    }
+    await hover()
+    expect(tip()?.textContent).toContain('Orca steward')
+    await leave()
+    expect(tip()).toBeNull()
+    await hover()
+    expect(tip()?.textContent).toContain('Orca steward')
+    act(() => mark.click())
+    expect(document.querySelector('[data-agent-home-steward-changes]')).not.toBeNull()
+    act(() => void fireEvent.keyDown(document.activeElement ?? mark, { key: 'Escape' }))
+    expect(document.querySelector('[data-agent-home-steward-changes]')).toBeNull()
+    await leave()
+    await hover()
+    expect(tip()?.textContent).toContain('Orca steward')
+  })
+
   it('says no change yet in the changes it opens when it has none', () => {
     const mark = face(render(NONE))!
     act(() => mark.click())

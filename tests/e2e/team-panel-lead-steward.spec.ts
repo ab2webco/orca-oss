@@ -139,13 +139,25 @@ test("the lead card shows the Orca steward's moves in the lead pane", async ({
   const advisor = card.locator('[data-agent-home-header] [data-agent-home-advisor]')
   const arrow = face.locator('[data-team-steward-mark]')
   const tip = orcaPage.locator('[data-slot="tooltip-content"]').filter({ hasText: 'Orca steward' })
-  // Why retried: once in a run a re-hover after the pointer left did not reopen the tooltip.
+  // Why in steps: a person's pointer crosses the page on its way off the face; one jump to (0, 0)
+  // sent no move after the leave, and the tooltip's grace area may keep it from reopening.
   const showTip = async () => {
-    await expect(async () => {
-      await orcaPage.mouse.move(0, 0)
-      await face.hover()
-      await expect(tip).toBeVisible({ timeout: 2_000 })
-    }).toPass({ timeout: 20_000 })
+    await orcaPage.mouse.move(0, 0, { steps: 12 })
+    await face.hover()
+    await expect(tip).toBeVisible()
+  }
+  // Measures, without failing, whether a re-hover after a one-jump leave reopens the tooltip.
+  const oneJumpRehover = async (when: string) => {
+    await face.hover()
+    await expect(tip).toBeVisible()
+    await orcaPage.mouse.move(0, 0)
+    await face.hover()
+    const shown = await tip
+      .waitFor({ state: 'visible', timeout: 3_000 })
+      .then(() => true)
+      .catch(() => false)
+    testInfo.annotations.push({ type: 'one-jump-rehover', description: `${when}: ${shown}` })
+    await orcaPage.mouse.move(0, 0, { steps: 12 })
   }
   // The narrowest panel and a wide one, each in both themes, with the face's hover open.
   const capture = async (name: string) => {
@@ -164,7 +176,7 @@ test("the lead card shows the Orca steward's moves in the lead pane", async ({
         })
       }
     }
-    await orcaPage.mouse.move(0, 0)
+    await orcaPage.mouse.move(0, 0, { steps: 12 })
     await orcaPage.evaluate(() => window.__store!.getState().setRightSidebarWidth(350))
   }
 
@@ -191,6 +203,7 @@ test("the lead card shows the Orca steward's moves in the lead pane", async ({
     await showTip()
     await expect(tip).toContainText("Picks each agent's model and effort as its work changes.")
     await expect(tip).toContainText('No change yet')
+    await oneJumpRehover(`${shown} no change`)
     await capture(`${shown}-no-change`)
 
     // A raise half a minute ago: one arrow, on the face, and the hover names the change.
