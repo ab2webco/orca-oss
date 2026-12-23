@@ -798,26 +798,54 @@ const ARM_SCRIPT = `(function() {
   // full-viewport click catcher that receives all pointer events.
   host.addEventListener('mousemove', onPointerMove);
 
+  function freezeHighlight() {
+    host.removeEventListener('mousemove', onPointerMove);
+    host.style.pointerEvents = 'none';
+    host.style.cursor = 'default';
+  }
+
+  // Why: awaitClick is installed by a second script only after arm's reply
+  // round-trips through the renderer, so on a busy machine a click can land on
+  // the armed overlay first. Keep that pick for awaitClick instead of dropping it.
+  var earlyPick = null;
+  function onEarlyPick(e) {
+    if (grabState.awaiting) return;
+    e.preventDefault();
+    e.stopPropagation();
+    if (earlyPick) return;
+    earlyPick = { el: currentEl, contextMenu: e.type === 'contextmenu' };
+    // Why: hold the highlight but keep pointer-events on the host, so a second
+    // click before awaitClick is still swallowed; settlePick does the full freeze.
+    host.removeEventListener('mousemove', onPointerMove);
+  }
+  host.addEventListener('click', onEarlyPick, true);
+  host.addEventListener('contextmenu', onEarlyPick, true);
+
   // Store state for awaitClick/finalize/teardown access
-  window.__orcaGrab = {
+  var grabState = {
     host: host,
+    awaiting: false,
     extractPayload: extractPayload,
     getCurrentElement: function() { return currentEl; },
+    takeEarlyPick: function() {
+      var pick = earlyPick;
+      earlyPick = null;
+      return pick;
+    },
     // Why: freeze the highlight so the selected element stays outlined while
     // the renderer shows the copy menu. Disabling pointer-events on the host
     // lets the cursor return to normal and prevents the crosshair from showing
     // over the dropdown menu's area in the webview.
-    freezeHighlight: function() {
-      host.removeEventListener('mousemove', onPointerMove);
-      host.style.pointerEvents = 'none';
-      host.style.cursor = 'default';
-    },
+    freezeHighlight: freezeHighlight,
     cleanup: function() {
       host.removeEventListener('mousemove', onPointerMove);
+      host.removeEventListener('click', onEarlyPick, true);
+      host.removeEventListener('contextmenu', onEarlyPick, true);
       try { host.remove(); } catch(e) {}
       delete window.__orcaGrab;
     }
   };
+  window.__orcaGrab = grabState;
 
   return true;
 })()`
@@ -850,13 +878,18 @@ const AWAIT_CLICK_SCRIPT = `(async function() {
       }
     }
 
-    function onClick(e) {
-      e.preventDefault();
-      e.stopPropagation();
-      e.stopImmediatePropagation();
+    function stopListening() {
+      grab.awaiting = false;
       grab.host.removeEventListener('click', onClick, true);
       grab.host.removeEventListener('contextmenu', onContext, true);
-      var el = grab.getCurrentElement();
+    }
+
+    // Why: right-click resolves with the payload wrapped in a context-menu
+    // marker so the renderer can show the full action dropdown instead of
+    // auto-copying. This gives users a deliberate path to screenshot and
+    // other secondary actions while keeping left-click as the fast copy path.
+    function settlePick(el, contextMenu) {
+      stopListening();
       if (!el) {
         grab.cleanup();
         reject(new Error('cancelled'));
@@ -868,38 +901,36 @@ const AWAIT_CLICK_SCRIPT = `(async function() {
       // which element was selected while the copy menu is shown. Teardown
       // happens later when the renderer calls setGrabMode(false) or re-arms.
       grab.freezeHighlight();
-      resolve(payload);
+      resolve(contextMenu ? { __orcaContextMenu: true, payload: payload } : payload);
     }
 
-    function onContext(e) {
-      // Why: right-click resolves with the payload wrapped in a context-menu
-      // marker so the renderer can show the full action dropdown instead of
-      // auto-copying. This gives users a deliberate path to screenshot and
-      // other secondary actions while keeping left-click as the fast copy path.
+    function onClick(e) {
       e.preventDefault();
       e.stopPropagation();
       e.stopImmediatePropagation();
-      grab.host.removeEventListener('click', onClick, true);
-      grab.host.removeEventListener('contextmenu', onContext, true);
-      var el = grab.getCurrentElement();
-      if (!el) {
-        grab.cleanup();
-        reject(new Error('cancelled'));
-        return;
-      }
-      var payload = extractSelectedPayload(el);
-      if (!payload) return;
-      grab.freezeHighlight();
-      resolve({ __orcaContextMenu: true, payload: payload });
+      settlePick(grab.getCurrentElement(), false);
     }
 
+    function onContext(e) {
+      e.preventDefault();
+      e.stopPropagation();
+      e.stopImmediatePropagation();
+      settlePick(grab.getCurrentElement(), true);
+    }
+
+    var earlyPick = typeof grab.takeEarlyPick === 'function' ? grab.takeEarlyPick() : null;
+    if (earlyPick) {
+      settlePick(earlyPick.el, earlyPick.contextMenu);
+      return;
+    }
+
+    grab.awaiting = true;
     grab.host.addEventListener('click', onClick, true);
     grab.host.addEventListener('contextmenu', onContext, true);
 
     // Store cancel hook so teardown can settle the Promise
     grab.cancelAwait = function() {
-      grab.host.removeEventListener('click', onClick, true);
-      grab.host.removeEventListener('contextmenu', onContext, true);
+      stopListening();
       grab.cleanup();
       // Why: teardown cancellation is a normal user flow; resolving a marker
       // avoids a noisy guest-console Error while main still treats it as cancel.
