@@ -158,8 +158,10 @@ export function TeamSceneOffice3d({
       }
       last = now
       stage.draw(now / 1000)
-      showSteward(stage.steward(), stage.height, leadLine(stage.lead()))
+      const said = stage.lead()
+      showSteward(stage.steward(), stage.height, leadLine(said))
       el.dataset.sceneSteward = stage.stewardWhere()
+      el.dataset.office3dLeadSays = said ? `${said.reason}:${said.key}` : ''
     }
     const watch = new IntersectionObserver(([entry]) => {
       visible = entry?.isIntersecting ?? true
