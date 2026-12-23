@@ -82,7 +82,6 @@ export function office3dStage(
     view?: DioramaView
     /** The building's traffic, kept across reads: the lead's trips come only from its events. */
     traffic?: Office3dTraffic
-    /** The Orca steward's visits, kept across reads like the traffic. */
     /** How many px at the frame's top the camera buttons cover; following keeps clear of them. */
     covered?: number
     words: { thisMachine: string; offline: string; lobby?: string }

@@ -103,8 +103,8 @@ export function createTeamSceneDioramaEngine(deps: {
   let officeOrder: Record<string, (string | null)[]> | undefined
   // Why kept: each read rebuilds the stage, and a lead's trip under way must carry on.
   const traffic = office3dTraffic()
-  // Why per scene: the Office runs on performance.now and Figures on Date.now, as their stages do.
-  const stewards = { office: scene3dStewardVisits(), figures: scene3dStewardVisits() }
+  // Why only Figures: the Office's steward walks from its own office inside the traffic.
+  const figuresSteward = scene3dStewardVisits()
   let stage: { height: number; draw: (t: number) => void; dispose: () => void } | null = null
   let frame: number | null = null
   let last = 0
@@ -154,7 +154,6 @@ export function createTeamSceneDioramaEngine(deps: {
     })
     officeOrder = layout.order
     office3dTrafficRead(traffic, layout, input, performance.now() / 1000, want.pace)
-    scene3dStewardRead(stewards.office, input, performance.now() / 1000)
     return office3dStage(gl, {
       width,
       height: officeHeight(floors),
@@ -166,7 +165,6 @@ export function createTeamSceneDioramaEngine(deps: {
       pace: want.pace,
       view,
       traffic,
-      steward: stewards.office,
       words: want.words
     })
   }
@@ -174,7 +172,7 @@ export function createTeamSceneDioramaEngine(deps: {
     const layout = teamDioramaLayoutOf(at.machines, order, width < 300)
     order = layout.order
     const cues = dioramaCuesAfter(moments, at.input, layout, Date.now() / 1000, reduced, want.pace)
-    scene3dStewardRead(stewards.figures, at.input, Date.now() / 1000)
+    scene3dStewardRead(figuresSteward, at.input, Date.now() / 1000)
     return dioramaStage(gl, {
       width,
       dark: deps.dark(),
@@ -188,7 +186,7 @@ export function createTeamSceneDioramaEngine(deps: {
       view,
       maxHeight: PHONE_MAX_HEIGHT,
       limits: PHONE_3D_LIMITS,
-      steward: stewards.figures
+      steward: figuresSteward
     })
   }
   const build = () => {
