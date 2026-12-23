@@ -83,7 +83,7 @@ export function TeamSceneOffice3d({
   // Why a ref: each read rebuilds the stage, and a trip under way must carry on, not restart.
   const traffic = useRef(office3dTraffic())
   const steward = useScene3dSteward()
-  const { read: readSteward, show: showSteward, visits: stewardVisits } = steward
+  const { show: showSteward } = steward
 
   useEffect(() => {
     const el = wrap.current
@@ -116,7 +116,6 @@ export function TeamSceneOffice3d({
     }
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
     office3dTrafficRead(traffic.current, layout, input, performance.now() / 1000, look.pace)
-    readSteward(input, performance.now() / 1000)
     const stage = office3dStage(renderer, {
       width,
       height,
@@ -127,7 +126,6 @@ export function TeamSceneOffice3d({
       pace: look.pace,
       view: camera.view.current,
       traffic: traffic.current,
-      steward: stewardVisits,
       covered: DIORAMA_CAMERA_BAND,
       words: {
         thisMachine: localHostDisplayLabel(),
@@ -204,19 +202,7 @@ export function TeamSceneOffice3d({
       watch.disconnect()
       stage.dispose()
     }
-  }, [
-    layout,
-    input,
-    status,
-    width,
-    height,
-    onNoWebgl,
-    look,
-    camera.view,
-    readSteward,
-    showSteward,
-    stewardVisits
-  ])
+  }, [layout, input, status, width, height, onNoWebgl, look, camera.view, showSteward])
 
   return (
     <div ref={wrap} className="relative w-full" data-team-scene-office3d="">

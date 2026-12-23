@@ -36,11 +36,10 @@ import {
   office3dMover,
   office3dRally,
   office3dGhost,
-  office3dRoomCounter,
-  office3dSteward
+  office3dRoomCounter
 } from './team-office3d-cast'
+import { office3dStewardActor } from './team-office3d-steward-actor'
 import type { Scene3dStewardSays, Scene3dStewardWhere } from './team-scene3d-steward-actor'
-import type { Scene3dStewardVisits } from '../../../../shared/team-scene/team-scene3d-steward'
 import { office3dFloorWing } from './team-office3d-floor-wing'
 import { office3dAcrossFloors, office3dRenderByFloor } from './team-office3d-floor-passes'
 import { scene3dHoverMark, scene3dPick } from './team-scene3d-pick'
@@ -81,7 +80,6 @@ export function office3dStage(
     /** The building's traffic, kept across reads: the lead's trips come only from its events. */
     traffic?: Office3dTraffic
     /** The Orca steward's visits, kept across reads like the traffic. */
-    steward?: Scene3dStewardVisits
     /** How many px at the frame's top the camera buttons cover; following keeps clear of them. */
     covered?: number
     words: { thisMachine: string; offline: string; lobby?: string }
@@ -226,7 +224,10 @@ export function office3dStage(
   })
   ticks.push(leadTick)
   figures.set('lead', lead.g)
-  const steward = args.steward ? office3dSteward(world, layout, args.steward) : null
+  // Why only with its office: the layout gives it one while the team has a steward (ORCA-1692).
+  const steward = layout.floors.some((f) => f.stewardOffice)
+    ? office3dStewardActor(world, layout, args.traffic)
+    : null
   ticks.push(...(steward ? [steward.tick] : []))
   if (steward) {
     figures.set('steward', steward.figure.g)

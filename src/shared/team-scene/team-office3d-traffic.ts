@@ -4,6 +4,8 @@ import { office3dLeadRoundOf, type Office3dRound } from './team-office3d-walkers
 import { office3dMembersRead, type Office3dMember } from './team-office3d-members'
 import { office3dQueued, type Office3dQueue } from './team-office3d-planner'
 import { office3dRefloor, type Office3dFloorKeys } from './team-office3d-refloor'
+import { office3dStewardRoundOf } from './team-office3d-steward-round'
+import { teamSceneEventsBetween } from './team-scene-events'
 import type { TeamSceneInput } from './team-scene-types'
 
 // Why kept across reads: the stage is rebuilt on every read of the team, and a trip already under
@@ -14,6 +16,8 @@ export type Office3dTraffic = {
   cab: Office3dCab | null
   last: TeamSceneInput | null
   lead: Office3dRound | null
+  /** The steward's visits from its office (ORCA-1692); null while the team has none. */
+  steward: Office3dRound | null
   /** Each member's place, seat and trip; one that left stays until it is out of the door. */
   members: Map<string, Office3dMember>
   /** The call-panel lines the lead and the members share. */
@@ -26,6 +30,7 @@ export const office3dTraffic = (): Office3dTraffic => ({
   cab: null,
   last: null,
   lead: null,
+  steward: null,
   members: new Map(),
   queue: new Map(),
   floors: null
@@ -83,6 +88,7 @@ export function office3dTrafficRead(
     first: prev === null,
     queue: traffic.queue
   })
+  office3dStewardRead(traffic, layout, prev, input, now, pace)
   const seated = () =>
     office3dLeadRoundOf({ layout, needs: [], visits: [], pace, start: now, cab: traffic.cab! })
   if (!prev || !traffic.lead) {
@@ -112,4 +118,55 @@ export function office3dTrafficRead(
     .filter((s) => s.start < start)
     .map((s) => (s.start + s.dur > start ? { ...s, dur: start - s.start } : s))
   traffic.lead = { steps: [...kept, ...trip.steps], total: Infinity, cab: traffic.cab }
+}
+
+/** Busy until its last step that is not sitting at its desk; sitting there is not busy. */
+const busyUntil = (round: Office3dRound, now: number): number =>
+  round.steps
+    .filter((s) => !(s.kind === 'hold' && s.pose === 'desk'))
+    .reduce((end, s) => Math.max(end, s.start + s.dur), now)
+
+/**
+ * The steward's trips: seated in its office from the first read, and one visit for each move it
+ * made between two reads, after any visit under way. A team without its office has none.
+ */
+function office3dStewardRead(
+  traffic: Office3dTraffic,
+  layout: Office3dLayout,
+  prev: TeamSceneInput | null,
+  input: TeamSceneInput,
+  now: number,
+  pace: string | undefined
+): void {
+  const office = layout.floors.find((f) => f.stewardOffice)
+  if (!office) {
+    traffic.steward = null
+    return
+  }
+  const moves = prev
+    ? teamSceneEventsBetween(prev, input).flatMap((e) => (e.kind === 'stewarded' ? [e] : []))
+    : []
+  if (!traffic.steward) {
+    traffic.steward = { steps: [], total: Infinity, cab: traffic.cab! }
+  }
+  let start = busyUntil(traffic.steward, now)
+  for (const one of moves) {
+    const trip = office3dStewardRoundOf({
+      layout,
+      key: one.key,
+      move: one.move,
+      pace,
+      start,
+      cab: traffic.cab!,
+      queued: office3dQueued(traffic.queue)
+    })
+    if (!trip) {
+      continue
+    }
+    const kept = traffic.steward.steps
+      .filter((s) => s.start < start)
+      .map((s) => (s.start + s.dur > start ? { ...s, dur: start - s.start } : s))
+    traffic.steward = { steps: [...kept, ...trip.steps], total: Infinity, cab: traffic.cab! }
+    start = busyUntil(traffic.steward, start)
+  }
 }

@@ -2,8 +2,8 @@ import * as THREE from 'three'
 import { describe, expect, it, vi } from 'vitest'
 import type { TeamHost, TeamMemberCard } from '../../../../shared/team-panel-model-types'
 import {
-  office3dStandBehind,
-  teamOffice3dLayoutOf
+  teamOffice3dLayoutOf,
+  type Office3dLayout
 } from '../../../../shared/team-scene/team-office3d-layout'
 import {
   SCENE3D_STEWARD_TELL,
@@ -20,7 +20,7 @@ import type {
 import { teamDioramaLayoutOf } from '../../../../shared/team-scene/team-diorama-layout'
 import { dioramaCuesAfter, dioramaMoments, dioramaViewsOf } from './team-diorama-read'
 import { dioramaStage } from './team-diorama-stage'
-import { office3dSteward } from './team-office3d-cast'
+import { office3dStewardActor } from './team-office3d-steward-actor'
 import { office3dDev } from './team-office3d-dev'
 import { office3dStage } from './team-office3d-stage'
 import { scene3dStewardActor } from './team-scene3d-steward-actor'
@@ -76,6 +76,15 @@ const visitsFor = (keys: string[], key: string, lift: 'raise' | 'lower' = 'raise
     10
   )
   return visits
+}
+/** The Office's traffic after `key` was moved between reads at t = 0 and 10, and its tell's middle. */
+const officeVisit = (keys: string[], key: string, layout: Office3dLayout) => {
+  const input = team(...keys.map((k) => member(k, k === key ? move('raise') : undefined)))
+  const traffic = office3dTraffic()
+  office3dTrafficRead(traffic, layout, team(...keys.map((k) => member(k))), 0, 'normal')
+  office3dTrafficRead(traffic, layout, input, 10, 'normal')
+  const tell = traffic.steward?.steps.find((s) => s.kind === 'hold' && s.note)
+  return { input, traffic, at: tell ? tell.start + tell.dur / 2 : Number.NaN }
 }
 const TELL_AT = 10 + SCENE3D_STEWARD_WALK + SCENE3D_STEWARD_TELL / 2
 
@@ -182,48 +191,38 @@ describe('the Orca steward on a 3D stage (ORCA-1386)', () => {
     expect(arms('lower')).toBeLessThan(0.5)
   })
 
-  it('in the Office, stands where the lead talks to the member, on its floor, never on an unreachable one', () => {
+  it('in the Office, sits at its desk at rest, keeps its size on the visit and tells the member there', () => {
     const layout = teamOffice3dLayoutOf([floor('', ['a']), floor('m2', ['b'])], {
-      leadAdvisor: false
+      leadAdvisor: false,
+      steward: true
     })
-    const world = new THREE.Group()
-    const at = (key: string, floors = layout) => {
-      const actor = office3dSteward(world, floors, visitsFor(['a', 'b'], key))
-      actor.tick(TELL_AT)
-      const f = world.children.at(-1)!
-      return f.visible ? [f.position.x, f.position.z] : null
-    }
+    const room = layout.floors.find((f) => f.stewardOffice)!.stewardOffice!
+    const { traffic, at } = officeVisit(['a', 'b'], 'b', layout)
+    const actor = office3dStewardActor(new THREE.Group(), layout, traffic)
+    actor.tick(5)
+    expect(actor.where()).toBe('post')
+    expect([actor.figure.g.position.x, actor.figure.g.position.z]).toEqual(room.chair)
+    const scale = actor.figure.g.scale.x
+    actor.tick(at)
+    expect(actor.where()).toBe('visit')
+    expect(actor.figure.g.scale.x).toBeCloseTo(scale)
     const fi = layout.floors.findIndex((f) => f.seats.some((s) => s.key === 'b'))
     const seat = layout.floors[fi]!.seats.find((s) => s.key === 'b')!
-    expect(at('b')).toEqual(office3dStandBehind(seat))
-    const cut = teamOffice3dLayoutOf([floor('', ['a']), floor('m2', ['b'], false)], {
-      leadAdvisor: false
-    })
-    expect(at('b', cut)).toBeNull()
+    const p = actor.figure.g.position
+    expect(Math.abs(p.x - seat.x)).toBeLessThan(1.5)
   })
 
-  it('in the Office, keeps its post on the lead floor and walks from it to a member there', () => {
-    const layout = teamOffice3dLayoutOf([floor('', ['a']), floor('m2', ['b'])], {
-      leadAdvisor: false
+  it('in the Office, plans no visit to a member on an unreachable floor', () => {
+    const cut = teamOffice3dLayoutOf([floor('', ['a']), floor('m2', ['b'], false)], {
+      leadAdvisor: false,
+      steward: true
     })
-    const lead = layout.floors.find((f) => f.lead)!
-    const world = new THREE.Group()
-    const visits = visitsFor(['a', 'b'], 'a')
-    visits.last = { ...visits.last!, steward: true }
-    office3dSteward(world, layout, visits).tick(9)
-    const f = world.children.at(-1)!
-    const post = [f.position.x, f.position.z]
-    expect(f.visible).toBe(true)
-    expect(post[0]).toBeLessThan(lead.seats[0]!.x)
-    const scale = f.scale.x
-    office3dSteward(world, layout, visits).tick(10.05)
-    const out = world.children.at(-1)!
-    expect(Math.hypot(out.position.x - post[0]!, out.position.z - post[1]!)).toBeLessThan(0.5)
-    expect(out.scale.x).toBeCloseTo(scale)
+    expect(Number.isNaN(officeVisit(['a', 'b'], 'b', cut).at)).toBe(true)
   })
 
   it('the Office stage draws it and gives its line, only while it stands by the member', () => {
-    const layout = teamOffice3dLayoutOf([floor('', ['a'])], { leadAdvisor: false })
+    const layout = teamOffice3dLayoutOf([floor('', ['a'])], { leadAdvisor: false, steward: true })
+    const { input, traffic, at } = officeVisit(['a'], 'a', layout)
     const fake = {
       shadowMap: { enabled: false },
       setPixelRatio: vi.fn(),
@@ -236,15 +235,15 @@ describe('the Orca steward on a 3D stage (ORCA-1386)', () => {
       width: 350,
       dark: false,
       status: { attention: '#e40014', done: '#15803d', working: '#0369a1', risk: '#b45309' },
-      input: team(member('a', move('raise'))),
+      input,
       layout,
       pace: 'normal',
-      steward: visitsFor(['a'], 'a'),
+      traffic,
       words: { thisMachine: 'This Mac', offline: 'Offline' }
     })
     stage.draw(9)
     expect(stage.steward()).toBeNull()
-    stage.draw(TELL_AT)
+    stage.draw(at)
     const said = stage.steward()
     expect(said?.move).toEqual(move('raise'))
     expect(said!.x).toBeGreaterThanOrEqual(0)
@@ -259,7 +258,8 @@ describe('the Orca steward on a 3D stage (ORCA-1386)', () => {
   it('at the 220 px panel, says its line under its feet while its head is past the top', () => {
     const keys = ['a', 'b', 'c', 'd']
     const layout = teamOffice3dLayoutOf([floor('', keys)], {
-      leadAdvisor: false
+      leadAdvisor: false,
+      steward: true
     })
     const fake = {
       shadowMap: { enabled: false },
@@ -270,9 +270,7 @@ describe('the Orca steward on a 3D stage (ORCA-1386)', () => {
       render: (_s: unknown, camera: THREE.Camera) => camera.updateMatrixWorld()
     } as unknown as THREE.WebGLRenderer
     for (const key of keys) {
-      const input = team(...keys.map((k) => member(k, k === key ? move('raise') : undefined)))
-      const traffic = office3dTraffic()
-      office3dTrafficRead(traffic, layout, input, 10, 'normal')
+      const { input, traffic, at } = officeVisit(keys, key, layout)
       const stage = office3dStage(fake, {
         width: 220,
         height: 176,
@@ -283,10 +281,9 @@ describe('the Orca steward on a 3D stage (ORCA-1386)', () => {
         pace: 'normal',
         view: dioramaView(),
         traffic,
-        steward: visitsFor(keys, key),
         words: { thisMachine: 'This Mac', offline: 'Offline' }
       })
-      stage.draw(TELL_AT)
+      stage.draw(at)
       const said = stage.steward()
       expect(said, key).not.toBeNull()
       expect(said!.feet).toBeGreaterThanOrEqual(0)
@@ -301,7 +298,7 @@ describe('the Orca steward on a 3D stage (ORCA-1386)', () => {
   // steward off the bottom; while a visit is under way it follows the steward instead.
   it('keeps the visit in frame at the min, default and max panel widths', () => {
     const keys = ['a', 'b', 'c', 'd']
-    const layout = teamOffice3dLayoutOf([floor('', keys)], { leadAdvisor: false })
+    const layout = teamOffice3dLayoutOf([floor('', keys)], { leadAdvisor: false, steward: true })
     let drawn: { scene: THREE.Scene; camera: THREE.Camera } | null = null
     const fake = {
       shadowMap: { enabled: false },
@@ -316,9 +313,7 @@ describe('the Orca steward on a 3D stage (ORCA-1386)', () => {
     } as unknown as THREE.WebGLRenderer
     for (const width of [220, 880, 1400]) {
       for (const key of keys) {
-        const input = team(...keys.map((k) => member(k, k === key ? move('raise') : undefined)))
-        const traffic = office3dTraffic()
-        office3dTrafficRead(traffic, layout, input, 10, 'normal')
+        const { input, traffic, at: tellAt } = officeVisit(keys, key, layout)
         const stage = office3dStage(fake, {
           width,
           height: 176,
@@ -329,13 +324,12 @@ describe('the Orca steward on a 3D stage (ORCA-1386)', () => {
           pace: 'normal',
           view: dioramaView(),
           traffic,
-          steward: visitsFor(keys, key),
           words: { thisMachine: 'This Mac', offline: 'Offline' }
         })
-        for (let t = 9; t < TELL_AT; t += 1 / 30) {
+        for (let t = 9; t < tellAt; t += 1 / 30) {
           stage.draw(t)
         }
-        stage.draw(TELL_AT)
+        stage.draw(tellAt)
         const said = stage.steward()
         const at = `${width}:${key}`
         expect(said, at).not.toBeNull()
