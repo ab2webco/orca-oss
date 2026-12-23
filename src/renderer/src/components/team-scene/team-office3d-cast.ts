@@ -214,6 +214,24 @@ const STEWARD_APPROACH = 1.8
 // Why by the call panel, toward the front: off the lead's aisle, the first thing past the lift.
 const STEWARD_POST: readonly [number, number] = [0.35, 4.9]
 
+/** At rest the steward sits at its own desk and types, never stands idle (owner, ORCA-1692). */
+function stewardDeskPost(layout: Office3dLayout): Parameters<typeof scene3dStewardActor>[3] {
+  const room = layout.floors.find((f) => f.lead && f.stewardOffice)?.stewardOffice
+  if (!room) {
+    return null
+  }
+  return {
+    at: room.chair,
+    face: [room.chair[0], room.chair[1] + 1],
+    y: room.y + OFFICE3D_SIT_Y,
+    scale: 1,
+    rest: (figure, t) => {
+      figure.g.userData.seated = 'steward'
+      poseOffice3dSeated(figure, 'type', t)
+    }
+  }
+}
+
 /**
  * The Orca steward (ORCA-1386): at its post by the lead floor's lift while the team has one, it
  * walks the lead's aisle to a member there and back (ORCA-1692), so it walks the lead's tested path
@@ -223,11 +241,12 @@ export function office3dSteward(
   world: THREE.Object3D,
   layout: Office3dLayout,
   visits: Scene3dStewardVisits
-): ReturnType<typeof scene3dStewardActor> {
+): ReturnType<typeof scene3dStewardActor> & { figure: DioramaFigure } {
   const figure = office3dDev('steward', 'steward')
   world.add(figure.g)
+  const desk = stewardDeskPost(layout)
   const postFloor = layout.floors.find((f) => f.lead && f.reachable)
-  return scene3dStewardActor(
+  const actor = scene3dStewardActor(
     figure,
     visits,
     (key) => {
@@ -256,8 +275,10 @@ export function office3dSteward(
         scale: floor.scale
       }
     },
-    postFloor
-      ? { at: STEWARD_POST, face: [4, OFFICE3D_SEAT_Z], y: postFloor.y, scale: postFloor.scale }
-      : null
+    desk ??
+      (postFloor
+        ? { at: STEWARD_POST, face: [4, OFFICE3D_SEAT_Z], y: postFloor.y, scale: postFloor.scale }
+        : null)
   )
+  return { ...actor, figure }
 }

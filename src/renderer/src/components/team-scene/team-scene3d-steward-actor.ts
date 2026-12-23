@@ -21,8 +21,15 @@ export type Scene3dStewardPlace = {
   fromPost?: true
 }
 
-/** Where it stands between visits, facing `face`, while the team has a steward (ORCA-1692). */
-export type Scene3dStewardPost = { at: Point; face: Point; y: number; scale: number }
+/** Where it rests between visits, facing `face`, while the team has a steward (ORCA-1692).
+ * `rest` poses it there (the Office seats it at its desk); without, it stands idle. */
+export type Scene3dStewardPost = {
+  at: Point
+  face: Point
+  y: number
+  scale: number
+  rest?: (figure: DioramaFigure, t: number) => void
+}
 
 export type Scene3dStewardWhere = 'post' | 'visit' | ''
 
@@ -73,6 +80,8 @@ export function scene3dStewardActor(
     const now = scene3dStewardAt(visits, t)
     const place = now ? placeOf(now.visit.key) : null
     told = null
+    // Why cleared each frame: only a rest that seats it marks it seated, for the chips to keep clear.
+    figure.g.userData.seated = undefined
     const atPost = post && visits.last?.steward && !place?.fromPost ? post : null
     figure.g.visible = place !== null || atPost !== null
     visiting = place !== null
@@ -83,7 +92,11 @@ export function scene3dStewardActor(
         figure.g.scale.setScalar(baseScale * atPost.scale)
         const [fx, fz] = [atPost.face[0] - atPost.at[0], atPost.face[1] - atPost.at[1]]
         figure.g.rotation.y = Math.atan2(fx, fz)
-        poseDioramaFigure(figure, 'idle', t)
+        if (atPost.rest) {
+          atPost.rest(figure, t)
+        } else {
+          poseDioramaFigure(figure, 'idle', t)
+        }
       }
       return
     }

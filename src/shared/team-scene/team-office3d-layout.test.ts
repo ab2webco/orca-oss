@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { TeamHost, TeamMemberCard } from '../team-panel-model-types'
 import type { TeamSceneFloor } from './team-scene-floors'
 import {
+  OFFICE3D_BALCONY_DEPTH,
   OFFICE3D_BALCONY_Y,
   OFFICE3D_LOBBY,
   OFFICE3D_WING_WIDTH,
@@ -129,5 +130,40 @@ describe('one Jev per machine, only where its plugin has spoken', () => {
     })
     expect(floors[2]!.controlRoom).toMatchObject({ balcony: false, y: 2 * OFFICE3D_PITCH })
     expect(floors[3]!.controlRoom).toBeNull()
+  })
+
+  // Owner, ORCA-1692: the steward stood by the lift and read as stuck; it gets an office of its own.
+  it("gives the steward its own office on the lead floor's balcony, the same with or without Jev", () => {
+    const of = (leadAdvisor: boolean, steward: boolean) =>
+      teamOffice3dLayoutOf([floor(), remoteFloor('m2', { members: [decided('x')] })], {
+        leadAdvisor,
+        steward
+      }).floors
+    expect(of(true, false)[1]!.stewardOffice).toBeNull()
+    const alone = of(false, true)
+    const shared = of(true, true)
+    // Only on the lead's floor, and at the same spot whether Jev's room is beside it or not.
+    expect(alone[2]!.stewardOffice).toBeNull()
+    expect(shared[2]!.stewardOffice).toBeNull()
+    expect(shared[1]!.stewardOffice).toEqual(alone[1]!.stewardOffice)
+    const office = shared[1]!.stewardOffice!
+    const lead = shared[1]!
+    expect(office.y).toBe(OFFICE3D_PITCH + OFFICE3D_BALCONY_Y)
+    expect(office.x + office.width).toBeCloseTo(lead.width + OFFICE3D_WING_WIDTH)
+    // Jev's room gives up the balcony's right end, and its chair stays in its own part.
+    const room = lead.controlRoom!
+    expect(room.x + room.width).toBeCloseTo(office.x)
+    expect(room.chair[0] + 0.4).toBeLessThanOrEqual(office.x)
+    // Its chair and desk sit inside its office, the chair clear of the stair in the back right corner.
+    for (const [x, z] of [office.chair, office.desk]) {
+      expect(x).toBeGreaterThan(office.x + 0.4)
+      expect(x).toBeLessThan(office.x + office.width - 0.4)
+      expect(z).toBeLessThan(OFFICE3D_BALCONY_DEPTH)
+    }
+    const stair = { x: office.x + office.width - 0.6, z: 0.85, r: 0.5 }
+    const chairToStair = Math.hypot(office.chair[0] - stair.x, office.chair[1] - stair.z)
+    expect(chairToStair).toBeGreaterThan(stair.r + 0.4)
+    // Without a steward, Jev keeps the whole balcony.
+    expect(of(true, false)[1]!.controlRoom!.width).toBe(OFFICE3D_WING_WIDTH)
   })
 })

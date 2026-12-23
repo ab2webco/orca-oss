@@ -64,9 +64,10 @@ export function TeamSceneOffice3d({
     () =>
       teamOffice3dLayoutOf(teamSceneFloorsOf(model), {
         leadAdvisor: model.advisor != null,
+        steward: input.steward === true,
         previous: order.current
       }),
-    [model]
+    [model, input.steward]
   )
   useEffect(() => {
     order.current = layout.order

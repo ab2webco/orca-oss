@@ -27,7 +27,7 @@ import {
 } from './team-office3d-floor'
 import { keepOffice3dChipsInFrame, office3dFloorChips } from './team-office3d-labels'
 import { keepDioramaChipLegible } from './team-diorama-fx'
-import { paintOffice3dBoard, paintOffice3dScreen, paintOffice3dWall } from './team-office3d-screens'
+import { paintOffice3dBoard, paintOffice3dScreen } from './team-office3d-screens'
 import { OFFICE3D_SIT_Y, poseOffice3dSeated } from './team-office3d-seated-poses'
 import { office3dLeadActor } from './team-office3d-lead-actor'
 import { office3dLobby, office3dLobbyTv } from './team-office3d-lobby'
@@ -41,7 +41,7 @@ import {
 } from './team-office3d-cast'
 import type { Scene3dStewardSays, Scene3dStewardWhere } from './team-scene3d-steward-actor'
 import type { Scene3dStewardVisits } from '../../../../shared/team-scene/team-scene3d-steward'
-import { office3dControlRoom, office3dLeadOffice } from './team-office3d-wing'
+import { office3dFloorWing } from './team-office3d-floor-wing'
 import { office3dAcrossFloors, office3dRenderByFloor } from './team-office3d-floor-passes'
 import { scene3dHoverMark, scene3dPick } from './team-scene3d-pick'
 
@@ -131,39 +131,19 @@ export function office3dStage(
       world.add(tv.group)
       ticks.push(tv.tick)
     }
-    // The floor's wing: the lead's office and Jev's room, which its chip must keep clear of.
-    const wing = new THREE.Box3()
-    if (floor.office) {
-      const office = office3dLeadOffice(kit, X, floor)
-      world.add(office)
-      wing.expandByObject(office)
-    }
-    const room = office3dControlRoom(kit, X, floor, dark)
-    if (room && floor.controlRoom) {
-      world.add(room.group)
-      wing.expandByObject(room.group)
-      const advisor = office3dDev(`advisor:${floor.key}`, 'advisor')
-      const [cx, cz] = floor.controlRoom.chair
-      advisor.g.position.set(cx, 0, cz)
-      advisor.baseY = floor.controlRoom.y + OFFICE3D_SIT_Y
-      advisor.g.rotation.y = Math.PI - 0.35
-      advisor.g.userData.seated = 'advisor'
-      figures.set('advisor', figures.get('advisor') ?? advisor.g)
-      world.add(advisor.g)
-      ticks.push((t) => poseOffice3dSeated(advisor, 'type', t))
-      const floorMembers = floor.seats.flatMap((s) => (s.key && members.get(s.key)) || [])
-      let shown = -Infinity
-      ticks.push((t) => {
-        if (t - shown < REPAINT && t >= shown) {
-          return
-        }
-        shown = t
-        room.wall?.redraw((g, w, h) =>
-          paintOffice3dWall(g, w, h, floorMembers, floor.reachable, args.status, t)
-        )
-      })
-    }
-    chipFloors.push({ floor, wing: wing.isEmpty() ? null : wing })
+    // The floor's wing: the lead's office, Jev's room and the steward's, which its chip keeps clear of.
+    const wing = office3dFloorWing({
+      kit,
+      X,
+      floor,
+      dark,
+      world,
+      figures,
+      ticks,
+      members,
+      status: args.status
+    })
+    chipFloors.push({ floor, wing })
 
     for (const [j, seat] of floor.seats.entries()) {
       const m = seat.key ? members.get(seat.key) : undefined
@@ -248,6 +228,9 @@ export function office3dStage(
   figures.set('lead', lead.g)
   const steward = args.steward ? office3dSteward(world, layout, args.steward) : null
   ticks.push(...(steward ? [steward.tick] : []))
+  if (steward) {
+    figures.set('steward', steward.figure.g)
+  }
   const mark = scene3dHoverMark(world, args.status.working)
   let lit: string | null = null
 

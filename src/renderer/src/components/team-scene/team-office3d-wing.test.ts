@@ -43,7 +43,9 @@ describe("the lead's office and Jev's control room", () => {
     const balcony = office3dControlRoom(
       kit(),
       OFFICE3D_DAY,
-      floor({ controlRoom: { x: 12, y: OFFICE3D_BALCONY_Y, balcony: true, chair: [13.6, 2] } }),
+      floor({
+        controlRoom: { x: 12, y: OFFICE3D_BALCONY_Y, width: 3.9, balcony: true, chair: [13.6, 2] }
+      }),
       false
     )!
     const ground = office3dControlRoom(
@@ -53,7 +55,7 @@ describe("the lead's office and Jev's control room", () => {
         lead: false,
         y: 9,
         office: null,
-        controlRoom: { x: 12, y: 9, balcony: false, chair: [13.95, 2] }
+        controlRoom: { x: 12, y: 9, width: 3.9, balcony: false, chair: [13.95, 2] }
       }),
       false
     )!
