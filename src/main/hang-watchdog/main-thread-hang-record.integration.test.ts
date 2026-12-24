@@ -117,47 +117,64 @@ describe('main-thread hang record', () => {
   }, 120_000)
 })
 
-// ORCA-1820: the record must tell a suspended process (16:22, kill -CONT revived it) from one that runs.
-describe.skipIf(process.platform === 'win32')(
-  'main-thread hang record verdict on a real process',
-  () => {
-    let root: string
-    let target: ChildProcess | null = null
-    beforeAll(() => {
-      root = mkdtempSync(join(tmpdir(), 'orca-hang-verdict-'))
-    })
-    afterAll(() => {
-      target?.kill('SIGKILL')
-      rmSync(root, { recursive: true, force: true })
-    })
+// ORCA-1820: no progress (16:22, kill -CONT revived it) must read apart from a process that runs.
+describe('main-thread hang record verdict on a real process', () => {
+  let root: string
+  let target: ChildProcess | null = null
+  beforeAll(() => {
+    root = mkdtempSync(join(tmpdir(), 'orca-hang-verdict-'))
+  })
+  afterAll(() => {
+    target?.kill('SIGKILL')
+    rmSync(root, { recursive: true, force: true })
+  })
 
-    const verdictFor = (pid: number, name: string): string => {
-      const reportPath = join(root, 'logs', `main-hang-${pid}-${name}.txt`)
-      writeMainThreadHangReport({
-        reportPath,
-        parentPid: pid,
-        unresponsiveMs: 30_000,
-        detectedAt: Date.now()
-      })
-      return /^Verdict: (\w+)/m.exec(readFileSync(reportPath, 'utf8'))?.[1] ?? 'missing'
+  const progressOf = (pid: number, name: string): { verdict: string; state: string } => {
+    const reportPath = join(root, 'logs', `main-hang-${pid}-${name}.txt`)
+    writeMainThreadHangReport({
+      reportPath,
+      parentPid: pid,
+      unresponsiveMs: 30_000,
+      detectedAt: Date.now()
+    })
+    const text = readFileSync(reportPath, 'utf8')
+    return {
+      verdict: /^Verdict: ([\w-]+)/m.exec(text)?.[1] ?? 'missing',
+      state: /^Process state: (.*)$/m.exec(text)?.[1] ?? 'missing'
     }
+  }
 
-    it('says suspended for a stopped process and not for one that runs', async () => {
-      // Why: a disposable child with steady work; the test stops it itself, the recorder only reads.
-      target = spawn(process.execPath, [
-        '-e',
-        'setInterval(() => { for (let i = 0; i < 2e5; i++); }, 5)'
-      ])
-      await new Promise((resolve) => setTimeout(resolve, 500))
+  it('reads no progress for a stopped or fully blocked process, and not for one that runs', async () => {
+    // Why: disposable children; the test stops one itself, the recorder only reads.
+    target = spawn(process.execPath, [
+      '-e',
+      'setInterval(() => { for (let i = 0; i < 2e5; i++); }, 5)'
+    ])
+    const blocked = spawn(process.execPath, [
+      '-e',
+      'Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0)'
+    ])
+    try {
+      await new Promise((resolve) => setTimeout(resolve, 800))
       const pid = target.pid as number
-      expect(verdictFor(pid, 'running')).toMatch(/^(running|starved)$/)
+      if (process.platform === 'win32') {
+        // Windows has no CPU or context-switch reading, so the honest answer is unknown.
+        expect(progressOf(pid, 'running').verdict).toBe('unknown')
+        return
+      }
+      expect(progressOf(pid, 'running').verdict).toMatch(/^(running|starved)$/)
+      // A process whose only thread blocks reads exactly like a stopped one; the state tells them apart.
+      const waiting = progressOf(blocked.pid as number, 'blocked')
+      expect(waiting.verdict).toBe('no-progress')
+      expect(waiting.state).toMatch(/^S/)
       target.kill('SIGSTOP')
       await new Promise((resolve) => setTimeout(resolve, 300))
-      try {
-        expect(verdictFor(pid, 'stopped')).toBe('suspended')
-      } finally {
-        target.kill('SIGCONT')
-      }
-    }, 90_000)
-  }
-)
+      const stopped = progressOf(pid, 'stopped')
+      expect(stopped.verdict).toBe('no-progress')
+      expect(stopped.state).toMatch(/^T.*stopped by a signal/)
+    } finally {
+      target.kill('SIGCONT')
+      blocked.kill('SIGKILL')
+    }
+  }, 120_000)
+})

@@ -56,10 +56,17 @@ const topSamples = (first: string, second: string): string =>
   ].join('\n')
 
 const darwinRun =
-  (top: string, swap = 'total = 18432.00M  used = 17600.00M  free = 832.00M  (encrypted)') =>
+  (
+    top: string,
+    swap = 'total = 18432.00M  used = 17600.00M  free = 832.00M  (encrypted)',
+    state = 'S'
+  ) =>
   (file: string, args: string[]): string => {
     if (file === 'ps') {
       return PS_LISTING
+    }
+    if (file === '/bin/ps') {
+      return `${state}\n`
     }
     if (file === '/usr/bin/top') {
       return top
@@ -226,15 +233,15 @@ describe('writeMainThreadHangReport', () => {
     expect(readFileSync(reportPath, 'utf8')).toContain('Main thread answered again after 42000 ms.')
   })
 
-  // ORCA-1820: at 16:22 the main process was suspended (kill -CONT revived it); at 16:54 it was starved.
-  describe('says whether the main process was suspended or starved', () => {
+  // ORCA-1820: at 16:22 the main process made no progress (kill -CONT revived it); at 16:54 it was starved.
+  describe('says whether the main process made no progress or was starved', () => {
     const verdictOf = (deps: HangReportDeps): string => {
       const text = readFileSync(write(deps), 'utf8')
       const section = text.split('== Progress of the main process ==\n')[1] ?? ''
       return section.split('\n\n')[0]
     }
 
-    it('suspended on macOS when CPU time and context switches do not move at all', () => {
+    it('no progress on macOS when CPU time and context switches do not move, with the ps state', () => {
       const section = verdictOf(
         fakeDeps({
           platform: 'darwin',
@@ -242,7 +249,12 @@ describe('writeMainThreadHangReport', () => {
           readText: (path) => readFileSync(path, 'utf8')
         })
       )
-      expect(section).toMatch(/^Verdict: suspended: its CPU time and context switches did not move/)
+      expect(section).toMatch(
+        /^Verdict: no-progress: its CPU time and context switches did not move at all in \d+ ms, so it is suspended or every thread is blocked/
+      )
+      expect(section).toContain(
+        'Process state: S: sleeping, which blocked threads show; whether a Mach task suspension shows the same is not measured'
+      )
       expect(section).toContain('First reading: CPU time 12400 ms, 4567 context switches')
       expect(section).toContain('swap 17600 of 18432 MB in use')
     })
@@ -301,7 +313,18 @@ describe('writeMainThreadHangReport', () => {
       )
     })
 
-    it('suspended on Linux from /proc, counting every thread', () => {
+    it('names a signal stop from the process state', () => {
+      const section = verdictOf(
+        fakeDeps({
+          platform: 'darwin',
+          run: darwinRun(topSamples('00:12.40 4567', '00:12.40 4567'), undefined, 'TN'),
+          readText: (path) => readFileSync(path, 'utf8')
+        })
+      )
+      expect(section).toContain('Process state: TN: stopped by a signal; kill -CONT resumes it')
+    })
+
+    it('no progress on Linux from /proc, counting every thread', () => {
       let reads = 0
       const sleep = vi.fn()
       const section = verdictOf(
@@ -325,9 +348,10 @@ describe('writeMainThreadHangReport', () => {
           }
         })
       )
-      expect(reads).toBe(2)
+      expect(reads).toBe(3)
       expect(sleep).toHaveBeenCalledWith(2_000)
-      expect(section).toMatch(/^Verdict: suspended: /)
+      expect(section).toMatch(/^Verdict: no-progress: /)
+      expect(section).toContain('Process state: S: sleeping or waiting, which blocked threads show')
       expect(section).toContain('CPU time 12340 ms, 114 context switches')
       expect(section).toContain('swap 1024 of 2048 MB in use')
     })

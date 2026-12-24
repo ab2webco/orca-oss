@@ -40,14 +40,19 @@ The recorder only reads. It never signals the process it measures.
 
 ## The verdict
 
-| verdict     | measured as                                                                | what helps                                                                                                                         |
-| ----------- | -------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
-| `suspended` | CPU time and context switches did not move at all between the two readings | `kill -CONT <pid>` revived it on 2026-12-23 at 16:29. What suspended it is still open (ORCA-1820).                                 |
-| `starved`   | they moved, and the load average was at least the CPU count                | freeing CPU and memory; on 2026-12-23 at 16:54 a web typecheck took load to 118 and swap to 17.6 of 18.4 GB                        |
-| `running`   | they moved, with CPUs to spare                                             | the main thread waits on something inside the process; read the child processes and threads                                        |
-| `unknown`   | a reading failed, Windows, or the in-process watchdog wrote it             | a process cannot see itself suspended: its own recorder's work moves the counters, and a suspended process could not run it at all |
+| verdict       | measured as                                                                | what helps                                                                                                                         |
+| ------------- | -------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| `no-progress` | CPU time and context switches did not move at all between the two readings | read the process state below it: `T` is a signal stop, and `kill -CONT <pid>` resumes it; `S` is what blocked threads show         |
+| `starved`     | they moved, and the load average was at least the CPU count                | freeing CPU and memory; on 2026-12-23 at 16:54 a web typecheck took load to 118 and swap to 17.6 of 18.4 GB                        |
+| `running`     | they moved, with CPUs to spare                                             | the main thread waits on something inside the process; read the child processes and threads                                        |
+| `unknown`     | a reading failed, Windows, or the in-process watchdog wrote it             | a process cannot see itself suspended: its own recorder's work moves the counters, and a suspended process could not run it at all |
 
 The verdict never goes past what was read. `unknown` is a valid answer.
 
-Killing `sample` mid-capture did not leave a target suspended in 358 tries on macOS 27.2.1
-(ORCA-1820). So a `suspended` verdict does not tell you who suspended the process.
+`no-progress` is not called `suspended` because a process whose threads all block reads the same. On
+macOS 27.2 on 2026-12-24, `sleep`, a `cat` waiting on a fifo, and a node process blocked in
+`Atomics.wait` all moved 0 CPU time and 0 context switches in 2 s, exactly like a SIGSTOPped one. `ps`
+showed `S` for the blocked ones and `T` for the stopped one. Whether a Mach task suspension shows `S` or
+`T` is not measured. On 2026-12-23 at 16:22, `kill -CONT` revived the main process, which a blocked wait
+would not explain. What stopped it is still open (ORCA-1820): killing `sample` mid-capture did not
+leave a target suspended in 358 tries.

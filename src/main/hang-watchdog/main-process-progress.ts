@@ -1,6 +1,6 @@
 import { join } from 'node:path'
 
-// Why 2 s: a suspended process moves neither counter at all, and a starved one moves both within it.
+// Why 2 s: a suspended or fully blocked process moves neither counter, and a starved one moves both within it.
 export const PROGRESS_INTERVAL_MS = 2_000
 // Why: USER_HZ is 100 on every Linux Orca supports; reading it would mean spawning getconf.
 const LINUX_TICKS_PER_SECOND = 100
@@ -21,7 +21,8 @@ export type MachineLoad = {
   swapTotalMb: number | null
 }
 
-export type ProgressVerdict = 'suspended' | 'starved' | 'running' | 'unknown'
+// Why 'no-progress', not 'suspended': a process whose threads all block in a wait reads the same (ORCA-1820).
+export type ProgressVerdict = 'no-progress' | 'starved' | 'running' | 'unknown'
 
 export type MainProcessProgressDeps = {
   platform: NodeJS.Platform
@@ -170,8 +171,8 @@ export function progressVerdict(
   const switchesMoved = readings.second.contextSwitches - readings.first.contextSwitches
   if (cpuMoved === 0 && switchesMoved === 0) {
     return {
-      verdict: 'suspended',
-      reason: `its CPU time and context switches did not move at all in ${readings.elapsedMs} ms`
+      verdict: 'no-progress',
+      reason: `its CPU time and context switches did not move at all in ${readings.elapsedMs} ms, so it is suspended or every thread is blocked; the process state below tells a signal stop apart`
     }
   }
   // Why: more runnable threads than CPUs means every thread, this one's included, waits its turn.
@@ -188,12 +189,46 @@ export function progressVerdict(
   }
 }
 
+/** ps STAT on macOS, the state field of /proc/<pid>/stat on Linux; null where neither exists. */
+export function readProcessState(pid: number, deps: MainProcessProgressDeps): string | null {
+  try {
+    if (deps.platform === 'darwin') {
+      return deps.run('/bin/ps', ['-o', 'stat=', '-p', String(pid)]).trim() || null
+    }
+    if (deps.platform === 'linux') {
+      const stat = deps.readText(`/proc/${pid}/stat`)
+      return stat.slice(stat.lastIndexOf(')') + 2).split(' ')[0] || null
+    }
+  } catch {
+    // Why: the state only separates causes; without it the verdict still stands on the counters.
+  }
+  return null
+}
+
+export function describeProcessState(state: string | null, platform: NodeJS.Platform): string {
+  if (state === null) {
+    return 'not read'
+  }
+  const first = state[0]
+  if (first === 'T') {
+    return `${state}: stopped by a signal; kill -CONT resumes it`
+  }
+  if (first === 'R') {
+    return `${state}: runnable`
+  }
+  // Measured 2026-12-24 on macOS 27.2: processes blocked in sleep, a fifo read and Atomics.wait all show S.
+  return platform === 'darwin'
+    ? `${state}: sleeping, which blocked threads show; whether a Mach task suspension shows the same is not measured`
+    : `${state}: sleeping or waiting, which blocked threads show`
+}
+
 /** The record's progress section: what was read, then one verdict that never goes past it. */
 export function mainProcessProgressSection(pid: number, deps: MainProcessProgressDeps): string {
   const readings = readProgress(pid, deps)
   const load = readMachineLoad(deps)
   const { verdict, reason } = progressVerdict(pid, readings, load, deps)
   const lines = [`Verdict: ${verdict}: ${reason}.`]
+  lines.push(`Process state: ${describeProcessState(readProcessState(pid, deps), deps.platform)}`)
   if (typeof readings !== 'string') {
     const describe = (counters: ProcessCounters): string =>
       `CPU time ${counters.cpuMs} ms, ${counters.contextSwitches} context switches`
