@@ -10,10 +10,15 @@ import {
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { mainHangCaptureLockPath } from './main-hang-capture-lock'
+import {
+  MAIN_HANG_CAPTURE_LOCK_MAX_AGE_MS,
+  mainHangCaptureLockPath
+} from './main-hang-capture-lock'
+import { describeProcessState } from './main-process-progress'
 import {
   appendMainThreadHangResolution,
   descendantProcessRows,
+  MAIN_HANG_RECORD_BUDGET_MS,
   writeMainThreadHangReport,
   type HangReportDeps
 } from './main-thread-hang-report'
@@ -121,13 +126,11 @@ describe('writeMainThreadHangReport', () => {
     const reportPath = write(
       fakeDeps({ platform: 'darwin', run, readText: (path) => readFileSync(path, 'utf8') })
     )
-    expect(run).toHaveBeenCalledWith('/usr/bin/sample', [
-      '633',
-      '3',
-      '-mayDie',
-      '-file',
-      `${reportPath}.sample`
-    ])
+    expect(run).toHaveBeenCalledWith(
+      '/usr/bin/sample',
+      ['633', '3', '-mayDie', '-file', `${reportPath}.sample`],
+      30_000
+    )
     const text = readFileSync(reportPath, 'utf8')
     expect(text).toContain('Orca Lab main process 633 stopped answering')
     expect(text).toContain('after 31000 ms without an answer')
@@ -268,9 +271,14 @@ describe('writeMainThreadHangReport', () => {
           loadAverage: () => 118
         })
       )
-      expect(section).toMatch(/^Verdict: starved: /)
-      expect(section).toContain(
-        'Second reading, 0 ms later: CPU time 3724000 ms, 9006 context switches'
+      expect(section).toBe(
+        [
+          'Verdict: starved: its CPU time moved 1000 ms and its context switches 6, while the 1-minute load average (118.00) was at least the CPU count (10), which cannot tell a busy main thread from one that waits.',
+          'Process state: S: sleeping, which blocked threads show; whether a Mach task suspension shows the same is not measured',
+          'First reading: CPU time 3723000 ms, 9000 context switches',
+          "Second reading, after top's 2000 ms interval: CPU time 3724000 ms, 9006 context switches",
+          'Machine: load average 118.00 over 1 minute on 10 CPUs, swap 17600 of 18432 MB in use'
+        ].join('\n')
       )
       expect(section).toContain('load average 118.00 over 1 minute on 10 CPUs')
     })
@@ -283,7 +291,57 @@ describe('writeMainThreadHangReport', () => {
           readText: (path) => readFileSync(path, 'utf8')
         })
       )
-      expect(section).toMatch(/^Verdict: running: /)
+      expect(section).toMatch(
+        /^Verdict: running: its CPU time moved 120 ms and its context switches 43, and the 1-minute load average \(2\.00\) was below the CPU count \(10\), which cannot tell a busy main thread from one that waits\.$/m
+      )
+    })
+
+    // ORCA-1820 C6: no-progress needs both counters still; either one moving is progress.
+    it('not no-progress when only the context switches move', () => {
+      const section = verdictOf(
+        fakeDeps({
+          platform: 'darwin',
+          run: darwinRun(topSamples('00:12.40 4567', '00:12.40 4569')),
+          readText: (path) => readFileSync(path, 'utf8')
+        })
+      )
+      expect(section).toMatch(
+        /^Verdict: running: its CPU time moved 0 ms and its context switches 2,/
+      )
+    })
+
+    it('not no-progress when only the CPU time moves', () => {
+      const section = verdictOf(
+        fakeDeps({
+          platform: 'darwin',
+          run: darwinRun(topSamples('00:12.40 4567', '00:12.43 4567')),
+          readText: (path) => readFileSync(path, 'utf8')
+        })
+      )
+      expect(section).toMatch(
+        /^Verdict: running: its CPU time moved 30 ms and its context switches 0,/
+      )
+    })
+
+    // ORCA-1820 N1: the gap is top's -s interval, not however long top took to start and print.
+    it("gives top's interval as the gap, not the time top took", () => {
+      let clock = 0
+      const run = darwinRun(topSamples('00:12.40 4567', '00:12.40 4567'))
+      const section = verdictOf(
+        fakeDeps({
+          platform: 'darwin',
+          now: () => clock,
+          run: (file, args) => {
+            if (file === '/usr/bin/top') {
+              clock += 7_000
+            }
+            return run(file, args)
+          },
+          readText: (path) => readFileSync(path, 'utf8')
+        })
+      )
+      expect(section).toContain('did not move at all in 2000 ms')
+      expect(section).toContain("Second reading, after top's 2000 ms interval:")
     })
 
     it('unknown from the in-process watchdog, which cannot see its own process suspended', () => {
@@ -298,6 +356,23 @@ describe('writeMainThreadHangReport', () => {
       expect(section).toMatch(
         /^Verdict: unknown: this recorder runs inside the process it measures/
       )
+    })
+
+    // ORCA-1820 C3: its verdict is always unknown, so top, sysctl and ps would only delay sample.
+    it('the in-process watchdog runs none of the progress readings before sample', () => {
+      const run = vi.fn(darwinRun(topSamples('00:12.40 4567', '00:12.40 4567')))
+      const reportPath = write(
+        fakeDeps({
+          platform: 'darwin',
+          run,
+          readText: (path) => readFileSync(path, 'utf8'),
+          selfPid: 633
+        })
+      )
+      expect(run.mock.calls.map(([file]) => file)).toEqual(['ps', '/usr/bin/sample'])
+      const text = readFileSync(reportPath, 'utf8')
+      expect(text).toContain('Process state: not read: it measures its own process')
+      expect(text).toContain('com.apple.main-thread')
     })
 
     it('unknown when top cannot be read, never a guess', () => {
@@ -351,7 +426,9 @@ describe('writeMainThreadHangReport', () => {
       expect(reads).toBe(3)
       expect(sleep).toHaveBeenCalledWith(2_000)
       expect(section).toMatch(/^Verdict: no-progress: /)
-      expect(section).toContain('Process state: S: sleeping or waiting, which blocked threads show')
+      expect(section).toContain(
+        'Process state: S: sleeping in an interruptible wait, which blocked threads show'
+      )
       expect(section).toContain('CPU time 12340 ms, 114 context switches')
       expect(section).toContain('swap 1024 of 2048 MB in use')
     })
@@ -361,6 +438,29 @@ describe('writeMainThreadHangReport', () => {
       expect(section).toMatch(/^Verdict: unknown: could not read its progress \(no CPU time/)
       expect(section).toContain('load average not read on win32')
     })
+  })
+
+  // ORCA-1820 C3: five 30 s commands made 150 s, past the 90 s at which the lock reads as left over.
+  it('ends within its 60 s budget even when every command hangs until it is killed', () => {
+    let clock = Date.UTC(2026, 11, 23, 21, 22, 30)
+    const startedAt = clock
+    const timeouts: number[] = []
+    const reportPath = write(
+      fakeDeps({
+        platform: 'darwin',
+        now: () => clock,
+        run: (_file, _args, timeoutMs) => {
+          timeouts.push(timeoutMs ?? 30_000)
+          clock += timeoutMs ?? 30_000
+          throw new Error('spawnSync ETIMEDOUT')
+        }
+      })
+    )
+    expect(MAIN_HANG_RECORD_BUDGET_MS).toBeLessThan(MAIN_HANG_CAPTURE_LOCK_MAX_AGE_MS)
+    expect(clock - startedAt).toBeLessThanOrEqual(MAIN_HANG_RECORD_BUDGET_MS)
+    // top, sysctl and ps get short caps, so ps's listing and sample keep the rest.
+    expect(timeouts).toEqual([10_000, 5_000, 5_000, 30_000, 10_000])
+    expect(readFileSync(reportPath, 'utf8')).toContain('(could not capture: spawnSync ETIMEDOUT)')
   })
 
   describe('runs one capture of a process at a time', () => {
@@ -409,7 +509,54 @@ describe('writeMainThreadHangReport', () => {
       holdLock(4242, Date.now() - 10 * 60_000)
       const run = vi.fn(darwinRun(topSamples('00:12.40 4567', '00:12.40 4567')))
       write(fakeDeps({ platform: 'darwin', run, now: () => Date.now() }))
-      expect(run).toHaveBeenCalledWith('/usr/bin/top', expect.any(Array))
+      expect(run).toHaveBeenCalledWith('/usr/bin/top', expect.any(Array), 10_000)
     })
+
+    // ORCA-1820 N2: a crash leaves its lock; the next record removes it unless its capture still runs.
+    it('removes capture locks a crashed capture left, but not one still held', () => {
+      mkdirSync(join(dir, 'logs'), { recursive: true })
+      const crashed = mainHangCaptureLockPath(join(dir, 'logs'), 900)
+      const held = mainHangCaptureLockPath(join(dir, 'logs'), 901)
+      const scratch = `${held}.4242-1.aside`
+      for (const [path, ownerPid] of [
+        [crashed, 4242],
+        [held, 5151],
+        [scratch, 4242]
+      ] as const) {
+        writeFileSync(
+          path,
+          JSON.stringify({ ownerPid, reportPath: 'x.txt', startedAt: Date.now() })
+        )
+      }
+      utimesSync(scratch, 0, 0)
+      write(fakeDeps({ isAlive: (pid) => pid !== 4242, now: () => Date.now() }))
+      expect(readdirSync(join(dir, 'logs')).sort()).toEqual(
+        ['main-hang-633-a.txt', 'main-hang-901-capture.lock'].sort()
+      )
+    })
+  })
+})
+
+// ORCA-1820 N4: Linux t and D are not sleeps a blocked thread shows, and kill -CONT helps neither.
+describe('describeProcessState', () => {
+  it('names each Linux state for what it is', () => {
+    expect(describeProcessState('t', 'linux')).toBe(
+      't: stopped by a tracer such as a debugger; kill -CONT does not resume it'
+    )
+    expect(describeProcessState('D', 'linux')).toBe(
+      'D: in an uninterruptible wait, usually on disk or network I/O; kill -CONT does not help'
+    )
+    expect(describeProcessState('T', 'linux')).toBe('T: stopped by a signal; kill -CONT resumes it')
+    expect(describeProcessState('Z', 'linux')).toBe('Z: exited, not yet reaped by its parent')
+    expect(describeProcessState('X', 'linux')).toBe('X: not described here; see man 5 proc')
+  })
+
+  it('names macOS U as an uninterruptible wait, not a sleep', () => {
+    expect(describeProcessState('U', 'darwin')).toBe(
+      'U: in an uninterruptible wait, usually on disk or network I/O; kill -CONT does not help'
+    )
+    expect(describeProcessState('Ss', 'darwin')).toMatch(
+      /^Ss: sleeping, which blocked threads show/
+    )
   })
 })

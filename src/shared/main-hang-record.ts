@@ -4,6 +4,8 @@ import { join } from 'node:path'
 export const MAIN_HANG_RECORD_DIR = 'logs'
 export const MAIN_HANG_RECORD_TIMEOUT_MS = 30_000
 export const MAIN_HANG_RECORD_RESOLVED_LINE = 'Main thread answered again after'
+// Why: a capture that finds another one running writes a stub with this line; the CLI never names it.
+export const MAIN_HANG_RECORD_DEFERRED_LINE = 'this record reads nothing itself'
 
 export function mainHangRecordPrefix(pid: number): string {
   return `main-hang-${pid}-`

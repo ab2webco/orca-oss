@@ -144,7 +144,7 @@ describe('main-thread hang record verdict on a real process', () => {
     }
   }
 
-  it('reads no progress for a stopped or fully blocked process, and not for one that runs', async () => {
+  it('on macOS and Linux reads no progress for a stopped or fully blocked process, and not for one that runs', async () => {
     // Why: disposable children; the test stops one itself, the recorder only reads.
     target = spawn(process.execPath, [
       '-e',
@@ -157,8 +157,9 @@ describe('main-thread hang record verdict on a real process', () => {
     try {
       await new Promise((resolve) => setTimeout(resolve, 800))
       const pid = target.pid as number
+      // Why: Windows CI never runs this file (verify-windows runs only win32-only files), so its
+      // verdict is checked by the platform 'win32' unit test; this branch only keeps a local run honest.
       if (process.platform === 'win32') {
-        // Windows has no CPU or context-switch reading, so the honest answer is unknown.
         expect(progressOf(pid, 'running').verdict).toBe('unknown')
         return
       }
@@ -173,7 +174,10 @@ describe('main-thread hang record verdict on a real process', () => {
       expect(stopped.verdict).toBe('no-progress')
       expect(stopped.state).toMatch(/^T.*stopped by a signal/)
     } finally {
-      target.kill('SIGCONT')
+      // Why: Node throws ENOSYS for SIGCONT on Windows, where nothing was stopped.
+      if (process.platform !== 'win32') {
+        target.kill('SIGCONT')
+      }
       blocked.kill('SIGKILL')
     }
   }, 120_000)

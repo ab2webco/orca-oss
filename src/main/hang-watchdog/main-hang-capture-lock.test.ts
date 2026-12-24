@@ -1,5 +1,5 @@
 import { spawn } from 'node:child_process'
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { build } from 'esbuild'
@@ -68,7 +68,54 @@ describe('main hang capture lock', () => {
     expect(existsSync(lockPath)).toBe(false)
   })
 
-  it('across separate processes that claim at the same moment, exactly one wins', async () => {
+  // ORCA-1820 C2: deleting the stale lock by path deleted the lock the other claimant had just made.
+  describe('two claimants taking over the same stale lock', () => {
+    const DEAD = 4242
+    const staleLock = (): void => {
+      claimMainHangCapture(lockPath, lock('stale.txt', DEAD), alive)
+    }
+
+    it('never both win when one takes over between the other reading and removing it', () => {
+      staleLock()
+      let first: ReturnType<typeof claimMainHangCapture> | null = null
+      const second = claimMainHangCapture(lockPath, lock('b.txt', 200), {
+        now: () => Date.now(),
+        // Why: runs after the second claimant read the stale lock and before it removes it.
+        isAlive: (pid) => {
+          if (pid === DEAD && first === null) {
+            first = claimMainHangCapture(lockPath, lock('a.txt', 100), {
+              now: () => Date.now(),
+              isAlive: (other) => other !== DEAD
+            })
+          }
+          return pid !== DEAD
+        }
+      })
+      expect(first).toEqual({ claimed: true })
+      expect(second).toEqual({
+        claimed: false,
+        holder: expect.objectContaining({ reportPath: 'a.txt', ownerPid: 100 })
+      })
+      expect(JSON.parse(readFileSync(lockPath, 'utf8')).reportPath).toBe('a.txt')
+      expect(readdirSync(join(dir, 'logs'))).toEqual(['main-hang-633-capture.lock'])
+    })
+
+    it('one wins when the other already took it over before it looked', () => {
+      staleLock()
+      const deadOwner = { now: () => Date.now(), isAlive: (pid: number) => pid !== DEAD }
+      expect(claimMainHangCapture(lockPath, lock('a.txt', 100), deadOwner).claimed).toBe(true)
+      expect(claimMainHangCapture(lockPath, lock('b.txt', 200), deadOwner).claimed).toBe(false)
+    })
+
+    it('a release never removes a lock that another claimant made after it read', () => {
+      claimMainHangCapture(lockPath, lock('a.txt'), alive)
+      writeFileSync(lockPath, JSON.stringify(lock('b.txt', 200)))
+      releaseMainHangCapture(lockPath, 'a.txt')
+      expect(JSON.parse(readFileSync(lockPath, 'utf8')).reportPath).toBe('b.txt')
+    })
+  })
+
+  const raceAcrossProcesses = async (): Promise<string[]> => {
     const bundle = join(dir, 'lock.cjs')
     await build({
       entryPoints: [join(process.cwd(), 'src/main/hang-watchdog/main-hang-capture-lock.ts')],
@@ -105,7 +152,22 @@ setTimeout(() => {}, Number(startAt) + 4000 - Date.now())
           child.on('close', () => resolve(out))
         })
     )
-    const results = await Promise.all(runs)
+    return Promise.all(runs)
+  }
+
+  it('across separate processes that claim at the same moment, exactly one wins', async () => {
+    const results = await raceAcrossProcesses()
+    expect(results.filter((result) => result === 'true')).toHaveLength(1)
+    expect(results.filter((result) => result === 'false')).toHaveLength(4)
+  }, 30_000)
+
+  it('across separate processes taking over a stale lock at the same moment, exactly one wins', async () => {
+    claimMainHangCapture(
+      lockPath,
+      { ...lock('stale.txt'), startedAt: Date.now() - 10 * 60_000 },
+      alive
+    )
+    const results = await raceAcrossProcesses()
     expect(results.filter((result) => result === 'true')).toHaveLength(1)
     expect(results.filter((result) => result === 'false')).toHaveLength(4)
   }, 30_000)

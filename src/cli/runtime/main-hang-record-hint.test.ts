@@ -88,6 +88,18 @@ describe('withMainHangRecord', () => {
     expect(startCapture).not.toHaveBeenCalled()
   })
 
+  // ORCA-1820 N3: a capture that lost the lock writes a newer stub that reads nothing.
+  it('names the record being written, not a newer stub from a capture that deferred to it', async () => {
+    const real = record(`main-hang-${PID}-2026-11-19T22-22-05-000Z.txt`, 'Recording...\n')
+    record(
+      `main-hang-${PID}-2026-11-19T22-22-09-000Z.txt`,
+      `Another capture of process ${PID} is already running and writes ${real}; this record reads nothing itself.\n`
+    )
+    const { error, startCapture } = await hint()
+    expect(error.data).toEqual({ mainHangRecordPath: real })
+    expect(startCapture).not.toHaveBeenCalled()
+  })
+
   it('names a fresh open record even for a short probe, which never captures', async () => {
     const path = record(`main-hang-${PID}-a.txt`, 'stalled')
     const { error, probe } = await hint({ timeoutMs: 1_000 })

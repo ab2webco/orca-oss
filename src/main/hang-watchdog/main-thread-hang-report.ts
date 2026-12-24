@@ -10,12 +10,16 @@ import {
 } from 'node:fs'
 import { availableParallelism, loadavg } from 'node:os'
 import { basename, dirname, join } from 'node:path'
-import { MAIN_HANG_RECORD_RESOLVED_LINE } from '../../shared/main-hang-record'
+import {
+  MAIN_HANG_RECORD_DEFERRED_LINE,
+  MAIN_HANG_RECORD_RESOLVED_LINE
+} from '../../shared/main-hang-record'
 import { redactString } from '../observability/redactor'
 import {
   claimMainHangCapture,
   isPidAlive,
   mainHangCaptureLockPath,
+  pruneLeftOverMainHangCaptureLocks,
   releaseMainHangCapture
 } from './main-hang-capture-lock'
 import { mainProcessProgressSection, type MainProcessProgressDeps } from './main-process-progress'
@@ -25,6 +29,8 @@ const MAX_PROCESS_ROWS = 200
 const MAX_COMMAND_CHARS = 500
 const SAMPLE_SECONDS = '3'
 const CAPTURE_TIMEOUT_MS = 30_000
+// Why: every command of one record shares it, so the record ends before its lock reads as left over.
+export const MAIN_HANG_RECORD_BUDGET_MS = 60_000
 const PS_ARGS = ['-A', '-o', 'pid=', '-o', 'ppid=', '-o', 'etime=', '-o', 'stat=', '-o', 'args=']
 const WINDOWS_PROCESS_LIST =
   'Get-CimInstance Win32_Process | ForEach-Object { "$($_.ProcessId)`t$($_.ParentProcessId)`t$($_.CommandLine)" }'
@@ -40,10 +46,10 @@ const sleepSync = (ms: number): void => {
 
 const defaultDeps: HangReportDeps = {
   platform: process.platform,
-  run: (file, args) =>
+  run: (file, args, timeoutMs) =>
     execFileSync(file, args, {
       encoding: 'utf8',
-      timeout: CAPTURE_TIMEOUT_MS,
+      timeout: timeoutMs ?? CAPTURE_TIMEOUT_MS,
       maxBuffer: 64 * 1024 * 1024,
       // Why: sample prints progress on stderr, which would otherwise land in Orca's own log.
       stdio: ['ignore', 'pipe', 'pipe'],
@@ -57,6 +63,22 @@ const defaultDeps: HangReportDeps = {
   cpuCount: () => availableParallelism(),
   selfPid: process.pid,
   isAlive: isPidAlive
+}
+
+/** Caps each command at what is left of the record's budget, and skips it once none is left. */
+function withinBudget(deps: HangReportDeps, deadline: number): HangReportDeps {
+  return {
+    ...deps,
+    run: (file, args, timeoutMs = CAPTURE_TIMEOUT_MS) => {
+      const left = deadline - deps.now()
+      if (left <= 0) {
+        throw new Error(
+          `skipped: the record's ${MAIN_HANG_RECORD_BUDGET_MS / 1000} s budget ran out`
+        )
+      }
+      return deps.run(file, args, Math.min(left, timeoutMs))
+    }
+  }
 }
 
 function describeError(error: unknown): string {
@@ -149,8 +171,9 @@ function nativeStackSection(pid: number, reportPath: string, deps: HangReportDep
   return '(not captured on this platform; the child processes above are what it was running)'
 }
 
-function pruneOldRecords(reportPath: string, now: number): void {
+function pruneOldRecords(reportPath: string, now: number, deps: HangReportDeps): void {
   const dir = dirname(reportPath)
+  pruneLeftOverMainHangCaptureLocks(dir, deps)
   const names = readdirSync(dir)
   // Why: a force quit mid-sample leaves its scratch file; one older than a capture is orphaned.
   for (const name of names.filter((n) => n.startsWith('main-hang-') && n.endsWith('.sample'))) {
@@ -170,8 +193,8 @@ function pruneOldRecords(reportPath: string, now: number): void {
   }
 }
 
-// Observation only: it reads the stalled process and never signals it. Its one write besides the
-// record is the capture lock beside it, so requests that time out together run one capture.
+// Observation only: it reads the stalled process and never signals it. Besides the record it writes
+// only the capture lock beside it, so requests that time out together run one capture.
 export function writeMainThreadHangReport(
   options: {
     reportPath: string
@@ -205,10 +228,11 @@ export function writeMainThreadHangReport(
     const other = claim.holder ? ` and writes ${claim.holder.reportPath}` : ''
     writeFileSync(
       reportPath,
-      `${header.join('\n')}\nAnother capture of process ${parentPid} is already running${other}; this record reads nothing itself.\n`
+      `${header.join('\n')}\nAnother capture of process ${parentPid} is already running${other}; ${MAIN_HANG_RECORD_DEFERRED_LINE}.\n`
     )
     return
   }
+  const budgeted = withinBudget(deps, deps.now() + MAIN_HANG_RECORD_BUDGET_MS)
   try {
     // Why: ps's exit SIGCHLD wakes a main thread parked in spawnSync, so read /proc before spawning it.
     const linuxThreads = deps.platform === 'linux' ? linuxThreadSection(parentPid, deps) : null
@@ -217,13 +241,13 @@ export function writeMainThreadHangReport(
     // Why before sample: the verdict reads the process as it was, not while sample reads it.
     appendFileSync(
       reportPath,
-      `== Progress of the main process ==\n${mainProcessProgressSection(parentPid, deps)}\n\n`
+      `== Progress of the main process ==\n${mainProcessProgressSection(parentPid, budgeted)}\n\n`
     )
     appendFileSync(
       reportPath,
       [
         '== Child processes of the main process (pid ppid elapsed state command) ==',
-        childProcessSection(parentPid, deps),
+        childProcessSection(parentPid, budgeted),
         '',
         '== Threads of the main process ==',
         ''
@@ -231,10 +255,10 @@ export function writeMainThreadHangReport(
     )
     appendFileSync(
       reportPath,
-      `${linuxThreads ?? nativeStackSection(parentPid, reportPath, deps)}\n`
+      `${linuxThreads ?? nativeStackSection(parentPid, reportPath, budgeted)}\n`
     )
     try {
-      pruneOldRecords(reportPath, Date.now())
+      pruneOldRecords(reportPath, Date.now(), deps)
     } catch {
       // Why: retention is housekeeping; failing it must not lose the record just written.
     }
