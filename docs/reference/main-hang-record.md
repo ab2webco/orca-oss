@@ -19,10 +19,19 @@ and the watchdog appends `Main thread answered again after N ms.` when the stall
 
 Requests that time out together start one capture between them, even across separate CLI
 processes (ORCA-1820: three captures ran at once at 16:22 on 2026-12-23, and five at 16:41). The
-claim is `logs/main-hang-<pid>-capture.lock`, created exclusively. A second request names the
-running capture's record instead of starting its own. A lock whose owner process has died, or that
-is older than 90 s, no longer blocks anyone. The CLI hands its lock to the detached capture process,
-so the lock does not look abandoned once the CLI exits.
+claim is `logs/main-hang-<pid>-capture.lock`, created exclusively: it is written to a scratch file
+and hard-linked into place, so nobody reads it half written. A second request names the running
+capture's record instead of starting its own. A lock whose owner process has died, or that is older
+than 90 s, no longer blocks anyone. To take one over, a claimant renames it aside, which only one
+claimant can do, and checks that it still reads as the lock it judged left over; a lock that changed
+is linked back. The CLI hands its lock to the detached capture process, so the lock does not look
+abandoned once the CLI exits. Each record removes the locks a crashed capture left beside it.
+
+A capture that finds another one running writes a short record that says so and reads nothing. The
+CLI never names that record; it names the one being written.
+
+If the lock cannot be written (a denied or full disk), the CLI still returns its `runtime_timeout`
+error with the same message and request id, and says it could not start recording.
 
 ## What it reads, in order
 
@@ -36,18 +45,31 @@ so the lock does not look abandoned once the CLI exits.
 3. **Threads**: on macOS, a 3 s `sample` of every thread; on Linux, each thread's state, wait
    channel and syscall from `/proc`, read before `ps` runs (ORCA-1303).
 
+The in-process watchdog skips step 1 except the load average: it cannot judge its own process, so
+it goes straight to the child processes and `sample`.
+
+One record has 60 s for all its commands, below the 90 s after which its lock reads as left over.
+`top` gets at most 10 s, `sysctl` and `ps -o stat=` 5 s each, and `ps` and `sample` what is left, up
+to 30 s each. A command that would start after the 60 s is skipped and the record says so.
+
 The recorder only reads. It never signals the process it measures.
 
 ## The verdict
 
-| verdict       | measured as                                                                | what helps                                                                                                                         |
-| ------------- | -------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
-| `no-progress` | CPU time and context switches did not move at all between the two readings | read the process state below it: `T` is a signal stop, and `kill -CONT <pid>` resumes it; `S` is what blocked threads show         |
-| `starved`     | they moved, and the load average was at least the CPU count                | freeing CPU and memory; on 2026-12-23 at 16:54 a web typecheck took load to 118 and swap to 17.6 of 18.4 GB                        |
-| `running`     | they moved, with CPUs to spare                                             | the main thread waits on something inside the process; read the child processes and threads                                        |
-| `unknown`     | a reading failed, Windows, or the in-process watchdog wrote it             | a process cannot see itself suspended: its own recorder's work moves the counters, and a suspended process could not run it at all |
+| verdict       | measured as                                                                | what helps                                                                                                                                 |
+| ------------- | -------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| `no-progress` | CPU time and context switches did not move at all between the two readings | read the process state below it: `T` is a signal stop, and `kill -CONT <pid>` resumes it; `S` is what blocked threads show                 |
+| `starved`     | they moved, and the load average was at least the CPU count                | if the machine was overloaded, freeing CPU and memory; on 2026-12-23 at 16:54 a web typecheck took load to 118 and swap to 17.6 of 18.4 GB |
+| `running`     | they moved, and the load average was below the CPU count                   | read the child processes and threads                                                                                                       |
+| `unknown`     | a reading failed, Windows, or the in-process watchdog wrote it             | a process cannot judge itself: its own recorder's work moves the counters, and a suspended process could not run it at all                 |
 
-The verdict never goes past what was read. `unknown` is a valid answer.
+The verdict never goes past what was read. `unknown` is a valid answer. The counters cover every
+thread, so `starved` and `running` cannot tell a busy main thread from one that waits; the record
+says so. On macOS the gap between the readings is `top`'s 2 s interval; on Linux it is measured.
+
+The process state line names `T` (signal stop; `kill -CONT` resumes it), `R` (runnable), `Z`
+(exited, not reaped), on Linux `t` (stopped by a tracer), `D` (uninterruptible wait) and `S`
+(interruptible wait), and on macOS `U` (uninterruptible wait) and `S` or `I` (sleeping).
 
 `no-progress` is not called `suspended` because a process whose threads all block reads the same. On
 macOS 27.2 on 2026-12-24, `sleep`, a `cat` waiting on a fifo, and a node process blocked in

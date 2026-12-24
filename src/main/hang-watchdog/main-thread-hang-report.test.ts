@@ -283,7 +283,7 @@ describe('writeMainThreadHangReport', () => {
       expect(section).toContain('load average 118.00 over 1 minute on 10 CPUs')
     })
 
-    it('running when it moves and CPUs are free, so its main thread waits on something', () => {
+    it('running when it moves and CPUs are free, without claiming why the main thread is stuck', () => {
       const section = verdictOf(
         fakeDeps({
           platform: 'darwin',
