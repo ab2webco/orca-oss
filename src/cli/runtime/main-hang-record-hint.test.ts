@@ -1,4 +1,12 @@
-import { mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from 'node:fs'
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  utimesSync,
+  writeFileSync
+} from 'node:fs'
 import { createServer, type Server, type Socket } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -11,11 +19,14 @@ import {
   type MainHangCaptureOptions
 } from './main-hang-record-hint'
 import { RuntimeClientError } from './types'
+import { mainHangCaptureLockPath } from '../../main/hang-watchdog/main-hang-capture-lock'
 import type { RuntimeMetadata } from '../../shared/runtime-bootstrap'
 
 const TIMEOUT_MESSAGE = 'Timed out waiting for the Orca Lab runtime to respond.'
 
 const PID = process.pid
+
+type CaptureStarter = (options: MainHangCaptureOptions) => number | undefined
 
 describe('withMainHangRecord', () => {
   let userData: string
@@ -42,12 +53,13 @@ describe('withMainHangRecord', () => {
       mayCapture?: boolean
       answers?: boolean
       alive?: boolean
-      startCapture?: Mock<(options: MainHangCaptureOptions) => void>
+      isAlive?: (pid: number) => boolean
+      startCapture?: Mock<CaptureStarter>
       error?: unknown
     } = {}
   ) => {
     const probe = vi.fn(async () => options.answers ?? false)
-    const startCapture = options.startCapture ?? vi.fn<(options: MainHangCaptureOptions) => void>()
+    const startCapture = options.startCapture ?? vi.fn<CaptureStarter>()
     const error = (await withMainHangRecord(
       options.error ?? timeout(),
       {
@@ -57,7 +69,7 @@ describe('withMainHangRecord', () => {
         timeoutMs: options.timeoutMs ?? 60_000,
         mayCapture: options.mayCapture ?? true
       },
-      { probe, startCapture, isAlive: () => options.alive ?? true }
+      { probe, startCapture, isAlive: options.isAlive ?? (() => options.alive ?? true) }
     )) as RuntimeClientError
     return { error, probe, startCapture }
   }
@@ -144,13 +156,78 @@ describe('withMainHangRecord', () => {
 
   it('still reports the timeout when the capture cannot start', async () => {
     const { error } = await hint({
-      startCapture: vi.fn<(options: MainHangCaptureOptions) => void>(() => {
+      startCapture: vi.fn<CaptureStarter>(() => {
         throw new Error('spawn EACCES')
       })
     })
     expect(error.message).toBe(
       `${TIMEOUT_MESSAGE} The CLI could not start recording Orca Lab process ${PID}.`
     )
+  })
+
+  // ORCA-1820: three requests timed out together at 16:22, and five at 16:41, each with its own sample.
+  describe('starts one capture for requests that time out together', () => {
+    const lockPath = (): string => mainHangCaptureLockPath(join(userData, 'logs'), PID)
+    // Why: like startDetachedCapture, it writes the placeholder record before returning.
+    const placeholderCapture = (): Mock<CaptureStarter> =>
+      vi.fn<CaptureStarter>((options) => {
+        writeFileSync(options.reportPath, 'Recording...\n')
+        return undefined
+      })
+
+    it("in one CLI process: the second request names the first one's record", async () => {
+      const startCapture = placeholderCapture()
+      const [first, second] = await Promise.all([hint({ startCapture }), hint({ startCapture })])
+      expect(startCapture).toHaveBeenCalledTimes(1)
+      const reportPath = startCapture.mock.calls[0][0].reportPath
+      expect(first.error.data).toEqual({ mainHangRecordPath: reportPath })
+      expect(second.error.data).toEqual({ mainHangRecordPath: reportPath })
+      expect(second.error.message).toContain(
+        `Orca Lab is already recording where its main process ${PID} waits in ${reportPath}`
+      )
+    })
+
+    it('across CLI processes: a capture another live process runs blocks this one', async () => {
+      const other = join(userData, 'logs', `main-hang-${PID}-other.txt`)
+      writeFileSync(
+        lockPath(),
+        JSON.stringify({ ownerPid: 4242, reportPath: other, startedAt: Date.now() })
+      )
+      const { error, startCapture } = await hint()
+      expect(startCapture).not.toHaveBeenCalled()
+      expect(error.data).toEqual({ mainHangRecordPath: other })
+    })
+
+    it('a lock left by a capture process that died does not block a new capture', async () => {
+      writeFileSync(
+        lockPath(),
+        JSON.stringify({
+          ownerPid: 4242,
+          reportPath: join(userData, 'logs', `main-hang-${PID}-dead.txt`),
+          startedAt: Date.now()
+        })
+      )
+      const { startCapture } = await hint({ isAlive: (pid) => pid !== 4242 })
+      expect(startCapture).toHaveBeenCalledTimes(1)
+    })
+
+    it('hands the lock to the detached capture, so it outlives this CLI process', async () => {
+      const startCapture = vi.fn<CaptureStarter>(() => 5151)
+      await hint({ startCapture })
+      expect(JSON.parse(readFileSync(lockPath(), 'utf8'))).toMatchObject({
+        ownerPid: 5151,
+        reportPath: startCapture.mock.calls[0][0].reportPath
+      })
+    })
+
+    it('frees the lock when the capture cannot start', async () => {
+      await hint({
+        startCapture: vi.fn<CaptureStarter>(() => {
+          throw new Error('spawn EACCES')
+        })
+      })
+      expect(existsSync(lockPath())).toBe(false)
+    })
   })
 
   it('leaves other errors alone', async () => {
