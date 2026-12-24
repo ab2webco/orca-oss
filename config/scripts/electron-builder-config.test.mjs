@@ -168,7 +168,8 @@ describe('electron-builder config', () => {
         'out/shared/**',
         'out/main/claude-accounts/keychain.js',
         'out/main/skills/skill-repoint-agent-keys.js',
-        'out/main/hang-watchdog/main-thread-hang-report.js'
+        'out/main/hang-watchdog/main-thread-hang-report.js',
+        'out/main/hang-watchdog/main-hang-capture-lock.js'
       ])
     )
   })

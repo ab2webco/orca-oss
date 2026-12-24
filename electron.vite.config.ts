@@ -260,6 +260,10 @@ export const electronViteConfig: UserConfig = {
           // Why: a timed-out CLI call records where a stuck runtime's main process waits.
           'hang-watchdog/main-thread-hang-report': resolve(
             'src/main/hang-watchdog/main-thread-hang-report.ts'
+          ),
+          // Why: the CLI claims a capture through this lock before it starts one.
+          'hang-watchdog/main-hang-capture-lock': resolve(
+            'src/main/hang-watchdog/main-hang-capture-lock.ts'
           )
         },
         // Why: Rolldown's SSR default is ESM, but Electron and sidecar launchers
