@@ -2,6 +2,7 @@ import { spawn } from 'node:child_process'
 import { mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import {
+  MAIN_HANG_RECORD_DEFERRED_LINE,
   MAIN_HANG_RECORD_DIR,
   MAIN_HANG_RECORD_RESOLVED_LINE,
   MAIN_HANG_RECORD_TIMEOUT_MS,
@@ -9,6 +10,13 @@ import {
   mainHangRecordPrefix
 } from '../../shared/main-hang-record'
 import type { RuntimeMetadata } from '../../shared/runtime-bootstrap'
+import {
+  claimMainHangCapture,
+  isPidAlive,
+  mainHangCaptureLockPath,
+  passMainHangCapture,
+  releaseMainHangCapture
+} from '../../main/hang-watchdog/main-hang-capture-lock'
 import { sendRequest } from './transport'
 import { RuntimeClientError } from './types'
 
@@ -29,7 +37,8 @@ export type MainHangCaptureOptions = {
 export type MainHangRecordDeps = {
   /** True when the runtime answers a short status check. */
   probe: () => Promise<boolean>
-  startCapture: (options: MainHangCaptureOptions) => void
+  /** Returns the pid of the process that captures, when it is another one. */
+  startCapture: (options: MainHangCaptureOptions) => number | undefined
   isAlive: (pid: number) => boolean
   now: () => number
 }
@@ -39,19 +48,23 @@ type HangRecord = { path: string; open: boolean; mtimeMs: number }
 function findNewestMainHangRecord(userDataPath: string, pid: number): HangRecord | null {
   const dir = join(userDataPath, MAIN_HANG_RECORD_DIR)
   try {
-    const newest = readdirSync(dir)
+    const names = readdirSync(dir)
       .filter((name) => name.startsWith(mainHangRecordPrefix(pid)) && name.endsWith('.txt'))
-      .sort()
-      .at(-1)
-    if (!newest) {
-      return null
+      .sort((a, b) => b.localeCompare(a))
+    for (const name of names) {
+      const path = join(dir, name)
+      const text = readFileSync(path, 'utf8')
+      // Why: a capture that lost the lock writes a stub that reads nothing; the record it defers to is older.
+      if (text.includes(MAIN_HANG_RECORD_DEFERRED_LINE)) {
+        continue
+      }
+      return {
+        path,
+        open: !text.includes(MAIN_HANG_RECORD_RESOLVED_LINE),
+        mtimeMs: statSync(path).mtimeMs
+      }
     }
-    const path = join(dir, newest)
-    return {
-      path,
-      open: !readFileSync(path, 'utf8').includes(MAIN_HANG_RECORD_RESOLVED_LINE),
-      mtimeMs: statSync(path).mtimeMs
-    }
+    return null
   } catch {
     return null
   }
@@ -67,26 +80,19 @@ export async function answersStatusCheck(metadata: RuntimeMetadata): Promise<boo
   }
 }
 
-function isProcessAlive(pid: number): boolean {
-  try {
-    process.kill(pid, 0)
-    return true
-  } catch (error) {
-    return (error as NodeJS.ErrnoException).code === 'EPERM'
-  }
-}
-
 // Why detached: sample on an Electron process takes 4 to 20 s; the timed-out call returns now.
-function startDetachedCapture(options: MainHangCaptureOptions): void {
+function startDetachedCapture(options: MainHangCaptureOptions): number | undefined {
   mkdirSync(dirname(options.reportPath), { recursive: true })
-  // Why: the placeholder makes concurrent timeouts see a fresh record instead of capturing again.
+  // Why: the placeholder makes later timeouts see a fresh record instead of capturing again.
   writeFileSync(options.reportPath, `Recording Orca Lab main process ${options.parentPid}...\n`)
-  spawn(process.execPath, [join(__dirname, CAPTURE_ENTRY), JSON.stringify(options)], {
+  const child = spawn(process.execPath, [join(__dirname, CAPTURE_ENTRY), JSON.stringify(options)], {
     detached: true,
     stdio: 'ignore',
     windowsHide: true,
     env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' }
-  }).unref()
+  })
+  child.unref()
+  return child.pid
 }
 
 export function parseMainHangCaptureOptions(
@@ -157,24 +163,74 @@ export async function withMainHangRecord(
       null
     )
   }
-  if (!(deps.isAlive ?? isProcessAlive)(pid)) {
+  const isAlive = deps.isAlive ?? isPidAlive
+  if (!isAlive(pid)) {
     return withSentence(error, `Orca Lab process ${pid} is no longer running.`, null)
   }
   const reportPath = mainHangRecordPath(userDataPath, pid, now)
   try {
-    ;(deps.startCapture ?? startDetachedCapture)({
+    return startOneCapture(error, request, deps, { isAlive, now, reportPath })
+  } catch {
+    // Why: the timeout and its request id are what the caller acts on; recording is extra (ORCA-1820 M1).
+    return withSentence(error, `The CLI could not start recording Orca Lab process ${pid}.`, null)
+  }
+}
+
+function startOneCapture(
+  error: RuntimeClientError,
+  request: { pid: number; method: string; timeoutMs: number },
+  deps: Partial<MainHangRecordDeps>,
+  context: { isAlive: (pid: number) => boolean; now: number; reportPath: string }
+): RuntimeClientError {
+  const { pid, method } = request
+  const { reportPath, now } = context
+  const lockPath = mainHangCaptureLockPath(dirname(reportPath), pid)
+  // Why: requests that time out together, in this process or another CLI, start one capture between them.
+  const claim = claimMainHangCapture(
+    lockPath,
+    { ownerPid: process.pid, reportPath, startedAt: now },
+    { isAlive: context.isAlive, now: deps.now ?? Date.now }
+  )
+  if (!claim.claimed) {
+    return claim.holder
+      ? withSentence(
+          error,
+          `Orca Lab is already recording where its main process ${pid} waits in ${claim.holder.reportPath}; attach it when you report this.`,
+          claim.holder.reportPath
+        )
+      : withSentence(
+          error,
+          `Orca Lab is already recording where its main process ${pid} waits.`,
+          null
+        )
+  }
+  let capturePid: number | undefined
+  try {
+    capturePid = (deps.startCapture ?? startDetachedCapture)({
       reportPath,
       parentPid: pid,
       unresponsiveMs: request.timeoutMs,
       detectedAt: now,
       observer: `the CLI's ${method} request or a status check after it`
     })
-  } catch {
-    return withSentence(error, `The CLI could not start recording Orca Lab process ${pid}.`, null)
+  } catch (startError) {
+    try {
+      releaseMainHangCapture(lockPath, reportPath)
+    } catch {
+      // Why: a lock left here reads as left over once this CLI process exits.
+    }
+    throw startError
+  }
+  if (capturePid !== undefined) {
+    try {
+      passMainHangCapture(lockPath, reportPath, capturePid)
+    } catch {
+      // Why: the capture runs anyway; the lock just keeps naming this process until it exits.
+    }
   }
   return withSentence(
     error,
-    `The CLI is recording where Orca Lab's main process ${pid} waits in ${reportPath} (done within about 30 s); attach it when you report this.`,
+    `The CLI is recording where Orca Lab's main process ${pid} waits in ${reportPath} (done within about 60 s); attach it when you report this.`,
     reportPath
   )
 }

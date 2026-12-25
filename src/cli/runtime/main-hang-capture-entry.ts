@@ -5,7 +5,7 @@ import { parseMainHangCaptureOptions } from './main-hang-record-hint'
 const options = parseMainHangCaptureOptions(process.argv[2])
 if (options) {
   try {
-    writeMainThreadHangReport(options)
+    writeMainThreadHangReport({ ...options, adoptCaptureLock: true })
   } catch {
     // Best-effort; the placeholder record stays to say a capture was attempted.
   }

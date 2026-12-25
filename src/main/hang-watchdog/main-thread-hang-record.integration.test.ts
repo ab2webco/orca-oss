@@ -1,9 +1,10 @@
-import { spawnSync } from 'node:child_process'
+import { spawn, spawnSync, type ChildProcess } from 'node:child_process'
 import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { build } from 'esbuild'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { writeMainThreadHangReport } from './main-thread-hang-report'
 
 const CHILD_TOKEN = 'orca-hang-record-test-child'
 
@@ -103,6 +104,9 @@ describe('main-thread hang record', () => {
     } else if (process.platform === 'linux') {
       expect(text).toMatch(new RegExp(`^${host.pid} \\S+ state=S `, 'm'))
     }
+    // The watchdog runs inside the process it measures, so it never claims a verdict.
+    expect(text).toContain('Verdict: unknown: this recorder runs inside the process it measures')
+    expect(readdirSync(logsDir).filter((name) => name.endsWith('.lock'))).toEqual([])
     expect(text).toMatch(/Main thread answered again after \d+ ms\.\n$/)
     const marker = JSON.parse(readFileSync(join(userDataPath, 'main-thread-hang.json'), 'utf8'))
     expect(marker).toMatchObject({
@@ -110,5 +114,71 @@ describe('main-thread hang record', () => {
       selfRecovered: true,
       reportPath: join(logsDir, records[0])
     })
+  }, 120_000)
+})
+
+// ORCA-1820: no progress (16:22, kill -CONT revived it) must read apart from a process that runs.
+describe('main-thread hang record verdict on a real process', () => {
+  let root: string
+  let target: ChildProcess | null = null
+  beforeAll(() => {
+    root = mkdtempSync(join(tmpdir(), 'orca-hang-verdict-'))
+  })
+  afterAll(() => {
+    target?.kill('SIGKILL')
+    rmSync(root, { recursive: true, force: true })
+  })
+
+  const progressOf = (pid: number, name: string): { verdict: string; state: string } => {
+    const reportPath = join(root, 'logs', `main-hang-${pid}-${name}.txt`)
+    writeMainThreadHangReport({
+      reportPath,
+      parentPid: pid,
+      unresponsiveMs: 30_000,
+      detectedAt: Date.now()
+    })
+    const text = readFileSync(reportPath, 'utf8')
+    return {
+      verdict: /^Verdict: ([\w-]+)/m.exec(text)?.[1] ?? 'missing',
+      state: /^Process state: (.*)$/m.exec(text)?.[1] ?? 'missing'
+    }
+  }
+
+  it('on macOS and Linux reads no progress for a stopped or fully blocked process, and not for one that runs', async () => {
+    // Why: disposable children; the test stops one itself, the recorder only reads.
+    target = spawn(process.execPath, [
+      '-e',
+      'setInterval(() => { for (let i = 0; i < 2e5; i++); }, 5)'
+    ])
+    const blocked = spawn(process.execPath, [
+      '-e',
+      'Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0)'
+    ])
+    try {
+      await new Promise((resolve) => setTimeout(resolve, 800))
+      const pid = target.pid as number
+      // Why: Windows CI never runs this file (verify-windows runs only win32-only files), so its
+      // verdict is checked by the platform 'win32' unit test; this branch only keeps a local run honest.
+      if (process.platform === 'win32') {
+        expect(progressOf(pid, 'running').verdict).toBe('unknown')
+        return
+      }
+      expect(progressOf(pid, 'running').verdict).toMatch(/^(running|starved)$/)
+      // A process whose only thread blocks reads exactly like a stopped one; the state tells them apart.
+      const waiting = progressOf(blocked.pid as number, 'blocked')
+      expect(waiting.verdict).toBe('no-progress')
+      expect(waiting.state).toMatch(/^S/)
+      target.kill('SIGSTOP')
+      await new Promise((resolve) => setTimeout(resolve, 300))
+      const stopped = progressOf(pid, 'stopped')
+      expect(stopped.verdict).toBe('no-progress')
+      expect(stopped.state).toMatch(/^T.*stopped by a signal/)
+    } finally {
+      // Why: Node throws ENOSYS for SIGCONT on Windows, where nothing was stopped.
+      if (process.platform !== 'win32') {
+        target.kill('SIGCONT')
+      }
+      blocked.kill('SIGKILL')
+    }
   }, 120_000)
 })
