@@ -18,8 +18,8 @@ and the watchdog appends `Main thread answered again after N ms.` when the stall
 ## One capture at a time
 
 Requests that time out together start one capture between them, even across separate CLI
-processes (ORCA-1820: three captures ran at once at 16:22 on 2026-12-23, and five at 16:41). The
-claim is `logs/main-hang-<pid>-capture.lock`, created exclusively: it is written to a scratch file
+processes, except in the rare case at the end of this section (ORCA-1820: three captures ran at
+once at 16:22 on 2026-12-23, and five at 16:41). The claim is `logs/main-hang-<pid>-capture.lock`, created exclusively: it is written to a scratch file
 and hard-linked into place, so nobody reads it half written. A second request names the running
 capture's record instead of starting its own. A lock whose owner process has died, or that is older
 than 90 s, no longer blocks anyone. To take one over, a claimant renames it aside, which only one
