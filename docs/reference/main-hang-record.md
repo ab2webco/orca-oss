@@ -24,8 +24,16 @@ and hard-linked into place, so nobody reads it half written. A second request na
 capture's record instead of starting its own. A lock whose owner process has died, or that is older
 than 90 s, no longer blocks anyone. To take one over, a claimant renames it aside, which only one
 claimant can do, and checks that it still reads as the lock it judged left over; a lock that changed
-is linked back. The CLI hands its lock to the detached capture process, so the lock does not look
-abandoned once the CLI exits. Each record removes the locks a crashed capture left beside it.
+is put back with the same exclusive create, which also works without hard links. A lock that cannot
+be read counts as held for 5 s, then is taken over like a left-over one. The CLI hands its lock to
+the detached capture process, so the lock does not look abandoned once the CLI exits. Each record
+removes the locks a crashed capture left beside it.
+
+Two captures of one stall are still possible in a rare case: while one claimant has a live lock set
+aside to compare it, the path is empty for a moment, and a third request can create its own lock
+there, or a prune can remove the set-aside file before it is put back. The lock only avoids
+duplicate captures; a second one is harmless, while a lost record or a stuck lock would not be, so
+the lock does not try to close this gap.
 
 A capture that finds another one running writes a short record that says so and reads nothing. The
 CLI never names that record; it names the one being written.
@@ -49,8 +57,9 @@ The in-process watchdog skips step 1 except the load average: it cannot judge it
 it goes straight to the child processes and `sample`.
 
 One record has 60 s for all its commands, below the 90 s after which its lock reads as left over.
-`top` gets at most 10 s, `sysctl` and `ps -o stat=` 5 s each, and `ps` and `sample` what is left, up
-to 30 s each. A command that would start after the 60 s is skipped and the record says so.
+`top` gets at most 10 s, and `sysctl`, `ps -o stat=` and the `ps` listing 5 s each, so `sample`
+keeps its full 30 s even when every earlier command hangs. PowerShell's listing on Windows gets up
+to 30 s. A command that would start after the 60 s is skipped and the record says so.
 
 The recorder only reads. It never signals the process it measures.
 

@@ -60,15 +60,15 @@ function errorCode(error: unknown): string | undefined {
   return (error as NodeJS.ErrnoException).code
 }
 
-/** The lock's text, or null once nobody holds it. */
+/**
+ * The lock's text, or null once nobody holds it. Why '' when it cannot be read: such a lock parses as
+ * unreadable and expires after its grace, instead of making every claim throw (ORCA-1820 C-f).
+ */
 function readLockText(lockPath: string): string | null {
   try {
     return readFileSync(lockPath, 'utf8')
   } catch (error) {
-    if (errorCode(error) === 'ENOENT') {
-      return null
-    }
-    throw error
+    return errorCode(error) === 'ENOENT' ? null : ''
   }
 }
 
@@ -86,11 +86,7 @@ function parseLock(text: string | null): MainHangCaptureLock | null {
 }
 
 function readLock(lockPath: string): MainHangCaptureLock | null {
-  try {
-    return parseLock(readLockText(lockPath))
-  } catch {
-    return null
-  }
+  return parseLock(readLockText(lockPath))
 }
 
 /** Creates the lock holding text, or returns false when one exists; nobody ever reads it half written. */
@@ -148,13 +144,14 @@ function removeLockIfUnchanged(lockPath: string, expected: string): boolean {
     throw error
   }
   try {
-    if (readFileSync(aside, 'utf8') === expected) {
+    const current = readLockText(aside)
+    if (current === expected) {
       return true
     }
-    try {
-      linkSync(aside, lockPath)
-    } catch {
-      // Why: EEXIST means a newer claim already holds the path, and that claim stands.
+    // Why: null means a prune took the scratch file mid-takeover; the path is free again either way.
+    if (current !== null) {
+      // Why createLock: it works without hard links too (ORCA-1820 MF1), and leaves a newer claim standing.
+      createLock(lockPath, current)
     }
     return false
   } finally {

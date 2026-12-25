@@ -1,16 +1,59 @@
 import { spawn } from 'node:child_process'
-import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
+import type * as NodeFs from 'node:fs'
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  utimesSync,
+  writeFileSync
+} from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import { build } from 'esbuild'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   claimMainHangCapture,
+  MAIN_HANG_CAPTURE_LOCK_MAX_AGE_MS,
   mainHangCaptureLockPath,
   passMainHangCapture,
+  pruneLeftOverMainHangCaptureLocks,
   releaseMainHangCapture,
   type MainHangCaptureLock
 } from './main-hang-capture-lock'
+
+// Why a module mock: a volume without hard links, or another process acting between two calls, cannot be made on demand.
+const fsHooks = vi.hoisted(() => ({
+  noHardLinks: false,
+  afterRename: null as ((from: string, to: string) => void) | null,
+  afterRead: null as ((path: string) => void) | null
+}))
+
+vi.mock('node:fs', async (importOriginal) => {
+  const actual = await importOriginal<typeof NodeFs>()
+  const mocked = {
+    ...actual,
+    linkSync: (existing: NodeFs.PathLike, newPath: NodeFs.PathLike): void => {
+      if (fsHooks.noHardLinks) {
+        throw Object.assign(new Error(`ENOTSUP: link '${String(newPath)}'`), { code: 'ENOTSUP' })
+      }
+      actual.linkSync(existing, newPath)
+    },
+    renameSync: (from: NodeFs.PathLike, to: NodeFs.PathLike): void => {
+      actual.renameSync(from, to)
+      fsHooks.afterRename?.(String(from), String(to))
+    },
+    readFileSync: ((path: NodeFs.PathOrFileDescriptor, options?: unknown) => {
+      const text = actual.readFileSync(path, options as BufferEncoding)
+      fsHooks.afterRead?.(String(path))
+      return text
+    }) as typeof actual.readFileSync
+  }
+  return { ...mocked, default: mocked }
+})
 
 describe('main hang capture lock', () => {
   let dir: string
@@ -20,6 +63,9 @@ describe('main hang capture lock', () => {
     lockPath = mainHangCaptureLockPath(join(dir, 'logs'), 633)
   })
   afterEach(() => {
+    fsHooks.noHardLinks = false
+    fsHooks.afterRename = null
+    fsHooks.afterRead = null
     rmSync(dir, { recursive: true, force: true })
   })
 
@@ -68,8 +114,72 @@ describe('main hang capture lock', () => {
     expect(existsSync(lockPath)).toBe(false)
   })
 
+  // ORCA-1820 C-b: the release checks the lock again as it removes it, not only when it reads it.
+  it('a release never removes a lock that another claimant made between its read and its removal', () => {
+    claimMainHangCapture(lockPath, lock('a.txt'), alive)
+    fsHooks.afterRead = (path) => {
+      if (path === lockPath) {
+        fsHooks.afterRead = null
+        writeFileSync(lockPath, JSON.stringify(lock('b.txt', 200)))
+      }
+    }
+    releaseMainHangCapture(lockPath, 'a.txt')
+    expect(JSON.parse(readFileSync(lockPath, 'utf8')).reportPath).toBe('b.txt')
+  })
+
+  // ORCA-1820 C-f: a lock nobody can read used to make every claim throw, so it never expired.
+  it('treats a lock it cannot read as held for a moment, then takes it over, and never throws', () => {
+    mkdirSync(dirname(lockPath), { recursive: true })
+    writeFileSync(lockPath, 'not a lock')
+    chmodSync(lockPath, 0o000)
+    expect(claimMainHangCapture(lockPath, lock('b.txt'), alive)).toEqual({
+      claimed: false,
+      holder: null
+    })
+    const past = new Date(Date.now() - 60_000)
+    utimesSync(lockPath, past, past)
+    expect(claimMainHangCapture(lockPath, lock('b.txt'), alive)).toEqual({ claimed: true })
+    expect(JSON.parse(readFileSync(lockPath, 'utf8')).reportPath).toBe('b.txt')
+  })
+
+  // ORCA-1820 C-c: a rename keeps the stale lock's old mtime, so a prune may take the aside file mid-takeover.
+  it('claims a stale lock without throwing when a prune removes it while it is set aside', () => {
+    const DEAD = 4242
+    claimMainHangCapture(lockPath, lock('stale.txt', DEAD), alive)
+    const old = new Date(Date.now() - 10 * 60_000)
+    utimesSync(lockPath, old, old)
+    const deadOwner = { now: () => Date.now(), isAlive: (pid: number) => pid !== DEAD }
+    fsHooks.afterRename = (_from, to) => {
+      if (to.endsWith('.aside')) {
+        fsHooks.afterRename = null
+        pruneLeftOverMainHangCaptureLocks(dirname(lockPath), deadOwner)
+      }
+    }
+    expect(claimMainHangCapture(lockPath, lock('a.txt'), deadOwner)).toEqual({ claimed: true })
+    expect(readdirSync(dirname(lockPath))).toEqual(['main-hang-633-capture.lock'])
+  })
+
+  it('prunes scratch files older than any capture, never one a claim is still using', () => {
+    mkdirSync(dirname(lockPath), { recursive: true })
+    const oldScratch = `${lockPath}.4242-1.new`
+    const freshScratch = `${lockPath}.4242-2.aside`
+    writeFileSync(oldScratch, '{}')
+    writeFileSync(freshScratch, '{}')
+    const old = new Date(Date.now() - MAIN_HANG_CAPTURE_LOCK_MAX_AGE_MS - 1_000)
+    utimesSync(oldScratch, old, old)
+    pruneLeftOverMainHangCaptureLocks(dirname(lockPath), alive)
+    expect(readdirSync(dirname(lockPath))).toEqual(['main-hang-633-capture.lock.4242-2.aside'])
+  })
+
   // ORCA-1820 C2: deleting the stale lock by path deleted the lock the other claimant had just made.
-  describe('two claimants taking over the same stale lock', () => {
+  // MF1: without hard links, the changed lock was never put back, so both claimants won.
+  describe.each([
+    ['with hard links', false],
+    ['without hard links', true]
+  ])('two claimants taking over the same stale lock, %s', (_name, noHardLinks) => {
+    beforeEach(() => {
+      fsHooks.noHardLinks = noHardLinks
+    })
     const DEAD = 4242
     const staleLock = (): void => {
       claimMainHangCapture(lockPath, lock('stale.txt', DEAD), alive)

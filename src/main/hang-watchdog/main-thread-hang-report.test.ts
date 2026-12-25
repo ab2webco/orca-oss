@@ -458,9 +458,34 @@ describe('writeMainThreadHangReport', () => {
     )
     expect(MAIN_HANG_RECORD_BUDGET_MS).toBeLessThan(MAIN_HANG_CAPTURE_LOCK_MAX_AGE_MS)
     expect(clock - startedAt).toBeLessThanOrEqual(MAIN_HANG_RECORD_BUDGET_MS)
-    // top, sysctl and ps get short caps, so ps's listing and sample keep the rest.
-    expect(timeouts).toEqual([10_000, 5_000, 5_000, 30_000, 10_000])
+    // ORCA-1820 C-e: top, sysctl and both ps runs get short caps, so sample keeps its full 30 s.
+    expect(timeouts).toEqual([10_000, 5_000, 5_000, 5_000, 30_000])
     expect(readFileSync(reportPath, 'utf8')).toContain('(could not capture: spawnSync ETIMEDOUT)')
+  })
+
+  // ORCA-1820 C-d: a command that ignores its timeout, or a machine that slept, uses up the budget.
+  it('skips every command left once its 60 s budget has run out, and says so', () => {
+    let clock = Date.UTC(2026, 11, 23, 21, 22, 30)
+    const files: string[] = []
+    const reportPath = write(
+      fakeDeps({
+        platform: 'darwin',
+        now: () => clock,
+        run: (file) => {
+          files.push(file)
+          clock += MAIN_HANG_RECORD_BUDGET_MS
+          throw new Error('spawnSync ETIMEDOUT')
+        }
+      })
+    )
+    expect(files).toEqual(['/usr/bin/top'])
+    const text = readFileSync(reportPath, 'utf8')
+    expect(text).toContain(
+      "(could not capture: skipped: the record's 60 s budget ran out)\n\n== Threads"
+    )
+    expect(
+      text.trimEnd().endsWith("(could not capture: skipped: the record's 60 s budget ran out)")
+    ).toBe(true)
   })
 
   describe('runs one capture of a process at a time', () => {
