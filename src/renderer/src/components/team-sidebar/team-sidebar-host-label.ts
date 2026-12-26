@@ -40,7 +40,8 @@ export function useTeamSidebarLocalHostName(): string {
 }
 
 export function useTeamSidebarHostLabel(): (hostId: ExecutionHostId) => string {
-  useTranslation()
+  // Why the label as a dependency: a cached labeler kept "This computer" after a switch to Spanish.
+  const localLabel = useTeamSidebarLocalHostName()
   const { hostOptions } = useSidebarHostScopeOptions()
   const settings = useAppStore((s) => s.settings)
   return useMemo(() => {
@@ -49,9 +50,6 @@ export function useTeamSidebarHostLabel(): (hostId: ExecutionHostId) => string {
       hostOptions,
       (hostId) => overrides.get(hostId) ?? hostDisplayLabel(hostId)
     )
-    return (hostId) =>
-      hostId === LOCAL_EXECUTION_HOST_ID
-        ? localLabelOf(overrides.get(LOCAL_EXECUTION_HOST_ID))
-        : labeler(hostId)
-  }, [hostOptions, settings])
+    return (hostId) => (hostId === LOCAL_EXECUTION_HOST_ID ? localLabel : labeler(hostId))
+  }, [hostOptions, localLabel, settings])
 }

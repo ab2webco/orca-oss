@@ -1,0 +1,301 @@
+/**
+ * ORCA-1783: the owner tried Team with one project and saw things repeat with no flow. One project,
+ * nine projects on two hosts with a working member and a question, no workspace open, and a narrow
+ * window: the open project shows once, nothing is drawn twice, and every project stays reachable.
+ * ORCA_E2E_CAPTURE=1 saves the panel at 220, 280 and 500 px in light and dark.
+ */
+import type { ElectronApplication, Locator, Page } from '@stablyai/playwright-test'
+import { test, expect } from './helpers/orca-app'
+import { writeSettings } from './helpers/settings-write'
+import { setTheme } from './helpers/settings-window'
+import { waitForActiveWorktree, waitForSessionReady } from './helpers/store'
+import { startLead } from './helpers/team-sidebar-lead'
+import { addProjectWithoutLead } from './helpers/team-sidebar-project-without-lead'
+import {
+  CAPTURE,
+  SMALL_TEAM,
+  capturePanel,
+  installTeamSidebarSeed,
+  setTeamSidebarSeed
+} from './helpers/team-sidebar-seed'
+
+const DAY = 24 * 60 * 60 * 1000
+// Why these: four on this computer and four on the paired m1, beside the open project.
+const LOCAL = ['orca-sonar', 'docs', 'billing-api', 'zeta']
+const ON_M1 = ['tambora-web', 'helpdesk', 'mobile-app', 'cineco']
+const PALETTE = 'Search chats, terminals, worktrees, settings, and actions...'
+
+/** The local host's game.leads also lists a lead for tambora-web, on m1. */
+async function seedOtherLead(app: ElectronApplication): Promise<void> {
+  await app.evaluate(({ ipcMain }) => {
+    type Call = (event: unknown, args: { method: string }) => Promise<unknown>
+    const handlers = (ipcMain as unknown as { _invokeHandlers: Map<string, Call> })._invokeHandlers
+    const real = handlers.get('runtime:call')!
+    ipcMain.removeHandler('runtime:call')
+    ipcMain.handle('runtime:call', async (event, args: { method: string }) => {
+      const response = (await real(event, args)) as { result?: Record<string, unknown[]> }
+      if (args.method === 'game.leads' && response?.result) {
+        response.result.leads = [
+          ...(response.result.leads ?? []),
+          {
+            handle: 'term_seed_tambora',
+            project: 'tambora-web',
+            label: 'Robin',
+            since: new Date(Date.now() - 3 * 60 * 60 * 1000).toISOString(),
+            paneKey: 'seed-tambora-tab:00000000-0000-4000-8000-000000000091',
+            worktreeId: 'wt-tambora-web'
+          }
+        ]
+      }
+      return response
+    })
+  })
+}
+
+/** Eight projects beside the open one, each a copy of its repo under its own id and host. */
+async function seedProjects(page: Page): Promise<void> {
+  await page.evaluate(
+    ({ local, onM1, day }) => {
+      const store = window.__store!
+      const state = store.getState()
+      const active = state.getKnownWorktreeById(state.activeWorktreeId!)!
+      const repo = state.repos.find((one) => one.id === active.repoId)!
+      const now = Date.now()
+      const repos = [...state.repos]
+      const worktreesByRepo: Record<string, unknown[]> = { ...state.worktreesByRepo }
+      ;[...local, ...onM1].forEach((name, index) => {
+        const id = `e2e-project-${name}`
+        repos.push({
+          ...repo,
+          id,
+          displayName: name,
+          path: `/tmp/e2e-projects/${name}`,
+          ...(onM1.includes(name) ? { executionHostId: 'ssh:m1' } : {})
+        })
+        // Why these ages: the first three in the last week, the rest older, so Others folds them.
+        const age = index < 3 ? (index + 1) * day : (12 + index) * day
+        worktreesByRepo[id] = [
+          {
+            ...active,
+            id: `wt-${name}`,
+            repoId: id,
+            path: `/tmp/e2e-projects/${name}`,
+            displayName: 'main',
+            lastActivityAt: now - age
+          }
+        ]
+      })
+      store.setState({ repos, worktreesByRepo } as never)
+    },
+    { local: LOCAL, onM1: ON_M1, day: DAY }
+  )
+}
+
+/** An agent in a seeded project's workspace: helpdesk asks the person, docs works. */
+async function seedAgent(
+  page: Page,
+  paneKey: string,
+  state: 'working' | 'blocked',
+  worktreeId: string
+) {
+  await page.evaluate(
+    ({ paneKey, state, worktreeId }) => {
+      const now = Date.now()
+      window
+        .__store!.getState()
+        .setAgentStatus(
+          paneKey,
+          { state, prompt: 'Work', agentType: 'claude', lastAssistantMessage: 'Work' },
+          'Work',
+          { updatedAt: now, stateStartedAt: now - 4 * 60_000 },
+          { worktreeId }
+        )
+    },
+    { paneKey, state, worktreeId }
+  )
+}
+
+const projectRow = (body: Locator, name: string) =>
+  body.locator(`[data-team-sidebar-project-row="${name}"]`)
+
+/** What the panel says, per line, for the duplicate read in the report. */
+async function panelText(body: Locator): Promise<string> {
+  return body.evaluate((node) => (node as HTMLElement).innerText)
+}
+
+test('Team shows the open project once, nothing twice, and every project in reach', async ({
+  electronApp,
+  orcaPage
+}, testInfo) => {
+  test.setTimeout(CAPTURE ? 900_000 : 300_000)
+  await waitForSessionReady(orcaPage)
+  await writeSettings(orcaPage, { uiLanguage: 'en' })
+  await orcaPage.setViewportSize({ width: 1440, height: 900 })
+  await orcaPage.evaluate(() => window.__store!.getState().setRightSidebarOpen(false))
+  await installTeamSidebarSeed(electronApp)
+  await startLead(electronApp, orcaPage)
+  const openWorktree = await waitForActiveWorktree(orcaPage)
+  const openName = await orcaPage.evaluate((id) => {
+    const s = window.__store!.getState()
+    const repoId = s.getKnownWorktreeById(id)!.repoId
+    return s.repos.find((repo) => repo.id === repoId)!.displayName
+  }, openWorktree)
+
+  const rail = orcaPage.locator('[data-team-sidebar-rail]')
+  const body = orcaPage.locator('[data-team-sidebar]')
+  await rail.locator('[data-team-rail="team"]').click()
+  const team = body.locator('[data-team-sidebar-section="team"]')
+
+  // 1. One project and a lead with no agents: the header names it, one team block, one line with
+  // the action that starts work, and no Projects list, host or shortcut keys drawn.
+  await expect(team).toBeVisible({ timeout: 60_000 })
+  await expect(body.locator('[data-team-sidebar-open-project]')).toHaveText(openName)
+  await expect(team.locator('h3')).toHaveCount(0)
+  await expect(body.locator('[data-team-sidebar-no-agents]')).toHaveText(
+    'No agents yetStart from a ticket'
+  )
+  await expect(body.locator('[data-team-sidebar-section="projects"]')).toHaveCount(0)
+  await expect(body.locator('[data-team-sidebar-section="leads"]')).toHaveCount(0)
+  await expect(body.locator('[data-team-sidebar-host-header]')).toHaveCount(0)
+  const leadRow = team.locator('[data-sidebar-team-row="lead"]')
+  // Why either: the plain look calls the lead by its role, the game look by its name.
+  await expect(leadRow.locator('[data-team-row-part="name"] b')).toHaveText(/^(Lead|Alfred)$/)
+  await expect(leadRow.locator('[data-game-lead-crown]')).toHaveCount(0)
+  await expect(leadRow.locator('[data-team-row-part="kind"]')).toHaveCount(0)
+  await expect(body).not.toContainText(/Ctrl|⌘|This computer|Este equipo/)
+  // Why: the open project's work shows in its team; a Working now line would name it again.
+  await expect(body.locator('[data-team-sidebar-working-now]')).toHaveCount(0)
+  // The lead row's tooltip names Go to the lead with its keys, never drawn beside it.
+  await leadRow.hover()
+  await expect(orcaPage.getByRole('tooltip').filter({ hasText: 'Go to the lead' })).toBeVisible()
+  await orcaPage.mouse.move(1200, 600)
+  testInfo.annotations.push({ type: 'one-project', description: await panelText(body) })
+  await capturePanel(orcaPage, '1-one-project', testInfo)
+
+  // 2. Nine projects on two hosts, a working member, a member waiting on m1 and an open question.
+  await setTeamSidebarSeed(electronApp, { agents: SMALL_TEAM, project: null })
+  await seedOtherLead(electronApp)
+  await seedProjects(orcaPage)
+  await seedAgent(
+    orcaPage,
+    'seed-helpdesk:00000000-0000-4000-8000-000000000081',
+    'blocked',
+    'wt-helpdesk'
+  )
+  await seedAgent(orcaPage, 'seed-docs:00000000-0000-4000-8000-000000000082', 'working', 'wt-docs')
+  await expect(team.locator('[data-team-sidebar-agent]')).toHaveCount(4, { timeout: 60_000 })
+  await expect(body.locator('[data-team-sidebar-needs-you-line]')).toBeVisible()
+  const leads = body.locator('[data-team-sidebar-section="leads"] [data-team-sidebar-lead]')
+  // Why 45 s: the leads poll is 30 s.
+  await expect(leads).toHaveCount(1, { timeout: 45_000 })
+  await expect(leads).toContainText('tambora-web')
+  const projects = body.locator('[data-team-sidebar-section="projects"]')
+  // Neither the open project nor tambora-web, whose lead row opens it, is listed again.
+  await expect(projects.locator('h3')).toHaveText('Projects7')
+  await expect(projectRow(projects, openName)).toHaveCount(0)
+  await expect(projectRow(projects, 'tambora-web')).toHaveCount(0)
+  await expect(projects.locator('[data-team-sidebar-project-search]')).toHaveCount(0)
+  await expect(projects.locator('[data-team-sidebar-project-chip]')).toHaveCount(0)
+  await expect(projects.locator('[data-team-sidebar-host-filter]')).toBeVisible()
+  // helpdesk needs the person, so it leads Active now ahead of docs, which only works.
+  const active = projects.locator(
+    '[data-team-sidebar-project-group="active"] ~ [data-team-sidebar-project-row]'
+  )
+  await expect(active.first()).toHaveAttribute('data-team-sidebar-project-row', 'helpdesk')
+  await expect(
+    projectRow(projects, 'helpdesk').locator('[data-team-sidebar-project-hosts]')
+  ).toHaveText(/^m1/)
+  await expect(
+    projectRow(projects, 'docs').locator('[data-team-sidebar-project-hosts]')
+  ).toHaveText(/^This computer/)
+  await expect(body.locator('[data-team-sidebar-host-header]')).toHaveCount(3)
+  testInfo.annotations.push({ type: 'nine-projects', description: await panelText(body) })
+  await capturePanel(orcaPage, '2-nine-projects', testInfo)
+  // In Spanish this machine is Esta computadora, never Este equipo, which reads as "this team".
+  await writeSettings(orcaPage, { uiLanguage: 'es' })
+  await expect(
+    projectRow(projects, 'docs').locator('[data-team-sidebar-project-hosts]')
+  ).toHaveText(/^Esta computadora/)
+  await expect(body).not.toContainText('Este equipo')
+  testInfo.annotations.push({ type: 'nine-projects-es', description: await panelText(body) })
+  await capturePanel(orcaPage, '2-nine-projects-es', testInfo)
+  await writeSettings(orcaPage, { uiLanguage: 'en' })
+
+  // 3. No workspace open: no false "No lead in this project", and every project is a lead row or
+  // a project row.
+  await orcaPage.evaluate(() => window.__store!.getState().setActiveWorktree(null))
+  await expect(body.locator('[data-team-sidebar-open-project]')).toBeEmpty()
+  await expect(body.locator('[data-team-sidebar-no-lead]')).toHaveCount(0)
+  await expect(body).not.toContainText('No lead in')
+  await expect(leads).toHaveCount(2)
+  const others = projects.locator('button[data-team-sidebar-project-group="others"]')
+  if ((await others.getAttribute('aria-expanded')) === 'false') {
+    await others.click()
+  }
+  const listed = await projects
+    .locator('[data-team-sidebar-project-row]')
+    .evaluateAll((rows) => rows.map((row) => row.getAttribute('data-team-sidebar-project-row')))
+  const leadText = await leads.allInnerTexts()
+  const reachable = [...ON_M1, ...LOCAL, openName].filter(
+    (name) => listed.includes(name) || leadText.some((text) => text.includes(name))
+  )
+  expect(reachable).toHaveLength(9)
+  testInfo.annotations.push({ type: 'no-workspace', description: await panelText(body) })
+  await capturePanel(orcaPage, '3-no-workspace', testInfo)
+
+  // 4. A narrow window: back on the lead's project, the panel at its 220 px minimum.
+  await orcaPage.evaluate((id) => window.__store!.getState().setActiveWorktree(id), openWorktree)
+  await expect(body.locator('[data-team-sidebar-open-project]')).toHaveText(openName)
+  await expect(projects.locator('h3')).toHaveText('Projects7')
+  await orcaPage.setViewportSize({ width: 900, height: 700 })
+  await orcaPage.evaluate(() => window.__store!.getState().setSidebarWidth(220))
+  const spill = await body.evaluate((node) => {
+    const panel = node.getBoundingClientRect()
+    return [...node.querySelectorAll('button, h3')].some(
+      (one) => one.getBoundingClientRect().right > panel.right + 0.5
+    )
+  })
+  expect(spill, 'a control runs out of the panel at 220 px').toBe(false)
+  if (CAPTURE) {
+    for (const theme of ['light', 'dark'] as const) {
+      await setTheme(orcaPage, theme)
+      const railBox = (await rail.boundingBox())!
+      const panel = (await orcaPage.locator('[data-worktree-sidebar-root]').boundingBox())!
+      await orcaPage.screenshot({
+        animations: 'disabled',
+        clip: {
+          x: railBox.x,
+          y: panel.y,
+          width: panel.x + panel.width - railBox.x,
+          height: panel.height
+        },
+        path: testInfo.outputPath(`4-narrow-220-${theme}.png`)
+      })
+    }
+  }
+
+  // 5. The rail's Search finds a project by name and opens it, as its row does. Last, since adding
+  // a real project reloads the repo list and drops the seeded ones.
+  const plainRepoId = await addProjectWithoutLead(orcaPage)
+  const plainName = await orcaPage.evaluate(
+    (id) => window.__store!.getState().repos.find((repo) => repo.id === id)!.displayName,
+    plainRepoId
+  )
+  await rail.locator('[data-team-rail="search"]').click()
+  const palette = orcaPage.getByRole('dialog', { name: 'Jump to...' })
+  await palette.getByPlaceholder(PALETTE).fill(plainName)
+  const hit = palette.locator('[cmdk-item][data-value^="project:"]').filter({ hasText: plainName })
+  await expect(hit).toBeVisible()
+  await hit.click()
+  await expect(palette).toHaveCount(0)
+  await expect(body.locator('[data-team-sidebar-open-project]')).toHaveText(plainName, {
+    timeout: 30_000
+  })
+  // A project on the paired host is found by name too.
+  await rail.locator('[data-team-rail="search"]').click()
+  await palette.getByPlaceholder(PALETTE).fill('mobile-app')
+  await expect(
+    palette.locator('[cmdk-item][data-value^="project:"]').filter({ hasText: 'mobile-app' })
+  ).toBeVisible()
+  await orcaPage.keyboard.press('Escape')
+})

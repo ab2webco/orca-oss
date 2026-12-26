@@ -203,17 +203,21 @@ test('the sidebar draws the lead and its members as V30 agent rows', async ({
       )
       .toBe(3)
 
-    await expect(leadRow.locator('[data-game-lead-crown]')).toBeVisible()
+    // Team's lead row is face, name, state and time: no crown or branch icon (ORCA-1783).
+    await expect(leadRow.locator('[data-game-lead-crown]')).toHaveCount(0)
+    await expect(leadRow.locator('[data-team-row-part="kind"]')).toHaveCount(0)
     await expect(leadRow.locator('[data-team-row-part="name"] b')).toHaveText('Castillo')
-    // The lead's branch prints short, not as the `refs/heads/…` game.state carries; CI's git seeds `master`.
-    const leadBranch = await orcaPage.evaluate(
-      (id) => window.__store!.getState().getKnownWorktreeById(id)!.branch,
-      leadWorktreeId
-    )
-    expect(leadBranch).toMatch(/^refs\/heads\//)
-    await expect(leadRow.locator('[data-team-row-ticket]')).toHaveText(
-      leadBranch.replace(/^refs\/heads\//, '')
-    )
+    // The lead's branch prints only off the main checkout, and short, not as the `refs/heads/…`
+    // game.state carries; CI's git seeds `master`.
+    const leadCheckout = await orcaPage.evaluate((id) => {
+      const worktree = window.__store!.getState().getKnownWorktreeById(id)!
+      return { branch: worktree.branch, main: worktree.isMainWorktree }
+    }, leadWorktreeId)
+    expect(leadCheckout.branch).toMatch(/^refs\/heads\//)
+    const leadTicket = leadRow.locator('[data-team-row-ticket]')
+    await (leadCheckout.main
+      ? expect(leadTicket).toHaveCount(0)
+      : expect(leadTicket).toHaveText(leadCheckout.branch.replace(/^refs\/heads\//, '')))
     await expect(leadRow.locator('[data-team-row-part="age"]')).toHaveText(/\S/)
     await expect(knightRow.locator('[data-team-row-part="name"] b')).toHaveText('Caballero')
     await expect(knightRow.locator('[data-team-row-ticket]')).toHaveText('ORCA-1142')
@@ -303,7 +307,7 @@ test('the sidebar draws the lead and its members as V30 agent rows', async ({
     await listLead.hover()
     await expect(
       hoverCards.locator('[data-sidebar-team-hover="lead"] [data-team-hover-title]')
-    ).toHaveText(`Castillo · ${leadBranch.replace(/^refs\/heads\//, '')}`)
+    ).toHaveText(`Castillo · ${leadCheckout.branch.replace(/^refs\/heads\//, '')}`)
     await orcaPage.mouse.move(0, 0)
     await expect(hoverCards).toHaveCount(0)
     for (const theme of ['dark', 'light'] as const) {

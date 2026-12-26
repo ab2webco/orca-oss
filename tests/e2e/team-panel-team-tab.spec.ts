@@ -417,9 +417,12 @@ test('the lead Home and Team view show the live lead and its members from the le
       const layout = await left.evaluate((node) => {
         const leftOf = (el: Element | null | undefined) =>
           el?.getBoundingClientRect().left ?? Number.NaN
-        const badge = node.querySelector('[data-team-sidebar-agent] [data-game-lead-crown]')
+        // Why the lead's name: its row draws no crown since ORCA-1783.
+        const badge = node.querySelector(
+          '[data-team-sidebar-agent] [data-sidebar-team-row="lead"] [data-team-row-part="name"]'
+        )
         return [...node.querySelectorAll('[data-team-sidebar-agent]')]
-          .filter((row) => !row.querySelector('[data-game-lead-crown]'))
+          .filter((row) => !row.querySelector('[data-sidebar-team-row="lead"]'))
           .map((row) => {
             const text = row.querySelector('[data-team-row-part="name"]')
             const glyph = row.querySelector('[data-agent-avatar]')

@@ -124,15 +124,18 @@ async function walk(
   await expectRightTab(page, 'agent', `${round}: member Home after the UI save`)
   await captureRightPanel(page, `${round}-member-home`, testInfo)
 
-  // (3) The lead's project opens its team; a project with no lead, its files.
-  await clickTeamSidebarProject(body, projects.lead)
+  // (3) The open project shows once, as the header and its team, never again in Projects
+  // (ORCA-1783); a project with no lead opens its files, and the lead's project, now a row in
+  // Leads, opens its team.
+  await expect(body.locator(`[data-team-sidebar-project="${projects.lead}"]`)).toHaveCount(0)
+  await agents.first().click()
   await expectRightTab(page, 'agent', `${round}: lead's project`)
   await expect(home).toHaveAttribute('data-agent-home-role', 'lead')
   await clickTeamSidebarProject(body, projects.plain)
   await expectRightTab(page, 'explorer', `${round}: project Files`)
   await expect(rightSidebar(page).getByText('package.json').first()).toBeVisible()
   // Why back to the lead's project: the rail views below read the selected project's team.
-  await clickTeamSidebarProject(body, projects.lead)
+  await body.locator('[data-team-sidebar-section="leads"] [data-team-sidebar-lead]').first().click()
   await expectRightTab(page, 'agent', `${round}: back to the lead's project`)
 
   // (4) Every icon on the rail opens its view.

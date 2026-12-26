@@ -172,6 +172,10 @@ export function TeamSidebarBody(): React.JSX.Element {
   const projectLead = team ? null : teamSidebarProjectLead(leads)
   // Why: the open project's lead leads its team block, so the Leads list holds the others (ORCA-1783).
   const otherLeads = useMemo(() => leads.filter((row) => !row.current), [leads])
+  const otherRows = useMemo(
+    () => projectRows.filter((row) => row.key !== openKey),
+    [openKey, projectRows]
+  )
   const listed = useMemo(
     () =>
       teamSidebarListedProjects(
@@ -225,16 +229,20 @@ export function TeamSidebarBody(): React.JSX.Element {
         <span className="text-[13px] font-semibold text-foreground">
           {translate('teamSidebar.rail.team', 'Team')}
         </span>
-        <span className="min-w-0 flex-1 truncate text-xs text-muted-foreground">
-          {team?.projectName ?? openRow?.name ?? ''}
+        <span
+          data-team-sidebar-open-project=""
+          className="min-w-0 flex-1 truncate text-xs text-muted-foreground"
+        >
+          {openRow?.name ?? team?.projectName ?? ''}
         </span>
         {/* Why only with no lead: the lead's Home header carries the same settings then. */}
         {team ? null : <TeamSidebarProjectSettings />}
         <TeamSidebarAddMenu leadWorktreeId={team?.lead.worktreeId ?? null} />
       </div>
       <div className="worktree-sidebar-scrollbar min-h-0 flex-1 overflow-y-auto pb-3">
+        {/* Why not the open project: its team block or its no-lead card already counts it (ORCA-1783). */}
         <TeamSidebarWorkingNow
-          rows={projectRows}
+          rows={otherRows}
           live={live}
           now={now}
           onSelectLead={selectTeamSidebarLead}

@@ -90,6 +90,32 @@ export function useGoToLeadShortcut(): readonly SectionShortcut[] {
   return [{ combo: leadKeys, title: translate('teamSidebar.shortcut.lead', 'Go to the lead') }]
 }
 
+/**
+ * The lead row's tooltip: Go to the lead with its keys, which lived on the Team heading, and the
+ * account it runs on, which with several Claude accounts the owner must be able to see (ORCA-1783).
+ */
+function LeadHint({
+  shortcuts,
+  account
+}: {
+  shortcuts: readonly SectionShortcut[]
+  account: string | null
+}): React.JSX.Element {
+  return (
+    <>
+      {shortcuts.map((item) =>
+        item.combo ? (
+          <span key={item.title} className="flex items-center justify-between gap-3">
+            {item.title}
+            <ShortcutKeys combo={item.combo} />
+          </span>
+        ) : null
+      )}
+      {account ? <span>{account}</span> : null}
+    </>
+  )
+}
+
 function AgentRowButton({
   row,
   look,
@@ -98,7 +124,8 @@ function AgentRowButton({
   child,
   onSelect,
   actions = null,
-  leadBranch
+  leadBranch,
+  hint = null
 }: {
   row: SidebarTeamRow
   look: GamePanelLook
@@ -110,10 +137,11 @@ function AgentRowButton({
   actions?: React.ReactNode
   /** The lead row's branch, or none: given, the lead draws plain (ORCA-1783). */
   leadBranch?: string | null
+  /** The row's tooltip: the lead's Go to the lead keys and its account. */
+  hint?: React.ReactNode
 }): React.JSX.Element {
   const since = useSidebarTeamRowSince(row)
-  // Why a hover title: the lead row is face, name, state and time; its account stays one hover away.
-  const account = row.role === 'lead' ? (row.card.account?.email ?? undefined) : undefined
+  const account = row.role === 'lead' ? (row.card.account?.email ?? null) : null
   const { lit, rowProps } = useTeamSceneHoverRow<HTMLDivElement>(
     row.role === 'lead' ? 'lead' : row.card.paneKey
   )
@@ -124,7 +152,7 @@ function AgentRowButton({
       data-current={current ? 'true' : undefined}
       onClick={onSelect}
       data-team-card-lit={lit ? '' : undefined}
-      title={leadBranch !== undefined ? account : undefined}
+      data-team-sidebar-shortcut={hint ? '' : undefined}
       className={cn(ROW_BUTTON, child && 'pl-6', current && ROW_CURRENT, lit && TEAM_ROW_LIT_CLASS)}
     >
       <SidebarTeamAgentRow
@@ -137,7 +165,7 @@ function AgentRowButton({
         lines={{
           activity: sidebarTeamRowActivity(row),
           // Why the lead's account: with several Claude accounts the owner must see which one it runs on.
-          extra: row.role === 'lead' && leadBranch === undefined ? (account ?? null) : null
+          extra: leadBranch === undefined ? account : null
         }}
         actionSlot={actions ? (current ? 'always' : 'hover') : null}
         plainLeadBranch={leadBranch}
@@ -146,7 +174,16 @@ function AgentRowButton({
   )
   return (
     <div {...rowProps} className="group/row relative">
-      {button}
+      {hint ? (
+        <Tooltip>
+          <TooltipTrigger asChild>{button}</TooltipTrigger>
+          <TooltipContent side="right" sideOffset={6} className="flex flex-col gap-1">
+            {hint}
+          </TooltipContent>
+        </Tooltip>
+      ) : (
+        button
+      )}
       {actions ? (
         <div
           className={cn(
@@ -183,6 +220,7 @@ export function TeamSidebarAgents({
 }): React.JSX.Element {
   const memberCount = groups.reduce((sum, group) => sum + group.members.length, 0)
   const homePaneKey = useAgentHomePaneKey()
+  const goToLead = useGoToLeadShortcut()
   const leadOnMain = useAppStore((s) =>
     lead.worktreeId ? (s.getKnownWorktreeById(lead.worktreeId)?.isMainWorktree ?? null) : null
   )
@@ -200,15 +238,19 @@ export function TeamSidebarAgents({
           child={false}
           onSelect={onSelectLead}
           leadBranch={teamSidebarLeadBranch(lead.branch, leadOnMain)}
+          hint={
+            goToLead.some((item) => item.combo) || lead.account?.email ? (
+              <LeadHint shortcuts={goToLead} account={lead.account?.email ?? null} />
+            ) : null
+          }
         />
         {memberCount === 0 ? (
           <p
             data-team-sidebar-no-agents=""
-            className="flex min-w-0 items-center gap-1.5 px-3 py-1.5 text-xs text-muted-foreground"
+            // Why wrap: at 220 px a one-line row cut "No agents yet" short beside its action.
+            className="flex min-w-0 flex-wrap items-center gap-x-1.5 px-3 py-1.5 text-xs text-muted-foreground"
           >
-            <span className="truncate">
-              {translate('teamPanel.tabs.team.emptyTitle', 'No agents yet')}
-            </span>
+            <span>{translate('teamPanel.tabs.team.emptyTitle', 'No agents yet')}</span>
             <Button
               type="button"
               variant="link"

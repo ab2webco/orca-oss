@@ -15,7 +15,9 @@ describe('TeamSidebarSectionLabel', () => {
         <TeamSidebarSectionLabel
           title="Leads"
           count={2}
-          shortcuts={[{ combo: { keys: ['Ctrl', 'Shift', 'L'] }, title: 'Go to the lead' }]}
+          shortcuts={[
+            { combo: { keys: ['Ctrl', 'Shift', 'L'], doubleTap: false }, title: 'Go to the lead' }
+          ]}
         />
       </TooltipProvider>
     )

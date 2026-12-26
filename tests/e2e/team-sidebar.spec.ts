@@ -92,10 +92,12 @@ test('the Team sidebar leads with the team and its right sidebar follows the sel
     // Why: the Workspace board has one home, the Workspaces header (ORCA-1652).
     await expect(orcaPage.locator('[data-workspace-board-trigger]')).toHaveCount(0)
 
-    // No lead yet: the empty state offers a way to start one, and Projects still lists the repo.
+    // No lead yet: the empty state offers a way to start one. The only project is the open one,
+    // which the header names, so no Projects list repeats it (ORCA-1783).
     const notice = body.locator('[data-team-sidebar-notice]')
-    await expect(notice).toContainText('No lead in ')
-    await expect(body.locator('[data-team-sidebar-project]')).toHaveCount(1)
+    await expect(notice).toContainText('No lead in this project')
+    await expect(body.locator('[data-team-sidebar-open-project]')).not.toBeEmpty()
+    await expect(body.locator('[data-team-sidebar-section="projects"]')).toHaveCount(0)
     await capturePanel(orcaPage, 'empty', testInfo)
 
     // A lead whose game.state read answers late and then fails: loading, then the error with Retry.
@@ -359,9 +361,8 @@ test('the Team sidebar leads with the team and its right sidebar follows the sel
     await setTeamSidebarSeed(electronApp, { agents: FULL_TEAM, project: QUEUE })
     await expect.poll(() => agents.count(), { timeout: 60_000 }).toBe(14)
     await expect(body.locator('[data-team-sidebar-agent="seed:1700"]')).toContainText(LONG_NAME)
-    await expect(body.locator(`[data-team-sidebar-project="${repoId}"]`)).toContainText(
-      LONG_PROJECT
-    )
+    // Why the header: the open project shows there once, not in Projects (ORCA-1783).
+    await expect(body.locator('[data-team-sidebar-open-project]')).toHaveText(LONG_PROJECT)
     for (const width of PANEL_WIDTHS) {
       await orcaPage.evaluate((w) => window.__store!.getState().setSidebarWidth(w), width)
       const fit = await body.evaluate((node) => {
