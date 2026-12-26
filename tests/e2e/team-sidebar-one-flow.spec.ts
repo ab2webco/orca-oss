@@ -11,9 +11,11 @@ import { setTheme } from './helpers/settings-window'
 import { waitForActiveWorktree, waitForSessionReady } from './helpers/store'
 import { startLead } from './helpers/team-sidebar-lead'
 import { addProjectWithoutLead } from './helpers/team-sidebar-project-without-lead'
+import { agentHome } from './helpers/agent-home'
 import {
   CAPTURE,
   SMALL_TEAM,
+  captureWindow,
   capturePanel,
   installTeamSidebarSeed,
   setTeamSidebarSeed
@@ -118,6 +120,21 @@ async function seedAgent(
 const projectRow = (body: Locator, name: string) =>
   body.locator(`[data-team-sidebar-project-row="${name}"]`)
 
+/** The start action reads whole, in one line or wrapped, at the default and the narrowest width. */
+async function expectStartWorkWhole(page: Page, body: Locator, text: string): Promise<void> {
+  const start = body.locator('[data-team-sidebar-start-work]')
+  for (const width of [280, 220]) {
+    await page.evaluate((w) => window.__store!.getState().setSidebarWidth(w), width)
+    await expect(start).toHaveText(text)
+    const cut = await start.evaluate((node) => {
+      const line = node.parentElement!.getBoundingClientRect()
+      return node.scrollWidth > node.clientWidth || node.getBoundingClientRect().right > line.right
+    })
+    expect(cut, `"${text}" is cut at ${width} px`).toBe(false)
+  }
+  await page.evaluate(() => window.__store!.getState().setSidebarWidth(280))
+}
+
 /** What the panel says, per line, for the duplicate read in the report. */
 async function panelText(body: Locator): Promise<string> {
   return body.evaluate((node) => (node as HTMLElement).innerText)
@@ -151,9 +168,12 @@ test('Team shows the open project once, nothing twice, and every project in reac
   await expect(team).toBeVisible({ timeout: 60_000 })
   await expect(body.locator('[data-team-sidebar-open-project]')).toHaveText(openName)
   await expect(team.locator('h3')).toHaveCount(0)
-  await expect(body.locator('[data-team-sidebar-no-agents]')).toHaveText(
-    'No agents yetStart from a ticket'
-  )
+  // Only the action: the missing rows already say there are no agents (ORCA-1783 finding A).
+  await expect(body.locator('[data-team-sidebar-no-agents]')).toHaveText('Start from a ticket')
+  await expectStartWorkWhole(orcaPage, body, 'Start from a ticket')
+  await writeSettings(orcaPage, { uiLanguage: 'es' })
+  await expectStartWorkWhole(orcaPage, body, 'Empezar desde un ticket')
+  await writeSettings(orcaPage, { uiLanguage: 'en' })
   await expect(body.locator('[data-team-sidebar-section="projects"]')).toHaveCount(0)
   await expect(body.locator('[data-team-sidebar-section="leads"]')).toHaveCount(0)
   await expect(body.locator('[data-team-sidebar-host-header]')).toHaveCount(0)
@@ -171,6 +191,24 @@ test('Team shows the open project once, nothing twice, and every project in reac
   await orcaPage.mouse.move(1200, 600)
   testInfo.annotations.push({ type: 'one-project', description: await panelText(body) })
   await capturePanel(orcaPage, '1-one-project', testInfo)
+
+  // The lead's Home on the right offers the same start action; while it shows, the left leaves its
+  // own out, and takes it back when the Home closes (ORCA-1783 finding B).
+  await orcaPage.evaluate(() => {
+    const s = window.__store!.getState()
+    s.setRightSidebarOpen(true)
+    s.setRightSidebarTab('agent')
+  })
+  await leadRow.click()
+  await expect(agentHome(orcaPage).locator('[data-agent-home-empty="members"]')).toBeVisible({
+    timeout: 30_000
+  })
+  await expect(body.locator('[data-team-sidebar-start-work]')).toHaveCount(0)
+  await expect(orcaPage.getByRole('button', { name: 'Start from a ticket' })).toHaveCount(1)
+  await orcaPage.mouse.move(1200, 600)
+  await captureWindow(orcaPage, '1-one-project-home-open', testInfo)
+  await orcaPage.evaluate(() => window.__store!.getState().setRightSidebarOpen(false))
+  await expect(body.locator('[data-team-sidebar-start-work]')).toBeVisible()
 
   // 2. Nine projects on two hosts, a working member, a member waiting on m1 and an open question.
   await setTeamSidebarSeed(electronApp, { agents: SMALL_TEAM, project: null })

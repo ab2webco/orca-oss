@@ -3,7 +3,6 @@ import React from 'react'
 import { useAgentHomePaneKey } from './team-sidebar-lead-home'
 import { cn } from '@/lib/utils'
 import { useAppStore } from '@/store'
-import { Button } from '@/components/ui/button'
 import { translate } from '@/i18n/i18n'
 import { useShortcutKeyComboDetails, type ShortcutKeyComboDetails } from '@/hooks/useShortcutLabel'
 import { ShortcutKeyCombo } from '@/components/ShortcutKeyCombo'
@@ -23,6 +22,7 @@ import type {
 import { teamSidebarLeadBranch, type TeamSidebarHostGroup } from './team-sidebar-model'
 import { TeamSidebarMemberActions } from './TeamSidebarMemberActions'
 import { TeamSidebarHostHeader, teamMachineOfGroup } from './team-sidebar-host-header'
+import { TeamSidebarNoAgents } from './team-sidebar-no-agents'
 
 export const ROW_BUTTON =
   'relative w-full rounded-md px-2 text-left transition-colors hover:bg-worktree-sidebar-foreground/8 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-worktree-sidebar-ring'
@@ -225,7 +225,6 @@ export function TeamSidebarAgents({
     lead.worktreeId ? (s.getKnownWorktreeById(lead.worktreeId)?.isMainWorktree ?? null) : null
   )
   const onlyHere = groups.length === 1 && groups[0].key === 'local'
-  const openTaskPage = useAppStore((s) => s.openTaskPage)
   // Why no heading: the header above already names the team; a second "Team 0" said it twice (ORCA-1783).
   return (
     <section data-team-sidebar-section="team" className="pt-1.5">
@@ -244,25 +243,7 @@ export function TeamSidebarAgents({
             ) : null
           }
         />
-        {memberCount === 0 ? (
-          <p
-            data-team-sidebar-no-agents=""
-            // Why wrap: at 220 px a one-line row cut "No agents yet" short beside its action.
-            className="flex min-w-0 flex-wrap items-center gap-x-1.5 px-3 py-1.5 text-xs text-muted-foreground"
-          >
-            <span>{translate('teamPanel.tabs.team.emptyTitle', 'No agents yet')}</span>
-            <Button
-              type="button"
-              variant="link"
-              size="xs"
-              data-team-sidebar-start-work=""
-              className="h-auto shrink-0 px-0 text-xs"
-              onClick={() => openTaskPage()}
-            >
-              {translate('teamSidebar.add.fromTicket', 'Start from a ticket')}
-            </Button>
-          </p>
-        ) : null}
+        {memberCount === 0 ? <TeamSidebarNoAgents leadKey={lead.paneKey} /> : null}
         {groups.map((group) => (
           <div key={group.key} data-team-sidebar-host={group.key} className="flex flex-col">
             {/* Why: with every member on this machine a host heading only repeats it (ORCA-1783). */}

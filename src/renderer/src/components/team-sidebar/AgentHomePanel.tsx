@@ -122,7 +122,7 @@ function LeadHome({
       </div>
       {/* Why not with the Display: it shows the alerts and the queue, and each fact shows once (ORCA-1758). */}
       {display ? null : <AgentHomeNeedsYouLine team={team} facts={facts} />}
-      <AgentHomeNow members={team.members} now={now} />
+      <AgentHomeNow leadKey={lead.paneKey} members={team.members} now={now} />
       {display ? null : <AgentHomeQueueLine team={team} facts={facts} />}
     </>
   )
