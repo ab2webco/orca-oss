@@ -140,10 +140,10 @@ export const SidebarTeamAgentRow = React.memo(function SidebarTeamAgentRow({
             <KindIcon className="size-3" aria-hidden="true" />
           </span>
         )}
-        {/* Why flex-wrap in a one-line box: a ticket that cannot show "ORCA-…" wraps out of sight instead of leaving a fragment. */}
+        {/* Why basis auto: the name holds its width; the PR chip gives way before it (ORCA-1783). */}
         <span
           data-team-row-part="name"
-          className="flex h-4.5 min-w-0 flex-1 flex-wrap items-center overflow-hidden"
+          className="flex h-4.5 min-w-0 flex-[0_1_auto] items-center overflow-hidden"
         >
           {row.role === 'lead' && !plainLead ? (
             <Crown
@@ -152,29 +152,39 @@ export const SidebarTeamAgentRow = React.memo(function SidebarTeamAgentRow({
               aria-label={translate('teamPanel.lead.badge', 'Lead')}
             />
           ) : null}
-          {/* Why the name keeps its width and the ticket truncates: at 220 px the name is what tells rows apart. */}
-          <b className="max-w-full shrink-0 truncate font-medium text-foreground">{name}</b>
+          <b className="min-w-0 truncate font-medium text-foreground">{name}</b>
+        </span>
+        {/* Why basis 0 and a zero-width lead-in: the ticket takes only room left over, and one that
+            cannot show "ORCA-…" wraps onto the hidden second line instead of leaving a fragment. */}
+        <span className="-ml-px flex h-4.5 min-w-0 flex-1 basis-0 flex-wrap items-center overflow-hidden">
           {mono ? (
-            <span
-              data-team-row-ticket=""
-              className="ml-1.5 min-w-[6ch] flex-1 basis-0 truncate font-mono text-[11.5px] text-muted-foreground"
-            >
-              {mono}
-            </span>
+            <>
+              <span className="w-0" aria-hidden />
+              <span
+                data-team-row-ticket=""
+                className="min-w-[6ch] flex-1 truncate font-mono text-[11.5px] text-muted-foreground"
+              >
+                {mono}
+              </span>
+            </>
           ) : null}
         </span>
         {pr ? (
-          <span
-            data-team-row-part="pr"
-            data-pr-glyph={prGlyph ?? undefined}
-            title={[teamPrNumberText(pr), teamCiText(pr)].filter(Boolean).join(' · ')}
-            className={cn(
-              'flex shrink-0 items-center gap-0.5 font-mono text-[11px] tabular-nums',
-              ciTone ? statusToneTextClass(ciTone) : 'text-muted-foreground'
-            )}
-          >
-            {PrGlyphIcon ? <PrGlyphIcon className="size-3" aria-hidden="true" /> : null}
-            {teamPrNumberText(pr)}
+          // Why the empty lead-in: a chip with no room wraps whole onto the hidden second line, never cut to "#1…".
+          <span className="-ml-[7px] flex h-4 min-w-0 shrink-[1000] flex-wrap items-center justify-end overflow-hidden">
+            <span className="w-[7px]" aria-hidden />
+            <span
+              data-team-row-part="pr"
+              data-pr-glyph={prGlyph ?? undefined}
+              title={[teamPrNumberText(pr), teamCiText(pr)].filter(Boolean).join(' · ')}
+              className={cn(
+                'flex h-4 shrink-0 items-center gap-0.5 font-mono text-[11px] tabular-nums',
+                ciTone ? statusToneTextClass(ciTone) : 'text-muted-foreground'
+              )}
+            >
+              {PrGlyphIcon ? <PrGlyphIcon className="size-3" aria-hidden="true" /> : null}
+              {teamPrNumberText(pr)}
+            </span>
           </span>
         ) : null}
         <span

@@ -91,9 +91,11 @@ export function TeamSidebarSolo({ model }: { model: TeamPanelSoloModel }): React
         </section>
       ) : null}
       <div className="px-3 empty:hidden">
+        {/* Why its own title: beside the Projects group Others, "Other projects" read as the same group (ORCA-1783). */}
         <TeamInboxOtherProjects
           groups={otherGroups}
           placeholder={translate('teamSidebar.needsYou.placeholder', 'Answer')}
+          title={translate('teamSidebar.needsYou.otherQuestions', 'Questions in other projects')}
         />
       </div>
       {advisor ? (

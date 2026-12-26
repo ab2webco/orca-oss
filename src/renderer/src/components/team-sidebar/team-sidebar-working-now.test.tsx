@@ -62,6 +62,8 @@ const live = {
   membersByLeadPane: new Map([['lead:1', { working: 1, waiting: 0 }]])
 }
 
+const NONE: ReadonlySet<string> = new Set()
+
 describe('TeamSidebarWorkingNow', () => {
   const rows = [
     row('koombea-ci', { working: 1 }),
@@ -76,7 +78,13 @@ describe('TeamSidebarWorkingNow', () => {
 
   it('reads every busy project on one line, folded until opened', () => {
     const { container } = render(
-      <TeamSidebarWorkingNow rows={rows} live={live} now={0} onSelectLead={vi.fn()} />
+      <TeamSidebarWorkingNow
+        rows={rows}
+        shownBelow={NONE}
+        live={live}
+        now={0}
+        onSelectLead={vi.fn()}
+      />
     )
 
     const line = container.querySelector('[data-team-sidebar-working-now]')
@@ -86,10 +94,46 @@ describe('TeamSidebarWorkingNow', () => {
     expect(screen.queryByTestId('agent-tabs')).toBeNull()
   })
 
+  // Why (ORCA-1783): "1 working · docs" over docs under Active now named it twice.
+  it('names only the busy projects the list below does not show, and still lists every tab', () => {
+    const { container } = render(
+      <TeamSidebarWorkingNow
+        rows={rows}
+        shownBelow={new Set(['koombea-ci'])}
+        live={live}
+        now={0}
+        onSelectLead={vi.fn()}
+      />
+    )
+    const line = container.querySelector('[data-team-sidebar-working-now] button')!
+    expect(line.textContent).toBe('5 working· orca-oss 4')
+
+    cleanup()
+    const all = render(
+      <TeamSidebarWorkingNow
+        rows={rows}
+        shownBelow={new Set(['koombea-ci', 'orca-oss'])}
+        live={live}
+        now={0}
+        onSelectLead={vi.fn()}
+      />
+    )
+    const button = all.container.querySelector('[data-team-sidebar-working-now] button')!
+    expect(button.textContent).toBe('5 working')
+    fireEvent.click(button)
+    expect(screen.getAllByTestId('agent-tabs')).toHaveLength(2)
+  })
+
   it("opens to each workspace's working tabs and a lead's unseen members", () => {
     const onSelectLead = vi.fn()
     const { container } = render(
-      <TeamSidebarWorkingNow rows={rows} live={live} now={0} onSelectLead={onSelectLead} />
+      <TeamSidebarWorkingNow
+        rows={rows}
+        shownBelow={NONE}
+        live={live}
+        now={0}
+        onSelectLead={onSelectLead}
+      />
     )
 
     fireEvent.click(container.querySelector('[data-team-sidebar-working-now] button')!)
@@ -106,7 +150,13 @@ describe('TeamSidebarWorkingNow', () => {
 
   it('draws nothing while no agent works', () => {
     const { container } = render(
-      <TeamSidebarWorkingNow rows={[row('quiet', {})]} live={live} now={0} onSelectLead={vi.fn()} />
+      <TeamSidebarWorkingNow
+        rows={[row('quiet', {})]}
+        shownBelow={NONE}
+        live={live}
+        now={0}
+        onSelectLead={vi.fn()}
+      />
     )
 
     expect(container.innerHTML).toBe('')

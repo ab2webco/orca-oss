@@ -430,8 +430,8 @@ test('a first run reaches every new view with no old screen, dead end or console
     await rail.locator('[data-team-rail="team"]').click()
     await expect(body).toBeVisible()
 
-    // 8. A second project joins Projects and opens from it; back on the lead's project, a member
-    // host that went offline says so.
+    // 8. A second project opens when added; back on the lead's project, a member host that went
+    // offline says so.
     const secondRepo = createGitRepo(root, 'second-app')
     await stubFolderPicker(electronApp, secondRepo)
     await rail.locator('[data-team-rail="workspaces"]').click()
@@ -448,9 +448,9 @@ test('a first run reaches every new view with no old screen, dead end or console
       .click()
     await expect(workspaces).toContainText('second-app', { timeout: 30_000 })
     await rail.locator('[data-team-rail="team"]').click()
-    const projects = body.locator('[data-team-sidebar-project]')
-    await expect(projects).toHaveCount(2)
-    await projects.filter({ hasText: 'second-app' }).click()
+    // Why no Projects list: second-app opens on top, and demo-app's lead row in Leads opens it (ORCA-1783).
+    await expect(body.locator('[data-team-sidebar-open-project]')).toHaveText('second-app')
+    await expect(body.locator('[data-team-sidebar-project]')).toHaveCount(0)
     await expect
       .poll(() =>
         orcaPage.evaluate(() => {

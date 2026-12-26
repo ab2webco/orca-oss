@@ -176,14 +176,18 @@ export function TeamSidebarBody(): React.JSX.Element {
     () => projectRows.filter((row) => row.key !== openKey),
     [openKey, projectRows]
   )
+  const leadProjectKeys = useMemo(
+    () => new Set(otherLeads.map((row) => row.projectName)),
+    [otherLeads]
+  )
   const listed = useMemo(
-    () =>
-      teamSidebarListedProjects(
-        projectRows,
-        openKey,
-        new Set(otherLeads.map((row) => row.projectName))
-      ),
-    [openKey, otherLeads, projectRows]
+    () => teamSidebarListedProjects(projectRows, openKey, leadProjectKeys),
+    [leadProjectKeys, openKey, projectRows]
+  )
+  // Why Leads too: the line above them would name a project its Leads row already names.
+  const shownBelow = useMemo(
+    () => new Set([...leadProjectKeys, ...listed.map((row) => row.key)]),
+    [leadProjectKeys, listed]
   )
 
   let body: React.JSX.Element
@@ -243,6 +247,7 @@ export function TeamSidebarBody(): React.JSX.Element {
         {/* Why not the open project: its team block or its no-lead card already counts it (ORCA-1783). */}
         <TeamSidebarWorkingNow
           rows={otherRows}
+          shownBelow={shownBelow}
           live={live}
           now={now}
           onSelectLead={selectTeamSidebarLead}

@@ -22332,7 +22332,8 @@
       "machines": "Máquinas"
     },
     "needsYou": {
-      "placeholder": "Responder"
+      "placeholder": "Responder",
+      "otherQuestions": "Preguntas en otros proyectos"
     },
     "host": {
       "offline": "Sin conexión",

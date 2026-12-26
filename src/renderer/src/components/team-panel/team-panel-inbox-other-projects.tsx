@@ -22,10 +22,13 @@ export function TeamInboxGroupLabel({
 /** Other projects' and hosts' questions, folded under one heading so they never read as this one's. */
 export function TeamInboxOtherProjects({
   groups,
-  placeholder
+  placeholder,
+  title
 }: {
   groups: GameInboxQuestionGroup[]
   placeholder: string
+  /** The heading where "Other projects" would read as a group of projects; that one by default. */
+  title?: string
 }): React.JSX.Element | null {
   const count = groups.reduce((sum, group) => sum + group.questions.length, 0)
   if (count === 0) {
@@ -39,7 +42,7 @@ export function TeamInboxOtherProjects({
           className="size-3.5 shrink-0 transition-transform motion-reduce:transition-none group-data-[state=open]/others:rotate-90"
         />
         <span className="truncate">
-          {translate('teamPanel.inbox.otherProjects', 'Other projects')}
+          {title ?? translate('teamPanel.inbox.otherProjects', 'Other projects')}
         </span>
         <span className="tabular-nums">{count}</span>
       </CollapsibleTrigger>

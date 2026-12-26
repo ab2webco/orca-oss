@@ -115,7 +115,9 @@ describe('TeamSidebarProjectsSection', () => {
       container.querySelector(
         '[data-team-sidebar-project-row="orca-oss"] [data-team-sidebar-project-hosts]'
       )?.textContent
-    ).toBe('This Mac · m1')
+    ).toBe('m1')
+    // Why: only a row on another host names it; the hover title keeps every place.
+    expect(koombea?.querySelector('[data-team-sidebar-project-hosts]')?.textContent).toBe('2 tabs')
   })
 
   it('draws no search field and no chips: the rail Search finds a project by name', async () => {

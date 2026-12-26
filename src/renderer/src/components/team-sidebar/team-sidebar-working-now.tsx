@@ -35,11 +35,14 @@ export function unseenWorkingOf(lead: TeamSidebarLeadRow, live: TeamSidebarLive)
  */
 export function TeamSidebarWorkingNow({
   rows,
+  shownBelow,
   live,
   now,
   onSelectLead
 }: {
   rows: readonly TeamSidebarProjectRow[]
+  /** Keys of the projects the Projects list below shows; the line does not name them again. */
+  shownBelow: ReadonlySet<string>
   live: TeamSidebarLive
   now: number
   onSelectLead: (lead: TeamSidebarLeadRow) => void
@@ -51,6 +54,8 @@ export function TeamSidebarWorkingNow({
     return null
   }
   const summary = teamSidebarWorkingSummary(busy)
+  // Why: a busy project listed under Active now read twice, once here and once there (ORCA-1783).
+  const unseen = teamSidebarWorkingSummary(busy.filter((row) => !shownBelow.has(row.key)))
   // Why: with one host across the projects its name would repeat under each one (ORCA-1783).
   const manyHosts = new Set(rows.flatMap((row) => row.hosts.map((host) => host.hostId))).size > 1
   const count = translate('teamSidebar.projects.working', '{{count}} working', { count: total })
@@ -65,7 +70,7 @@ export function TeamSidebarWorkingNow({
       >
         <StatusDot tone="info" glyph="spinner" />
         <span className="shrink-0 font-medium text-foreground">{count}</span>
-        <span className="min-w-0 truncate text-muted-foreground">· {summary}</span>
+        {unseen ? <span className="min-w-0 truncate text-muted-foreground">· {unseen}</span> : null}
         <ChevronRight
           className={cn(
             'ml-auto size-3.5 shrink-0 text-muted-foreground transition-transform duration-150',

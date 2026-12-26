@@ -131,7 +131,7 @@ describe('SidebarTeamAgentRow (V30 row)', () => {
     )
     const name = row.querySelector('[data-team-row-part="name"]')!
     expect(name.querySelector('b')!.textContent).toBe('Squire')
-    expect(name.querySelector('[data-team-row-ticket]')!.textContent).toBe('ORCA-1034')
+    expect(row.querySelector('[data-team-row-ticket]')!.textContent).toBe('ORCA-1034')
     expect(row.querySelector('[data-team-row-part="age"]')!.textContent).toBe('4 min')
   })
 
@@ -274,7 +274,7 @@ describe('SidebarTeamAgentRow (V30 row)', () => {
     const name = row.querySelector('[data-team-row-part="name"]')!
     expect(name.querySelector('[data-game-lead-crown]')).not.toBeNull()
     expect(name.querySelector('b')!.textContent).toBe('Castle')
-    expect(name.querySelector('[data-team-row-ticket]')!.textContent).toBe('main')
+    expect(row.querySelector('[data-team-row-ticket]')!.textContent).toBe('main')
     expect(row.querySelector('[data-team-row-part="age"]')!.textContent).toBe('13 h')
   })
 

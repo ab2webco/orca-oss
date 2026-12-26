@@ -310,12 +310,14 @@ test('the Team sidebar leads with the team and its right sidebar follows the sel
     await expect(tabs.first()).not.toHaveAttribute('data-right-sidebar-tab', 'agent')
     await expect(orcaPage.locator('[data-right-sidebar-tab="agent"]')).toHaveCount(0)
 
-    // A project with a lead opens its team (ORCA-1757); one without a lead shows its files.
+    // The open project is the team on top, not a row in Projects (ORCA-1783): its lead row opens
+    // its Home. A project without a lead shows its files.
     const leadRepoId = await orcaPage.evaluate(
       (id) => window.__store!.getState().getKnownWorktreeById(id)!.repoId,
       worktreeId
     )
-    await clickTeamSidebarProject(body, leadRepoId)
+    await expect(body.locator(`[data-team-sidebar-project="${leadRepoId}"]`)).toHaveCount(0)
+    await body.locator('[data-team-sidebar-section="team"] [data-sidebar-team-row="lead"]').click()
     await expect(home).toHaveAttribute('data-agent-home-role', 'lead')
     await clickTeamSidebarProject(body, await addProjectWithoutLead(orcaPage))
     await expect

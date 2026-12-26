@@ -4,7 +4,7 @@
  * window: the open project shows once, nothing is drawn twice, and every project stays reachable.
  * ORCA_E2E_CAPTURE=1 saves the panel at 220, 280 and 500 px in light and dark.
  */
-import type { ElectronApplication, Locator, Page } from '@stablyai/playwright-test'
+import type { ElectronApplication, Locator, Page, TestInfo } from '@stablyai/playwright-test'
 import { test, expect } from './helpers/orca-app'
 import { writeSettings } from './helpers/settings-write'
 import { setTheme } from './helpers/settings-window'
@@ -135,6 +135,16 @@ async function expectStartWorkWhole(page: Page, body: Locator, text: string): Pr
   await page.evaluate(() => window.__store!.getState().setSidebarWidth(280))
 }
 
+/** The panel in English, then in Spanish, at each capture width and theme. */
+async function captureBothLanguages(page: Page, name: string, testInfo: TestInfo): Promise<void> {
+  await capturePanel(page, name, testInfo)
+  if (CAPTURE) {
+    await writeSettings(page, { uiLanguage: 'es' })
+    await capturePanel(page, `${name}-es`, testInfo)
+    await writeSettings(page, { uiLanguage: 'en' })
+  }
+}
+
 /** What the panel says, per line, for the duplicate read in the report. */
 async function panelText(body: Locator): Promise<string> {
   return body.evaluate((node) => (node as HTMLElement).innerText)
@@ -166,6 +176,8 @@ test('Team shows the open project once, nothing twice, and every project in reac
   // 1. One project and a lead with no agents: the header names it, one team block, one line with
   // the action that starts work, and no Projects list, host or shortcut keys drawn.
   await expect(team).toBeVisible({ timeout: 60_000 })
+  // Why: starting the lead opens its Home on the right, which then holds the start action (finding B).
+  await orcaPage.evaluate(() => window.__store!.getState().setRightSidebarOpen(false))
   await expect(body.locator('[data-team-sidebar-open-project]')).toHaveText(openName)
   await expect(team.locator('h3')).toHaveCount(0)
   // Only the action: the missing rows already say there are no agents (ORCA-1783 finding A).
@@ -190,7 +202,7 @@ test('Team shows the open project once, nothing twice, and every project in reac
   await expect(orcaPage.getByRole('tooltip').filter({ hasText: 'Go to the lead' })).toBeVisible()
   await orcaPage.mouse.move(1200, 600)
   testInfo.annotations.push({ type: 'one-project', description: await panelText(body) })
-  await capturePanel(orcaPage, '1-one-project', testInfo)
+  await captureBothLanguages(orcaPage, '1-one-project', testInfo)
 
   // The lead's Home on the right offers the same start action; while it shows, the left leaves its
   // own out, and takes it back when the Home closes (ORCA-1783 finding B).
@@ -243,21 +255,23 @@ test('Team shows the open project once, nothing twice, and every project in reac
   await expect(
     projectRow(projects, 'helpdesk').locator('[data-team-sidebar-project-hosts]')
   ).toHaveText(/^m1/)
-  await expect(
-    projectRow(projects, 'docs').locator('[data-team-sidebar-project-hosts]')
-  ).toHaveText(/^This computer/)
+  // Only a row on another host names it; this computer's rows say nothing of the place.
+  await expect(projectRow(projects, 'docs')).not.toContainText('This computer')
   await expect(body.locator('[data-team-sidebar-host-header]')).toHaveCount(3)
+  // docs works and is listed under Active now, so the Working now line counts it without naming it.
+  const workingNow = body.locator('[data-team-sidebar-working-now] > button')
+  await expect(workingNow).toHaveText(/^\d+ working$/)
+  await expect(
+    projectRow(projects, 'docs').locator('[data-team-sidebar-project-working]')
+  ).toBeVisible()
   testInfo.annotations.push({ type: 'nine-projects', description: await panelText(body) })
-  await capturePanel(orcaPage, '2-nine-projects', testInfo)
   // In Spanish this machine is Esta computadora, never Este equipo, which reads as "this team".
   await writeSettings(orcaPage, { uiLanguage: 'es' })
-  await expect(
-    projectRow(projects, 'docs').locator('[data-team-sidebar-project-hosts]')
-  ).toHaveText(/^Esta computadora/)
+  await expect(body).toContainText('Esta computadora')
   await expect(body).not.toContainText('Este equipo')
   testInfo.annotations.push({ type: 'nine-projects-es', description: await panelText(body) })
-  await capturePanel(orcaPage, '2-nine-projects-es', testInfo)
   await writeSettings(orcaPage, { uiLanguage: 'en' })
+  await captureBothLanguages(orcaPage, '2-nine-projects', testInfo)
 
   // 3. No workspace open: no false "No lead in this project", and every project is a lead row or
   // a project row.
@@ -265,6 +279,8 @@ test('Team shows the open project once, nothing twice, and every project in reac
   await expect(body.locator('[data-team-sidebar-open-project]')).toBeEmpty()
   await expect(body.locator('[data-team-sidebar-no-lead]')).toHaveCount(0)
   await expect(body).not.toContainText('No lead in')
+  // Other projects' questions read as questions, not as a second Others group of projects.
+  await expect(body).not.toContainText('Other projects')
   await expect(leads).toHaveCount(2)
   const others = projects.locator('button[data-team-sidebar-project-group="others"]')
   if ((await others.getAttribute('aria-expanded')) === 'false') {
@@ -279,7 +295,7 @@ test('Team shows the open project once, nothing twice, and every project in reac
   )
   expect(reachable).toHaveLength(9)
   testInfo.annotations.push({ type: 'no-workspace', description: await panelText(body) })
-  await capturePanel(orcaPage, '3-no-workspace', testInfo)
+  await captureBothLanguages(orcaPage, '3-no-workspace', testInfo)
 
   // 4. A narrow window: back on the lead's project, the panel at its 220 px minimum.
   await orcaPage.evaluate((id) => window.__store!.getState().setActiveWorktree(id), openWorktree)
@@ -294,7 +310,15 @@ test('Team shows the open project once, nothing twice, and every project in reac
     )
   })
   expect(spill, 'a control runs out of the panel at 220 px').toBe(false)
-  if (CAPTURE) {
+  // A member's name wins over its PR chip at 220 px: the chip gives way, the name is never cut.
+  const cutNames = await team.evaluate((node) =>
+    [...node.querySelectorAll('[data-sidebar-team-row="member"] [data-team-row-part="name"] b')]
+      .filter((name) => name.scrollWidth > name.clientWidth)
+      .map((name) => name.textContent)
+  )
+  expect(cutNames, 'member names cut at 220 px').toEqual([])
+  for (const language of CAPTURE ? (['en', 'es'] as const) : []) {
+    await writeSettings(orcaPage, { uiLanguage: language })
     for (const theme of ['light', 'dark'] as const) {
       await setTheme(orcaPage, theme)
       const railBox = (await rail.boundingBox())!
@@ -307,10 +331,11 @@ test('Team shows the open project once, nothing twice, and every project in reac
           width: panel.x + panel.width - railBox.x,
           height: panel.height
         },
-        path: testInfo.outputPath(`4-narrow-220-${theme}.png`)
+        path: testInfo.outputPath(`4-narrow-220${language === 'es' ? '-es' : ''}-${theme}.png`)
       })
     }
   }
+  await writeSettings(orcaPage, { uiLanguage: 'en' })
 
   // 5. The rail's Search finds a project by name and opens it, as its row does. Last, since adding
   // a real project reloads the repo list and drops the seeded ones.

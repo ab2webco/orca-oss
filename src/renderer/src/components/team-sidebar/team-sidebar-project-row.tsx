@@ -11,6 +11,7 @@ import { ROW_BUTTON, ROW_CURRENT } from './team-sidebar-sections'
 import { TeamSidebarAgentTabs } from './team-sidebar-agent-tabs'
 import type { TeamSidebarProjectRow } from './use-team-sidebar-projects'
 import type { TeamSidebarLive } from './team-sidebar-live'
+import { LOCAL_EXECUTION_HOST_ID } from '../../../../shared/execution-host'
 
 const countText = (count: number, one: [string, string], many: [string, string]): string =>
   count === 1 ? translate(one[0], one[1]) : translate(many[0], many[1], { count })
@@ -75,7 +76,12 @@ export function TeamSidebarProjectRowView({
     ? translate('teamSidebar.projects.unpin', 'Unpin')
     : translate('teamSidebar.projects.pin', 'Pin to top')
   const hostLine = [
-    ...(showHosts ? row.hosts.map((host) => host.label) : []),
+    // Why only other hosts: "This computer" under almost every row said nothing (ORCA-1783).
+    ...(showHosts
+      ? row.hosts
+          .filter((host) => host.hostId !== LOCAL_EXECUTION_HOST_ID)
+          .map((host) => host.label)
+      : []),
     ...(expandable && !open
       ? [
           countText(
