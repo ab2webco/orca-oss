@@ -1,5 +1,6 @@
 import React, { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
+import { useAppStore } from '@/store'
 import { translate } from '@/i18n/i18n'
 import { Button } from '@/components/ui/button'
 import { useNow } from '@/components/dashboard/useNow'
@@ -12,7 +13,7 @@ import { teamMemberSelectionOf, teamSidebarHostGroups } from './team-sidebar-mod
 import { useTeamSidebarQuestions } from './use-team-sidebar-questions'
 import { useTeamSidebarStore } from './team-sidebar-store'
 import { selectTeamSidebarRow } from './team-sidebar-follow'
-import { openTeamSidebarLocalRepo } from './team-sidebar-project-open'
+import { selectTeamSidebarProject } from './team-sidebar-project-pick'
 import { useRestoreTeamSelection } from './use-restore-team-selection'
 import { useStartTeam } from '@/components/team-panel/use-start-team'
 import { TeamSidebarAddMenu } from './TeamSidebarAddMenu'
@@ -31,26 +32,13 @@ import { TeamSidebarProjectSettings } from './team-sidebar-project-settings'
 import { AgentFacePainter } from './agent-face-painter'
 import { useTeamSceneStyle } from '@/components/team-scene/use-team-scene-style'
 import { TeamReadNoticeConnected } from '@/components/team-panel/team-panel-read-error'
-import { teamSidebarProjectLead, type TeamSidebarLeadRow } from './team-sidebar-leads'
+import { teamSidebarProjectLead } from './team-sidebar-leads'
 import { TeamSidebarNoLeadConnected } from './team-sidebar-no-lead'
 import { TeamSidebarAgents } from './team-sidebar-sections'
 import { TeamSidebarProjectsSection } from './team-sidebar-projects'
 import { TeamSidebarWorkingNow } from './team-sidebar-working-now'
-import { useTeamSidebarProjectRows, type TeamSidebarProjectRow } from './use-team-sidebar-projects'
-
-/** A project with a lead opens its team; one without opens its newest workspace (ORCA-1757). */
-function selectTeamSidebarProject(row: TeamSidebarProjectRow): void {
-  const lead = row.leads.find((one) => one.current) ?? row.leads[0]
-  if (lead) {
-    selectTeamSidebarLead(lead)
-    return
-  }
-  if (row.latestWorktreeId === null && row.localRepoId) {
-    void openTeamSidebarLocalRepo(row.localRepoId)
-    return
-  }
-  selectTeamSidebarRow({ kind: 'project', repoId: row.repoId, worktreeId: row.latestWorktreeId })
-}
+import { useTeamSidebarProjectRows } from './use-team-sidebar-projects'
+import { teamSidebarListedProjects } from './team-sidebar-project-list'
 
 /** The rows' faces draw with the scene's painter in the Game look, as the lead's Home draws them. */
 function TeamViewFaces({
@@ -72,13 +60,7 @@ function TeamViewFaces({
   )
 }
 
-function TeamView({
-  team,
-  leads
-}: {
-  team: TeamPanelGameModel
-  leads: readonly TeamSidebarLeadRow[]
-}): React.JSX.Element {
+function TeamView({ team }: { team: TeamPanelGameModel }): React.JSX.Element {
   const look = useTeamPanelLook({ background: true })
   const now = useNow(30_000)
   const localHostName = useLocalHostName()
@@ -107,19 +89,8 @@ function TeamView({
           onOpen={() => openLeadInbox(leadRef, 'pending')}
         />
       )}
-      {/* Why two or more: with one lead the Team section already opens on it. */}
-      {leads.length > 1 ? (
-        <TeamSidebarLeads
-          rows={leads}
-          openTeamStatus={team.lead.status}
-          openLeadName={team.lead.name}
-          now={now}
-          onSelect={selectTeamSidebarLead}
-        />
-      ) : null}
       <TeamSidebarAgents
         lead={team.lead}
-        showLead={leads.length <= 1}
         groups={groups}
         look={look}
         now={now}
@@ -187,23 +158,33 @@ export function TeamSidebarBody(): React.JSX.Element {
   useTranslation()
   const source = useTeamPanelModel({ background: true })
   const startTeam = useStartTeam()
-  const selection = useTeamSidebarStore((s) => s.selection)
   const leads = useTeamSidebarLeads()
   const now = useNow(30_000)
   const { rows: projectRows, live } = useTeamSidebarProjectRows(leads)
-  const selectedRepoId = selection?.kind === 'project' ? selection.repoId : null
-  const currentProjectKey =
-    selectedRepoId === null
-      ? null
-      : (projectRows.find((row) => row.repoIds.includes(selectedRepoId))?.key ?? null)
+  const activeWorktreeId = useAppStore((s) => s.activeWorktreeId)
   const { section } = source
   const team = section.kind === 'ready' && section.value.kind === 'team' ? section.value : null
+  const openRow = activeWorktreeId
+    ? projectRows.find((row) => row.worktrees.some((one) => one.id === activeWorktreeId))
+    : undefined
+  const openKey = openRow?.key ?? team?.projectName ?? null
   // Why: the workspace's host may run no team while the project's lead runs on another (ORCA-1652).
   const projectLead = team ? null : teamSidebarProjectLead(leads)
+  // Why: the open project's lead leads its team block, so the Leads list holds the others (ORCA-1783).
+  const otherLeads = useMemo(() => leads.filter((row) => !row.current), [leads])
+  const listed = useMemo(
+    () =>
+      teamSidebarListedProjects(
+        projectRows,
+        openKey,
+        new Set(otherLeads.map((row) => row.projectName))
+      ),
+    [openKey, otherLeads, projectRows]
+  )
 
   let body: React.JSX.Element
   if (team) {
-    body = <TeamView team={team} leads={leads} />
+    body = <TeamView team={team} />
   } else if (section.kind === 'loading') {
     body = (
       <div data-team-sidebar-loading="">
@@ -245,7 +226,7 @@ export function TeamSidebarBody(): React.JSX.Element {
           {translate('teamSidebar.rail.team', 'Team')}
         </span>
         <span className="min-w-0 flex-1 truncate text-xs text-muted-foreground">
-          {team?.projectName ?? ''}
+          {team?.projectName ?? openRow?.name ?? ''}
         </span>
         {/* Why only with no lead: the lead's Home header carries the same settings then. */}
         {team ? null : <TeamSidebarProjectSettings />}
@@ -258,23 +239,18 @@ export function TeamSidebarBody(): React.JSX.Element {
           now={now}
           onSelectLead={selectTeamSidebarLead}
         />
-        {/* Why first: the open project's own lead, on another host, leads the view as its team would. */}
-        {projectLead ? body : null}
-        {/* Why: a project with no lead still lists the other projects' leads, so it is no dead end. */}
-        {team ? null : (
-          <TeamSidebarLeads
-            rows={projectLead ? leads.filter((row) => row.key !== projectLead.key) : leads}
-            openTeamStatus={null}
-            openLeadName={null}
-            now={now}
-            onSelect={selectTeamSidebarLead}
-          />
-        )}
-        {projectLead ? null : body}
+        {/* Why first: the open project, its lead and its team, then everything else (ORCA-1783). */}
+        {body}
+        <TeamSidebarLeads
+          rows={otherLeads}
+          openTeamStatus={null}
+          openLeadName={null}
+          now={now}
+          onSelect={selectTeamSidebarLead}
+        />
         <TeamSidebarProjectsSection
-          rows={projectRows}
+          rows={listed}
           live={live}
-          currentKey={currentProjectKey}
           now={now}
           onSelect={selectTeamSidebarProject}
         />

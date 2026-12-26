@@ -61,17 +61,11 @@ const LIVE: TeamSidebarLive = {
   membersByLeadPane: new Map()
 }
 
-async function renderSection(onSelect = vi.fn()) {
+async function renderSection(onSelect = vi.fn(), rows: TeamSidebarProjectRow[] = ROWS) {
   vi.resetModules()
   const { TeamSidebarProjectsSection } = await import('./team-sidebar-projects')
   const view = render(
-    <TeamSidebarProjectsSection
-      rows={ROWS}
-      live={LIVE}
-      currentKey="koombea-ci"
-      now={NOW}
-      onSelect={onSelect}
-    />
+    <TeamSidebarProjectsSection rows={rows} live={LIVE} now={NOW} onSelect={onSelect} />
   )
   // Why: the saved prefs load from the UI state once.
   await act(async () => undefined)
@@ -104,7 +98,7 @@ describe('TeamSidebarProjectsSection', () => {
       one.getAttribute('data-team-sidebar-project-group')
     )
     expect(groups).toEqual(['active', 'recent', 'others'])
-    expect(rowNames(container)).toEqual(['orca-oss', 'koombea-ci', 'site'])
+    expect(rowNames(container)).toEqual(['koombea-ci', 'orca-oss', 'site'])
     const koombea = container.querySelector('[data-team-sidebar-project-row="koombea-ci"]')
     expect(koombea?.querySelector('[data-team-sidebar-project-working]')?.textContent).toBe('1')
     // Why the attribute: the needs-you mark draws its own '?' glyph beside the count.
@@ -124,31 +118,69 @@ describe('TeamSidebarProjectsSection', () => {
     ).toBe('This Mac · m1')
   })
 
-  it('names each chip in its hover title, so two chips with one count never read as one action', async () => {
+  it('draws no search field and no chips: the rail Search finds a project by name', async () => {
     const { container } = await renderSection()
 
-    const titles = [...container.querySelectorAll('[data-team-sidebar-project-chip]')].map((one) =>
-      one.getAttribute('title')
-    )
-    expect(titles).toEqual([
-      'All · 4 projects',
-      'Active · 2 projects',
-      'With lead · 1 project',
-      'Recent · 3 projects'
-    ])
+    expect(container.querySelector('[data-team-sidebar-project-search]')).toBeNull()
+    expect(container.querySelector('[data-team-sidebar-project-chip]')).toBeNull()
+    expect(container.querySelector('[role="radiogroup"]')).toBeNull()
   })
 
-  it('reads N of total with a chip on, as one flat list, and saves the chip', async () => {
+  it('lists every project whatever chip an older version saved', async () => {
+    saved = { chip: 'lead', hostId: null, pinned: [], othersOpen: true }
+
     const { container } = await renderSection()
 
-    fireEvent.click(container.querySelector('[data-team-sidebar-project-chip="active"]')!)
+    expect(heading(container)).toBe('Projects4')
+    expect(rowNames(container)).toEqual(['koombea-ci', 'orca-oss', 'site', 'zeta'])
+  })
 
-    expect(heading(container)).toBe('Projects2 of 4')
-    expect(container.querySelector('[data-team-sidebar-project-group]')).toBeNull()
-    expect(rowNames(container)).toEqual(['orca-oss', 'koombea-ci'])
-    expect(set).toHaveBeenLastCalledWith({
-      teamSidebarProjects: { chip: 'active', hostId: null, pinned: [], othersOpen: false }
-    })
+  it('offers the host menu only when the projects span two hosts', async () => {
+    const { container } = await renderSection()
+    expect(container.querySelector('[data-team-sidebar-host-filter]')).not.toBeNull()
+    cleanup()
+
+    const oneHost = ROWS.map((one) => ({
+      ...one,
+      hosts: [{ hostId: 'local', label: 'This Mac', count: 1 }]
+    }))
+    const single = await renderSection(vi.fn(), oneHost)
+
+    expect(single.container.querySelector('[data-team-sidebar-host-filter]')).toBeNull()
+    // Why: one host on every row says nothing; the line would repeat it under each name.
+    const lines = [...single.container.querySelectorAll('[data-team-sidebar-project-hosts]')]
+    expect(lines.map((one) => one.textContent)).toEqual(['2 tabs'])
+  })
+
+  it('reads a saved host as All hosts once the projects span one host', async () => {
+    saved = { chip: 'all', hostId: 'runtime:m1', pinned: [], othersOpen: true }
+    const oneHost = [row('site', { lastActivityAt: NOW - DAY }), row('zeta')]
+
+    const { container } = await renderSection(vi.fn(), oneHost)
+
+    expect(heading(container)).toBe('Projects2')
+    expect(rowNames(container)).toEqual(['site', 'zeta'])
+  })
+
+  it('draws a group heading only with two groups, and Others keeps its toggle', async () => {
+    const oneGroup = await renderSection(vi.fn(), [
+      row('site', { lastActivityAt: NOW - DAY }),
+      row('docs', { lastActivityAt: NOW - 2 * DAY })
+    ])
+    expect(oneGroup.container.querySelector('[data-team-sidebar-project-group]')).toBeNull()
+    expect(rowNames(oneGroup.container)).toEqual(['site', 'docs'])
+    cleanup()
+
+    const onlyOthers = await renderSection(vi.fn(), [row('zeta'), row('alpha')])
+    const others = onlyOthers.container.querySelector('[data-team-sidebar-project-group]')
+    expect(others?.getAttribute('data-team-sidebar-project-group')).toBe('others')
+    expect(others?.getAttribute('aria-expanded')).toBe('false')
+  })
+
+  it('draws no Projects section when there is no other project', async () => {
+    const { container } = await renderSection(vi.fn(), [])
+
+    expect(container.querySelector('[data-team-sidebar-section="projects"]')).toBeNull()
   })
 
   it('opens Others and pins a project on top, keeping both', async () => {
@@ -174,14 +206,6 @@ describe('TeamSidebarProjectsSection', () => {
     })
   })
 
-  it('restores the saved chip on mount', async () => {
-    saved = { chip: 'lead', hostId: null, pinned: [], othersOpen: false }
-
-    const { container } = await renderSection()
-
-    expect(rowNames(container)).toEqual(['orca-oss'])
-  })
-
   it('opens a project with no lead to its agent tabs, and never one with a lead', async () => {
     const onSelect = vi.fn()
     const { container } = await renderSection(onSelect)
@@ -193,18 +217,5 @@ describe('TeamSidebarProjectsSection', () => {
     expect(onSelect).not.toHaveBeenCalled()
     fireEvent.click(container.querySelector('[data-team-sidebar-project="r-orca-oss"]')!)
     expect(onSelect).toHaveBeenCalledWith(expect.objectContaining({ key: 'orca-oss' }))
-  })
-
-  it('says when a search matches nothing', async () => {
-    const { container } = await renderSection()
-
-    fireEvent.change(container.querySelector('[data-team-sidebar-project-search]')!, {
-      target: { value: 'nope' }
-    })
-
-    expect(container.querySelector('[data-team-sidebar-projects-empty]')?.textContent).toBe(
-      'No project matches “nope”'
-    )
-    expect(heading(container)).toBe('Projects0 of 4')
   })
 })

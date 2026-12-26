@@ -127,6 +127,8 @@ import {
   queueBrowserFocusRequest
 } from '@/components/browser-pane/browser-focus'
 import { RepoBadgeMark } from '@/components/repo/RepoBadgeLabel'
+import { useTeamSidebarView } from '@/components/team-sidebar/team-sidebar-store'
+import { openTeamSidebarProjectOfRepo } from '@/components/team-sidebar/team-sidebar-project-pick'
 import { buildSidebarHostOptions } from '@/components/sidebar/sidebar-host-options'
 import { getPaletteHostBadge, type PaletteHostBadge } from '@/components/cmd-j/palette-host-badge'
 import PaletteFilterMenu from '@/components/cmd-j/PaletteFilterMenu'
@@ -672,6 +674,7 @@ function WorktreeJumpPaletteContent({
   const openSettingsTarget = useAppStore((s) => s.openSettingsTarget)
   const recordFeatureInteraction = useAppStore((s) => s.recordFeatureInteraction)
   const revealSidebarRow = useAppStore((s) => s.revealSidebarRow)
+  const sidebarView = useTeamSidebarView()
   const worktreesByRepo = useAppStore((s) => s.worktreesByRepo)
   const allWorktrees = useAllWorktrees()
   const repos = useAppStore((s) => s.repos)
@@ -2497,6 +2500,17 @@ function WorktreeJumpPaletteContent({
   const handleSelectProjectTarget = useCallback(
     (result: CmdJProjectSearchResult) => {
       skipRestoreFocusRef.current = true
+      // Why: the Team view lists no project header to reveal, so a project opens as its Team row does (ORCA-1783).
+      if (
+        result.kind === 'project' &&
+        sidebarView === 'team' &&
+        openTeamSidebarProjectOfRepo(result.repo.id)
+      ) {
+        recordFeatureInteraction('cmd-j')
+        closeModal()
+        setSelectedItemId('')
+        return
+      }
       // Why: selecting a project/repo group is sidebar navigation — reveal the row without activating an arbitrary workspace.
       revealSidebarRow(result.rowKey, { behavior: 'smooth', highlight: true })
       recordFeatureInteraction('cmd-j')
@@ -2520,7 +2534,8 @@ function WorktreeJumpPaletteContent({
       focusFallbackSurface,
       recordFeatureInteraction,
       requestBrowserFocus,
-      revealSidebarRow
+      revealSidebarRow,
+      sidebarView
     ]
   )
 

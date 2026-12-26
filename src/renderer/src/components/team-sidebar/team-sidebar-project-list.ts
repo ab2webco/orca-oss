@@ -1,5 +1,4 @@
 import type { TeamSidebarProject } from './team-sidebar-model'
-import type { TeamSidebarProjectChip } from '../../../../shared/team-sidebar-project-prefs'
 
 // Why 7 days: the ticket's Recent; older projects fold into Others (ORCA-1757).
 export const TEAM_SIDEBAR_RECENT_MS = 7 * 24 * 60 * 60 * 1000
@@ -13,23 +12,25 @@ export type TeamSidebarProjectEntry = TeamSidebarProject & {
 }
 
 export type TeamSidebarProjectFilter = {
-  chip: TeamSidebarProjectChip
   /** An execution host id; null shows every host. */
   hostId: string | null
-  query: string
   pinned: readonly string[]
 }
 
-export type TeamSidebarProjectBody<T extends TeamSidebarProjectEntry = TeamSidebarProjectEntry> =
-  | { kind: 'flat'; rows: T[] }
-  | { kind: 'groups'; pinned: T[]; active: T[]; recent: T[]; others: T[] }
+export type TeamSidebarProjectGroups<T extends TeamSidebarProjectEntry = TeamSidebarProjectEntry> =
+  {
+    pinned: T[]
+    active: T[]
+    recent: T[]
+    others: T[]
+  }
 
 export type TeamSidebarProjectList<T extends TeamSidebarProjectEntry = TeamSidebarProjectEntry> = {
-  /** Rows the filter lets through; the heading reads `shown of total` while a filter is on. */
+  /** Rows the host filter lets through; the heading reads `shown of total` while it is on. */
   shown: number
   total: number
   filtered: boolean
-  body: TeamSidebarProjectBody<T>
+  body: TeamSidebarProjectGroups<T>
 }
 
 export const isActiveProject = (entry: TeamSidebarProjectEntry): boolean =>
@@ -47,46 +48,22 @@ const byActivity = (a: TeamSidebarProjectEntry, b: TeamSidebarProjectEntry): num
 const byName = (a: TeamSidebarProjectEntry, b: TeamSidebarProjectEntry): number =>
   a.name.localeCompare(b.name)
 
-function chipKeeps(
-  chip: TeamSidebarProjectChip,
-  entry: TeamSidebarProjectEntry,
-  now: number
-): boolean {
-  switch (chip) {
-    case 'all':
-      return true
-    case 'active':
-      return isActiveProject(entry)
-    case 'lead':
-      return entry.hasLead
-    case 'recent':
-      return isActiveProject(entry) || isRecentProject(entry, now)
-  }
-}
+// Why first: a project waiting on the person is the one they came to the list for (ORCA-1783).
+const needsYouFirst =
+  (then: (a: TeamSidebarProjectEntry, b: TeamSidebarProjectEntry) => number) =>
+  (a: TeamSidebarProjectEntry, b: TeamSidebarProjectEntry): number =>
+    Number(b.needsYou > 0) - Number(a.needsYou > 0) || then(a, b)
 
 /**
- * Pinned, Active now, Recent, then Others; a search or a chip other than All is already a filter, so
- * it lists one flat list by activity, as the approved prototype does (ORCA-1757).
+ * Pinned, Active now, Recent, then Others, each with the projects that need the person first. No
+ * chip or search narrows it: the rail's Search finds a project by name (ORCA-1783).
  */
 export function teamSidebarProjectList<T extends TeamSidebarProjectEntry>(
   entries: readonly T[],
   filter: TeamSidebarProjectFilter,
   now: number
 ): TeamSidebarProjectList<T> {
-  const query = filter.query.trim().toLowerCase()
-  const onHost = entries.filter((entry) => isOnHost(entry, filter.hostId))
-  const matched = query
-    ? onHost.filter((entry) => entry.name.toLowerCase().includes(query))
-    : onHost.filter((entry) => chipKeeps(filter.chip, entry, now))
-  const filtered = query !== '' || filter.chip !== 'all' || filter.hostId !== null
-  if (query !== '' || filter.chip !== 'all') {
-    return {
-      shown: matched.length,
-      total: entries.length,
-      filtered,
-      body: { kind: 'flat', rows: [...matched].sort(byActivity) }
-    }
-  }
+  const matched = entries.filter((entry) => isOnHost(entry, filter.hostId))
   const pinnedNames = new Set(filter.pinned)
   const pinned = matched.filter((entry) => pinnedNames.has(entry.key))
   const rest = matched.filter((entry) => !pinnedNames.has(entry.key))
@@ -96,28 +73,24 @@ export function teamSidebarProjectList<T extends TeamSidebarProjectEntry>(
   return {
     shown: matched.length,
     total: entries.length,
-    filtered,
+    filtered: filter.hostId !== null,
     body: {
-      kind: 'groups',
-      pinned: pinned.sort(byActivity),
-      active: active.sort(byActivity),
-      recent: recent.sort(byActivity),
-      others: others.sort(byName)
+      pinned: pinned.sort(needsYouFirst(byActivity)),
+      active: active.sort(needsYouFirst(byActivity)),
+      recent: recent.sort(needsYouFirst(byActivity)),
+      others: others.sort(needsYouFirst(byName))
     }
   }
 }
 
-/** How many projects each chip would list on the chosen host, for the chip's hover title. */
-export function teamSidebarChipCounts(
-  entries: readonly TeamSidebarProjectEntry[],
-  hostId: string | null,
-  now: number
-): Record<TeamSidebarProjectChip, number> {
-  const onHost = entries.filter((entry) => isOnHost(entry, hostId))
-  return {
-    all: onHost.length,
-    active: onHost.filter((entry) => chipKeeps('active', entry, now)).length,
-    lead: onHost.filter((entry) => chipKeeps('lead', entry, now)).length,
-    recent: onHost.filter((entry) => chipKeeps('recent', entry, now)).length
-  }
+/**
+ * The projects the list holds: never the open one, which the header and its team show, nor one a
+ * lead row above already opens, so no project is listed twice (ORCA-1783).
+ */
+export function teamSidebarListedProjects<T extends Pick<TeamSidebarProjectEntry, 'key'>>(
+  rows: readonly T[],
+  openKey: string | null,
+  leadProjectKeys: ReadonlySet<string>
+): T[] {
+  return rows.filter((row) => row.key !== openKey && !leadProjectKeys.has(row.key))
 }

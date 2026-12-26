@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   TEAM_SIDEBAR_RECENT_MS,
-  teamSidebarChipCounts,
+  teamSidebarListedProjects,
   teamSidebarProjectList,
   type TeamSidebarProjectEntry,
   type TeamSidebarProjectFilter
@@ -32,7 +32,7 @@ function project(
   }
 }
 
-const ALL: TeamSidebarProjectFilter = { chip: 'all', hostId: null, query: '', pinned: [] }
+const ALL: TeamSidebarProjectFilter = { hostId: null, pinned: [] }
 
 const names = (rows: readonly TeamSidebarProjectEntry[]): string[] => rows.map((row) => row.name)
 
@@ -50,45 +50,28 @@ describe('teamSidebarProjectList', () => {
   it('groups Pinned, Active now, Recent, then Others by name', () => {
     const list = teamSidebarProjectList(entries, { ...ALL, pinned: ['pinned-one'] }, NOW)
 
-    expect(list.body.kind).toBe('groups')
-    if (list.body.kind !== 'groups') {
-      return
-    }
     expect(names(list.body.pinned)).toEqual(['pinned-one'])
-    // Why helpdesk: a question waiting on the person makes an old project active.
-    expect(names(list.body.active)).toEqual(['orca-oss', 'koombea-ci', 'helpdesk'])
+    // Why helpdesk first: a question waiting on the person comes before activity (ORCA-1783).
+    expect(names(list.body.active)).toEqual(['helpdesk', 'orca-oss', 'koombea-ci'])
     expect(names(list.body.recent)).toEqual(['site'])
     expect(names(list.body.others)).toEqual(['alpha', 'zeta'])
     expect([list.shown, list.total, list.filtered]).toEqual([7, 7, false])
   })
 
-  it('lists one flat list by activity for a chip other than All', () => {
-    const active = teamSidebarProjectList(entries, { ...ALL, chip: 'active' }, NOW)
-    const lead = teamSidebarProjectList(entries, { ...ALL, chip: 'lead' }, NOW)
-    const recent = teamSidebarProjectList(entries, { ...ALL, chip: 'recent' }, NOW)
+  it('lists the projects that need the person first in every group', () => {
+    const list = teamSidebarProjectList(
+      [
+        project('busy', { working: 2, lastActivityAt: NOW - 1_000 }),
+        project('asks', { working: 1, needsYou: 2, lastActivityAt: NOW - 5 * DAY }),
+        project('pin-quiet', { lastActivityAt: NOW - 1_000 }),
+        project('pin-asks', { needsYou: 1, lastActivityAt: NOW - 9 * DAY })
+      ],
+      { ...ALL, pinned: ['pin-quiet', 'pin-asks'] },
+      NOW
+    )
 
-    expect(active.body).toEqual({ kind: 'flat', rows: expect.any(Array) })
-    expect(active.body.kind === 'flat' && names(active.body.rows)).toEqual([
-      'orca-oss',
-      'koombea-ci',
-      'helpdesk'
-    ])
-    expect(lead.body.kind === 'flat' && names(lead.body.rows)).toEqual(['orca-oss'])
-    expect(recent.body.kind === 'flat' && names(recent.body.rows)).toEqual([
-      'orca-oss',
-      'koombea-ci',
-      'site',
-      'helpdesk'
-    ])
-    // Why: the owner's 'N of 55' heading while a filter is on.
-    expect([active.shown, active.total, active.filtered]).toEqual([3, 7, true])
-  })
-
-  it('searches every project by name, whatever the chip', () => {
-    const list = teamSidebarProjectList(entries, { ...ALL, chip: 'lead', query: ' KOOM ' }, NOW)
-
-    expect(list.body.kind === 'flat' && names(list.body.rows)).toEqual(['koombea-ci'])
-    expect(list.filtered).toBe(true)
+    expect(names(list.body.active)).toEqual(['asks', 'busy'])
+    expect(names(list.body.pinned)).toEqual(['pin-asks', 'pin-quiet'])
   })
 
   it('keeps only projects on the chosen host, still grouped', () => {
@@ -103,23 +86,23 @@ describe('teamSidebarProjectList', () => {
     ]
     const list = teamSidebarProjectList(onM1, { ...ALL, hostId: 'runtime:m1' }, NOW)
 
-    expect(list.body.kind).toBe('groups')
+    expect(names(list.body.others)).toEqual(['shared'])
     expect([list.shown, list.total, list.filtered]).toEqual([1, 2, true])
   })
 })
 
-describe('teamSidebarChipCounts', () => {
-  it('counts what each chip would list on the host', () => {
-    const counts = teamSidebarChipCounts(
-      [
-        project('a', { working: 1, hasLead: true }),
-        project('b', { lastActivityAt: NOW - DAY }),
-        project('c')
-      ],
-      null,
-      NOW
-    )
+describe('teamSidebarListedProjects', () => {
+  it('leaves out the open project and those a lead row already opens', () => {
+    const rows = [project('orca-oss'), project('tambora-web'), project('site'), project('zeta')]
 
-    expect(counts).toEqual({ all: 3, active: 1, lead: 1, recent: 2 })
+    const listed = teamSidebarListedProjects(rows, 'orca-oss', new Set(['tambora-web']))
+
+    expect(names(listed)).toEqual(['site', 'zeta'])
+  })
+
+  it('lists every project when no workspace is open, so each stays reachable', () => {
+    const rows = [project('orca-oss'), project('site')]
+
+    expect(names(teamSidebarListedProjects(rows, null, new Set()))).toEqual(['orca-oss', 'site'])
   })
 })

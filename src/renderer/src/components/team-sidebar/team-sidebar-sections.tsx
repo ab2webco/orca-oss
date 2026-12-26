@@ -2,6 +2,8 @@ import { TEAM_ROW_LIT_CLASS, useTeamSceneHoverRow } from '@/components/team-scen
 import React from 'react'
 import { useAgentHomePaneKey } from './team-sidebar-lead-home'
 import { cn } from '@/lib/utils'
+import { useAppStore } from '@/store'
+import { Button } from '@/components/ui/button'
 import { translate } from '@/i18n/i18n'
 import { useShortcutKeyComboDetails, type ShortcutKeyComboDetails } from '@/hooks/useShortcutLabel'
 import { ShortcutKeyCombo } from '@/components/ShortcutKeyCombo'
@@ -151,7 +153,6 @@ function AgentRowButton({
 
 export function TeamSidebarAgents({
   lead,
-  showLead,
   groups,
   look,
   now,
@@ -161,8 +162,6 @@ export function TeamSidebarAgents({
   onSelectMember
 }: {
   lead: TeamLeadCard
-  /** False when the Leads block above already lists this lead. */
-  showLead: boolean
   groups: readonly TeamSidebarHostGroup[]
   look: GamePanelLook
   now: number
@@ -173,29 +172,38 @@ export function TeamSidebarAgents({
   onSelectMember: (card: TeamMemberCard) => void
 }): React.JSX.Element {
   const memberCount = groups.reduce((sum, group) => sum + group.members.length, 0)
-  const goToLead = useGoToLeadShortcut()
   const homePaneKey = useAgentHomePaneKey()
+  const openTaskPage = useAppStore((s) => s.openTaskPage)
+  // Why no heading: the header above already names the team; a second "Team 0" said it twice (ORCA-1783).
   return (
-    <section data-team-sidebar-section="team">
-      <TeamSidebarSectionLabel
-        title={translate('teamSidebar.rail.team', 'Team')}
-        count={memberCount}
-        shortcuts={showLead ? goToLead : NO_SHORTCUTS}
-      />
+    <section data-team-sidebar-section="team" className="pt-1.5">
       <div className="flex flex-col px-1">
-        {showLead ? (
-          <AgentRowButton
-            row={{ role: 'lead', card: lead }}
-            look={look}
-            now={now}
-            current={selectedPaneKey === lead.paneKey}
-            child={false}
-            onSelect={onSelectLead}
-          />
-        ) : null}
+        <AgentRowButton
+          row={{ role: 'lead', card: lead }}
+          look={look}
+          now={now}
+          current={selectedPaneKey === lead.paneKey}
+          child={false}
+          onSelect={onSelectLead}
+        />
         {memberCount === 0 ? (
-          <p className="px-3 py-2 text-xs text-muted-foreground">
-            {translate('teamPanel.tabs.team.emptyTitle', 'No agents yet')}
+          <p
+            data-team-sidebar-no-agents=""
+            className="flex min-w-0 items-center gap-1.5 px-3 py-1.5 text-xs text-muted-foreground"
+          >
+            <span className="truncate">
+              {translate('teamPanel.tabs.team.emptyTitle', 'No agents yet')}
+            </span>
+            <Button
+              type="button"
+              variant="link"
+              size="xs"
+              data-team-sidebar-start-work=""
+              className="h-auto shrink-0 px-0 text-xs"
+              onClick={() => openTaskPage()}
+            >
+              {translate('teamSidebar.add.fromTicket', 'Start from a ticket')}
+            </Button>
           </p>
         ) : null}
         {groups.map((group) => (
