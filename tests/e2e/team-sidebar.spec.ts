@@ -333,9 +333,14 @@ test('the Team sidebar leads with the team and its right sidebar follows the sel
     await orcaPage.keyboard.press('Escape')
     // Why wait: a menu still in its exit animation reads the next + press as a click outside it.
     await expect(menu).toHaveCount(0)
-    // Back to the lead's project, whose team lists the lead; another workspace active again, so the
-    // lead's row below proves it opens the lead's worktree.
-    await clickTeamSidebarProject(body, leadRepoId)
+    // Back to the lead's project from Leads, where a project with a lead is listed (ORCA-1783); another
+    // workspace active again, so the lead's row below proves it opens the lead's worktree.
+    const leadRepoName = await orcaPage.evaluate(
+      (id) => window.__store!.getState().repos.find((repo) => repo.id === id)!.displayName,
+      leadRepoId
+    )
+    await body.locator('[data-team-sidebar-lead]').filter({ hasText: leadRepoName }).click()
+    await expect(body.locator('[data-team-sidebar-open-project]')).toHaveText(leadRepoName)
     await orcaPage.evaluate(
       (id) => window.__store!.getState().setActiveWorktree(id),
       memberWorktreeId
