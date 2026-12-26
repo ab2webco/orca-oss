@@ -13,7 +13,7 @@ import { statusToneTextClass } from '@/components/status-tone'
 import { useLeadStartPending } from '@/components/team-panel/lead-start-pending'
 import { leadCheckOf } from '@/components/onboarding/onboarding-checks'
 import { cn } from '@/lib/utils'
-import { localHostDisplayLabel } from '@/lib/local-host-display-label'
+import { useTeamSidebarLocalHostName } from './team-sidebar-host-label'
 import { StatusDot } from '@/components/StatusDot'
 import type { TeamSidebarProjectRow } from './use-team-sidebar-projects'
 
@@ -49,9 +49,10 @@ export function TeamSidebarNoLead({
   /** Agents working in this project with no lead; the owner chose the count alone (ORCA-1757). */
   workingHere?: number
 }): React.JSX.Element {
+  const localHostName = useTeamSidebarLocalHostName()
   if (projectLead) {
     const name = projectLead.label ?? translate('teamSidebar.noLead.unnamed', 'The lead')
-    const host = projectLead.hostLabel ?? localHostDisplayLabel()
+    const host = projectLead.hostLabel ?? localHostName
     return (
       <section data-team-sidebar-section="project-lead">
         <TeamSidebarSectionLabel
@@ -184,7 +185,7 @@ export function TeamSidebarNoLeadConnected({
   onStart: StartLead | null
   onSetUp: (() => void) | null
   onSelectLead: (row: TeamSidebarLeadRow) => void
-}): React.JSX.Element {
+}): React.JSX.Element | null {
   const project = useActiveProject()
   const hasProject = useAppStore((s) => s.repos.length > 0)
   const openModal = useAppStore((s) => s.openModal)
@@ -198,6 +199,11 @@ export function TeamSidebarNoLeadConnected({
   const now = useNow(1_000)
   // Why the onboarding's check: one rule says when a started lead is late enough to call failed.
   const start = leadCheckOf({ hasLead: false, hasWorkspace: true, startedAt, now })
+  // Why: with no workspace open there is no project to say has no lead; the leads and projects
+  // listed below are the way in, and the card read as one of them having none (ORCA-1783).
+  if (!projectLead && hasProject && project.repoId === null) {
+    return null
+  }
   if (!projectLead && (start.kind === 'checking' || start.kind === 'fail')) {
     return (
       <TeamSidebarLeadStarting
@@ -208,7 +214,8 @@ export function TeamSidebarNoLeadConnected({
   }
   return (
     <TeamSidebarNoLead
-      projectName={project.name}
+      // Why no name: the header above already names the open project (ORCA-1783).
+      projectName={null}
       projectLead={projectLead}
       hasProject={hasProject}
       onAddProject={() => openModal('add-repo')}

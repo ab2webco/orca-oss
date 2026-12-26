@@ -5,7 +5,8 @@ import {
   teamSidebarFollowOf,
   teamSidebarHostGroups,
   teamSidebarOpenQuestions,
-  teamSidebarProjects
+  teamSidebarProjects,
+  teamSidebarLeadBranch
 } from './team-sidebar-model'
 
 function member(paneKey: string, host: TeamHost, worktreeId: string | null = null): TeamMemberCard {
@@ -206,5 +207,21 @@ describe('nextMemberNeedingYou', () => {
 
   it('returns null when no member needs you', () => {
     expect(nextMemberNeedingYou([m('a', false)], null)).toBeNull()
+  })
+})
+
+describe('teamSidebarLeadBranch', () => {
+  it('names the branch only when the lead works off the main checkout', () => {
+    expect(teamSidebarLeadBranch('main', true)).toBeNull()
+    expect(teamSidebarLeadBranch('fix-sidebar', true)).toBeNull()
+    expect(teamSidebarLeadBranch('fix-sidebar', false)).toBe('fix-sidebar')
+    expect(teamSidebarLeadBranch('main', false)).toBe('main')
+    expect(teamSidebarLeadBranch(null, false)).toBeNull()
+  })
+
+  it('judges a checkout this window does not hold by its branch name', () => {
+    expect(teamSidebarLeadBranch('main', null)).toBeNull()
+    expect(teamSidebarLeadBranch('master', null)).toBeNull()
+    expect(teamSidebarLeadBranch('fix-sidebar', null)).toBe('fix-sidebar')
   })
 })

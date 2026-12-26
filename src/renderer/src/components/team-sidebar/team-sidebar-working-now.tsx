@@ -51,6 +51,8 @@ export function TeamSidebarWorkingNow({
     return null
   }
   const summary = teamSidebarWorkingSummary(busy)
+  // Why: with one host across the projects its name would repeat under each one (ORCA-1783).
+  const manyHosts = new Set(rows.flatMap((row) => row.hosts.map((host) => host.hostId))).size > 1
   const count = translate('teamSidebar.projects.working', '{{count}} working', { count: total })
   return (
     <div className="px-2 pt-2" data-team-sidebar-working-now={total}>
@@ -80,7 +82,7 @@ export function TeamSidebarWorkingNow({
               className="flex flex-col"
             >
               <span className="truncate px-1 pb-0.5 pt-1.5 text-[11px] text-muted-foreground">
-                {[row.name, ...row.hosts.map((host) => host.label)].join(' · ')}
+                {[row.name, ...(manyHosts ? row.hosts.map((host) => host.label) : [])].join(' · ')}
               </span>
               {row.worktrees
                 .filter((one) => (live.byWorktree.get(one.id)?.working ?? 0) > 0)

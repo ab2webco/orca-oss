@@ -16,7 +16,7 @@ import {
 import { teamMemberStatusOf } from '@/components/team-panel/team-agent-status'
 import { teamStewardMarkText } from '@/components/team-panel/team-steward-text'
 import { TEAM_ROW_LIT_CLASS, useTeamSceneHoverRow } from '@/components/team-scene/team-scene-hit'
-import { useLocalHostName } from '@/lib/use-local-host-name'
+import { useTeamSidebarLocalHostName } from './team-sidebar-host-label'
 import type { TeamMemberCard } from '../../../../shared/team-panel-model-types'
 import { AgentAvatar } from './AgentAvatar'
 import { TeamSidebarMemberActions } from './TeamSidebarMemberActions'
@@ -71,7 +71,7 @@ export function AgentHomeNowRow({
 }): React.JSX.Element {
   const [open, setOpen] = useState(false)
   const { lit, rowProps } = useTeamSceneHoverRow<HTMLDivElement>(card.paneKey)
-  const localHostName = useLocalHostName()
+  const localHostName = useTeamSidebarLocalHostName()
   const status = teamMemberStatusOf(card)
   const machine = teamHostText(card.host, localHostName)
   const model = teamModelText(card.model)

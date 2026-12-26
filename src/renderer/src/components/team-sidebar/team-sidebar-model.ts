@@ -225,3 +225,19 @@ export function nextMemberNeedingYou(
   const after = needing.find((card) => members.indexOf(card) > at)
   return (after ?? needing[0]).paneKey
 }
+
+const MAIN_BRANCHES = new Set(['main', 'master'])
+
+/**
+ * The lead row's branch: only when the lead works off the main checkout, which is where a lead
+ * usually runs and so says nothing (ORCA-1783). An unknown checkout is judged by its branch name.
+ */
+export function teamSidebarLeadBranch(
+  branch: string | null,
+  isMainWorktree: boolean | null
+): string | null {
+  if (!branch || isMainWorktree === true) {
+    return null
+  }
+  return isMainWorktree === false || !MAIN_BRANCHES.has(branch) ? branch : null
+}

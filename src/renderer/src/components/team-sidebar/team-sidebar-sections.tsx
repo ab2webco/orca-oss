@@ -20,7 +20,7 @@ import type {
   TeamMachine,
   TeamMemberCard
 } from '../../../../shared/team-panel-model-types'
-import type { TeamSidebarHostGroup } from './team-sidebar-model'
+import { teamSidebarLeadBranch, type TeamSidebarHostGroup } from './team-sidebar-model'
 import { TeamSidebarMemberActions } from './TeamSidebarMemberActions'
 import { TeamSidebarHostHeader, teamMachineOfGroup } from './team-sidebar-host-header'
 
@@ -50,21 +50,21 @@ export function TeamSidebarSectionLabel({
   title: string
   /** A number, or `12 of 55` while a filter is on. */
   count?: number | string
-  /** The section's shortcuts: the first one's keys at the right, every one named in its tooltip. */
+  /** The section's shortcuts, each named with its keys in the title's tooltip. */
   shortcuts?: readonly SectionShortcut[]
 }): React.JSX.Element {
   const shown = shortcuts.filter(
     (item): item is { combo: ShortcutKeyComboDetails; title: string } => item.combo !== undefined
   )
+  const label = <span className="truncate">{title}</span>
+  // Why only in a tooltip: keys drawn beside every heading read as clutter (ORCA-1783).
   return (
     <h3 className="flex items-center gap-1.5 px-3 pb-1 pt-3 text-xs font-medium text-muted-foreground">
-      <span className="truncate">{title}</span>
-      {count !== undefined ? <span className="tabular-nums">{count}</span> : null}
       {shown.length > 0 ? (
         <Tooltip>
           <TooltipTrigger asChild>
-            <span data-team-sidebar-shortcut="" className="ml-auto shrink-0">
-              <ShortcutKeys combo={shown[0].combo} />
+            <span data-team-sidebar-shortcut="" className="truncate">
+              {title}
             </span>
           </TooltipTrigger>
           <TooltipContent side="top" sideOffset={4} className="flex flex-col gap-1">
@@ -76,7 +76,10 @@ export function TeamSidebarSectionLabel({
             ))}
           </TooltipContent>
         </Tooltip>
-      ) : null}
+      ) : (
+        label
+      )}
+      {count !== undefined ? <span className="tabular-nums">{count}</span> : null}
     </h3>
   )
 }
@@ -94,7 +97,8 @@ function AgentRowButton({
   current,
   child,
   onSelect,
-  actions = null
+  actions = null,
+  leadBranch
 }: {
   row: SidebarTeamRow
   look: GamePanelLook
@@ -104,8 +108,12 @@ function AgentRowButton({
   onSelect: () => void
   /** One-click actions shown on hover, focus and selection; a sibling, since a button cannot nest one. */
   actions?: React.ReactNode
+  /** The lead row's branch, or none: given, the lead draws plain (ORCA-1783). */
+  leadBranch?: string | null
 }): React.JSX.Element {
   const since = useSidebarTeamRowSince(row)
+  // Why a hover title: the lead row is face, name, state and time; its account stays one hover away.
+  const account = row.role === 'lead' ? (row.card.account?.email ?? undefined) : undefined
   const { lit, rowProps } = useTeamSceneHoverRow<HTMLDivElement>(
     row.role === 'lead' ? 'lead' : row.card.paneKey
   )
@@ -116,6 +124,7 @@ function AgentRowButton({
       data-current={current ? 'true' : undefined}
       onClick={onSelect}
       data-team-card-lit={lit ? '' : undefined}
+      title={leadBranch !== undefined ? account : undefined}
       className={cn(ROW_BUTTON, child && 'pl-6', current && ROW_CURRENT, lit && TEAM_ROW_LIT_CLASS)}
     >
       <SidebarTeamAgentRow
@@ -128,9 +137,10 @@ function AgentRowButton({
         lines={{
           activity: sidebarTeamRowActivity(row),
           // Why the lead's account: with several Claude accounts the owner must see which one it runs on.
-          extra: row.role === 'lead' ? (row.card.account?.email ?? null) : null
+          extra: row.role === 'lead' && leadBranch === undefined ? (account ?? null) : null
         }}
         actionSlot={actions ? (current ? 'always' : 'hover') : null}
+        plainLeadBranch={leadBranch}
       />
     </button>
   )
@@ -173,6 +183,10 @@ export function TeamSidebarAgents({
 }): React.JSX.Element {
   const memberCount = groups.reduce((sum, group) => sum + group.members.length, 0)
   const homePaneKey = useAgentHomePaneKey()
+  const leadOnMain = useAppStore((s) =>
+    lead.worktreeId ? (s.getKnownWorktreeById(lead.worktreeId)?.isMainWorktree ?? null) : null
+  )
+  const onlyHere = groups.length === 1 && groups[0].key === 'local'
   const openTaskPage = useAppStore((s) => s.openTaskPage)
   // Why no heading: the header above already names the team; a second "Team 0" said it twice (ORCA-1783).
   return (
@@ -185,6 +199,7 @@ export function TeamSidebarAgents({
           current={selectedPaneKey === lead.paneKey}
           child={false}
           onSelect={onSelectLead}
+          leadBranch={teamSidebarLeadBranch(lead.branch, leadOnMain)}
         />
         {memberCount === 0 ? (
           <p
@@ -208,10 +223,13 @@ export function TeamSidebarAgents({
         ) : null}
         {groups.map((group) => (
           <div key={group.key} data-team-sidebar-host={group.key} className="flex flex-col">
-            <TeamSidebarHostHeader
-              group={group}
-              machine={teamMachineOfGroup(group.key, machines)}
-            />
+            {/* Why: with every member on this machine a host heading only repeats it (ORCA-1783). */}
+            {onlyHere ? null : (
+              <TeamSidebarHostHeader
+                group={group}
+                machine={teamMachineOfGroup(group.key, machines)}
+              />
+            )}
             {group.members.map((card) => (
               <AgentRowButton
                 key={card.paneKey}

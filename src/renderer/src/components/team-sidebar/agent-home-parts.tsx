@@ -9,7 +9,7 @@ import { AgentAvatar } from './AgentAvatar'
 import { TEAM_ROW_LIT_CLASS, useTeamSceneHoverRow } from '@/components/team-scene/team-scene-hit'
 import { teamHostText } from '@/components/team-panel/team-card-text'
 import { openGamePanelSettings } from '@/components/settings/game-panel-settings-link'
-import { useLocalHostName } from '@/lib/use-local-host-name'
+import { useTeamSidebarLocalHostName } from './team-sidebar-host-label'
 import type { TeamScenePortraitSubject } from '@/components/team-scene/team-scene-painter'
 import type { TeamAgentFacts, TeamStatus } from '../../../../shared/team-panel-model-types'
 
@@ -53,7 +53,7 @@ export function AgentHomeHeader({
   /** Opens the agent's own page from its face or name, as a member's row opens its Home. */
   onOpen?: () => void
 }): React.JSX.Element {
-  const localHostName = useLocalHostName()
+  const localHostName = useTeamSidebarLocalHostName()
   const openSettingsTarget = useAppStore((s) => s.openSettingsTarget)
   const openSettingsPage = useAppStore((s) => s.openSettingsPage)
   const settingsLabel = translate('teamSidebar.agent.settings', 'Team settings')
