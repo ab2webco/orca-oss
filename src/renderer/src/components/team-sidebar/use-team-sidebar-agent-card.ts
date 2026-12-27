@@ -11,6 +11,8 @@ import type { TeamSidebarAgentSelection } from './team-sidebar-agent-view'
 export type TeamSidebarAgentCard =
   | { state: 'none' }
   | { state: 'loading' }
+  /** Its team cannot be read; retry is null when there is nothing to retry. */
+  | { state: 'error'; agent: TeamSidebarAgentSelection; retry: (() => void) | null }
   | { state: 'gone'; agent: TeamSidebarAgentSelection }
   | {
       state: 'ready'
@@ -24,7 +26,7 @@ export type TeamSidebarAgentCard =
 /** The selected lead or member's live card from the team model, and the project it works in. */
 export function useTeamSidebarAgentCard(): TeamSidebarAgentCard {
   const agent = useTeamSidebarAgent()
-  const { section } = useTeamPanelModel()
+  const { section, retry } = useTeamPanelModel()
   const worktreeId =
     agent && section.kind === 'ready' && section.value.kind === 'team'
       ? agent.kind === 'lead'
@@ -41,6 +43,10 @@ export function useTeamSidebarAgentCard(): TeamSidebarAgentCard {
   )
   if (!agent) {
     return { state: 'none' }
+  }
+  // Why: a failed read is no reading; the Home said "Reading the team…" until the next good one.
+  if (section.kind === 'error') {
+    return { state: 'error', agent, retry }
   }
   if (section.kind !== 'ready') {
     return { state: 'loading' }

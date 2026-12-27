@@ -7,7 +7,10 @@ import { teamModelText } from '@/components/team-panel/team-card-text'
 import { TeamOpenTerminalButton } from '@/components/team-panel/TeamOpenTerminalButton'
 import { TeamLeadRetireAction } from '@/components/team-panel/TeamLeadRetireAction'
 import { teamLeadStatusOf } from '@/components/team-panel/team-agent-status'
-import { TeamReadNoticeConnected } from '@/components/team-panel/team-panel-read-error'
+import {
+  TeamReadError,
+  TeamReadNoticeConnected
+} from '@/components/team-panel/team-panel-read-error'
 import { TeamStaleNotice } from '@/components/team-panel/team-panel-stale-notice'
 import { useTeamStopResume } from '@/components/team-panel/use-team-stop-resume'
 import { useTeamLeadPrompt } from '@/components/team-panel/use-team-lead-prompt'
@@ -142,6 +145,13 @@ export default function AgentHomePanel(): React.JSX.Element {
     return (
       <div data-agent-home="" data-agent-home-state="loading">
         <AgentHomeSkeleton label={translate('teamSidebar.agent.loading', 'Reading the team…')} />
+      </div>
+    )
+  }
+  if (read.state === 'error') {
+    return (
+      <div data-agent-home="" data-agent-home-state="error">
+        <TeamReadError retry={read.retry} />
       </div>
     )
   }

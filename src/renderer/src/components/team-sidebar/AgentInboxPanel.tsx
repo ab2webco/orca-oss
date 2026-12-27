@@ -1,5 +1,6 @@
 import React from 'react'
 import { useTranslation } from 'react-i18next'
+import { TeamReadError } from '@/components/team-panel/team-panel-read-error'
 import { translate } from '@/i18n/i18n'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import type { TeamPanelGameModel } from '../../../../shared/team-panel-model-types'
@@ -105,6 +106,13 @@ export default function AgentInboxPanel(): React.JSX.Element {
     return (
       <div data-team-inbox="" data-team-inbox-state="loading">
         <AgentHomeSkeleton label={translate('teamSidebar.agent.loading', 'Reading the team…')} />
+      </div>
+    )
+  }
+  if (read.state === 'error') {
+    return (
+      <div data-team-inbox="" data-team-inbox-state="error">
+        <TeamReadError retry={read.retry} />
       </div>
     )
   }
