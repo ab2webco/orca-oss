@@ -46,7 +46,7 @@ function LeadRow({
   const questions = useTeamSidebarProjectQuestions(row.projectName)
   const { open, toggle } = useTeamSidebarTeamOpen(row.projectName, row.current)
   const cards = useTeamSidebarLeadMemberCards(row)
-  // Why the members shown too: a host that counts none while two rows here work read Ready and 0 (ORCA-1783).
+  // Why the members shown first: they update live, the host's count every 30 s (ORCA-1783).
   const team = teamSidebarLeadTeamShown(row.team, cards)
   const since = teamSidebarLeadActiveSince(row, paneStateStartedAt)
   const status = row.offline

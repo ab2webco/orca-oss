@@ -176,6 +176,84 @@ describe("another lead's team row", () => {
     )
   })
 
+  const leadReading = (view: HTMLElement) => {
+    const team = view.querySelector('[data-team-sidebar-team="api-pagos-demo"]')!
+    return {
+      words: team.querySelector('[data-team-sidebar-lead] [data-team-row-part="act"]')?.textContent,
+      counts:
+        team.querySelector('[data-team-row-part="counts"]')?.getAttribute('aria-label') ?? null,
+      members: [...team.querySelectorAll('[data-team-sidebar-lead-member]')].map(
+        (row) => rowText(row).act
+      )
+    }
+  }
+
+  // ORCA-1783: a row kept badge 2 while its members read one working and one finished.
+  it("reads the members it shows, not its host's stale high count, when it shows them all", async () => {
+    seed(
+      entry(LEAD_PANE, { state: 'done' }),
+      member(1, 'Clara · PAY-1', { toolName: 'Bash' }),
+      member(2, 'Moss · PAY-2', { state: 'done' })
+    )
+    const view = await mount(
+      <TeamSidebarLeads
+        rows={[leadRow({ team: { members: 2, working: 2, waiting: 1 } })]}
+        openTeamStatus={null}
+        openLeadName={null}
+        now={NOW}
+        onSelect={() => {}}
+      />
+    )
+
+    expect(leadReading(view)).toEqual({
+      words: 'Waiting on 1 agent',
+      counts: '1 working',
+      members: ['Running a command', 'Done']
+    })
+  })
+
+  // ORCA-1783: Ready and no count over two working members, the host's read 30 s behind them.
+  it("reads the members it shows, not its host's stale low count, when it shows them all", async () => {
+    seed(
+      entry(LEAD_PANE, { state: 'done' }),
+      member(1, 'Clara · PAY-1', { toolName: 'Bash' }),
+      member(2, 'Moss · PAY-2', { toolName: 'Bash' })
+    )
+    const view = await mount(
+      <TeamSidebarLeads
+        rows={[leadRow({ team: { members: 2, working: 0, waiting: 0 } })]}
+        openTeamStatus={null}
+        openLeadName={null}
+        now={NOW}
+        onSelect={() => {}}
+      />
+    )
+
+    expect(leadReading(view)).toEqual({
+      words: 'Waiting on 2 agents',
+      counts: '2 working',
+      members: ['Running a command', 'Running a command']
+    })
+  })
+
+  it('adds the host count only for the members this window does not show', async () => {
+    seed(entry(LEAD_PANE, { state: 'done' }), member(1, 'Clara · PAY-1', { state: 'done' }))
+    const view = await mount(
+      <TeamSidebarLeads
+        rows={[leadRow({ team: { members: 3, working: 2, waiting: 0 } })]}
+        openTeamStatus={null}
+        openLeadName={null}
+        now={NOW}
+        onSelect={() => {}}
+      />
+    )
+
+    expect(leadReading(view)).toMatchObject({ words: 'Waiting on 2 agents', counts: '2 working' })
+    expect(view.querySelector('[data-team-sidebar-lead-unseen]')?.textContent).toBe(
+      '2 more not shown here'
+    )
+  })
+
   // Why: under an offline host, members still read Working and Waiting for you with live marks.
   it('shows no live state for the members of a lead whose host is offline', async () => {
     seed(

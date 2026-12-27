@@ -77,8 +77,9 @@ export function teamSidebarOtherLeadState(
 }
 
 /**
- * Another lead's team as its row counts it: its host's count, raised to the members shown under it,
- * so the row's state and counts never say less than its rows (ORCA-1783).
+ * Another lead's team as its row counts it. The members shown here are read live, so with all of
+ * them shown they alone give the counts; the host's read, up to 30 s old, only covers members this
+ * window does not show. Neither number is raised to the other's, which kept a stale one (ORCA-1783).
  */
 export function teamSidebarLeadTeamShown(
   team: TeamSidebarLeadTeam | null,
@@ -88,11 +89,17 @@ export function teamSidebarLeadTeamShown(
     return team
   }
   const seen = teamSidebarLeadMemberCounts(cards)
+  const unseen = Math.max(0, (team?.members ?? 0) - cards.length)
+  const unseenWorking = Math.min(unseen, Math.max(0, (team?.working ?? 0) - seen.working))
+  const unseenWaiting = Math.min(
+    unseen - unseenWorking,
+    Math.max(0, (team?.waiting ?? 0) - seen.waiting)
+  )
   return {
     ...team,
-    members: Math.max(team?.members ?? 0, cards.length),
-    working: Math.max(team?.working ?? 0, seen.working),
-    waiting: Math.max(team?.waiting ?? 0, seen.waiting)
+    members: cards.length + unseen,
+    working: seen.working + unseenWorking,
+    waiting: seen.waiting + unseenWaiting
   }
 }
 
