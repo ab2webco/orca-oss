@@ -20793,7 +20793,7 @@
       "agent": "Agente"
     },
     "lead": {
-      "badge": "Líder",
+      "badge": "Lead",
       "coordinatesOne": "Coordina 1 agente",
       "coordinatesMany": "Coordina {{count}} agentes",
       "waitingOnOne": "Esperando a 1 agente",
