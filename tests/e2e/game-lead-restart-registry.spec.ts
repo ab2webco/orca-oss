@@ -135,8 +135,31 @@ test('lists a registered game lead again after Orca restarts', async ({
         paneKey
       })
     ).result.terminal.handle
-    expect(restored).not.toBe(lead)
+    // Why no new handle: the surviving process still carries its own, which the runtime adopts when
+    // the incarnation is the same; prove the listed one is live, not a stale string (ORCA-1821 r4).
     expect(restored).toBe(paneNow)
+    const shown = (
+      await secondClient.call<{ terminal: { ptyId: string; connected: boolean } }>(
+        'terminal.show',
+        { terminal: restored }
+      )
+    ).result.terminal
+    expect(shown).toMatchObject({ ptyId, connected: true })
+    await secondClient.call('terminal.send', { terminal: restored, text: 'restored-lead-hears' })
+    await expect
+      .poll(
+        async () =>
+          (
+            await secondClient.call<{ terminal: { tail: string[] } }>('terminal.read', {
+              terminal: restored
+            })
+          ).result.terminal.tail.join('\n'),
+        {
+          timeout: 15_000,
+          message: "text sent to the restored lead's handle never reached its pane"
+        }
+      )
+      .toContain('restored-lead-hears')
     await second.page.screenshot({ path: testInfo.outputPath('restored-lead-pane.png') })
   } finally {
     if (secondApp) {

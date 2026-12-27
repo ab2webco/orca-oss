@@ -24,6 +24,7 @@ import {
 } from './helpers/store'
 import {
   execInTerminal,
+  getTerminalContent,
   waitForActivePaneHookDescriptor,
   waitForActivePanePtyId
 } from './helpers/terminal'
@@ -155,11 +156,64 @@ test('lists a lead after a restart while its tab is not mounted and the daemon s
       })
       .toEqual([expect.objectContaining({ project: 'e2e-game', paneKey })])
 
+    // Why these reads (ORCA-1821 r4): the listed handle is the one its surviving process carries, so
+    // it must answer for this pane's PTY and carry text to it before the tab mounts.
+    type Shown = { terminal: { ptyId: string; leafId: string; connected: boolean } }
+    const readsBack = (terminal: string, text: string, when: string) =>
+      expect
+        .poll(
+          async () =>
+            (
+              await again.call<{ terminal: { tail: string[] } }>('terminal.read', { terminal })
+            ).result.terminal.tail.join('\n'),
+          {
+            timeout: 15_000,
+            message: `text sent to the lead's handle ${when} never reached its pane`
+          }
+        )
+        .toContain(text)
+    const listed = (await again.call<Leads>('game.leads')).result.leads[0].handle
+    expect(
+      (await again.call<Shown>('terminal.show', { terminal: listed })).result.terminal
+    ).toMatchObject({ ptyId, leafId: paneKey.split(':')[1], connected: true })
+    await again.call('terminal.send', { terminal: listed, text: 'lead-hears-unmounted' })
+    await readsBack(listed, 'lead-hears-unmounted', 'before its tab mounted')
+
     await second.page.locator('[data-team-sidebar-rail] [data-team-rail="team"]').click()
     const body = second.page.locator('[data-team-sidebar]')
     await expect(body.locator('[data-team-sidebar-team]')).toHaveCount(1, { timeout: 60_000 })
     await expect(body.getByText('No hay lead en este proyecto')).toHaveCount(0)
     await second.page.screenshot({ path: testInfo.outputPath('es-1-unmounted-lead-listed.png') })
+
+    // Why: on main a mounted leaf took a new handle; the listed one must not go dead at the mount.
+    await switchToWorktree(second.page, worktreeId)
+    await expect.poll(() => waitForActiveWorktree(second.page)).toBe(worktreeId)
+    await ensureTerminalVisible(second.page)
+    await expect
+      .poll(
+        async () =>
+          (
+            await again.call<{ terminal: { handle: string; tabId: string } }>(
+              'terminal.resolvePane',
+              { paneKey }
+            )
+          ).result.terminal,
+        { timeout: 30_000, message: "the lead's tab never mounted under its handle" }
+      )
+      .toEqual(expect.objectContaining({ handle: listed, tabId: paneKey.split(':')[0] }))
+    expect((await again.call<Leads>('game.leads')).result.leads.map((one) => one.handle)).toEqual([
+      listed
+    ])
+    expect(
+      (await again.call<Shown>('terminal.show', { terminal: listed })).result.terminal
+    ).toMatchObject({ ptyId, connected: true })
+    await again.call('terminal.send', { terminal: listed, text: 'lead-hears-mounted' })
+    await readsBack(listed, 'lead-hears-mounted', 'after its tab mounted')
+    await expect
+      .poll(() => getTerminalContent(second.page, 8000), {
+        message: "the mounted lead's pane never showed the text sent to its handle"
+      })
+      .toContain('lead-hears-mounted')
   } finally {
     if (secondApp) {
       await session.close(secondApp)

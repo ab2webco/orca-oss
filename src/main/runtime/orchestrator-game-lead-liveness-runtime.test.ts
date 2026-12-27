@@ -180,6 +180,22 @@ function runtimeWithLeadPane(
       (runtime as unknown as { ptysById: Map<string, { paneKey?: string | null }> }).ptysById.get(
         leadPtyId
       )?.paneKey ?? null,
+    /** The daemon's inventory names the lead's PTY with this spawn handle and process incarnation. */
+    daemonReports: (handle: string, incarnationId: string) => {
+      // Why this order: the inventory compares the incarnation it reads with the recorded one first.
+      ;(
+        runtime as unknown as {
+          adoptControllerTerminalHandle: (ptyId: string, handle: string, inc: string) => void
+        }
+      ).adoptControllerTerminalHandle(leadPtyId, handle, incarnationId)
+      runtime.onPtySpawned(leadPtyId, incarnationId, { awaitsRegistration: false })
+    },
+    /** The PTY a handle answers for now, or null once it is stale. */
+    ptyOf: (handle: string) =>
+      runtime.showTerminal(handle).then(
+        (terminal) => terminal.ptyId,
+        () => null
+      ),
     claimFrom: (terminalHandle: string) =>
       leads.register({ terminalHandle, project: 'orca-oss', label: 'Alfred', claim: true })
   }
@@ -313,6 +329,23 @@ describe('game lead liveness, through the runtime', () => {
       { project: 'orca-oss', paneKey: makePaneKey(LEAD.tabId, LEAD.leafId) }
     ])
     expect(after.leadPtyPane()).toBeNull()
+  })
+
+  // Why (ORCA-1821 r4): the surviving process keeps the handle it carries; a replacement never inherits it.
+  it('lists an unmounted lead after a restart by the handle its own process carries, and never hands it to another incarnation', async () => {
+    const before = runtimeWithLeadPane('pty-lead')
+    await before.claimFrom(before.lead!)
+    const after = runtimeWithLeadPane('pty-lead', null, before.userDataDir)
+    after.daemonReports(before.lead!, 'inc-1')
+
+    expect(await after.listed()).toEqual([before.lead!])
+    await expect(after.ptyOf(before.lead!)).resolves.toBe('pty-lead')
+
+    // Why the same handle: a replacement started from the old one's environment would carry it.
+    after.daemonReports(before.lead!, 'inc-2')
+
+    await expect(after.ptyOf(before.lead!)).resolves.toBeNull()
+    expect(await after.listed()).not.toContain(before.lead!)
   })
 
   it('forgets a kept lead whose unmounted pane is back at its shell after a restart', async () => {
