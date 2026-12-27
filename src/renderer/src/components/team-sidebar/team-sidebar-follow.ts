@@ -1,5 +1,7 @@
 import { useAppStore } from '@/store'
 import { activateAndRevealWorktree } from '@/lib/worktree-activation'
+import { activateTabAndFocusPane } from '@/lib/activate-tab-and-focus-pane'
+import { parsePaneKey } from '../../../../shared/stable-pane-id'
 import { teamSidebarFollowOf, type TeamSidebarSelection } from './team-sidebar-model'
 import { useTeamSidebarStore } from './team-sidebar-store'
 
@@ -25,7 +27,24 @@ export function selectTeamSidebarRow(selection: TeamSidebarSelection): void {
   } else if (follow.worktreeId && state.getKnownWorktreeById(follow.worktreeId)) {
     activateAndRevealWorktree(follow.worktreeId, { revealInSidebar: false })
   }
+  focusAgentTab(follow.focusPaneKey)
   useTeamSidebarStore.getState().anchor(useAppStore.getState().activeWorktreeId)
   state.setRightSidebarTab(follow.rightTab)
   state.setRightSidebarOpen(true)
+}
+
+/**
+ * Shows the agent's own tab: activating its workspace alone left whichever tab was last active
+ * there, such as an empty shell beside the lead (ORCA-1783). A pane with no tab here is left alone.
+ */
+function focusAgentTab(paneKey: string | null): void {
+  const parsed = paneKey ? parsePaneKey(paneKey) : null
+  if (!parsed) {
+    return
+  }
+  const { activeWorktreeId, tabsByWorktree } = useAppStore.getState()
+  const tabs = activeWorktreeId ? (tabsByWorktree[activeWorktreeId] ?? []) : []
+  if (tabs.some((tab) => tab.id === parsed.tabId)) {
+    activateTabAndFocusPane(parsed.tabId, parsed.leafId)
+  }
 }
