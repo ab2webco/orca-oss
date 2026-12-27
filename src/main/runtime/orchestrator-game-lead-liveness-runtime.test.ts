@@ -31,6 +31,8 @@ function runtimeWithLeadPane(leadPtyId: string, leadConnectionId: string | null 
     [CALLER, 'pty-caller']
   ])
   const alive = new Set(ptyIdOf.values())
+  // Why: after a restart the provider holds a daemon PTY only once its pane mounts; the daemon still runs it.
+  const unattached = new Map<string, { foreground: string | null; daemonAlive: boolean }>()
   const store = {
     getRepos: () => [],
     getRepo: () => undefined,
@@ -45,10 +47,11 @@ function runtimeWithLeadPane(leadPtyId: string, leadConnectionId: string | null 
   runtime.setPtyController({
     write: () => true,
     kill: () => true,
-    getForegroundProcess: async () => null,
+    getForegroundProcess: async (ptyId) => unattached.get(ptyId)?.foreground ?? null,
+    probePtyLiveness: async (ptyId) => unattached.get(ptyId)?.daemonAlive ?? alive.has(ptyId),
     // Why: the provider's inspection throws terminal_gone for a PTY it no longer holds.
     inspectProcess: async (ptyId) => {
-      if (!alive.has(ptyId)) {
+      if (!alive.has(ptyId) || unattached.has(ptyId)) {
         throw new Error('terminal_gone')
       }
       return { foregroundProcess: 'claude', hasChildProcesses: true }
@@ -109,6 +112,10 @@ function runtimeWithLeadPane(leadPtyId: string, leadConnectionId: string | null 
       if (renderer !== 'notSynced') {
         syncGraph()
       }
+    },
+    /** Orca restarted and the lead's tab has not mounted: the daemon answers for its PTY, the provider does not. */
+    restartWithLeadUnmounted: (daemon: { foreground: string | null; alive: boolean }) => {
+      unattached.set(leadPtyId, { foreground: daemon.foreground, daemonAlive: daemon.alive })
     },
     /** A reattached PTY brings its spawn-time handle, and the pane's earlier handle still resolves (ORCA-1221). */
     reattachLeadAs: (handle: string) => {
@@ -171,6 +178,32 @@ describe('game lead liveness, through the runtime', () => {
       registered: false,
       live: { handle: game.lead }
     })
+  })
+
+  it('keeps a lead whose tab has not mounted since a restart while the daemon still runs its Claude', async () => {
+    const game = runtimeWithLeadPane('pty-lead')
+    await game.claimFrom(game.lead)
+
+    game.restartWithLeadUnmounted({ foreground: 'claude', alive: true })
+
+    expect(await game.listed()).toEqual([game.lead])
+    await expect(game.claimFrom(game.caller)).resolves.toEqual({
+      registered: false,
+      live: { handle: game.lead }
+    })
+  })
+
+  it.each([
+    ['its pane is back at the shell', { foreground: 'zsh', alive: true }],
+    ['the daemon no longer runs its PTY', { foreground: null, alive: false }]
+  ])('drops an unmounted lead after a restart when %s', async (_case, daemon) => {
+    const game = runtimeWithLeadPane('pty-lead')
+    await game.claimFrom(game.lead)
+
+    game.restartWithLeadUnmounted(daemon)
+
+    expect(await game.listed()).toEqual([])
+    await expect(game.claimFrom(game.caller)).resolves.toEqual({ registered: true })
   })
 
   it('keeps the lead pane as the lead after it answers to a new handle (ORCA-1221)', async () => {

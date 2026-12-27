@@ -4396,12 +4396,12 @@ export class OrcaRuntimeService {
         ? this.getTerminalHandleForPaneKey(paneKey)
         : null,
     paneState: async (handle) => {
-      const pane = await this.inspectTerminalProcess(handle).catch(() => null)
+      const pane = await this.inspectGameLeadPane(handle).catch(() => null)
       return leadPaneStateOf(pane?.foregroundProcess ?? null)
     },
     // Why the read itself: isGameLeadPaneRunning lists a pane it cannot read, as over a down SSH relay.
     paneUnreadable: async (handle) =>
-      !(await this.inspectTerminalProcess(handle).catch(() => null))?.foregroundProcess,
+      !(await this.inspectGameLeadPane(handle).catch(() => null))?.foregroundProcess,
     takeOverRun: (fromPaneKey, to) =>
       takeOverGameLeadRun(
         this.getOrchestrationDb(),
@@ -32965,11 +32965,28 @@ export class OrcaRuntimeService {
     return pty ? this.isPotentiallyWritablePty(pty) : leaf.connected
   }
 
+  // Why the daemon: after a restart the provider holds a local PTY only once its tab mounts, and the daemon still runs it.
+  private async inspectGameLeadPane(handle: string): Promise<{ foregroundProcess: string | null }> {
+    try {
+      return await this.inspectTerminalProcess(handle)
+    } catch (error) {
+      const ptyId = this.resolveLeafForHandle(handle)?.ptyId
+      const local = ptyId && !this.isSshOwnedPtyId(ptyId) && !ptyId.startsWith('remote:')
+      if (!(error instanceof Error && error.message === 'terminal_gone') || !local) {
+        throw error
+      }
+      if ((await this.ptyController?.probePtyLiveness?.(ptyId).catch(() => null)) !== true) {
+        throw error
+      }
+      return { foregroundProcess: (await this.ptyController?.getForegroundProcess(ptyId)) ?? null }
+    }
+  }
+
   // Why a host without a process read counts as running: refusing a second lead is the safe side.
   private async isGameLeadPaneRunning(handle: string): Promise<boolean> {
     let foregroundProcess: string | null
     try {
-      foregroundProcess = (await this.inspectTerminalProcess(handle)).foregroundProcess
+      foregroundProcess = (await this.inspectGameLeadPane(handle)).foregroundProcess
     } catch (error) {
       // Why local only: an SSH provider forgets its PTYs while the relay reconnects.
       const gone = error instanceof Error && error.message === 'terminal_gone'
