@@ -41,6 +41,7 @@ import {
   teamInbox
 } from './helpers/agent-home'
 import { openOnboardingCustomize } from './helpers/onboarding-guided'
+import { teamLocalHostLabel } from './helpers/team-local-host-label'
 
 const ONBOARDING_ADVANCE = /^Continue\b|^Done\b/
 const OPTIONAL_STEPS = [/Set up GitHub tasks|Connect your task sources/i, /Set Windows terminal/i]
@@ -545,7 +546,7 @@ test.describe('Agent Teams: the Team panel and the Inbox', () => {
       const host = (name: string) => hosts.locator(`[data-team-machine="${name}"]`)
       const figure = (name: string) => hosts.locator(`[data-team-machines-figure="${name}"]`)
       await expect(host('nas-02')).toBeVisible({ timeout: 30_000 })
-      await expect.soft(host('local')).toContainText('This computer')
+      await expect.soft(host('local')).toContainText(teamLocalHostLabel())
       await expect
         .soft(host('buildbox'), 'a busy host starts open')
         .toHaveAttribute('data-state', 'open')

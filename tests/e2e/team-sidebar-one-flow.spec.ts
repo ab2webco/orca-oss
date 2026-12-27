@@ -20,6 +20,7 @@ import {
   installTeamSidebarSeed,
   setTeamSidebarSeed
 } from './helpers/team-sidebar-seed'
+import { teamLocalHostLabel } from './helpers/team-local-host-label'
 
 const DAY = 24 * 60 * 60 * 1000
 // Why these: four on this computer and four on the paired m1, beside the open project.
@@ -284,9 +285,9 @@ test('Team shows the open project once, nothing twice, and every project in reac
     projectRow(projects, 'docs').locator('[data-team-sidebar-project-working]')
   ).toBeVisible()
   testInfo.annotations.push({ type: 'nine-projects', description: await panelText(body) })
-  // In Spanish this machine is Esta computadora, never Este equipo, which reads as "this team".
+  // In Spanish this machine is Esta computadora (Esta Mac on a Mac), never Este equipo ("this team").
   await writeSettings(orcaPage, { uiLanguage: 'es' })
-  await expect(body).toContainText('Esta computadora')
+  await expect(body).toContainText(teamLocalHostLabel('es'))
   await expect(body).not.toContainText('Este equipo')
   // The rail relabels with the panel; its names stayed English after a switch to Spanish.
   await expect(rail.locator('[data-team-rail="team"]')).toHaveAttribute('aria-label', 'Equipo')

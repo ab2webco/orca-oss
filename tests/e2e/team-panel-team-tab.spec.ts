@@ -16,6 +16,7 @@ import {
 import { RuntimeClient } from '../../src/cli/runtime-client'
 import type { OrchestratorGameState } from '../../src/shared/orchestrator-game-state'
 import type { RuntimeTerminalListResult } from '../../src/shared/runtime-types'
+import { teamLocalHostLabel } from './helpers/team-local-host-label'
 
 const WIDTHS = [1440, 768, 390, 320]
 // The panel's sustained window (60 s) plus the 20 s poll that lands past it, with room to spare.
@@ -516,7 +517,7 @@ test('the lead Home and Team view show the live lead and its members from the le
     )
     await expect(header).toBeVisible()
     await expect(orcaPage.locator('[data-team-member-header]:visible')).toHaveCount(1)
-    await expect(header).toContainText('This computer')
+    await expect(header).toContainText(teamLocalHostLabel())
     expect((await header.innerText()).match(/ORCA-14/g)).toHaveLength(1)
     await expect(home).toBeVisible()
     for (const language of ['en', 'es'] as const) {

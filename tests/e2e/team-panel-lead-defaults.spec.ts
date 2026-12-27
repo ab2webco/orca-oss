@@ -8,6 +8,7 @@ import { waitForActivePaneHookDescriptor, waitForActivePanePtyId } from './helpe
 import { writeSettings } from './helpers/settings-write'
 import { RuntimeClient } from '../../src/cli/runtime-client'
 import type { OrchestratorGameState } from '../../src/shared/orchestrator-game-state'
+import { teamLocalHostLabel } from './helpers/team-local-host-label'
 
 const WIDTHS = [1440, 768, 390, 320]
 const MEMBER = 'Merlín · ORCA-12 Keep the look'
@@ -99,7 +100,7 @@ test('an unnamed lead is Lead, the member tab names who runs, and XP comes from 
     const memberTab = orcaPage.locator(
       '[data-testid="sortable-tab"][data-tab-title="Merlín · ORCA-12 · local"]'
     )
-    await expect(memberTab.first()).toContainText('Merlín · ORCA-12 · This computer', {
+    await expect(memberTab.first()).toContainText(`Merlín · ORCA-12 · ${teamLocalHostLabel()}`, {
       timeout: 60_000
     })
     await expect(orcaPage.getByText(/worker-task_/)).toHaveCount(0)
