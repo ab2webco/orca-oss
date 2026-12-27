@@ -51,6 +51,8 @@ async function addAdvisorAndPr(app: ElectronApplication): Promise<void> {
           one.isLeader
             ? {
                 ...one,
+                // Why a session launch: the lead's card names only the model its session runs (57de272061f).
+                launch: { model: 'Opus 5.5', effort: 'medium', source: 'session' },
                 advisor: {
                   model: 'Opus 5.5',
                   effort: 'medium',
