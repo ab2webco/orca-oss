@@ -1,9 +1,11 @@
 // @vitest-environment happy-dom
 
-import { cleanup, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { TeamSidebarAgentCard } from './use-team-sidebar-agent-card'
 import AgentHomePanel from './AgentHomePanel'
+import AgentInboxPanel from './AgentInboxPanel'
+import AgentPrsPanel from './AgentPrsPanel'
 
 const CLARA = { kind: 'member' as const, paneKey: 'tab-clara:1', worktreeId: 'w-clara' }
 let read: TeamSidebarAgentCard = { state: 'none' }
@@ -37,5 +39,33 @@ describe("a live member's Home when this window does not hold its workspace", ()
     read = { state: 'gone', agent: CLARA }
     render(<AgentHomePanel />)
     expect(screen.getByText('This agent is no longer on the team.')).toBeTruthy()
+  })
+})
+
+describe("a selected agent's tabs when its team cannot be read", () => {
+  it.each([
+    ['Home', AgentHomePanel, 'data-agent-home-state'],
+    ['Bandeja', AgentInboxPanel, 'data-team-inbox-state'],
+    ['PRs', AgentPrsPanel, 'data-team-prs-state']
+  ] as const)('%s says so, and Try again reads the team again', (_tab, Panel, stateAttr) => {
+    const retry = vi.fn()
+    read = { state: 'error', agent: CLARA, retry }
+    const { container } = render(<Panel />)
+    expect(container.querySelector(`[${stateAttr}="error"]`)).not.toBeNull()
+    expect(screen.getByText('Could not read the team')).toBeTruthy()
+    expect(screen.queryByText('Reading the team…')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    expect(retry).toHaveBeenCalledTimes(1)
+  })
+
+  it.each([
+    ['Home', AgentHomePanel],
+    ['Bandeja', AgentInboxPanel],
+    ['PRs', AgentPrsPanel]
+  ] as const)('%s offers no Try again when there is nothing to retry', (_tab, Panel) => {
+    read = { state: 'error', agent: CLARA, retry: null }
+    render(<Panel />)
+    expect(screen.getByText('Could not read the team')).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull()
   })
 })
