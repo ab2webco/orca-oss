@@ -6,6 +6,7 @@ import { gameAgentOf } from '../../../../shared/orchestrator-game-state'
 import { ticketInText } from '../../../../shared/orchestrator-game-ticket-id'
 import { teamLeadToneOfCondition } from '../../../../shared/team-panel-member-cards'
 import type { TeamMemberCard } from '../../../../shared/team-panel-model-types'
+import type { TeamSidebarLeadTeam } from './team-sidebar-leads'
 import { memberAskOf, workingMemberCount } from '../../../../shared/team-member-shown-state'
 
 /**
@@ -77,5 +78,34 @@ export function teamSidebarLeadMemberCounts(cards: readonly TeamMemberCard[]): {
   return {
     working: workingMemberCount(cards),
     waiting: cards.filter((card) => card.needsYou).length
+  }
+}
+
+/** The members a team row shows here: how many, and who works or needs the person. */
+export type TeamSidebarSeenMembers = { members: number; working: number; waiting: number }
+
+/**
+ * Another lead's team as its row and Working now count it. The members shown here are read live,
+ * so with all of them shown they alone give the counts; the host's read, up to 30 s old, only covers
+ * members this window does not show. Neither number is raised to the other's (ORCA-1783).
+ */
+export function teamSidebarLeadTeamCountsOf(
+  team: TeamSidebarLeadTeam | null,
+  seen: TeamSidebarSeenMembers
+): TeamSidebarLeadTeam | null {
+  if (seen.members === 0) {
+    return team
+  }
+  const unseen = Math.max(0, (team?.members ?? 0) - seen.members)
+  const unseenWorking = Math.min(unseen, Math.max(0, (team?.working ?? 0) - seen.working))
+  const unseenWaiting = Math.min(
+    unseen - unseenWorking,
+    Math.max(0, (team?.waiting ?? 0) - seen.waiting)
+  )
+  return {
+    ...team,
+    members: seen.members + unseen,
+    working: seen.working + unseenWorking,
+    waiting: seen.waiting + unseenWaiting
   }
 }

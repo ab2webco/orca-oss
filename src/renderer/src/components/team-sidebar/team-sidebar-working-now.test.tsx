@@ -60,7 +60,7 @@ const live = {
     ['w-koombea-ci', { working: 1, waiting: 1 }],
     ['w-lead', { working: 1, waiting: 0 }]
   ]),
-  membersByLeadPane: new Map([['lead:1', { working: 1, waiting: 0 }]])
+  membersByLeadPane: new Map([['lead:1', { members: 1, working: 1, waiting: 0 }]])
 }
 
 const NONE: ReadonlySet<string> = new Set()

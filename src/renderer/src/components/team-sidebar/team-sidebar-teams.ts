@@ -8,7 +8,10 @@ import type {
 } from '../../../../shared/team-panel-model-types'
 import type { TeamSidebarProjectPrefs } from '../../../../shared/team-sidebar-project-prefs'
 import type { TeamSidebarLeadRow, TeamSidebarLeadTeam } from './team-sidebar-leads'
-import { teamSidebarLeadMemberCounts } from './team-sidebar-lead-member-card'
+import {
+  teamSidebarLeadMemberCounts,
+  teamSidebarLeadTeamCountsOf
+} from './team-sidebar-lead-member-card'
 
 // Why a cap: the names are saved in the UI state, which must not grow without bound.
 const MAX_TEAMS = 200
@@ -76,31 +79,15 @@ export function teamSidebarOtherLeadState(
   })
 }
 
-/**
- * Another lead's team as its row counts it. The members shown here are read live, so with all of
- * them shown they alone give the counts; the host's read, up to 30 s old, only covers members this
- * window does not show. Neither number is raised to the other's, which kept a stale one (ORCA-1783).
- */
+/** Another lead's team as its row counts it, from the member cards it shows (ORCA-1783). */
 export function teamSidebarLeadTeamShown(
   team: TeamSidebarLeadTeam | null,
   cards: readonly TeamMemberCard[]
 ): TeamSidebarLeadTeam | null {
-  if (cards.length === 0) {
-    return team
-  }
-  const seen = teamSidebarLeadMemberCounts(cards)
-  const unseen = Math.max(0, (team?.members ?? 0) - cards.length)
-  const unseenWorking = Math.min(unseen, Math.max(0, (team?.working ?? 0) - seen.working))
-  const unseenWaiting = Math.min(
-    unseen - unseenWorking,
-    Math.max(0, (team?.waiting ?? 0) - seen.waiting)
-  )
-  return {
-    ...team,
-    members: cards.length + unseen,
-    working: seen.working + unseenWorking,
-    waiting: seen.waiting + unseenWaiting
-  }
+  return teamSidebarLeadTeamCountsOf(team, {
+    members: cards.length,
+    ...teamSidebarLeadMemberCounts(cards)
+  })
 }
 
 export type TeamSidebarTeamCounts = { working: number; needsYou: number }

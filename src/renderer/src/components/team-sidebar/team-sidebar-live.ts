@@ -1,37 +1,32 @@
 import { resolveAgentStatusWorktreeId } from '@/lib/agent-status-worktree-attribution'
 import { hostPaneKeyOf } from '@/components/team-panel/team-panel-lead-read'
-import {
-  isFreshNonDoneAgentStatus,
-  type AgentStatusEntry
-} from '../../../../shared/agent-status-types'
+import type { AgentStatusEntry } from '../../../../shared/agent-status-types'
 import type { TeamSidebarLeadRow } from './team-sidebar-leads'
-import { teamSidebarLeadMemberCardOf } from './team-sidebar-lead-member-card'
+import {
+  teamSidebarLeadMemberCardOf,
+  teamSidebarLeadTeamCountsOf,
+  type TeamSidebarSeenMembers
+} from './team-sidebar-lead-member-card'
 
 export type TeamSidebarLiveCount = { working: number; waiting: number }
 
 /** Live agents this window can see (local, SSH and mirrored paired hosts), counted two ways. */
 export type TeamSidebarLive = {
   byWorktree: ReadonlyMap<string, TeamSidebarLiveCount>
-  /** Members seen here, by their lead's pane key as its host writes it. */
-  membersByLeadPane: ReadonlyMap<string, TeamSidebarLiveCount>
+  /** Members shown here, by their lead's pane key as its host writes it. */
+  membersByLeadPane: ReadonlyMap<string, TeamSidebarSeenMembers>
 }
 
-const add = (map: Map<string, TeamSidebarLiveCount>, key: string, working: boolean): void => {
-  const count = map.get(key) ?? { working: 0, waiting: 0 }
-  map.set(
-    key,
-    working ? { ...count, working: count.working + 1 } : { ...count, waiting: count.waiting + 1 }
-  )
-}
+const NO_MEMBERS: TeamSidebarSeenMembers = { members: 0, working: 0, waiting: 0 }
 
 /**
  * Counts by the status rows, not the tabs: a row carries its worktree even before (or without) a tab
- * here, as an SSH host's replayed agent or a CLI-launched worker does (ORCA-1757).
+ * here, as an SSH host's replayed agent or a CLI-launched worker does (ORCA-1757). Each row counts
+ * as its card reads it, with no cut of its own, so Working now says what the rows say (ORCA-1783).
  */
 export function teamSidebarLiveOf(
   entries: Iterable<AgentStatusEntry>,
-  tabsByWorktree: Readonly<Record<string, readonly { id: string }[]>>,
-  now: number
+  tabsByWorktree: Readonly<Record<string, readonly { id: string }[]>>
 ): TeamSidebarLive {
   const worktreeIdByTabId = new Map<string, string>()
   for (const [worktreeId, tabs] of Object.entries(tabsByWorktree)) {
@@ -40,22 +35,51 @@ export function teamSidebarLiveOf(
     }
   }
   const byWorktree = new Map<string, TeamSidebarLiveCount>()
-  const membersByLeadPane = new Map<string, TeamSidebarLiveCount>()
+  const membersByLeadPane = new Map<string, TeamSidebarSeenMembers>()
   for (const entry of entries) {
-    if (!isFreshNonDoneAgentStatus(entry, now)) {
+    // Why a worktree first: a member's row is drawn only with one, so it is seen only with one.
+    const worktreeId = resolveAgentStatusWorktreeId(entry, worktreeIdByTabId)
+    if (!worktreeId) {
       continue
     }
-    const working = entry.state === 'working'
-    const worktreeId = resolveAgentStatusWorktreeId(entry, worktreeIdByTabId)
-    if (worktreeId) {
-      add(byWorktree, worktreeId, working)
+    const card = teamSidebarLeadMemberCardOf(entry, worktreeId, false)
+    const working = card.status === 'working' ? 1 : 0
+    const waiting = card.needsYou ? 1 : 0
+    if (working + waiting > 0) {
+      const count = byWorktree.get(worktreeId) ?? { working: 0, waiting: 0 }
+      byWorktree.set(worktreeId, {
+        working: count.working + working,
+        waiting: count.waiting + waiting
+      })
     }
     const parent = entry.orchestration?.parentPaneKey
-    if (parent) {
-      add(membersByLeadPane, hostPaneKeyOf(parent), working)
+    const lead = parent ? hostPaneKeyOf(parent) : null
+    if (lead && lead !== hostPaneKeyOf(entry.paneKey)) {
+      const seen = membersByLeadPane.get(lead) ?? NO_MEMBERS
+      membersByLeadPane.set(lead, {
+        members: seen.members + 1,
+        working: seen.working + working,
+        waiting: seen.waiting + waiting
+      })
     }
   }
   return { byWorktree, membersByLeadPane }
+}
+
+/** The members a lead's row counts that no row here shows, from the count its badge reads. */
+export function teamSidebarLeadUnseen(
+  lead: Pick<TeamSidebarLeadRow, 'paneKey' | 'team'>,
+  live: TeamSidebarLive
+): TeamSidebarLiveCount {
+  if (!lead.team || !lead.paneKey) {
+    return { working: 0, waiting: 0 }
+  }
+  const seen = live.membersByLeadPane.get(hostPaneKeyOf(lead.paneKey)) ?? NO_MEMBERS
+  const shown = teamSidebarLeadTeamCountsOf(lead.team, seen)
+  return {
+    working: (shown?.working ?? 0) - seen.working,
+    waiting: (shown?.waiting ?? 0) - seen.waiting
+  }
 }
 
 /**
@@ -76,12 +100,9 @@ export function teamSidebarProjectLive(
   }
   const unseen = { working: 0, waiting: 0 }
   for (const lead of leads) {
-    if (!lead.team || !lead.paneKey) {
-      continue
-    }
-    const seen = live.membersByLeadPane.get(hostPaneKeyOf(lead.paneKey))
-    unseen.working += Math.max(0, lead.team.working - (seen?.working ?? 0))
-    unseen.waiting += Math.max(0, lead.team.waiting - (seen?.waiting ?? 0))
+    const one = teamSidebarLeadUnseen(lead, live)
+    unseen.working += one.working
+    unseen.waiting += one.waiting
   }
   return { working: working + unseen.working, waiting: waiting + unseen.waiting, unseen }
 }

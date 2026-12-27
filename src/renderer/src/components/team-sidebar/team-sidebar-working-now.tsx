@@ -3,9 +3,8 @@ import { ChevronRight, Crown } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { translate } from '@/i18n/i18n'
 import { StatusDot } from '@/components/StatusDot'
-import { hostPaneKeyOf } from '@/components/team-panel/team-panel-lead-read'
 import type { TeamSidebarLeadRow } from './team-sidebar-leads'
-import type { TeamSidebarLive } from './team-sidebar-live'
+import { teamSidebarLeadUnseen, type TeamSidebarLive } from './team-sidebar-live'
 import type { TeamSidebarProjectRow } from './use-team-sidebar-projects'
 import { TeamSidebarAgentTabs } from './team-sidebar-agent-tabs'
 import { LINK } from './team-sidebar-home-links'
@@ -22,11 +21,7 @@ export function teamSidebarWorkingSummary(
 
 /** Members a lead's host counts working that no row here shows; the lead's team holds them. */
 export function unseenWorkingOf(lead: TeamSidebarLeadRow, live: TeamSidebarLive): number {
-  if (!lead.team || !lead.paneKey) {
-    return 0
-  }
-  const seen = live.membersByLeadPane.get(hostPaneKeyOf(lead.paneKey))?.working ?? 0
-  return Math.max(0, lead.team.working - seen)
+  return teamSidebarLeadUnseen(lead, live).working
 }
 
 /**

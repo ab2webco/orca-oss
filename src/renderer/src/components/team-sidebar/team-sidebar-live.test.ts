@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import type { AgentStatusEntry } from '../../../../shared/agent-status-types'
+import type { TeamMemberCard } from '../../../../shared/team-panel-model-types'
 import {
   teamSidebarLeadMemberLines,
   teamSidebarLiveOf,
   teamSidebarProjectLive
 } from './team-sidebar-live'
+import { teamSidebarLeadTeamShown } from './team-sidebar-teams'
 
 const NOW = 1_000_000
 const LEAF = ['1', '2', '3', '4'].map((n) => `00000000-0000-4000-8000-00000000000${n}`)
@@ -22,7 +24,7 @@ function entry(paneKey: string, over: Partial<AgentStatusEntry> = {}): AgentStat
 }
 
 describe('teamSidebarLiveOf', () => {
-  it('counts working and waiting agents per worktree, from tabs or the row itself', () => {
+  it('counts working and waiting agents per worktree as their rows read, from tabs or the row itself', () => {
     const live = teamSidebarLiveOf(
       [
         entry(`tab-a:${LEAF[0]}`),
@@ -30,14 +32,14 @@ describe('teamSidebarLiveOf', () => {
         // Why: an SSH host's replayed agent carries its worktree before any tab here.
         entry(`tab-ssh:${LEAF[0]}`, { worktreeId: 'w-ssh' }),
         entry(`tab-a:${LEAF[2]}`, { state: 'done' }),
+        // Why counted: its row reads working however long its command runs (ORCA-1783).
         entry(`tab-a:${LEAF[3]}`, { updatedAt: NOW - 31 * 60 * 1000 })
       ],
-      { 'w-a': [{ id: 'tab-a' }] },
-      NOW
+      { 'w-a': [{ id: 'tab-a' }] }
     )
 
     expect(Object.fromEntries(live.byWorktree)).toEqual({
-      'w-a': { working: 1, waiting: 1 },
+      'w-a': { working: 2, waiting: 1 },
       'w-ssh': { working: 1, waiting: 0 }
     })
   })
@@ -50,11 +52,14 @@ describe('teamSidebarLiveOf', () => {
           orchestration: { taskId: 't', dispatchId: 'd', parentPaneKey: 'lead-tab:leaf-1' }
         })
       ],
-      {},
-      NOW
+      {}
     )
 
-    expect(live.membersByLeadPane.get('lead-tab:leaf-1')).toEqual({ working: 1, waiting: 0 })
+    expect(live.membersByLeadPane.get('lead-tab:leaf-1')).toEqual({
+      members: 1,
+      working: 1,
+      waiting: 0
+    })
   })
 })
 
@@ -64,7 +69,7 @@ describe('teamSidebarProjectLive', () => {
       ['w-1', { working: 2, waiting: 1 }],
       ['w-other', { working: 5, waiting: 0 }]
     ]),
-    membersByLeadPane: new Map([['lead:1', { working: 1, waiting: 0 }]])
+    membersByLeadPane: new Map([['lead:1', { members: 1, working: 1, waiting: 0 }]])
   }
 
   it("adds the members a lead's host counts that no row here shows", () => {
@@ -91,6 +96,46 @@ describe('teamSidebarProjectLive', () => {
     )
 
     expect(count.unseen).toEqual({ working: 0, waiting: 0 })
+  })
+})
+
+// ORCA-1783: Working now read "3 trabajando" over a lead and members whose rows added up to 6.
+describe("Working now counts exactly the agents its project's rows show working", () => {
+  const lead = `tab-l:${LEAF[0]}`
+  const tabs = {
+    'w-l': [{ id: 'tab-l' }, { id: 'tab-p' }],
+    'w-m1': [{ id: 'tab-m1' }],
+    'w-m2': [{ id: 'tab-m2' }]
+  }
+  const member = (tab: string, over: Partial<AgentStatusEntry> = {}) =>
+    entry(`${tab}:${LEAF[1]}`, {
+      orchestration: { taskId: tab, dispatchId: tab, parentPaneKey: lead },
+      toolName: 'Bash',
+      ...over
+    } as Partial<AgentStatusEntry>)
+  const entries = [
+    entry(lead),
+    // Why quiet: a long command sends no hook event for over 30 min, yet its row reads working.
+    member('tab-m1', { updatedAt: NOW - 31 * 60 * 1000 }),
+    member('tab-m2'),
+    entry(`tab-p:${LEAF[2]}`)
+  ]
+
+  it('the lead, each member as its row reads, and plain agents, before its host count arrives', () => {
+    const cards = teamSidebarLeadMemberLines(entries, tabs, lead).map(
+      (line) => JSON.parse(line) as TeamMemberCard
+    )
+    const badge = teamSidebarLeadTeamShown(null, cards)?.working ?? 0
+    const live = teamSidebarLiveOf(entries, tabs)
+    const count = teamSidebarProjectLive(
+      ['w-l', 'w-m1', 'w-m2'],
+      [{ paneKey: lead, team: null }],
+      live
+    )
+
+    expect(badge).toBe(2)
+    // The lead and the plain agent in w-l, beside the badge's two members.
+    expect(count.working).toBe(1 + 1 + badge)
   })
 })
 

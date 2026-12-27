@@ -1,12 +1,12 @@
 import { useMemo } from 'react'
 import { useAppStore } from '@/store'
-import { useNow } from '@/components/dashboard/useNow'
 import { useGameInboxAppState } from '@/components/game-inbox/game-inbox-app-state'
 import { getRepoExecutionHostId, LOCAL_EXECUTION_HOST_ID } from '../../../../shared/execution-host'
 import { translate } from '@/i18n/i18n'
 import { teamSidebarProjects } from './team-sidebar-model'
 import { useTeamSidebarHostLabel } from './team-sidebar-host-label'
 import { teamSidebarRepoHostResolver } from './team-sidebar-repo-host'
+import type { TeamSidebarSeenMembers } from './team-sidebar-lead-member-card'
 import type { TeamSidebarLeadRow } from './team-sidebar-leads'
 import {
   teamSidebarLiveOf,
@@ -22,8 +22,6 @@ export type TeamSidebarProjectRow = TeamSidebarProjectEntry & {
   unseen: TeamSidebarLiveCount
 }
 
-const LIVE_REFRESH_MS = 30_000
-
 type LiveInputs = Pick<
   ReturnType<typeof useAppStore.getState>,
   'agentStatusByPaneKey' | 'tabsByWorktree'
@@ -33,13 +31,13 @@ type LiveInputs = Pick<
  * Why a string: the status map changes on every agent ping; the sidebar redraws only when a count
  * does. Why the cache: the store runs every selector on any change, so counting waits for its inputs.
  */
-function liveSignatureSelector(now: number): (state: LiveInputs) => string {
+function liveSignatureSelector(): (state: LiveInputs) => string {
   let last: { statuses: unknown; tabs: unknown; signature: string } | null = null
   return (state) => {
     if (last?.statuses === state.agentStatusByPaneKey && last.tabs === state.tabsByWorktree) {
       return last.signature
     }
-    const live = teamSidebarLiveOf(state.agentStatusByPaneKey.values(), state.tabsByWorktree, now)
+    const live = teamSidebarLiveOf(state.agentStatusByPaneKey.values(), state.tabsByWorktree)
     const signature = JSON.stringify([[...live.byWorktree], [...live.membersByLeadPane]])
     last = { statuses: state.agentStatusByPaneKey, tabs: state.tabsByWorktree, signature }
     return signature
@@ -49,7 +47,7 @@ function liveSignatureSelector(now: number): (state: LiveInputs) => string {
 function liveOfSignature(signature: string): TeamSidebarLive {
   const [byWorktree, membersByLeadPane] = JSON.parse(signature) as [
     [string, TeamSidebarLiveCount][],
-    [string, TeamSidebarLiveCount][]
+    [string, TeamSidebarSeenMembers][]
   ]
   return { byWorktree: new Map(byWorktree), membersByLeadPane: new Map(membersByLeadPane) }
 }
@@ -84,8 +82,8 @@ export function useTeamSidebarProjectRows(leads: readonly TeamSidebarLeadRow[]):
   const catalogLoaded = useAppStore((s) => s.runtimeEnvironmentCatalogHydrated)
   const unlinkedByHost = useAppStore((s) => s.pairedHostUnlinkedRepoIds)
   const hostLabelOf = useTeamSidebarHostLabel()
-  const now = useNow(LIVE_REFRESH_MS)
-  const selectSignature = useMemo(() => liveSignatureSelector(now), [now])
+  // Why no clock: a row counts as its card reads it, with no age cut to re-run (ORCA-1783).
+  const selectSignature = useMemo(() => liveSignatureSelector(), [])
   const signature = useAppStore(selectSignature)
   const live = useMemo(() => liveOfSignature(signature), [signature])
   const questions = useQuestionsByProject()
