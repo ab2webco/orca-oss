@@ -418,11 +418,11 @@ test('the lead Home and Team view show the live lead and its members from the le
       const layout = await left.evaluate((node) => {
         const leftOf = (el: Element | null | undefined) =>
           el?.getBoundingClientRect().left ?? Number.NaN
-        // Why the lead's name: its row draws no crown since ORCA-1783. Why one compound selector:
-        // the lead's row carries both marks on one button, so it is no descendant of itself.
+        // Why the lead's project: its row draws no crown since ORCA-1783, and the lead's name only in
+        // the game look. Why one compound selector: the lead's row carries both marks on one button.
         const lead = '[data-team-sidebar-agent][data-sidebar-team-row="lead"]'
-        const badge = node.querySelector(`${lead} [data-team-row-part="name"]`)
-        return [...node.querySelectorAll('[data-team-sidebar-agent]')]
+        const badge = node.querySelector(`${lead} [data-team-row-part="project"]`)
+        const rows = [...node.querySelectorAll('[data-team-sidebar-agent]')]
           .filter(
             (row) => !row.matches(lead) && !row.querySelector('[data-sidebar-team-row="lead"]')
           )
@@ -435,9 +435,12 @@ test('the lead Home and Team view show the live lead and its members from the le
               textLeft: leftOf(text)
             }
           })
+        return { anchored: badge !== null, rows }
       })
-      expect(layout.length, `members in ${look}`).toBeGreaterThan(0)
-      for (const row of layout) {
+      // Why first: with no anchor every indent is NaN, and NaN >= 16 says nothing of where it failed.
+      expect(layout.anchored, `the lead row's project name in ${look}`).toBe(true)
+      expect(layout.rows.length, `members in ${look}`).toBeGreaterThan(0)
+      for (const row of layout.rows) {
         expect(row.indent, `member indent in ${look}`).toBeGreaterThanOrEqual(16)
         expect(row.glyphRight, `status column in ${look}`).toBeLessThanOrEqual(row.textLeft)
       }
