@@ -89,9 +89,8 @@ async function walk(
   await expect(body).toBeVisible()
   const agents = body.locator('[data-team-sidebar-agent]')
   // The lead's row, by its project's name: the open team's, or its row under Leads once another opens.
-  const leadRow = body
-    .locator(`[data-team-sidebar-team=${JSON.stringify(projects.leadName)}]`)
-    .locator('[data-sidebar-team-row="lead"], [data-team-sidebar-lead]')
+  const leadRowCss = `[data-team-sidebar-team=${JSON.stringify(projects.leadName)}] :is([data-sidebar-team-row="lead"], [data-team-sidebar-lead])`
+  const leadRow = body.locator(leadRowCss)
   await expect
     .poll(() => agents.count(), { timeout: 120_000, message: `${round}: the team never drew` })
     .toBe(4)
@@ -140,7 +139,11 @@ async function walk(
   await expectRightTab(page, 'explorer', `${round}: project Files`)
   await expect(rightSidebar(page).getByText('package.json').first()).toBeVisible()
   // Why back to the lead's project: the rail views below read the selected project's team.
-  await expect(body.locator('[data-team-sidebar-section="leads"]').locator(leadRow)).toHaveCount(1)
+  // Why one CSS chain: chaining the leadRow locator would look for a whole sidebar inside Leads.
+  await expect(
+    body.locator(`[data-team-sidebar-section="leads"] ${leadRowCss}`),
+    `${round}: the lead's row under Leads`
+  ).toHaveCount(1)
   await leadRow.click()
   await expectRightTab(page, 'agent', `${round}: back to the lead's project`)
 
