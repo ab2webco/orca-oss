@@ -173,12 +173,14 @@ test('Team shows the open project once, nothing twice, and every project in reac
   await rail.locator('[data-team-rail="team"]').click()
   const team = body.locator('[data-team-sidebar-section="team"]')
 
-  // 1. One project and a lead with no agents: the header names it, one team block, one line with
-  // the action that starts work, and no Projects list, host or shortcut keys drawn.
+  // 1. One project and a lead with no agents: its team row names it, once, one team block, one line
+  // with the action that starts work, and no Projects list, host or shortcut keys drawn.
   await expect(team).toBeVisible({ timeout: 60_000 })
   // Why: starting the lead opens its Home on the right, which then holds the start action (finding B).
   await orcaPage.evaluate(() => window.__store!.getState().setRightSidebarOpen(false))
-  await expect(body.locator('[data-team-sidebar-open-project]')).toHaveText(openName)
+  // Why the header is empty: the team's row names the project, once (ORCA-1783).
+  await expect(body.locator(`[data-team-sidebar-team="${openName}"]`)).toHaveCount(1)
+  await expect(body.locator('[data-team-sidebar-open-project]')).toBeEmpty()
   await expect(team.locator('h3')).toHaveCount(0)
   // Only the action: the missing rows already say there are no agents (ORCA-1783 finding A).
   await expect(body.locator('[data-team-sidebar-no-agents]')).toHaveText('Start from a ticket')
@@ -317,7 +319,8 @@ test('Team shows the open project once, nothing twice, and every project in reac
 
   // 4. A narrow window: back on the lead's project, the panel at its 220 px minimum.
   await orcaPage.evaluate((id) => window.__store!.getState().setActiveWorktree(id), openWorktree)
-  await expect(body.locator('[data-team-sidebar-open-project]')).toHaveText(openName)
+  await expect(body.locator(`[data-team-sidebar-team="${openName}"]`)).toHaveCount(1)
+  await expect(body.locator('[data-team-sidebar-open-project]')).toBeEmpty()
   await expect(projects.locator('h3')).toHaveText('Projects7')
   await orcaPage.setViewportSize({ width: 900, height: 700 })
   await orcaPage.evaluate(() => window.__store!.getState().setSidebarWidth(220))

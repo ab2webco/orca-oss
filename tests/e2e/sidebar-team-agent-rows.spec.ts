@@ -190,7 +190,10 @@ test('the sidebar draws the lead and its members as V30 agent rows', async ({
     await expect(rail.locator('[data-team-rail="team"]')).toHaveAttribute('aria-current', 'page')
     const teamRow = (paneKey: string) =>
       orcaPage.locator(`[data-team-sidebar-agent="${paneKey}"] [data-sidebar-team-row]`)
-    const leadRow = teamRow(pane.paneKey)
+    // The lead is its team's row: the select button carries both marks (ORCA-1783).
+    const leadRow = orcaPage.locator(
+      `[data-team-sidebar-agent="${pane.paneKey}"][data-sidebar-team-row="lead"]`
+    )
     const knightRow = teamRow(knight.paneKey)
     const squireRow = teamRow(squire.paneKey)
     await expect
@@ -203,21 +206,19 @@ test('the sidebar draws the lead and its members as V30 agent rows', async ({
       )
       .toBe(3)
 
-    // Team's lead row is face, name, state and time: no crown or branch icon (ORCA-1783).
+    // Team's lead row is face, project, name, state and time: no crown or branch icon (ORCA-1783).
     await expect(leadRow.locator('[data-game-lead-crown]')).toHaveCount(0)
     await expect(leadRow.locator('[data-team-row-part="kind"]')).toHaveCount(0)
-    await expect(leadRow.locator('[data-team-row-part="name"] b')).toHaveText('Castillo')
-    // The lead's branch prints only off the main checkout, and short, not as the `refs/heads/…`
-    // game.state carries; CI's git seeds `master`.
+    await expect(leadRow.locator('[data-team-row-part="project"]')).toHaveText(/\S/)
+    await expect(leadRow.locator('[data-team-row-part="name"]')).toHaveText('Castillo')
+    // The lead's branch moved to the row's hint, short, not as the `refs/heads/…` game.state
+    // carries; CI's git seeds `master`.
     const leadCheckout = await orcaPage.evaluate((id) => {
       const worktree = window.__store!.getState().getKnownWorktreeById(id)!
       return { branch: worktree.branch, main: worktree.isMainWorktree }
     }, leadWorktreeId)
     expect(leadCheckout.branch).toMatch(/^refs\/heads\//)
-    const leadTicket = leadRow.locator('[data-team-row-ticket]')
-    await (leadCheckout.main
-      ? expect(leadTicket).toHaveCount(0)
-      : expect(leadTicket).toHaveText(leadCheckout.branch.replace(/^refs\/heads\//, '')))
+    await expect(leadRow.locator('[data-team-row-ticket]')).toHaveCount(0)
     await expect(leadRow.locator('[data-team-row-part="age"]')).toHaveText(/\S/)
     await expect(knightRow.locator('[data-team-row-part="name"] b')).toHaveText('Caballero')
     await expect(knightRow.locator('[data-team-row-ticket]')).toHaveText('ORCA-1142')
@@ -331,7 +332,9 @@ test('the sidebar draws the lead and its members as V30 agent rows', async ({
     await expect(knightRow.locator('[data-team-row-part="name"] b')).toHaveText('ORCA-1142', {
       timeout: 60_000
     })
-    await expect(leadRow.locator('[data-team-row-part="name"] b')).toHaveText('Lead')
+    // Plain mode leaves the lead's name out: its project already names the team.
+    await expect(leadRow.locator('[data-team-row-part="name"]')).toHaveCount(0)
+    await expect(leadRow.locator('[data-team-row-part="project"]')).toHaveText(/\S/)
     await orcaPage.screenshot({
       animations: 'disabled',
       path: testInfo.outputPath('rows-plain-1440-dark.png')

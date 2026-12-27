@@ -340,7 +340,9 @@ test('the Team sidebar leads with the team and its right sidebar follows the sel
       leadRepoId
     )
     await body.locator('[data-team-sidebar-lead]').filter({ hasText: leadRepoName }).click()
-    await expect(body.locator('[data-team-sidebar-open-project]')).toHaveText(leadRepoName)
+    // Its team row names the open project now, so the header leaves it out (ORCA-1783).
+    await expect(body.locator(`[data-team-sidebar-team="${leadRepoName}"]`)).toHaveCount(1)
+    await expect(body.locator('[data-team-sidebar-open-project]')).toBeEmpty()
     await orcaPage.evaluate(
       (id) => window.__store!.getState().setActiveWorktree(id),
       memberWorktreeId
@@ -368,8 +370,9 @@ test('the Team sidebar leads with the team and its right sidebar follows the sel
     await setTeamSidebarSeed(electronApp, { agents: FULL_TEAM, project: QUEUE })
     await expect.poll(() => agents.count(), { timeout: 60_000 }).toBe(14)
     await expect(body.locator('[data-team-sidebar-agent="seed:1700"]')).toContainText(LONG_NAME)
-    // Why the header: the open project shows there once, not in Projects (ORCA-1783).
-    await expect(body.locator('[data-team-sidebar-open-project]')).toHaveText(LONG_PROJECT)
+    // The open project shows once, on its team row, not in the header or Projects (ORCA-1783).
+    await expect(body.locator(`[data-team-sidebar-team="${LONG_PROJECT}"]`)).toHaveCount(1)
+    await expect(body.locator('[data-team-sidebar-open-project]')).toBeEmpty()
     for (const width of PANEL_WIDTHS) {
       await orcaPage.evaluate((w) => window.__store!.getState().setSidebarWidth(w), width)
       const fit = await body.evaluate((node) => {
