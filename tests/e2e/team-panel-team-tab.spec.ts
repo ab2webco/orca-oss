@@ -417,12 +417,14 @@ test('the lead Home and Team view show the live lead and its members from the le
       const layout = await left.evaluate((node) => {
         const leftOf = (el: Element | null | undefined) =>
           el?.getBoundingClientRect().left ?? Number.NaN
-        // Why the lead's name: its row draws no crown since ORCA-1783.
-        const badge = node.querySelector(
-          '[data-team-sidebar-agent] [data-sidebar-team-row="lead"] [data-team-row-part="name"]'
-        )
+        // Why the lead's name: its row draws no crown since ORCA-1783. Why one compound selector:
+        // the lead's row carries both marks on one button, so it is no descendant of itself.
+        const lead = '[data-team-sidebar-agent][data-sidebar-team-row="lead"]'
+        const badge = node.querySelector(`${lead} [data-team-row-part="name"]`)
         return [...node.querySelectorAll('[data-team-sidebar-agent]')]
-          .filter((row) => !row.querySelector('[data-sidebar-team-row="lead"]'))
+          .filter(
+            (row) => !row.matches(lead) && !row.querySelector('[data-sidebar-team-row="lead"]')
+          )
           .map((row) => {
             const text = row.querySelector('[data-team-row-part="name"]')
             const glyph = row.querySelector('[data-agent-avatar]')

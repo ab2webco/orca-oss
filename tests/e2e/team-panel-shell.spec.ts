@@ -20,13 +20,13 @@ async function setLanguage(page: Page, uiLanguage: 'en' | 'es'): Promise<void> {
 
 const COPY = {
   en: {
-    firstRun: 'No lead in ',
+    firstRun: 'No lead in this project',
     startLead: 'Start lead',
     setUp: 'Set up project',
     gear: 'Project settings'
   },
   es: {
-    firstRun: 'Sin lead en ',
+    firstRun: 'No hay lead en este proyecto',
     startLead: 'Iniciar lead',
     setUp: 'Configurar proyecto',
     gear: 'Ajustes del proyecto'
@@ -46,6 +46,7 @@ test('with no team, the left Team view offers to start one and its gear opens th
     await setLanguage(orcaPage, language)
     const copy = COPY[language]
     // ORCA-1304, ORCA-1652: with no team, the view offers buttons that start one, never commands to type.
+    // The header above names the open project, so the notice does not repeat it (ORCA-1783).
     const firstRun = panel.locator('[data-team-sidebar-notice]')
     await expect(firstRun).toContainText(copy.firstRun)
     await expect(firstRun.getByRole('button', { name: copy.startLead })).toBeEnabled()

@@ -222,9 +222,9 @@ test('Team cards carry names, live detail and V28 status marks', async ({
     await postHooks()
 
     await expect(leadCard).toContainText('Alfred')
-    // The lead asked about ORCA-1141, so its Home says it waits, not what its tool runs; the line
-    // names no ticket by decision (agent-home-lead-status.ts), Bandeja's Pending holds the question.
-    await expect(leadCard.locator('[data-agent-home-line]')).toHaveText('Te espera')
+    // The lead asked about ORCA-1141, but its Home reads its own state, working, never the question
+    // nor a member's command: Needs you and Bandeja's Pending hold the question (ORCA-1783).
+    await expect(leadCard.locator('[data-agent-home-line]')).toHaveText('Trabajando')
     await expect(leadCard).not.toContainText('Ejecutando un comando')
     await openTeamInbox(orcaPage, 'pending')
     await expect(
