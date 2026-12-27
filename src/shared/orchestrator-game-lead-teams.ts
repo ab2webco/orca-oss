@@ -8,11 +8,18 @@ export type GameLeadTeamCount = {
   working: number
   /** Blocked or waiting on the person. */
   waiting: number
+  /** When the lead's own pane last changed state, ms on its host's clock; absent from an older host. */
+  stateSince?: number
 }
 
 export type GameLeadTeamsResult = { teams: GameLeadTeamCount[] }
 
-type AgentRow = { paneKey: string; parentPaneKey: string | null; state: AgentStatusState }
+type AgentRow = {
+  paneKey: string
+  parentPaneKey: string | null
+  state: AgentStatusState
+  stateStartedAt?: number
+}
 type WorkspaceRows = {
   worktreeId: string
   workspaceKind?: 'git' | 'folder-workspace'
@@ -33,6 +40,7 @@ export function gameLeadTeamCountsOf(
       return []
     }
     const home = workspaces.find((one) => one.agents.some((row) => row.paneKey === paneKey))
+    const stateSince = home?.agents.find((row) => row.paneKey === paneKey)?.stateStartedAt
     const rows = workspaces.flatMap((one) =>
       one === home && one.workspaceKind !== 'folder-workspace'
         ? []
@@ -44,11 +52,15 @@ export function gameLeadTeamCountsOf(
         paneKey,
         members: rows.length,
         working: rows.filter((row) => row.state === 'working').length,
-        waiting: rows.filter((row) => row.state === 'blocked' || row.state === 'waiting').length
+        waiting: rows.filter((row) => row.state === 'blocked' || row.state === 'waiting').length,
+        ...(isTime(stateSince) ? { stateSince } : {})
       }
     ]
   })
 }
+
+const isTime = (value: unknown): value is number =>
+  typeof value === 'number' && Number.isFinite(value) && value > 0
 
 const countOf = (value: unknown): number =>
   typeof value === 'number' && Number.isInteger(value) && value >= 0 ? value : 0
@@ -70,7 +82,8 @@ export function parseGameLeadTeams(value: unknown): GameLeadTeamCount[] {
         paneKey: one.paneKey,
         members: countOf(one.members),
         working: countOf(one.working),
-        waiting: countOf(one.waiting)
+        waiting: countOf(one.waiting),
+        ...(isTime(one.stateSince) ? { stateSince: one.stateSince } : {})
       }
     ]
   })

@@ -6,6 +6,7 @@ import { TeamStatusMark } from '@/components/team-panel/TeamStatusMark'
 import { teamAgeLabel, teamAgeText } from '@/components/team-panel/team-card-text'
 import type { TeamStatus } from '../../../../shared/team-panel-model-types'
 import {
+  teamSidebarLeadActiveSince,
   teamSidebarLeadName,
   teamSidebarLeadStatus,
   workspacesLeadRows,
@@ -39,14 +40,18 @@ function LeadRow({
   onSelect: (row: TeamSidebarLeadRow) => void
 }): React.JSX.Element {
   const paneState = useAppStore((s) =>
-    row.paneKey ? (s.agentStatusByPaneKey[row.paneKey]?.state ?? null) : null
+    row.paneKey ? (s.agentStatusByPaneKey.get(row.paneKey)?.state ?? null) : null
   )
+  const paneStateStartedAt = useAppStore((s) =>
+    row.paneKey ? (s.agentStatusByPaneKey.get(row.paneKey)?.stateStartedAt ?? null) : null
+  )
+  const since = teamSidebarLeadActiveSince(row, paneStateStartedAt)
   const status = teamSidebarLeadStatus(row, paneState, row.current ? openTeamStatus : null)
   const detail = [
     row.hostLabel,
     row.unproven ? translate('teamSidebar.leads.unproven', 'Not shown running') : null
   ].filter((part): part is string => part !== null)
-  const ageLabel = row.since !== null ? teamAgeLabel(row.since, now) : undefined
+  const ageLabel = since !== null ? teamAgeLabel(since, now) : undefined
   const button = (
     <button
       type="button"
@@ -70,7 +75,7 @@ function LeadRow({
           aria-label={ageLabel}
           className="shrink-0 text-[11px] tabular-nums text-muted-foreground"
         >
-          {row.since !== null ? teamAgeText(row.since, now) : null}
+          {since !== null ? teamAgeText(since, now) : null}
         </span>
       </span>
       {detail.length > 0 ? (

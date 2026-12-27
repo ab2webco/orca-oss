@@ -52,6 +52,25 @@ describe('gameLeadTeamCountsOf', () => {
     expect(teams[0]).toMatchObject({ members: 1, working: 1 })
   })
 
+  // ORCA-1783: another project's lead read "35 min", its start, while it ran a turn every minute.
+  it("carries when the lead's own pane last changed state, for its row's age", () => {
+    const teams = gameLeadTeamCountsOf(
+      [{ handle: 'term_lead', paneKey: 'lead:1' }],
+      [
+        {
+          worktreeId: 'w-lead',
+          agents: [{ paneKey: 'lead:1', parentPaneKey: null, state: 'done', stateStartedAt: 9_000 }]
+        }
+      ]
+    )
+
+    expect(teams[0]?.stateSince).toBe(9_000)
+    expect(parseGameLeadTeams({ teams })[0]?.stateSince).toBe(9_000)
+    expect(
+      parseGameLeadTeams({ teams: [{ ...teams[0], stateSince: 'soon' }] })[0]
+    ).not.toHaveProperty('stateSince')
+  })
+
   it('skips a lead the host has not placed in a pane', () => {
     expect(gameLeadTeamCountsOf([{ handle: 'term_lead' }], [])).toEqual([])
   })

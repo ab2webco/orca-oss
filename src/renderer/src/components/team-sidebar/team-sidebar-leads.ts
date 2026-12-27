@@ -27,7 +27,10 @@ export type TeamSidebarLeadHost = {
   teams?: readonly GameLeadTeamCount[] | null
 }
 
-export type TeamSidebarLeadTeam = Pick<GameLeadTeamCount, 'members' | 'working' | 'waiting'>
+export type TeamSidebarLeadTeam = Pick<
+  GameLeadTeamCount,
+  'members' | 'working' | 'waiting' | 'stateSince'
+>
 
 export type TeamSidebarLeadRow = {
   key: string
@@ -84,7 +87,14 @@ export function teamSidebarLeads(
         since: Number.isFinite(since) ? since : null,
         unproven: lead.unproven === true,
         current: openProjectName !== null && projectName === openProjectName,
-        team: team ? { members: team.members, working: team.working, waiting: team.waiting } : null
+        team: team
+          ? {
+              members: team.members,
+              working: team.working,
+              waiting: team.waiting,
+              ...(team.stateSince !== undefined ? { stateSince: team.stateSince } : {})
+            }
+          : null
       }
     })
   )
@@ -102,6 +112,17 @@ export function teamSidebarLeadName(
   openLeadName: string | null
 ): string | null {
   return (row.current ? openLeadName : null) ?? row.label
+}
+
+/**
+ * When a lead last changed state, as the open project's row says it: its pane's state start seen
+ * here, else its host's; never its start, which read "35 min" for a lead busy each minute (ORCA-1783).
+ */
+export function teamSidebarLeadActiveSince(
+  row: Pick<TeamSidebarLeadRow, 'team'>,
+  paneStateStartedAt: number | null
+): number | null {
+  return paneStateStartedAt ?? row.team?.stateSince ?? null
 }
 
 /** A lead's mark: the open team's own status, else its pane's agent state; null when neither was read. */

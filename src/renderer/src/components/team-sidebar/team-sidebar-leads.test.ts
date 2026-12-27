@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  teamSidebarLeadActiveSince,
   teamSidebarLeadName,
   teamSidebarLeadSources,
   teamSidebarLeads,
@@ -145,5 +146,40 @@ describe('teamSidebarLeadSources', () => {
         'runtime:imac'
       ])
     ).toEqual(['local', 'runtime:imac', 'runtime:m1'])
+  })
+})
+
+// ORCA-1783: another project's lead read "35 min", when it registered, while it ran a turn each minute.
+describe('teamSidebarLeadActiveSince', () => {
+  const hosts = (stateSince?: number) => [
+    {
+      hostId: 'runtime:m1',
+      hostLabel: 'm1',
+      local: false,
+      leads: [listing('a', 'p1')],
+      teams: [
+        {
+          handle: 'a',
+          paneKey: 'tab-a:leaf',
+          members: 2,
+          working: 1,
+          waiting: 0,
+          ...(stateSince ? { stateSince } : {})
+        }
+      ]
+    }
+  ]
+
+  it("is the lead's last state change, never when it registered", () => {
+    const [row] = teamSidebarLeads(hosts(Date.parse('2026-12-09T10:34:00.000Z')), projectOf, null)
+    expect(row?.since).toBe(Date.parse('2026-12-09T10:00:00.000Z'))
+    expect(teamSidebarLeadActiveSince(row!, null)).toBe(Date.parse('2026-12-09T10:34:00.000Z'))
+  })
+
+  it("prefers its pane's state start seen here, and says nothing when no one knows it", () => {
+    const [row] = teamSidebarLeads(hosts(5_000), projectOf, null)
+    expect(teamSidebarLeadActiveSince(row!, 9_000)).toBe(9_000)
+    const [older] = teamSidebarLeads(hosts(), projectOf, null)
+    expect(teamSidebarLeadActiveSince(older!, null)).toBeNull()
   })
 })
