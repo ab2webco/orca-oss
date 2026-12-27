@@ -18,7 +18,7 @@ import { attachRepoAndOpenTerminal, createRestartSession } from './helpers/orca-
 import { writeSettings } from './helpers/settings-write'
 import {
   ensureTerminalVisible,
-  switchToOtherWorktree,
+  switchToWorktree,
   waitForActiveWorktree,
   waitForSessionReady
 } from './helpers/store'
@@ -28,6 +28,7 @@ import {
   waitForActivePanePtyId
 } from './helpers/terminal'
 import { RuntimeClient } from '../../src/cli/runtime-client'
+import type { RuntimeWorktreeCreateResult } from '../../src/shared/runtime-types'
 
 type Leads = { leads: { project: string; handle: string; paneKey?: string }[] }
 
@@ -61,6 +62,7 @@ test('lists a lead after a restart while its tab is not mounted and the daemon s
   const session = createRestartSession(testInfo)
   let firstApp: ElectronApplication | null = null
   let secondApp: ElectronApplication | null = null
+  let ownWorktree: { path: string; branch: string } | null = null
   try {
     const first = await session.launch()
     firstApp = first.app
@@ -94,9 +96,29 @@ test('lists a lead after a restart while its tab is not mounted and the daemon s
     })
     expect(registered.result).toEqual({ registered: true })
 
-    // Why another worktree: the restarted window opens there, so the lead's tab never mounts.
-    const other = await switchToOtherWorktree(first.page, worktreeId)
-    expect(other, 'the seeded repo has no second worktree').not.toBeNull()
+    // Why another worktree: the restarted window opens there, so the lead's tab never mounts. Why its
+    // own: a worktree another spec seeded may be gone by the time this one runs (ORCA-1821 F5).
+    const repoId = worktreeId.split('::')[0]
+    const created = (
+      await client.call<RuntimeWorktreeCreateResult>('worktree.create', {
+        repo: `id:${repoId}`,
+        name: `unmounted-lead-${Date.now()}`,
+        noParent: true,
+        activate: false
+      })
+    ).result.worktree
+    ownWorktree = { path: created.git.path, branch: created.git.branch }
+    const other = created.id
+    expect(other).not.toBe(worktreeId)
+    await expect
+      .poll(() =>
+        first.page.evaluate(
+          (id) => Boolean(window.__store?.getState().getKnownWorktreeById(id)),
+          other
+        )
+      )
+      .toBe(true)
+    await switchToWorktree(first.page, other)
     await expect.poll(() => waitForActiveWorktree(first.page)).toBe(other)
     await ensureTerminalVisible(first.page)
     await session.close(first.app)
@@ -147,5 +169,18 @@ test('lists a lead after a restart while its tab is not mounted and the daemon s
     }
     await session.dispose()
     rmSync(fakeDir, { recursive: true, force: true })
+    // Why git: the app is closed by now, and later specs share the seeded repo.
+    if (ownWorktree) {
+      for (const args of [
+        ['worktree', 'remove', '--force', ownWorktree.path],
+        ['branch', '-D', ownWorktree.branch.replace(/^refs\/heads\//, '')]
+      ]) {
+        try {
+          execFileSync('git', ['-C', repoPath, ...args], { stdio: 'ignore' })
+        } catch {
+          // Why ignore: a worktree Orca never finished creating leaves nothing to remove.
+        }
+      }
+    }
   }
 })
