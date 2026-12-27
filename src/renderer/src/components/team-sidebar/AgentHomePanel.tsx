@@ -39,6 +39,7 @@ import { openLeadInbox, openLeadTab } from './team-sidebar-lead-home'
 import { useTeamSidebarAgentCard } from './use-team-sidebar-agent-card'
 import { AgentFacePainter } from './agent-face-painter'
 import { AgentHomeSkeleton } from './team-sidebar-skeleton'
+import { AgentHomeElsewhere } from './agent-home-elsewhere'
 
 function LeadHome({
   team,
@@ -154,6 +155,9 @@ export default function AgentHomePanel(): React.JSX.Element {
         <TeamReadError retry={read.retry} />
       </div>
     )
+  }
+  if (read.state === 'elsewhere') {
+    return <AgentHomeElsewhere name={read.name} hostId={read.hostId} />
   }
   if (read.state !== 'ready') {
     return (
