@@ -20785,6 +20785,7 @@
       "stepSearchedWeb": "Buscó en la web {{target}}",
       "needsYou": "Te necesita",
       "otherSessions": "Otras sesiones",
+      "countNeedsYou": "{{count}} te necesita",
       "countNeedsYou_one": "{{count}} te necesita",
       "countNeedsYou_other": "{{count}} te necesitan",
       "countWorking": "{{count}} trabajando",

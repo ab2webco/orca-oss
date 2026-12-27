@@ -20798,6 +20798,7 @@
       "stepSearchedWeb": "Searched the web for {{target}}",
       "needsYou": "Needs you",
       "otherSessions": "Other sessions",
+      "countNeedsYou": "{{count}} needs you",
       "countNeedsYou_one": "{{count}} needs you",
       "countNeedsYou_other": "{{count}} need you",
       "countWorking": "{{count}} working",
