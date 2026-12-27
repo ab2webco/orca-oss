@@ -35,6 +35,7 @@ import { TeamReadNoticeConnected } from '@/components/team-panel/team-panel-read
 import { teamSidebarProjectLead } from './team-sidebar-leads'
 import { TeamSidebarNoLeadConnected } from './team-sidebar-no-lead'
 import { TeamSidebarAgents } from './team-sidebar-sections'
+import { leadHomeStatusOf } from './agent-home-lead-status'
 import { TeamSidebarProjectsSection } from './team-sidebar-projects'
 import { TeamSidebarWorkingNow } from './team-sidebar-working-now'
 import { useTeamSidebarProjectRows } from './use-team-sidebar-projects'
@@ -91,6 +92,7 @@ function TeamView({ team }: { team: TeamPanelGameModel }): React.JSX.Element {
       )}
       <TeamSidebarAgents
         lead={team.lead}
+        leadState={leadHomeStatusOf(team.lead, team.stopped, team.lead.name).text}
         groups={groups}
         look={look}
         now={now}

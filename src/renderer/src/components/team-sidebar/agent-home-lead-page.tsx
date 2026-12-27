@@ -44,7 +44,7 @@ export function LeadPage({
         characterKey={lead.characterKey}
         title={lead.name}
         line={status.text}
-        lineAsks={status.asks}
+        lineAsks={false}
         repoId={project?.repoId ?? null}
         project={project?.name ?? null}
         model={teamModelText(lead.model)}

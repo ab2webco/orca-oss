@@ -53,6 +53,7 @@ async function mount(node: React.ReactNode): Promise<ReturnType<typeof createRoo
 const teamBlock = (
   <TeamSidebarAgents
     lead={lead}
+    leadState="Ready"
     groups={[]}
     look="plain"
     now={0}

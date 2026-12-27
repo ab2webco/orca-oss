@@ -215,10 +215,13 @@ export function TeamSidebarAgents({
   now,
   selectedPaneKey,
   machines,
+  leadState,
   onSelectLead,
   onSelectMember
 }: {
   lead: TeamLeadCard
+  /** The lead's state line, the one its Home says (ORCA-1783). */
+  leadState: string
   groups: readonly TeamSidebarHostGroup[]
   look: GamePanelLook
   now: number
@@ -241,6 +244,8 @@ export function TeamSidebarAgents({
       <div className="flex flex-col px-1">
         <AgentRowButton
           row={{ role: 'lead', card: teamSidebarLeadRowCard(lead) }}
+          // Why plain: the owner's question has its tone in Needs you and the rail badge (ORCA-1783).
+          activity={{ text: leadState, asks: false }}
           look={look}
           now={now}
           current={selectedPaneKey === lead.paneKey}

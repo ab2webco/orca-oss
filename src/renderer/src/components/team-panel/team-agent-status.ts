@@ -61,6 +61,18 @@ export function teamLeadStatusOf(
   }
 }
 
+/**
+ * The lead's state in one line, as its Team row and its Home both say it: waiting on its members,
+ * what it runs now, or its plain condition. The owner's question is left to Needs you and the rail
+ * badge, so neither surface says it (ORCA-1783).
+ */
+export function teamLeadStateText(
+  lead: Pick<TeamLeadCard, 'status' | 'condition' | 'liveAction' | 'waitingOn'>
+): string {
+  const view = teamLeadStatusOf({ ...lead, ownerAsk: null })
+  return view.line ?? view.label
+}
+
 /** A member's status, read by its left row, the lead's Home and its own Home alike. */
 export function teamMemberStatusOf(
   member: Pick<

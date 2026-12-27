@@ -23,6 +23,7 @@ vi.mock('./team-sidebar-host-header', () => ({
 }))
 
 const { TeamSidebarAgents } = await import('./team-sidebar-sections')
+const { leadHomeStatusOf } = await import('./agent-home-lead-status')
 
 const lead = {
   paneKey: 'tab:lead',
@@ -71,6 +72,7 @@ async function mountTeam(): Promise<void> {
     root.render(
       <TeamSidebarAgents
         lead={lead}
+        leadState={leadHomeStatusOf(lead, null).text}
         groups={[{ key: 'remote:env-m1', label: 'm1', reachable: false, members: [pebble] }]}
         look="plain"
         now={0}

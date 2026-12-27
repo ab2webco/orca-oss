@@ -7,8 +7,15 @@ import { RuntimeClient } from '../../../src/cli/runtime-client'
 
 export const QUESTION = 'Ship the Team sidebar to the lab build?'
 
-/** A live lead named Alfred, working, with one open owner question: its condition and its status disagree. */
-export async function startLead(app: ElectronApplication, page: Page): Promise<void> {
+/**
+ * A live lead named Alfred, working, with one open owner question unless `ask` is false: its
+ * condition and its status disagree.
+ */
+export async function startLead(
+  app: ElectronApplication,
+  page: Page,
+  { ask = true }: { ask?: boolean } = {}
+): Promise<void> {
   const worktreeId = await waitForActiveWorktree(page)
   await ensureTerminalVisible(page)
   await waitForActivePanePtyId(page)
@@ -42,6 +49,9 @@ export async function startLead(app: ElectronApplication, page: Page): Promise<v
     state: 'working',
     prompt: 'Lead the team'
   })
+  if (!ask) {
+    return
+  }
   await client.call('game.ownerAsk', {
     worktreeId,
     terminalHandle: lead,
