@@ -73,6 +73,10 @@ async function mountTeam(): Promise<void> {
       <TeamSidebarAgents
         lead={lead}
         leadState={leadHomeStatusOf(lead, null).text}
+        projectName="orca-oss"
+        open
+        onToggle={() => {}}
+        questionCount={0}
         groups={[{ key: 'remote:env-m1', label: 'm1', reachable: false, members: [pebble] }]}
         look="plain"
         now={0}

@@ -22494,6 +22494,12 @@
     },
     "workingNow": {
       "team": "{{count}} in {{lead}}'s team"
+    },
+    "teams": {
+      "show": "Show {{project}}'s team",
+      "hide": "Hide {{project}}'s team",
+      "unseen": "{{count}} more not shown here",
+      "noAgents": "No agents"
     }
   },
   "rightSidebar": {

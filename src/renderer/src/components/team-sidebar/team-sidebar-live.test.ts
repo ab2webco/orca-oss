@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import type { AgentStatusEntry } from '../../../../shared/agent-status-types'
-import { teamSidebarLiveOf, teamSidebarProjectLive } from './team-sidebar-live'
+import {
+  teamSidebarLeadMemberLines,
+  teamSidebarLiveOf,
+  teamSidebarProjectLive
+} from './team-sidebar-live'
 
 const NOW = 1_000_000
 const LEAF = ['1', '2', '3', '4'].map((n) => `00000000-0000-4000-8000-00000000000${n}`)
@@ -87,5 +91,32 @@ describe('teamSidebarProjectLive', () => {
     )
 
     expect(count.unseen).toEqual({ working: 0, waiting: 0 })
+  })
+})
+
+// ORCA-1783: another project's team opens to the members its lead launched, as this window sees them.
+describe('teamSidebarLeadMemberLines', () => {
+  it("lists the agents whose parent is the lead's pane, by worktree, never the lead or others", () => {
+    const lead = `tab-l:${LEAF[0]}`
+    const child = (paneKey: string, parent: string, over: Partial<AgentStatusEntry> = {}) =>
+      entry(paneKey, {
+        orchestration: { parentPaneKey: parent },
+        ...over
+      } as Partial<AgentStatusEntry>)
+    const panes = teamSidebarLeadMemberLines(
+      [
+        entry(lead),
+        child(`tab-b:${LEAF[1]}`, lead),
+        child(`tab-c:${LEAF[2]}`, lead, { state: 'done' }),
+        child(`tab-x:${LEAF[3]}`, `tab-other:${LEAF[0]}`)
+      ],
+      { 'w-b': [{ id: 'tab-b' }], 'w-c': [{ id: 'tab-c' }], 'w-x': [{ id: 'tab-x' }] },
+      lead
+    )
+
+    expect(panes.map((line) => JSON.parse(line) as { worktreeId: string; state: string })).toEqual([
+      expect.objectContaining({ worktreeId: 'w-b', state: 'working' }),
+      expect.objectContaining({ worktreeId: 'w-c', state: 'done' })
+    ])
   })
 })

@@ -19,6 +19,7 @@ const row = (overrides: Partial<TeamSidebarLeadRow> = {}): TeamSidebarLeadRow =>
   unproven: false,
   current: true,
   team: null,
+  offline: false,
   ...overrides
 })
 

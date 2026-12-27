@@ -33,7 +33,13 @@ vi.mock('./team-sidebar-host-header', () => ({
 const { TeamSidebarAgents } = await import('./team-sidebar-sections')
 const { AgentHomeNow } = await import('./agent-home-now')
 
-const lead = { paneKey: 'tab:lead', worktreeId: null, branch: null } as unknown as TeamLeadCard
+const lead = {
+  paneKey: 'tab:lead',
+  worktreeId: null,
+  branch: null,
+  name: 'Alfred',
+  characterKey: null
+} as unknown as TeamLeadCard
 
 const roots: ReturnType<typeof createRoot>[] = []
 afterEach(async () => {
@@ -54,6 +60,10 @@ const teamBlock = (
   <TeamSidebarAgents
     lead={lead}
     leadState="Ready"
+    projectName="orca-oss"
+    open
+    onToggle={() => {}}
+    questionCount={0}
     groups={[]}
     look="plain"
     now={0}

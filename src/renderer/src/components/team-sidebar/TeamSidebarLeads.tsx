@@ -1,9 +1,6 @@
 import React, { useMemo } from 'react'
-import { cn } from '@/lib/utils'
 import { translate } from '@/i18n/i18n'
 import { useAppStore } from '@/store'
-import { TeamStatusMark } from '@/components/team-panel/TeamStatusMark'
-import { teamAgeLabel, teamAgeText } from '@/components/team-panel/team-card-text'
 import type { TeamStatus } from '../../../../shared/team-panel-model-types'
 import {
   teamSidebarLeadActiveSince,
@@ -12,12 +9,12 @@ import {
   workspacesLeadRows,
   type TeamSidebarLeadRow
 } from './team-sidebar-leads'
-import {
-  ROW_BUTTON,
-  ROW_CURRENT,
-  useGoToLeadShortcut,
-  TeamSidebarSectionLabel
-} from './team-sidebar-sections'
+import { useGoToLeadShortcut, TeamSidebarSectionLabel } from './team-sidebar-sections'
+import { TeamSidebarTeamRow } from './team-sidebar-team-row'
+import { TeamSidebarLeadMembers } from './team-sidebar-lead-members'
+import { teamSidebarOtherLeadState } from './team-sidebar-teams'
+import { useTeamSidebarTeamOpen } from './use-team-sidebar-team-open'
+import { useTeamSidebarProjectQuestions } from './use-team-sidebar-projects'
 import { useNow } from '@/components/dashboard/useNow'
 import { useSidebarTeamRosterStore } from '@/components/sidebar/sidebar-team-roster'
 import { useTeamSidebarLeads } from './use-team-sidebar-leads'
@@ -45,47 +42,43 @@ function LeadRow({
   const paneStateStartedAt = useAppStore((s) =>
     row.paneKey ? (s.agentStatusByPaneKey.get(row.paneKey)?.stateStartedAt ?? null) : null
   )
+  const questions = useTeamSidebarProjectQuestions(row.projectName)
+  const { open, toggle } = useTeamSidebarTeamOpen(row.projectName, row.current)
   const since = teamSidebarLeadActiveSince(row, paneStateStartedAt)
-  const status = teamSidebarLeadStatus(row, paneState, row.current ? openTeamStatus : null)
-  const detail = [
+  const status = row.offline
+    ? null
+    : teamSidebarLeadStatus(row, paneState, row.current ? openTeamStatus : null)
+  const leadName =
+    teamSidebarLeadName(row, openLeadName) ?? translate('teamPanel.lead.badge', 'Lead')
+  const note = [
     row.hostLabel,
-    row.unproven ? translate('teamSidebar.leads.unproven', 'Not shown running') : null
+    row.offline ? translate('teamSidebar.host.offline', 'Offline') : null
   ].filter((part): part is string => part !== null)
-  const ageLabel = since !== null ? teamAgeLabel(since, now) : undefined
-  const button = (
-    <button
-      type="button"
-      data-team-sidebar-lead={row.key}
-      data-current={row.current ? 'true' : undefined}
-      onClick={() => onSelect(row)}
-      className={cn(ROW_BUTTON, 'flex flex-col py-0.5', row.current && ROW_CURRENT)}
+  return (
+    <TeamSidebarTeamRow
+      projectName={row.projectName}
+      leadName={leadName}
+      face={{ characterKey: null, name: leadName, status, dot: true }}
+      state={row.offline ? null : teamSidebarOtherLeadState(row, paneState, status)}
+      note={note.length > 0 ? note.join(' · ') : null}
+      since={row.offline ? null : since}
+      now={now}
+      // Why none offline: the counts are the last read's, and the host may have moved on.
+      counts={
+        row.offline
+          ? { working: 0, needsYou: 0 }
+          : { working: row.team?.working ?? 0, needsYou: (row.team?.waiting ?? 0) + questions }
+      }
+      current={row.current}
+      open={open}
+      onToggle={toggle}
+      onSelect={() => onSelect(row)}
+      selectData={{ 'data-team-sidebar-lead': row.key }}
+      sceneKey={null}
     >
-      <span className="flex h-6 w-full min-w-0 items-center gap-[7px] text-[12.5px]">
-        <span className="grid w-3.5 shrink-0 place-items-center">
-          {status ? <TeamStatusMark status={status} /> : null}
-        </span>
-        <span className="flex min-w-0 flex-1 items-center truncate">
-          <b className="truncate font-medium text-foreground">{row.projectName}</b>
-          <span className="ml-1.5 truncate text-[11.5px] text-muted-foreground">
-            {teamSidebarLeadName(row, openLeadName) ?? translate('teamPanel.lead.badge', 'Lead')}
-          </span>
-        </span>
-        <span
-          title={ageLabel}
-          aria-label={ageLabel}
-          className="shrink-0 text-[11px] tabular-nums text-muted-foreground"
-        >
-          {since !== null ? teamAgeText(since, now) : null}
-        </span>
-      </span>
-      {detail.length > 0 ? (
-        <span className="-mt-1 truncate pl-[21px] text-[11.5px] leading-4 text-muted-foreground">
-          {detail.join(' · ')}
-        </span>
-      ) : null}
-    </button>
+      <TeamSidebarLeadMembers lead={row} now={now} />
+    </TeamSidebarTeamRow>
   )
-  return button
 }
 
 /** Every project's lead, above everything else, as upstream lists its Bots first (ORCA-1652). */
@@ -94,9 +87,12 @@ export function TeamSidebarLeads({
   openTeamStatus,
   openLeadName,
   now,
-  onSelect
+  onSelect,
+  heading = true
 }: {
   rows: readonly TeamSidebarLeadRow[]
+  /** False when the Leads heading already sits above the open project's team (ORCA-1783). */
+  heading?: boolean
   openTeamStatus: TeamStatus | null
   /** The open team's lead name, as its card shows it; null when no team is open. */
   openLeadName: string | null
@@ -109,11 +105,13 @@ export function TeamSidebarLeads({
   }
   return (
     <section data-team-sidebar-section="leads">
-      <TeamSidebarSectionLabel
-        title={translate('teamSidebar.leads.title', 'Leads')}
-        count={rows.length}
-        shortcuts={goToLead}
-      />
+      {heading ? (
+        <TeamSidebarSectionLabel
+          title={translate('teamSidebar.leads.title', 'Leads')}
+          count={rows.length}
+          shortcuts={goToLead}
+        />
+      ) : null}
       <div className="flex flex-col px-1">
         {rows.map((row) => (
           <LeadRow

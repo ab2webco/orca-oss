@@ -30,10 +30,12 @@ import {
 import { TeamSidebarMemberActions } from './TeamSidebarMemberActions'
 import { TeamSidebarHostHeader, teamMachineOfGroup } from './team-sidebar-host-header'
 import { TeamSidebarNoAgents } from './team-sidebar-no-agents'
+import { TeamSidebarTeamRow } from './team-sidebar-team-row'
+import { teamAgentMarkOf, teamAgentToneOf } from '@/components/team-panel/team-agent-status'
 
-export const ROW_BUTTON =
-  'relative w-full rounded-md px-2 text-left transition-colors hover:bg-worktree-sidebar-foreground/8 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-worktree-sidebar-ring'
-export const ROW_CURRENT = 'bg-worktree-sidebar-accent text-worktree-sidebar-accent-foreground'
+import { ROW_BUTTON, ROW_CURRENT } from './team-sidebar-row-classes'
+
+export { ROW_BUTTON, ROW_CURRENT }
 
 type SectionShortcut = { combo: ShortcutKeyComboDetails | undefined; title: string }
 
@@ -103,10 +105,13 @@ export function useGoToLeadShortcut(): readonly SectionShortcut[] {
  */
 function LeadHint({
   shortcuts,
-  account
+  account,
+  branch
 }: {
   shortcuts: readonly SectionShortcut[]
   account: string | null
+  /** The lead's branch when it is off the main checkout. */
+  branch: string | null
 }): React.JSX.Element {
   return (
     <>
@@ -119,6 +124,7 @@ function LeadHint({
         ) : null
       )}
       {account ? <span>{account}</span> : null}
+      {branch ? <span className="font-mono">{branch}</span> : null}
     </>
   )
 }
@@ -131,8 +137,6 @@ function AgentRowButton({
   child,
   onSelect,
   actions = null,
-  leadBranch,
-  hint = null,
   activity = sidebarTeamRowActivity(row)
 }: {
   row: SidebarTeamRow
@@ -143,57 +147,39 @@ function AgentRowButton({
   onSelect: () => void
   /** One-click actions shown on hover, focus and selection; a sibling, since a button cannot nest one. */
   actions?: React.ReactNode
-  /** The lead row's branch, or none: given, the lead draws plain (ORCA-1783). */
-  leadBranch?: string | null
-  /** The row's tooltip: the lead's Go to the lead keys and its account. */
-  hint?: React.ReactNode
   /** The line under the name; null leaves it out. */
   activity?: SidebarTeamRowLines['activity']
 }): React.JSX.Element {
   const since = useSidebarTeamRowSince(row)
-  const account = row.role === 'lead' ? (row.card.account?.email ?? null) : null
   const { lit, rowProps } = useTeamSceneHoverRow<HTMLDivElement>(
     row.role === 'lead' ? 'lead' : row.card.paneKey
   )
-  const button = (
-    <button
-      type="button"
-      data-team-sidebar-agent={row.card.paneKey}
-      data-current={current ? 'true' : undefined}
-      onClick={onSelect}
-      data-team-card-lit={lit ? '' : undefined}
-      data-team-sidebar-shortcut={hint ? '' : undefined}
-      className={cn(ROW_BUTTON, child && 'pl-6', current && ROW_CURRENT, lit && TEAM_ROW_LIT_CLASS)}
-    >
-      <SidebarTeamAgentRow
-        row={row}
-        look={look}
-        showPr
-        now={now}
-        since={since}
-        child={child}
-        lines={{
-          activity,
-          // Why the lead's account: with several Claude accounts the owner must see which one it runs on.
-          extra: leadBranch === undefined ? account : null
-        }}
-        actionSlot={actions ? (current ? 'always' : 'hover') : null}
-        plainLeadBranch={leadBranch}
-      />
-    </button>
-  )
   return (
     <div {...rowProps} className="group/row relative">
-      {hint ? (
-        <Tooltip>
-          <TooltipTrigger asChild>{button}</TooltipTrigger>
-          <TooltipContent side="right" sideOffset={6} className="flex flex-col gap-1">
-            {hint}
-          </TooltipContent>
-        </Tooltip>
-      ) : (
-        button
-      )}
+      <button
+        type="button"
+        data-team-sidebar-agent={row.card.paneKey}
+        data-current={current ? 'true' : undefined}
+        onClick={onSelect}
+        data-team-card-lit={lit ? '' : undefined}
+        className={cn(
+          ROW_BUTTON,
+          child && 'pl-6',
+          current && ROW_CURRENT,
+          lit && TEAM_ROW_LIT_CLASS
+        )}
+      >
+        <SidebarTeamAgentRow
+          row={row}
+          look={look}
+          showPr
+          now={now}
+          since={since}
+          child={child}
+          lines={{ activity, extra: null }}
+          actionSlot={actions ? (current ? 'always' : 'hover') : null}
+        />
+      </button>
       {actions ? (
         <div
           className={cn(
@@ -210,18 +196,29 @@ function AgentRowButton({
 
 export function TeamSidebarAgents({
   lead,
+  leadState,
+  projectName,
+  open,
+  onToggle,
+  questionCount,
   groups,
   look,
   now,
   selectedPaneKey,
   machines,
-  leadState,
   onSelectLead,
   onSelectMember
 }: {
   lead: TeamLeadCard
   /** The lead's state line, the one its Home says (ORCA-1783). */
   leadState: string
+  /** The open project's name, the team row's title. */
+  projectName: string
+  /** The team shows its members (ORCA-1783). */
+  open: boolean
+  onToggle: () => void
+  /** Open owner questions, counted with the members that need the person. */
+  questionCount: number
   groups: readonly TeamSidebarHostGroup[]
   look: GamePanelLook
   now: number
@@ -237,58 +234,82 @@ export function TeamSidebarAgents({
   const leadOnMain = useAppStore((s) =>
     lead.worktreeId ? (s.getKnownWorktreeById(lead.worktreeId)?.isMainWorktree ?? null) : null
   )
+  const leadSince = useSidebarTeamRowSince({ role: 'lead', card: lead })
   const onlyHere = groups.length === 1 && groups[0].key === 'local'
-  // Why no heading: the header above already names the team; a second "Team 0" said it twice (ORCA-1783).
+  const members = groups.flatMap((group) => group.members)
+  const counts = {
+    working: members.filter((card) => card.status === 'working').length,
+    needsYou:
+      members.filter((card) => card.needsYou || card.status === 'attention').length + questionCount
+  }
+  const rowCard = teamSidebarLeadRowCard(lead)
+  const branch = teamSidebarLeadBranch(lead.branch, leadOnMain)
+  // Why no heading: the Leads heading above already names the list (ORCA-1783).
   return (
     <section data-team-sidebar-section="team" className="pt-1.5">
       <div className="flex flex-col px-1">
-        <AgentRowButton
-          row={{ role: 'lead', card: teamSidebarLeadRowCard(lead) }}
-          // Why plain: the owner's question has its tone in Needs you and the rail badge (ORCA-1783).
-          activity={{ text: leadState, asks: false }}
-          look={look}
+        <TeamSidebarTeamRow
+          projectName={projectName}
+          leadName={look === 'game' ? lead.name : null}
+          face={{
+            characterKey: lead.characterKey,
+            name: lead.name,
+            status: teamAgentToneOf({ role: 'lead', card: rowCard }),
+            dot: teamAgentMarkOf({ role: 'lead', card: rowCard })
+          }}
+          state={leadState}
+          note={null}
+          since={leadSince}
           now={now}
+          counts={counts}
           current={selectedPaneKey === lead.paneKey}
-          child={false}
+          open={open}
+          onToggle={onToggle}
           onSelect={onSelectLead}
-          leadBranch={teamSidebarLeadBranch(lead.branch, leadOnMain)}
+          selectData={{ 'data-team-sidebar-agent': lead.paneKey, 'data-sidebar-team-row': 'lead' }}
+          sceneKey="lead"
           hint={
-            goToLead.some((item) => item.combo) || lead.account?.email ? (
-              <LeadHint shortcuts={goToLead} account={lead.account?.email ?? null} />
+            goToLead.some((item) => item.combo) || lead.account?.email || branch ? (
+              <LeadHint
+                shortcuts={goToLead}
+                account={lead.account?.email ?? null}
+                branch={branch}
+              />
             ) : null
           }
-        />
-        {memberCount === 0 ? <TeamSidebarNoAgents leadKey={lead.paneKey} /> : null}
-        {groups.map((group) => (
-          <div key={group.key} data-team-sidebar-host={group.key} className="flex flex-col">
-            {/* Why: with every member on this machine a host heading only repeats it (ORCA-1783). */}
-            {onlyHere ? null : (
-              <TeamSidebarHostHeader
-                group={group}
-                machine={teamMachineOfGroup(group.key, machines)}
-              />
-            )}
-            {group.members.map((card) => (
-              <AgentRowButton
-                key={card.paneKey}
-                row={{ role: 'member', card }}
-                look={look}
-                now={now}
-                current={selectedPaneKey === card.paneKey}
-                child
-                onSelect={() => onSelectMember(card)}
-                // Why: the heading already reads Offline; "Host unreachable" under it said it twice (ORCA-1783).
-                activity={!group.reachable && card.condition === 'unreachable' ? null : undefined}
-                // Why: with its Home open, the header holds these; one action, one place (ORCA-1652).
-                actions={
-                  homePaneKey === card.paneKey ? null : (
-                    <TeamSidebarMemberActions card={card} offline={!group.reachable} />
-                  )
-                }
-              />
-            ))}
-          </div>
-        ))}
+        >
+          {memberCount === 0 ? <TeamSidebarNoAgents leadKey={lead.paneKey} /> : null}
+          {groups.map((group) => (
+            <div key={group.key} data-team-sidebar-host={group.key} className="flex flex-col">
+              {/* Why: with every member on this machine a host heading only repeats it (ORCA-1783). */}
+              {onlyHere ? null : (
+                <TeamSidebarHostHeader
+                  group={group}
+                  machine={teamMachineOfGroup(group.key, machines)}
+                />
+              )}
+              {group.members.map((card) => (
+                <AgentRowButton
+                  key={card.paneKey}
+                  row={{ role: 'member', card }}
+                  look={look}
+                  now={now}
+                  current={selectedPaneKey === card.paneKey}
+                  child
+                  onSelect={() => onSelectMember(card)}
+                  // Why: the heading already reads Offline; "Host unreachable" under it said it twice (ORCA-1783).
+                  activity={!group.reachable && card.condition === 'unreachable' ? null : undefined}
+                  // Why: with its Home open, the header holds these; one action, one place (ORCA-1652).
+                  actions={
+                    homePaneKey === card.paneKey ? null : (
+                      <TeamSidebarMemberActions card={card} offline={!group.reachable} />
+                    )
+                  }
+                />
+              ))}
+            </div>
+          ))}
+        </TeamSidebarTeamRow>
       </div>
     </section>
   )

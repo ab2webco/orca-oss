@@ -25,6 +25,8 @@ export type TeamSidebarLeadHost = {
   leads: readonly TeamSidebarLeadListing[]
   /** `game.leadTeams`; absent or null from a host older than it. */
   teams?: readonly GameLeadTeamCount[] | null
+  /** The last read of this host's leads failed; its rows are the read before (ORCA-1783). */
+  offline?: boolean
 }
 
 export type TeamSidebarLeadTeam = Pick<
@@ -50,6 +52,8 @@ export type TeamSidebarLeadRow = {
   current: boolean
   /** Its members as its host counts them; null when the host does not count them (ORCA-1757). */
   team: TeamSidebarLeadTeam | null
+  /** Its host did not answer the last read, so its state is unknown (ORCA-1783). */
+  offline: boolean
 }
 
 /**
@@ -94,7 +98,8 @@ export function teamSidebarLeads(
               waiting: team.waiting,
               ...(team.stateSince !== undefined ? { stateSince: team.stateSince } : {})
             }
-          : null
+          : null,
+        offline: host.offline === true
       }
     })
   )

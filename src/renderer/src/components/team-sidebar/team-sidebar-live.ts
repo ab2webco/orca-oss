@@ -84,3 +84,52 @@ export function teamSidebarProjectLive(
   }
   return { working: working + unseen.working, waiting: waiting + unseen.waiting, unseen }
 }
+
+export type TeamSidebarLeadMember = {
+  worktreeId: string
+  paneKey: string
+  state: AgentStatusEntry['state']
+  name: string
+  since: number
+}
+
+/**
+ * Another lead's members this window sees: the agents whose orchestration parent is the lead's
+ * pane, as its host writes it. Each is one JSON line, so a store selector stays equal while
+ * nothing changed (ORCA-1783).
+ */
+export function teamSidebarLeadMemberLines(
+  entries: Iterable<AgentStatusEntry>,
+  tabsByWorktree: Readonly<Record<string, readonly { id: string }[]>>,
+  leadPaneKey: string
+): string[] {
+  const lead = hostPaneKeyOf(leadPaneKey)
+  const worktreeIdByTabId = new Map<string, string>()
+  for (const [worktreeId, tabs] of Object.entries(tabsByWorktree)) {
+    for (const tab of tabs) {
+      worktreeIdByTabId.set(tab.id, worktreeId)
+    }
+  }
+  const lines: string[] = []
+  for (const entry of entries) {
+    const parent = entry.orchestration?.parentPaneKey
+    if (!parent || hostPaneKeyOf(parent) !== lead || hostPaneKeyOf(entry.paneKey) === lead) {
+      continue
+    }
+    const worktreeId = resolveAgentStatusWorktreeId(entry, worktreeIdByTabId)
+    if (!worktreeId) {
+      continue
+    }
+    const name =
+      entry.orchestration?.displayName ?? entry.orchestration?.taskTitle ?? entry.prompt.trim()
+    const member: TeamSidebarLeadMember = {
+      worktreeId,
+      paneKey: entry.paneKey,
+      state: entry.state,
+      name: name || entry.paneKey,
+      since: entry.stateStartedAt
+    }
+    lines.push(JSON.stringify(member))
+  }
+  return lines.sort()
+}

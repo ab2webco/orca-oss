@@ -9,6 +9,10 @@ export type TeamSidebarProjectPrefs = {
   /** Project names (a project folds the same repo on every host), pinned on top. */
   pinned: string[]
   othersOpen: boolean
+  /** Teams the person opened in the Team list, by project name; absent when none (ORCA-1783). */
+  teamsOpen?: string[]
+  /** Teams the person closed, by project name, so the open project's team stays closed too. */
+  teamsClosed?: string[]
 }
 
 export const DEFAULT_TEAM_SIDEBAR_PROJECT_PREFS: TeamSidebarProjectPrefs = {
@@ -25,6 +29,11 @@ const MAX_TEXT = 500
 const textOf = (value: unknown): string | null =>
   typeof value === 'string' && value.length > 0 && value.length <= MAX_TEXT ? value : null
 
+const namesOf = (value: unknown): string[] =>
+  Array.isArray(value)
+    ? [...new Set(value.flatMap((one) => textOf(one) ?? []))].slice(0, MAX_PINNED)
+    : []
+
 /** Absent stays absent; anything else reads as valid prefs, each bad field at its default. */
 export function normalizeTeamSidebarProjectPrefs(
   value: unknown
@@ -34,13 +43,14 @@ export function normalizeTeamSidebarProjectPrefs(
   }
   const raw = value as Record<string, unknown>
   const chip = TEAM_SIDEBAR_PROJECT_CHIPS.find((one) => one === raw.chip) ?? 'all'
-  const pinned = Array.isArray(raw.pinned)
-    ? [...new Set(raw.pinned.flatMap((one) => textOf(one) ?? []))].slice(0, MAX_PINNED)
-    : []
+  const teamsOpen = namesOf(raw.teamsOpen)
+  const teamsClosed = namesOf(raw.teamsClosed)
   return {
     chip,
     hostId: textOf(raw.hostId),
-    pinned,
-    othersOpen: raw.othersOpen === true
+    pinned: namesOf(raw.pinned),
+    othersOpen: raw.othersOpen === true,
+    ...(teamsOpen.length > 0 ? { teamsOpen } : {}),
+    ...(teamsClosed.length > 0 ? { teamsClosed } : {})
   }
 }

@@ -118,7 +118,8 @@ describe('workspacesLeadRows', () => {
     since: null,
     unproven: false,
     current: false,
-    team: null
+    team: null,
+    offline: false
   })
 
   it('leaves out the lead the workspace list already draws as its team row', () => {

@@ -30,7 +30,8 @@ const lead: TeamSidebarLeadRow = {
   since: null,
   unproven: false,
   current: false,
-  team: { members: 4, working: 3, waiting: 0 }
+  team: { members: 4, working: 3, waiting: 0 },
+  offline: false
 }
 
 function row(name: string, over: Partial<TeamSidebarProjectRow>): TeamSidebarProjectRow {

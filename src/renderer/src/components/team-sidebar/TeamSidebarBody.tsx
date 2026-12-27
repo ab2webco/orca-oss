@@ -34,8 +34,13 @@ import { useTeamSceneStyle } from '@/components/team-scene/use-team-scene-style'
 import { TeamReadNoticeConnected } from '@/components/team-panel/team-panel-read-error'
 import { teamSidebarProjectLead } from './team-sidebar-leads'
 import { TeamSidebarNoLeadConnected } from './team-sidebar-no-lead'
-import { TeamSidebarAgents } from './team-sidebar-sections'
+import {
+  TeamSidebarAgents,
+  TeamSidebarSectionLabel,
+  useGoToLeadShortcut
+} from './team-sidebar-sections'
 import { leadHomeStatusOf } from './agent-home-lead-status'
+import { useTeamSidebarTeamOpen } from './use-team-sidebar-team-open'
 import { TeamSidebarProjectsSection } from './team-sidebar-projects'
 import { TeamSidebarWorkingNow } from './team-sidebar-working-now'
 import { useTeamSidebarProjectRows } from './use-team-sidebar-projects'
@@ -61,7 +66,13 @@ function TeamViewFaces({
   )
 }
 
-function TeamView({ team }: { team: TeamPanelGameModel }): React.JSX.Element {
+function TeamView({
+  team,
+  projectName
+}: {
+  team: TeamPanelGameModel
+  projectName: string
+}): React.JSX.Element {
   const look = useTeamPanelLook({ background: true })
   const now = useNow(30_000)
   const localHostName = useTeamSidebarLocalHostName()
@@ -73,6 +84,7 @@ function TeamView({ team }: { team: TeamPanelGameModel }): React.JSX.Element {
   const inboxVisible = useTeamInboxVisible()
   const queue = teamQueueEntriesOf(team)
   const leadRef = { paneKey: team.lead.paneKey, worktreeId: leadWorktreeId }
+  const teamOpen = useTeamSidebarTeamOpen(projectName, true)
   useRestoreTeamSelection(team.lead)
   const groups = useMemo(
     () => teamSidebarHostGroups(team.members, localHostName),
@@ -93,6 +105,10 @@ function TeamView({ team }: { team: TeamPanelGameModel }): React.JSX.Element {
       <TeamSidebarAgents
         lead={team.lead}
         leadState={leadHomeStatusOf(team.lead, team.stopped, team.lead.name).text}
+        projectName={projectName}
+        open={teamOpen.open}
+        onToggle={teamOpen.toggle}
+        questionCount={questions.length}
         groups={groups}
         look={look}
         now={now}
@@ -161,6 +177,7 @@ export function TeamSidebarBody(): React.JSX.Element {
   const source = useTeamPanelModel({ background: true })
   const startTeam = useStartTeam()
   const leads = useTeamSidebarLeads()
+  const goToLead = useGoToLeadShortcut()
   const now = useNow(30_000)
   const { rows: projectRows, live } = useTeamSidebarProjectRows(leads)
   const activeWorktreeId = useAppStore((s) => s.activeWorktreeId)
@@ -194,7 +211,7 @@ export function TeamSidebarBody(): React.JSX.Element {
 
   let body: React.JSX.Element
   if (team) {
-    body = <TeamView team={team} />
+    body = <TeamView team={team} projectName={openRow?.name ?? team.projectName} />
   } else if (section.kind === 'loading') {
     body = (
       <div data-team-sidebar-loading="">
@@ -235,11 +252,12 @@ export function TeamSidebarBody(): React.JSX.Element {
         <span className="text-[13px] font-semibold text-foreground">
           {translate('teamSidebar.rail.team', 'Team')}
         </span>
+        {/* Why not with a team: its row below names the project, once (ORCA-1783). */}
         <span
           data-team-sidebar-open-project=""
           className="min-w-0 flex-1 truncate text-xs text-muted-foreground"
         >
-          {openRow?.name ?? team?.projectName ?? ''}
+          {team ? '' : (openRow?.name ?? '')}
         </span>
         {/* Why only with no lead: the lead's Home header carries the same settings then. */}
         {team ? null : <TeamSidebarProjectSettings />}
@@ -254,9 +272,18 @@ export function TeamSidebarBody(): React.JSX.Element {
           now={now}
           onSelectLead={selectTeamSidebarLead}
         />
+        {/* Why one heading over every team: each lead is the same kind of row (ORCA-1783). */}
+        {team && otherLeads.length > 0 ? (
+          <TeamSidebarSectionLabel
+            title={translate('teamSidebar.leads.title', 'Leads')}
+            count={otherLeads.length + 1}
+            shortcuts={goToLead}
+          />
+        ) : null}
         {/* Why first: the open project, its lead and its team, then everything else (ORCA-1783). */}
         {body}
         <TeamSidebarLeads
+          heading={!team}
           rows={otherLeads}
           openTeamStatus={null}
           openLeadName={null}

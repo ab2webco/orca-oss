@@ -22505,6 +22505,12 @@
     },
     "workingNow": {
       "team": "{{count}} en el equipo de {{lead}}"
+    },
+    "teams": {
+      "show": "Mostrar el equipo de {{project}}",
+      "hide": "Ocultar el equipo de {{project}}",
+      "unseen": "{{count}} más sin mostrar aquí",
+      "noAgents": "Sin agentes"
     }
   },
   "rightSidebar": {

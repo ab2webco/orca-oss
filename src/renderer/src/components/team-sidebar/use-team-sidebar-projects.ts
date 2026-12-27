@@ -68,6 +68,11 @@ function useQuestionsByProject(): ReadonlyMap<string, number> {
   }, [hosts])
 }
 
+/** Open owner questions of one project, from every host's Inbox read (ORCA-1783). */
+export function useTeamSidebarProjectQuestions(name: string): number {
+  return useQuestionsByProject().get(name) ?? 0
+}
+
 /** Every project with its hosts, its leads and its live counts, one row per name (ORCA-1757). */
 export function useTeamSidebarProjectRows(leads: readonly TeamSidebarLeadRow[]): {
   rows: TeamSidebarProjectRow[]
