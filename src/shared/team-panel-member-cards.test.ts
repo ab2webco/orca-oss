@@ -62,8 +62,23 @@ describe('teamCardsOf', () => {
       condition: 'working',
       since: 5,
       liveAction: { kind: 'tool', tool: 'Bash', detail: null },
-      model: { label: 'Opus 5.5', effort: 'high', source: 'launch' }
+      // Why none: the project's choice is not what the session runs (ORCA-1783).
+      model: null
     })
+  })
+
+  // ORCA-1783: the lead's card said Opus 5.5 while its terminal said Sonnet 5.6.
+  it("names the lead's model only from its session, never the project's pick", () => {
+    const config = { autostart: false, cap: 4, agent: 'claude', model: 'Opus 5.5', effort: 'high' }
+    const served = teamCardsOf(
+      state([{ ...lead, launch: { model: 'Sonnet 5.6', effort: 'medium', source: 'session' } }], {
+        lead: config
+      }),
+      new Set()
+    )
+    expect(served?.lead.model).toMatchObject({ label: 'Sonnet 5.6', source: 'session' })
+    const unknown = teamCardsOf(state([lead], { lead: config }), new Set())
+    expect(unknown?.lead.model).toBeNull()
   })
 
   it('reads a member ticket, PR, host, model and account', () => {

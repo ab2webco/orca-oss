@@ -30,6 +30,7 @@ import type {
   TeamLeadCard,
   TeamLiveAction,
   TeamMemberCard,
+  TeamModel,
   TeamPullRequest,
   TeamStatus
 } from './team-panel-model-types'
@@ -217,6 +218,15 @@ function memberCardOf(
   }
 }
 
+/**
+ * The model the lead's card names: only what its session served, else none. The steward's, the
+ * advisor's or the project's choice named Opus 5.5 while the lead's terminal ran Sonnet 5.6 (ORCA-1783).
+ */
+export const teamLeadModelOf = (
+  leader: Pick<GameAgent, 'advisor' | 'launch' | 'steward'>
+): TeamModel | null =>
+  leader.launch?.source === 'session' && leader.launch.model ? teamAgentModelOf(leader) : null
+
 /** The lead and member cards of a game project; null when the state has no lead. */
 export function teamCardsOf(
   state: OrchestratorGameState,
@@ -245,7 +255,7 @@ export function teamCardsOf(
     condition: leaderCondition,
     since: leader.stateSince ?? null,
     liveAction: liveActionOf(leader),
-    model: teamAgentModelOf(leader, state.lead),
+    model: teamLeadModelOf(leader),
     account: accountOf(leader, state),
     ...gameAdvisorDecisionsOf(leader.advisor),
     ...teamStewardOf(leader.steward),
