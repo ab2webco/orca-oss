@@ -1,6 +1,6 @@
 import React from 'react'
 import { cn } from '@/lib/utils'
-import { useLocalHostName } from '@/lib/use-local-host-name'
+import { useTeamLocalHostName } from '@/lib/team-local-host-label'
 import { branchName } from '@/lib/git-utils'
 import { translate } from '@/i18n/i18n'
 import { HoverCard, HoverCardContent, HoverCardTrigger } from '@/components/ui/hover-card'
@@ -125,7 +125,7 @@ export function SidebarTeamHoverCard({
   children: React.ReactElement
 }): React.JSX.Element {
   const look = useSidebarTeamLook()
-  const localHostName = useLocalHostName()
+  const localHostName = useTeamLocalHostName()
   const [side, setSide] = React.useState<'right' | 'bottom'>('right')
   // Why on enter: the side must be known before the open delay ends and the card is placed.
   const placeFrom = (trigger: Element): void =>

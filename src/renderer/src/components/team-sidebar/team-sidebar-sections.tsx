@@ -8,7 +8,10 @@ import { useShortcutKeyComboDetails, type ShortcutKeyComboDetails } from '@/hook
 import { ShortcutKeyCombo } from '@/components/ShortcutKeyCombo'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { SidebarTeamAgentRow } from '@/components/sidebar/SidebarTeamAgentRow'
-import { sidebarTeamRowActivity } from '@/components/sidebar/sidebar-team-row-lines'
+import {
+  sidebarTeamRowActivity,
+  type SidebarTeamRowLines
+} from '@/components/sidebar/sidebar-team-row-lines'
 import {
   useSidebarTeamRowSince,
   type SidebarTeamRow
@@ -19,7 +22,11 @@ import type {
   TeamMachine,
   TeamMemberCard
 } from '../../../../shared/team-panel-model-types'
-import { teamSidebarLeadBranch, type TeamSidebarHostGroup } from './team-sidebar-model'
+import {
+  teamSidebarLeadBranch,
+  teamSidebarLeadRowCard,
+  type TeamSidebarHostGroup
+} from './team-sidebar-model'
 import { TeamSidebarMemberActions } from './TeamSidebarMemberActions'
 import { TeamSidebarHostHeader, teamMachineOfGroup } from './team-sidebar-host-header'
 import { TeamSidebarNoAgents } from './team-sidebar-no-agents'
@@ -125,7 +132,8 @@ function AgentRowButton({
   onSelect,
   actions = null,
   leadBranch,
-  hint = null
+  hint = null,
+  activity = sidebarTeamRowActivity(row)
 }: {
   row: SidebarTeamRow
   look: GamePanelLook
@@ -139,6 +147,8 @@ function AgentRowButton({
   leadBranch?: string | null
   /** The row's tooltip: the lead's Go to the lead keys and its account. */
   hint?: React.ReactNode
+  /** The line under the name; null leaves it out. */
+  activity?: SidebarTeamRowLines['activity']
 }): React.JSX.Element {
   const since = useSidebarTeamRowSince(row)
   const account = row.role === 'lead' ? (row.card.account?.email ?? null) : null
@@ -163,7 +173,7 @@ function AgentRowButton({
         since={since}
         child={child}
         lines={{
-          activity: sidebarTeamRowActivity(row),
+          activity,
           // Why the lead's account: with several Claude accounts the owner must see which one it runs on.
           extra: leadBranch === undefined ? account : null
         }}
@@ -230,7 +240,7 @@ export function TeamSidebarAgents({
     <section data-team-sidebar-section="team" className="pt-1.5">
       <div className="flex flex-col px-1">
         <AgentRowButton
-          row={{ role: 'lead', card: lead }}
+          row={{ role: 'lead', card: teamSidebarLeadRowCard(lead) }}
           look={look}
           now={now}
           current={selectedPaneKey === lead.paneKey}
@@ -262,6 +272,8 @@ export function TeamSidebarAgents({
                 current={selectedPaneKey === card.paneKey}
                 child
                 onSelect={() => onSelectMember(card)}
+                // Why: the heading already reads Offline; "Host unreachable" under it said it twice (ORCA-1783).
+                activity={!group.reachable && card.condition === 'unreachable' ? null : undefined}
                 // Why: with its Home open, the header holds these; one action, one place (ORCA-1652).
                 actions={
                   homePaneKey === card.paneKey ? null : (

@@ -1,7 +1,7 @@
 import { Bot, Server, TriangleAlert, type LucideIcon } from 'lucide-react'
 import { translate } from '@/i18n/i18n'
 import { cn } from '@/lib/utils'
-import { useLocalHostName } from '@/lib/use-local-host-name'
+import { useTeamLocalHostName } from '@/lib/team-local-host-label'
 import { teamMachinesSummaryOf, teamMachineWarningsOf } from '../../../../shared/team-machine-board'
 import type { TeamMachine } from '../../../../shared/team-panel-model-types'
 import { teamHostText } from './team-card-text'
@@ -89,7 +89,7 @@ function Figure({
 
 /** The fleet at a glance above the hosts: who can take a member, the agents, who is busy or low. */
 export function TeamMachinesSummary({ machines }: { machines: TeamMachine[] }): React.JSX.Element {
-  const localName = useLocalHostName()
+  const localName = useTeamLocalHostName()
   const summary = teamMachinesSummaryOf(machines)
   const offline = (one: TeamMachine): boolean => one.reading.kind === 'unreachable'
   const of = (total: number): string =>

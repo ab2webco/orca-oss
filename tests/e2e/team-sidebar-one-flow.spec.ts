@@ -194,6 +194,12 @@ test('Team shows the open project once, nothing twice, and every project in reac
   await expect(leadRow.locator('[data-team-row-part="name"] b')).toHaveText(/^(Lead|Alfred)$/)
   await expect(leadRow.locator('[data-game-lead-crown]')).toHaveCount(0)
   await expect(leadRow.locator('[data-team-row-part="kind"]')).toHaveCount(0)
+  // One owner question: the Needs you line and the rail badge say it; the lead row keeps a plain
+  // state, with neither the question nor a second ? mark on its face (ORCA-1783).
+  await expect(body.locator('[data-team-sidebar-needs-you-line]')).toHaveCount(1)
+  await expect(rail.locator('[data-team-rail="team"] [data-team-rail-badge]')).toHaveText('1')
+  await expect(leadRow).not.toContainText(/Question on|Waiting for you/)
+  await expect(leadRow.locator('[data-status-glyph="question"]')).toHaveCount(0)
   await expect(body).not.toContainText(/Ctrl|⌘|This computer|Este equipo/)
   // Why: the open project's work shows in its team; a Working now line would name it again.
   await expect(body.locator('[data-team-sidebar-working-now]')).toHaveCount(0)
@@ -239,6 +245,12 @@ test('Team shows the open project once, nothing twice, and every project in reac
   // Why 45 s: the leads poll is 30 s.
   await expect(leads).toHaveCount(1, { timeout: 45_000 })
   await expect(leads).toContainText('tambora-web')
+  // The Leads heading says what they are; a crown on each row said it again (ORCA-1783).
+  await expect(leads.locator('svg.lucide-crown')).toHaveCount(0)
+  // m1 is offline: its heading says so once, and its member's line does not say it again.
+  const m1 = team.locator('[data-team-sidebar-host-header]').filter({ hasText: 'm1' })
+  await expect(m1).toContainText('Offline')
+  await expect(team).not.toContainText('Host unreachable')
   const projects = body.locator('[data-team-sidebar-section="projects"]')
   // Neither the open project nor tambora-web, whose lead row opens it, is listed again.
   await expect(projects.locator('h3')).toHaveText('Projects7')
@@ -269,6 +281,12 @@ test('Team shows the open project once, nothing twice, and every project in reac
   await writeSettings(orcaPage, { uiLanguage: 'es' })
   await expect(body).toContainText('Esta computadora')
   await expect(body).not.toContainText('Este equipo')
+  // The rail relabels with the panel; its names stayed English after a switch to Spanish.
+  await expect(rail.locator('[data-team-rail="team"]')).toHaveAttribute('aria-label', 'Equipo')
+  await expect(rail.locator('[data-team-rail="workspaces"]')).toHaveAttribute(
+    'aria-label',
+    'Espacios de trabajo'
+  )
   testInfo.annotations.push({ type: 'nine-projects-es', description: await panelText(body) })
   await writeSettings(orcaPage, { uiLanguage: 'en' })
   await captureBothLanguages(orcaPage, '2-nine-projects', testInfo)

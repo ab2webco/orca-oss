@@ -1,5 +1,4 @@
 import React, { useMemo } from 'react'
-import { Crown } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { translate } from '@/i18n/i18n'
 import { useAppStore } from '@/store'
@@ -60,7 +59,6 @@ function LeadRow({
         <span className="grid w-3.5 shrink-0 place-items-center">
           {status ? <TeamStatusMark status={status} /> : null}
         </span>
-        <Crown className="size-3 shrink-0 text-foreground" aria-hidden="true" />
         <span className="flex min-w-0 flex-1 items-center truncate">
           <b className="truncate font-medium text-foreground">{row.projectName}</b>
           <span className="ml-1.5 truncate text-[11.5px] text-muted-foreground">
@@ -76,7 +74,7 @@ function LeadRow({
         </span>
       </span>
       {detail.length > 0 ? (
-        <span className="-mt-1 truncate pl-[42px] text-[11.5px] leading-4 text-muted-foreground">
+        <span className="-mt-1 truncate pl-[21px] text-[11.5px] leading-4 text-muted-foreground">
           {detail.join(' · ')}
         </span>
       ) : null}

@@ -8,7 +8,7 @@ import type {
 import { dioramaRenderer } from '../team-scene/team-diorama-stage'
 import { office3dStage } from '../team-scene/team-office3d-stage'
 import { useTeamSceneStatusColors } from '../team-scene/team-scene-status-colors'
-import { localHostDisplayLabel } from '@/lib/local-host-display-label'
+import { teamLocalHostLabel } from '@/lib/team-local-host-label'
 import { translate } from '@/i18n/i18n'
 
 // Why a still frame: Settings shows what the Office looks like; one frame costs no animation loop.
@@ -88,7 +88,7 @@ export function GamePanelOffice3dPreview({
       pace: 'normal',
       maxHeight: 280,
       words: {
-        thisMachine: localHostDisplayLabel(),
+        thisMachine: teamLocalHostLabel(),
         offline: translate('teamPanel.machines.offline', 'Offline')
       }
     })

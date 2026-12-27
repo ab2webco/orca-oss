@@ -28,7 +28,7 @@ import { teamSceneLeadLineText } from './team-scene-lead-line-text'
 import type { TeamSceneSpeech } from './TeamSceneBubbles'
 import { DIORAMA_CAMERA_BAND } from './DioramaCameraButtons'
 import { useTeamSceneHeight } from './team-scene-compact'
-import { localHostDisplayLabel } from '@/lib/local-host-display-label'
+import { teamLocalHostLabel } from '@/lib/team-local-host-label'
 import { translate } from '@/i18n/i18n'
 
 const FRAME_MS = 1000 / 30
@@ -149,7 +149,7 @@ export function TeamSceneDiorama({
       steward: stewardVisits,
       covered: DIORAMA_CAMERA_BAND,
       words: {
-        thisMachine: localHostDisplayLabel(),
+        thisMachine: teamLocalHostLabel(),
         offline: translate('teamPanel.machines.offline', 'Offline')
       }
     })

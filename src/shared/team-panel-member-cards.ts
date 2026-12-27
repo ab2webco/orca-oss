@@ -103,6 +103,10 @@ const statusOf = (condition: TeamCondition, needsYou: boolean, work: Work): Team
   }
 }
 
+/** A lead's tone from its condition alone, for a row that leaves the owner's question elsewhere. */
+export const teamLeadToneOfCondition = (condition: TeamCondition): TeamStatus =>
+  statusOf(condition, false, { review: null, workItem: null })
+
 // Why: a worker's Bash line carries its dispatch capability, a bearer secret no card may show.
 const DISPATCH_CAPABILITY = /dcap_[A-Za-z0-9_-]+/g
 const redactedDetailOf = (text: string | null | undefined): string | null =>

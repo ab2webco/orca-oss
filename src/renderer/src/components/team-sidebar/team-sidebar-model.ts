@@ -1,7 +1,12 @@
 import { teamHostText } from '@/components/team-panel/team-card-text'
 import type { GameOwnerQuestion } from '../../../../shared/orchestrator-game-owner-questions'
 import type { ActiveRightSidebarTab } from '../../../../shared/ui-chrome-types'
-import type { TeamMemberCard, TeamSessionRef } from '../../../../shared/team-panel-model-types'
+import type {
+  TeamLeadCard,
+  TeamMemberCard,
+  TeamSessionRef
+} from '../../../../shared/team-panel-model-types'
+import { teamLeadToneOfCondition } from '../../../../shared/team-panel-member-cards'
 import { toRuntimeExecutionHostId, type ExecutionHostId } from '../../../../shared/execution-host'
 
 export type TeamSidebarHostGroup = {
@@ -240,4 +245,14 @@ export function teamSidebarLeadBranch(
     return null
   }
   return isMainWorktree === false || !MAIN_BRANCHES.has(branch) ? branch : null
+}
+
+/**
+ * The lead as Team's row draws it: the owner's question already shows in the Needs you line and the
+ * rail badge, so the row keeps a plain state, with no question text or attention mark (ORCA-1783).
+ */
+export function teamSidebarLeadRowCard(lead: TeamLeadCard): TeamLeadCard {
+  return lead.ownerAsk
+    ? { ...lead, ownerAsk: null, status: teamLeadToneOfCondition(lead.condition) }
+    : lead
 }
