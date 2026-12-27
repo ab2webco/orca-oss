@@ -60,6 +60,13 @@ describe('teamSidebarOtherLeadState', () => {
     expect(teamSidebarOtherLeadState(row(null), 'waiting', 'attention')).toBe('Waiting for you')
   })
 
+  // ORCA-1783: a member waiting for the person is on the needs-you badge, not one the lead waits on.
+  it('waits on the working members alone, as its working badge counts them', () => {
+    expect(teamSidebarOtherLeadState(row({ working: 1, waiting: 1 }), 'done', 'idle')).toBe(
+      'Waiting on 1 agent'
+    )
+  })
+
   it('says nothing it did not read, and that an unproven lead is not seen running', () => {
     expect(teamSidebarOtherLeadState(row(null), null, null)).toBeNull()
     expect(teamSidebarOtherLeadState(row(null, true), null, 'risk')).toBe('Not shown running')

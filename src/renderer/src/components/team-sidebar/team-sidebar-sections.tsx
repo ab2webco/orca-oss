@@ -34,6 +34,7 @@ import { TeamSidebarTeamRow } from './team-sidebar-team-row'
 import { teamAgentMarkOf, teamAgentToneOf } from '@/components/team-panel/team-agent-status'
 
 import { ROW_BUTTON, ROW_CURRENT } from './team-sidebar-row-classes'
+import { workingMemberCount } from '../../../../shared/team-member-shown-state'
 
 export { ROW_BUTTON, ROW_CURRENT }
 
@@ -238,7 +239,7 @@ export function TeamSidebarAgents({
   const onlyHere = groups.length === 1 && groups[0].key === 'local'
   const members = groups.flatMap((group) => group.members)
   const counts = {
-    working: members.filter((card) => card.status === 'working').length,
+    working: workingMemberCount(members),
     needsYou:
       members.filter((card) => card.needsYou || card.status === 'attention').length + questionCount
   }

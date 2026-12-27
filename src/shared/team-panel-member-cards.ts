@@ -14,10 +14,10 @@ import { teamFlowPhaseOf } from './team-flow-phase'
 import { memberPhaseOf } from './orchestrator-game-member-phase'
 import {
   isFinishedWork,
-  isPendingMember,
   isRedCiReview,
   memberAskOf,
-  shownConditionOf
+  shownConditionOf,
+  workingMemberCount
 } from './team-member-shown-state'
 import {
   memberNamesOf,
@@ -293,7 +293,7 @@ export function teamCardsOf(
     .map((card, index) => ({ card, index }))
     .sort((a, b) => STATUS_RANK[a.card.status] - STATUS_RANK[b.card.status] || a.index - b.index)
     .map(({ card }) => card)
-  const waitingOn = members.filter(isPendingMember).length
+  const waitingOn = workingMemberCount(members)
   // Why (ORCA-1205): a lead whose turn ended still coordinates while members work.
   const condition = leaderCondition === 'done' && waitingOn > 0 ? 'idle' : leaderCondition
   return { lead: { ...lead, condition, waitingOn }, members }

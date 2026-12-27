@@ -71,7 +71,8 @@ export function teamSidebarOtherLeadState(
     status,
     condition: CONDITION_OF[paneState],
     liveAction: null,
-    waitingOn: (row.team?.working ?? 0) + (row.team?.waiting ?? 0)
+    // Why working alone: one waiting for the person is on the needs-you badge, not waited on (ORCA-1783).
+    waitingOn: row.team?.working ?? 0
   })
 }
 

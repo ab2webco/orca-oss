@@ -6,7 +6,7 @@ import { gameAgentOf } from '../../../../shared/orchestrator-game-state'
 import { ticketInText } from '../../../../shared/orchestrator-game-ticket-id'
 import { teamLeadToneOfCondition } from '../../../../shared/team-panel-member-cards'
 import type { TeamMemberCard } from '../../../../shared/team-panel-model-types'
-import { memberAskOf } from '../../../../shared/team-member-shown-state'
+import { memberAskOf, workingMemberCount } from '../../../../shared/team-member-shown-state'
 
 /**
  * Another lead's member as the open team's card reads it, from the status row this window sees: the
@@ -75,7 +75,7 @@ export function teamSidebarLeadMemberCounts(cards: readonly TeamMemberCard[]): {
   waiting: number
 } {
   return {
-    working: cards.filter((card) => card.status === 'working').length,
+    working: workingMemberCount(cards),
     waiting: cards.filter((card) => card.needsYou).length
   }
 }
