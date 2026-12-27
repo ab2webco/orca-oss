@@ -21494,9 +21494,15 @@ export class OrcaRuntimeService {
     }
 
     // Why (ORCA-1783): only a local PTY the read inventory lacks is gone; an SSH one or an unread inventory is unknown.
+    // Why the daemon check: until its provider replaces the in-process one, the local list is empty.
     const restoredPtyGone = (paneKey: string, connectionId: string | null): boolean => {
       const pane = parsePaneKey(paneKey)
-      if (connectionId !== null || freshPtyLiveness === null || !pane) {
+      if (
+        connectionId !== null ||
+        freshPtyLiveness === null ||
+        !this.canRecoverPersistentLocalPtysFn() ||
+        !pane
+      ) {
         return false
       }
       const ptyId = [...sessionsByHostId.values()]

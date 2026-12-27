@@ -39882,6 +39882,8 @@ describe('OrcaRuntimeService', () => {
       registered: boolean
       /** The SSH relay dropped, so the record reads disconnected. */
       dropped?: boolean
+      /** The daemon provider replaced the in-process one, which lists nothing; true by default. */
+      daemonInstalled?: boolean
     }
     async function restoredRowOf(c: Case) {
       const now = Date.now()
@@ -39904,6 +39906,7 @@ describe('OrcaRuntimeService', () => {
         { ...store, getWorkspaceSession: () => session } as never,
         undefined,
         {
+          canRecoverPersistentLocalPtys: () => c.daemonInstalled ?? true,
           getAgentStatusSnapshot: () => [
             {
               paneKey,
@@ -39957,7 +39960,7 @@ describe('OrcaRuntimeService', () => {
       return { row: row!, shown: gameAgentOf(row!, leadKey).state, waiting: team.waiting }
     }
 
-    it('reads idle, and leaves its host count, once its local PTY is gone from the daemon', async () => {
+    it('reads idle, and leaves its host count, once the installed daemon no longer lists its local PTY', async () => {
       const read = await restoredRowOf({
         connectionId: null,
         savedPtyId: 'pty-old',
@@ -39986,6 +39989,16 @@ describe('OrcaRuntimeService', () => {
       [
         'unknown: its SSH host has not reconnected since the restart',
         { connectionId: 'conn-1', savedPtyId: sshPtyId, daemonLists: false, registered: false }
+      ],
+      [
+        'unknown: the daemon provider is not installed yet, so the in-process one lists nothing',
+        {
+          connectionId: null,
+          savedPtyId: 'pty-old',
+          daemonLists: false,
+          registered: false,
+          daemonInstalled: false
+        }
       ],
       [
         'unknown: the controller has no inventory to read',
