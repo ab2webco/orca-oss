@@ -164,11 +164,11 @@ describe('teamSidebarProjects', () => {
 })
 
 describe('teamSidebarFollowOf', () => {
-  it("opens the Team panel on the lead, on its worktree, with the lead's own pane focused", () => {
+  it('opens the Team panel on the lead, on its worktree', () => {
     expect(teamSidebarFollowOf({ kind: 'lead', paneKey: 'L', worktreeId: 'w1' })).toEqual({
       worktreeId: 'w1',
       rightTab: 'agent',
-      focusPaneKey: 'L'
+      focusPaneKey: null
     })
   })
 

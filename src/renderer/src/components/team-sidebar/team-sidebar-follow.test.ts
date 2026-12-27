@@ -36,6 +36,7 @@ vi.mock('@/store', () => ({
 }))
 
 const { selectTeamSidebarRow } = await import('./team-sidebar-follow')
+const { backToLeadHome } = await import('./agent-home-nav')
 
 describe('selectTeamSidebarRow', () => {
   beforeEach(() => {
@@ -68,16 +69,33 @@ describe('selectTeamSidebarRow', () => {
     expect(activate).toHaveBeenCalledWith('wt-local', { revealInSidebar: false })
   })
 
-  it("shows the lead's own tab, not the tab last active in its workspace", () => {
+  it("a click on the lead's row shows its own tab, not the tab last active in its workspace", () => {
     const leaf = '0b8f6a52-7d1e-4c3a-9f4e-2a6b1c9d8e7f'
     fake.activeWorktreeId = 'wt-lead'
     fake.activeWorkspaceExecutionHostId = null
     fake.known = { 'wt-lead': null }
     fake.tabsByWorktree = { 'wt-lead': [{ id: 'tab-shell' }, { id: 'tab-lead' }] }
 
-    selectTeamSidebarRow({ kind: 'lead', paneKey: `tab-lead:${leaf}`, worktreeId: 'wt-lead' })
+    selectTeamSidebarRow(
+      { kind: 'lead', paneKey: `tab-lead:${leaf}`, worktreeId: 'wt-lead' },
+      { showTab: true }
+    )
 
     expect(focusTab).toHaveBeenCalledWith('tab-lead', leaf)
+  })
+
+  it('a member row and Back to the lead leave the center tab as it is (ORCA-1652)', () => {
+    const leaf = '0b8f6a52-7d1e-4c3a-9f4e-2a6b1c9d8e7f'
+    fake.activeWorktreeId = 'wt-lead'
+    fake.activeWorkspaceExecutionHostId = null
+    fake.known = { 'wt-lead': null }
+    fake.tabsByWorktree = { 'wt-lead': [{ id: 'tab-lead' }, { id: 'tab-member' }] }
+
+    selectTeamSidebarRow({ kind: 'member', paneKey: `tab-member:${leaf}`, worktreeId: 'wt-lead' })
+    backToLeadHome({ paneKey: `tab-lead:${leaf}`, worktreeId: 'wt-lead' })
+
+    expect(activate).toHaveBeenCalled()
+    expect(focusTab).not.toHaveBeenCalled()
   })
 
   it('leaves the tabs alone for an agent whose pane has no tab in this window', () => {
@@ -85,12 +103,18 @@ describe('selectTeamSidebarRow', () => {
     fake.known = { 'wt-lead': null }
     fake.tabsByWorktree = { 'wt-lead': [{ id: 'tab-shell' }] }
 
-    selectTeamSidebarRow({
-      kind: 'lead',
-      paneKey: 'tab-elsewhere:0b8f6a52-7d1e-4c3a-9f4e-2a6b1c9d8e7f',
-      worktreeId: 'wt-lead'
-    })
-    selectTeamSidebarRow({ kind: 'lead', paneKey: 'seed:1142', worktreeId: 'wt-lead' })
+    selectTeamSidebarRow(
+      {
+        kind: 'lead',
+        paneKey: 'tab-elsewhere:0b8f6a52-7d1e-4c3a-9f4e-2a6b1c9d8e7f',
+        worktreeId: 'wt-lead'
+      },
+      { showTab: true }
+    )
+    selectTeamSidebarRow(
+      { kind: 'lead', paneKey: 'seed:1142', worktreeId: 'wt-lead' },
+      { showTab: true }
+    )
 
     expect(focusTab).not.toHaveBeenCalled()
   })

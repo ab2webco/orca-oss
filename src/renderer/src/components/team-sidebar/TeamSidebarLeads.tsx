@@ -20,9 +20,21 @@ import { useNow } from '@/components/dashboard/useNow'
 import { useSidebarTeamRosterStore } from '@/components/sidebar/sidebar-team-roster'
 import { useTeamSidebarLeads } from './use-team-sidebar-leads'
 import { selectTeamSidebarRow } from './team-sidebar-follow'
+import type { TeamSidebarSelection } from './team-sidebar-model'
 
+const leadSelectionOf = (row: TeamSidebarLeadRow): TeamSidebarSelection => ({
+  kind: 'lead',
+  paneKey: row.paneKey ?? '',
+  worktreeId: row.worktreeId
+})
+
+/** A click on a lead's own row, which also brings the lead's tab forward (ORCA-1783). */
 export const selectTeamSidebarLead = (row: TeamSidebarLeadRow): void =>
-  selectTeamSidebarRow({ kind: 'lead', paneKey: row.paneKey ?? '', worktreeId: row.worktreeId })
+  selectTeamSidebarRow(leadSelectionOf(row), { showTab: true })
+
+/** Opens a lead's team from a line that is not its row, such as Working now: the center stays. */
+export const openTeamSidebarLead = (row: TeamSidebarLeadRow): void =>
+  selectTeamSidebarRow(leadSelectionOf(row))
 
 function LeadRow({
   row,

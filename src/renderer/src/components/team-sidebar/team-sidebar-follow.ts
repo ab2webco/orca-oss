@@ -5,8 +5,15 @@ import { parsePaneKey } from '../../../../shared/stable-pane-id'
 import { teamSidebarFollowOf, type TeamSidebarSelection } from './team-sidebar-model'
 import { useTeamSidebarStore } from './team-sidebar-store'
 
-/** Selects a row and points the center and the right sidebar at it, as upstream's sidebar does. */
-export function selectTeamSidebarRow(selection: TeamSidebarSelection): void {
+/**
+ * Selects a row and points the center's workspace and the right sidebar at it, as upstream's sidebar
+ * does. showTab: a direct click on a lead's row, the one selection that also brings its tab forward;
+ * a member row or Back never does, so it never hides a terminal the person just opened (ORCA-1652).
+ */
+export function selectTeamSidebarRow(
+  selection: TeamSidebarSelection,
+  options: { showTab?: boolean } = {}
+): void {
   useTeamSidebarStore.getState().select(selection)
   const follow = teamSidebarFollowOf(selection)
   // Why known only: a remote member's worktree may not be loaded here, and activation would fail.
@@ -27,14 +34,16 @@ export function selectTeamSidebarRow(selection: TeamSidebarSelection): void {
   } else if (follow.worktreeId && state.getKnownWorktreeById(follow.worktreeId)) {
     activateAndRevealWorktree(follow.worktreeId, { revealInSidebar: false })
   }
-  focusAgentTab(follow.focusPaneKey)
+  if (options.showTab && selection.kind === 'lead') {
+    focusAgentTab(selection.paneKey)
+  }
   useTeamSidebarStore.getState().anchor(useAppStore.getState().activeWorktreeId)
   state.setRightSidebarTab(follow.rightTab)
   state.setRightSidebarOpen(true)
 }
 
 /**
- * Shows the agent's own tab: activating its workspace alone left whichever tab was last active
+ * Shows the lead's own tab: activating its workspace alone left whichever tab was last active
  * there, such as an empty shell beside the lead (ORCA-1783). A pane with no tab here is left alone.
  */
 function focusAgentTab(paneKey: string | null): void {

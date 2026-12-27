@@ -17,7 +17,7 @@ import { selectTeamSidebarProject } from './team-sidebar-project-pick'
 import { useRestoreTeamSelection } from './use-restore-team-selection'
 import { useStartTeam } from '@/components/team-panel/use-start-team'
 import { TeamSidebarAddMenu } from './TeamSidebarAddMenu'
-import { selectTeamSidebarLead, TeamSidebarLeads } from './TeamSidebarLeads'
+import { openTeamSidebarLead, selectTeamSidebarLead, TeamSidebarLeads } from './TeamSidebarLeads'
 import { useTeamSidebarLeads } from './use-team-sidebar-leads'
 import {
   openLeadInbox,
@@ -115,11 +115,10 @@ function TeamView({
         selectedPaneKey={selectedPaneKey}
         machines={team.machines?.kind === 'ready' ? team.machines.value : NO_MACHINES}
         onSelectLead={() =>
-          selectTeamSidebarRow({
-            kind: 'lead',
-            paneKey: team.lead.paneKey,
-            worktreeId: leadWorktreeId
-          })
+          selectTeamSidebarRow(
+            { kind: 'lead', paneKey: team.lead.paneKey, worktreeId: leadWorktreeId },
+            { showTab: true }
+          )
         }
         onSelectMember={(card) => selectTeamSidebarRow(teamMemberSelectionOf(card))}
       />
@@ -272,7 +271,7 @@ export function TeamSidebarBody(): React.JSX.Element {
           shownBelow={shownBelow}
           live={live}
           now={now}
-          onSelectLead={selectTeamSidebarLead}
+          onSelectLead={openTeamSidebarLead}
         />
         {/* Why one heading over every team: each lead is the same kind of row (ORCA-1783). */}
         {team && otherLeads.length > 0 ? (

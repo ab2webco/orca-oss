@@ -213,7 +213,7 @@ export function teamSidebarFollowOf(selection: TeamSidebarSelection): TeamSideba
   return {
     worktreeId: selection.worktreeId,
     rightTab: selection.kind === 'project' ? 'explorer' : 'agent',
-    focusPaneKey: selection.kind === 'project' ? null : selection.paneKey
+    focusPaneKey: selection.kind === 'member' ? selection.paneKey : null
   }
 }
 
