@@ -232,12 +232,12 @@ test('Projects group by activity, and agents with no lead show live', async ({
   await expect(projects.locator('h3')).toHaveText('Projects53')
 
   // The lead's host counts 3 members working that no row here shows; the leads poll is 30 s. The
-  // open project's own agent counts in its card, not again here.
+  // open project's own agent counts too, as every team is one list below the line (ORCA-1783).
   const workingNow = team.locator('[data-team-sidebar-working-now]')
-  await expect(workingNow).toHaveAttribute('data-team-sidebar-working-now', '4', {
+  await expect(workingNow).toHaveAttribute('data-team-sidebar-working-now', '5', {
     timeout: 45_000
   })
-  await expect(workingNow).toContainText('4 working')
+  await expect(workingNow).toContainText('5 working')
   await expect(team.locator('[data-team-sidebar-no-lead-working]')).toHaveText(
     '1 agent working here'
   )
@@ -263,7 +263,7 @@ test('Projects group by activity, and agents with no lead show live', async ({
   await expect(team.locator('[data-team-sidebar-working-team]')).toHaveText("3 in Run home's team")
   await expect(
     team.locator('[data-team-sidebar-working-now-list] [data-team-sidebar-agent-tab]')
-  ).toHaveCount(1)
+  ).toHaveCount(2)
   // A project with no lead opens to its live agent tabs, the one known only by its worktree too.
   await row('tambora-web').locator('[data-team-sidebar-project-toggle]').click()
   await expect(row('tambora-web').locator('[data-team-sidebar-agent-tab]')).toHaveCount(1)

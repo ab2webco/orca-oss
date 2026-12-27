@@ -209,8 +209,8 @@ test('Team shows the open project once, nothing twice, and every project in reac
   await expect(leadRow).not.toContainText(/Question on|Waiting for you/)
   await expect(leadRow.locator('[data-status-glyph="question"]')).toHaveCount(0)
   await expect(body).not.toContainText(/Ctrl|⌘|This computer|Este equipo/)
-  // Why: the open project's work shows in its team; a Working now line would name it again.
-  await expect(body.locator('[data-team-sidebar-working-now]')).toHaveCount(0)
+  // The working lead counts on the line above its team, which names no project its row names.
+  await expect(body.locator('[data-team-sidebar-working-now] > button')).toHaveText('1 working')
   // The lead row's tooltip names Go to the lead with its keys, never drawn beside it.
   await leadRow.hover()
   await expect(orcaPage.getByRole('tooltip').filter({ hasText: 'Go to the lead' })).toBeVisible()

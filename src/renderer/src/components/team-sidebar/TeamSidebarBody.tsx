@@ -191,10 +191,6 @@ export function TeamSidebarBody(): React.JSX.Element {
   // Why: the open project's lead leads its team block, so the Leads list holds the others (ORCA-1783).
   const otherLeads = useMemo(() => leads.filter((row) => !row.current), [leads])
   const leadRows = useMemo(() => teamSidebarLeadRowsListed(leads, team !== null), [leads, team])
-  const otherRows = useMemo(
-    () => projectRows.filter((row) => row.key !== openKey),
-    [openKey, projectRows]
-  )
   const leadProjectKeys = useMemo(
     () => new Set(otherLeads.map((row) => row.projectName)),
     [otherLeads]
@@ -203,10 +199,15 @@ export function TeamSidebarBody(): React.JSX.Element {
     () => teamSidebarListedProjects(projectRows, openKey, leadProjectKeys),
     [leadProjectKeys, openKey, projectRows]
   )
-  // Why Leads too: the line above them would name a project its Leads row already names.
+  // Why Leads and the open project too: the line above them would name a project a row below names.
   const shownBelow = useMemo(
-    () => new Set([...leadProjectKeys, ...listed.map((row) => row.key)]),
-    [leadProjectKeys, listed]
+    () =>
+      new Set([
+        ...leadProjectKeys,
+        ...listed.map((row) => row.key),
+        ...(openKey === null ? [] : [openKey])
+      ]),
+    [leadProjectKeys, listed, openKey]
   )
 
   let body: React.JSX.Element
@@ -265,9 +266,9 @@ export function TeamSidebarBody(): React.JSX.Element {
         <TeamSidebarAddMenu leadWorktreeId={team?.lead.worktreeId ?? null} />
       </div>
       <div className="worktree-sidebar-scrollbar min-h-0 flex-1 overflow-y-auto pb-3">
-        {/* Why not the open project: its team block or its no-lead card already counts it (ORCA-1783). */}
+        {/* Why every project: every team is one list below it, the open one included (ORCA-1783). */}
         <TeamSidebarWorkingNow
-          rows={otherRows}
+          rows={projectRows}
           shownBelow={shownBelow}
           live={live}
           now={now}
