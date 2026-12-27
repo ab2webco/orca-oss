@@ -177,9 +177,9 @@ test('a Team row click opens its Home, and its terminal icon opens the session',
     await panel.locator('[data-agent-home-back]').click()
     await expect(panel).toHaveAttribute('data-agent-home-role', 'lead')
     const leadHeader = panel.locator('[data-agent-home-header]')
-    // Why no ticket: the lead's line is one plain word by decision; the question's ticket is in
-    // Bandeja (agent-home-lead-status.test.ts, ORCA-1652).
-    await expect(leadHeader.locator('[data-agent-home-line]')).toHaveText('Waiting for you')
+    // Why Working: the lead says one state, its own, in its row and its Home; the question stays in
+    // the "1 needs you" line below it (e1ae8d4cb30, ORCA-1783).
+    await expect(leadHeader.locator('[data-agent-home-line]')).toHaveText('Working')
     await expect(panel.locator('[data-agent-home-needs-you-line]')).toHaveText('1 needs you')
     await expect(panel.locator('[data-agent-home-meta] [data-team-model]')).toHaveText(
       'Opus 5.5 · high'
