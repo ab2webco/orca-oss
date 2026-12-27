@@ -300,6 +300,21 @@ describe('game lead liveness, through the runtime', () => {
     }
   )
 
+  // Why: an SSH relay's PTY id is not this host's daemon's, so its pane is never bound from the layout.
+  it('never restores an unmounted SSH lead through its layout PTY', async () => {
+    const sshPtyId = 'ssh:conn-1@@relay-lead'
+    const before = runtimeWithLeadPane(sshPtyId, 'conn-1')
+    await before.claimFrom(before.lead!)
+
+    const after = runtimeWithLeadPane(sshPtyId, 'conn-1', before.userDataDir)
+
+    expect(await after.listed()).toEqual([])
+    expect(await after.restoring()).toEqual([
+      { project: 'orca-oss', paneKey: makePaneKey(LEAD.tabId, LEAD.leafId) }
+    ])
+    expect(after.leadPtyPane()).toBeNull()
+  })
+
   it('forgets a kept lead whose unmounted pane is back at its shell after a restart', async () => {
     const before = runtimeWithLeadPane('pty-lead')
     await before.claimFrom(before.lead!)
