@@ -11,6 +11,7 @@ import { parsePaneKey } from '../../../../shared/stable-pane-id'
 import { LOCAL_EXECUTION_HOST_ID, type ExecutionHostId } from '../../../../shared/execution-host'
 import type { GamePanelLook } from '../../../../shared/orchestrator-game-panel'
 import type { TeamMemberCard } from '../../../../shared/team-panel-model-types'
+import { teamMemberOrder } from '../../../../shared/team-member-shown-state'
 import type { TeamSidebarLeadRow } from './team-sidebar-leads'
 import { teamSidebarLeadMemberLines } from './team-sidebar-live'
 import { ROW_BUTTON } from './team-sidebar-row-classes'
@@ -31,7 +32,10 @@ export function useTeamSidebarLeadMemberCards(lead: TeamSidebarLeadRow): TeamMem
         : []
     )
   )
-  return useMemo(() => lines.map((line) => JSON.parse(line) as TeamMemberCard), [lines])
+  return useMemo(
+    () => lines.map((line) => JSON.parse(line) as TeamMemberCard).sort(teamMemberOrder),
+    [lines]
+  )
 }
 
 function MemberRow({

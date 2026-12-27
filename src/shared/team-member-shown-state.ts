@@ -60,3 +60,21 @@ export function memberAskOf(agent: GameAgent, inboxQuestion: boolean): TeamMembe
     ? { kind: 'inbox' }
     : { kind: 'permission', tool: agent.toolName ? agentToolLabelOf(agent.toolName) : null }
 }
+
+const orderNameOf = (card: Pick<TeamMemberCard, 'name' | 'paneKey'>): string =>
+  card.name ?? card.paneKey
+
+/**
+ * The order a team lists its members in, open or not: who needs the person first, the rest by name,
+ * so no row moves under the person's pointer when a member starts or stops working (ORCA-1783).
+ */
+export function teamMemberOrder(
+  a: Pick<TeamMemberCard, 'needsYou' | 'name' | 'paneKey'>,
+  b: Pick<TeamMemberCard, 'needsYou' | 'name' | 'paneKey'>
+): number {
+  return (
+    Number(b.needsYou) - Number(a.needsYou) ||
+    orderNameOf(a).localeCompare(orderNameOf(b), 'en', { numeric: true, sensitivity: 'base' }) ||
+    (a.paneKey < b.paneKey ? -1 : a.paneKey > b.paneKey ? 1 : 0)
+  )
+}

@@ -17,6 +17,7 @@ import {
   isRedCiReview,
   memberAskOf,
   shownConditionOf,
+  teamMemberOrder,
   workingMemberCount
 } from './team-member-shown-state'
 import {
@@ -40,16 +41,6 @@ import { teamHostOf } from './team-panel-host'
 export type TeamCards = { lead: TeamLeadCard; members: TeamMemberCard[] }
 
 type Work = { review: GameReview | null; workItem: GameAgent['workItem'] | null }
-
-const STATUS_RANK: Record<TeamStatus, number> = {
-  attention: 0,
-  failed: 1,
-  risk: 2,
-  working: 3,
-  done: 4,
-  idle: 5,
-  closed: 6
-}
 
 const conditionOf = (agent: GameAgent): TeamCondition => {
   const remote = agent.remote
@@ -282,7 +273,11 @@ export function teamCardsOf(
   )
   const pausedCount = state.pausedMembers?.length ?? 0
   const members = [
-    ...live.map((one, at) => memberCardOf(one, state, questionTickets, roster, names[at] ?? null)),
+    // Why not the host's order: it lists worktrees by their last output, which moves every read.
+    ...live
+      .map((one, at) => memberCardOf(one, state, questionTickets, roster, names[at] ?? null))
+      .sort(teamMemberOrder),
+    // Why last, as recorded: neither runs a turn, and the queue keeps its own positions.
     ...(state.pausedMembers ?? []).map((one, at) =>
       offlineCardOf(one, 'paused', roster, offlineNames[at] ?? null)
     ),
@@ -290,9 +285,6 @@ export function teamCardsOf(
       offlineCardOf(one, 'queued', roster, offlineNames[pausedCount + at] ?? null)
     )
   ]
-    .map((card, index) => ({ card, index }))
-    .sort((a, b) => STATUS_RANK[a.card.status] - STATUS_RANK[b.card.status] || a.index - b.index)
-    .map(({ card }) => card)
   const waitingOn = workingMemberCount(members)
   // Why (ORCA-1205): a lead whose turn ended still coordinates while members work.
   const condition = leaderCondition === 'done' && waitingOn > 0 ? 'idle' : leaderCondition
