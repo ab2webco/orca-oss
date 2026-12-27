@@ -128,10 +128,15 @@ test.describe('Team data has one home (ORCA-1652)', () => {
     await expect(left(orcaPage)).not.toContainText(shell)
     await expect(home(orcaPage)).not.toContainText(shell)
 
-    // The lead, working with an open question, waits for the owner on the left and on its Home.
+    // The lead, working with an open question, reads one plain state on the left and on its Home;
+    // the question itself lives in Needs you and the rail badge (ORCA-1783).
     const header = home(orcaPage).locator('[data-agent-home-header]')
-    await expect(header).toContainText('Waiting for you')
-    await expect(leftAgent(orcaPage, lead)).toContainText('Waiting for you')
+    const leadLeft = leftAgent(orcaPage, lead)
+    await expect(header).toContainText('Working')
+    await expect(leadLeft.locator('[data-team-row-part="act"]')).toHaveText('Working')
+    await expect(header).not.toContainText('Waiting for you')
+    await expect(leadLeft).not.toContainText('Waiting for you')
+    await expect(left(orcaPage).locator('[data-team-sidebar-needs-you-line]')).toHaveCount(1)
     await expect(home(orcaPage)).not.toContainText(/\bWorking\b.*Alfred|Status\s*Working/)
 
     await biscuitLeft.click()
