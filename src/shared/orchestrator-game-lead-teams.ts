@@ -1,4 +1,5 @@
 import type { AgentStatusState } from './agent-status-types'
+import { isUnconfirmedRestoredRow } from './orchestrator-game-restored-row'
 
 /** One live lead's team as `game.leadTeams` counts it: the members its pane launched (ORCA-1757). */
 export type GameLeadTeamCount = {
@@ -20,6 +21,7 @@ type AgentRow = {
   state: AgentStatusState
   stateStartedAt?: number
   restoredUnconfirmed?: boolean
+  noLiveTerminal?: true
 }
 type WorkspaceRows = {
   worktreeId: string
@@ -49,9 +51,13 @@ export function gameLeadTeamCountsOf(
         handle: lead.handle,
         paneKey,
         members: rows.length,
-        // Why not a restored working row: its turn may have ended, so its member's row reads it idle.
-        working: rows.filter((row) => row.state === 'working' && !row.restoredUnconfirmed).length,
-        waiting: rows.filter((row) => row.state === 'blocked' || row.state === 'waiting').length,
+        // Why the row's own rule: a restored row its member's row reads idle counts as neither.
+        working: rows.filter((row) => row.state === 'working' && !isUnconfirmedRestoredRow(row))
+          .length,
+        waiting: rows.filter(
+          (row) =>
+            (row.state === 'blocked' || row.state === 'waiting') && !isUnconfirmedRestoredRow(row)
+        ).length,
         ...(isTime(stateSince) ? { stateSince } : {})
       }
     ]

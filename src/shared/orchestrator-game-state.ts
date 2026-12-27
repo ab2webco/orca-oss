@@ -30,6 +30,7 @@ import type { GameAgentSubagent } from './orchestrator-game-subagents'
 import type { SupportedUiLocale } from './ui-locale'
 import type { GameMemberLaunch } from './orchestrator-game-member-launch'
 import { gameToolInputOf } from './orchestrator-game-tool-input'
+import { isUnconfirmedRestoredRow } from './orchestrator-game-restored-row'
 import type { GameSavedMembersState } from './orchestrator-game-saved-members-state'
 import type { WorkerReportClaims } from './worker-report-claims'
 
@@ -307,15 +308,12 @@ export function gameAgentOf(
     RuntimeWorktreeAgentRow,
     'paneKey' | 'state' | 'agentType' | 'displayName' | 'taskTitle' | 'toolName'
   > &
-    Partial<Pick<RuntimeWorktreeAgentRow, 'toolInput' | 'restoredUnconfirmed'>>,
+    Partial<Pick<RuntimeWorktreeAgentRow, 'toolInput' | 'restoredUnconfirmed' | 'noLiveTerminal'>>,
   leaderPaneKey: string | null,
   terminalHandle: string | null = null
 ): GameAgent {
-  // Why (ORCA-1130): a row restored from disk may describe a turn that ended while Orca was down.
-  // A prompt waiting on the person is kept: nobody could answer it then, so it still waits and must
-  // not read idle while its host counts it waiting (ORCA-1783).
   const state = gameAgentStateOf(row.state)
-  const unconfirmed = row.restoredUnconfirmed === true && state !== 'waiting'
+  const unconfirmed = isUnconfirmedRestoredRow(row)
   const toolInput = unconfirmed ? null : gameToolInputOf(row.toolInput)
   return {
     paneKey: row.paneKey,

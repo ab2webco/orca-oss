@@ -105,6 +105,29 @@ describe('gameAgentOf', () => {
       toolName: null
     })
   })
+
+  // ORCA-1783 (R3): a prompt whose PTY died with a reboot is gone, yet the row said Needs you for good.
+  it('reads a restored waiting row idle once its host knows its PTY is gone', () => {
+    const row = {
+      paneKey: 'tab:leaf',
+      agentType: 'claude' as const,
+      displayName: 'Bruno · RES-3',
+      taskTitle: null,
+      toolName: 'Bash',
+      toolInput: 'pnpm db:migrate',
+      restoredUnconfirmed: true,
+      state: 'waiting' as const
+    }
+    expect(gameAgentOf({ ...row, noLiveTerminal: true }, null)).toMatchObject({
+      state: 'idle',
+      toolName: null
+    })
+    expect(gameAgentOf({ ...row, state: 'blocked', noLiveTerminal: true }, null).state).toBe('idle')
+    // Why: a live row is never restored, so its own state stands whatever its terminal.
+    expect(
+      gameAgentOf({ ...row, restoredUnconfirmed: false, noLiveTerminal: true }, null).state
+    ).toBe('waiting')
+  })
 })
 
 describe('gameReviewOf', () => {

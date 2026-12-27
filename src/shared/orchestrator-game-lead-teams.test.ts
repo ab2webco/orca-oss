@@ -63,6 +63,24 @@ describe('gameLeadTeamCountsOf', () => {
     expect(teams[0]).toMatchObject({ members: 2, working: 0, waiting: 1 })
   })
 
+  // ORCA-1783 (R3): the host counts a restored prompt as its member's row reads it once its PTY is gone.
+  it('does not count a restored waiting member whose PTY its host knows is gone', () => {
+    const teams = gameLeadTeamCountsOf(
+      [{ handle: 'term_lead', paneKey: 'lead:1' }],
+      [
+        {
+          worktreeId: 'w-m',
+          agents: [
+            { ...row('m:1', 'lead:1', 'waiting'), restoredUnconfirmed: true, noLiveTerminal: true },
+            { ...row('m:2', 'lead:1', 'waiting'), restoredUnconfirmed: true }
+          ]
+        }
+      ]
+    )
+
+    expect(teams[0]).toMatchObject({ members: 2, working: 0, waiting: 1 })
+  })
+
   // ORCA-1783: another project's lead read "35 min", its start, while it ran a turn every minute.
   it("carries when the lead's own pane last changed state, for its row's age", () => {
     const teams = gameLeadTeamCountsOf(

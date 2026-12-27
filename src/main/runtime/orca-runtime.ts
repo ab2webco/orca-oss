@@ -21493,13 +21493,30 @@ export class OrcaRuntimeService {
       }
     }
 
+    // Why (ORCA-1783): only a local PTY the read inventory lacks is gone; an SSH one or an unread inventory is unknown.
+    const restoredPtyGone = (paneKey: string, connectionId: string | null): boolean => {
+      const pane = parsePaneKey(paneKey)
+      if (connectionId !== null || freshPtyLiveness === null || !pane) {
+        return false
+      }
+      const ptyId = [...sessionsByHostId.values()]
+        .map((one) => one.terminalLayoutsByTabId?.[pane.tabId]?.ptyIdsByLeafId?.[pane.leafId])
+        .find((id) => typeof id === 'string')
+      return (
+        ptyId !== undefined &&
+        !this.isServeOrSshOwnedPtyId(ptyId) &&
+        !ptyId.startsWith('remote:') &&
+        !freshPtyLiveness.has(ptyId)
+      )
+    }
     this.attachAgentRowsToSummaries(
       summaries,
       runtimeWorktreeSummaryPathIndex,
       missingRuntimeWorktreeIds,
       mirroredWorktreeIdByTabId,
       connectedPtyEvidence,
-      livePanes
+      livePanes,
+      restoredPtyGone
     )
 
     const sorted = [...summaries.values()].sort(compareWorktreePs)
@@ -21524,7 +21541,8 @@ export class OrcaRuntimeService {
       paneKeys: ReadonlySet<string>
       ptyIds: ReadonlySet<string>
     },
-    livePanes: { paneKeys: ReadonlySet<string>; ptyIds: ReadonlySet<string> }
+    livePanes: { paneKeys: ReadonlySet<string>; ptyIds: ReadonlySet<string> },
+    restoredPtyGone: (paneKey: string, connectionId: string | null) => boolean
   ): void {
     // Why: most agents report via hooks (agent-hooks/server), not OSC, so the
     // hook snapshot is the primary source — same one the desktop sidebar reads.
@@ -21670,7 +21688,9 @@ export class OrcaRuntimeService {
         ...(orchestration ? { dispatched: true as const } : {}),
         ...(homeDispatchId ? { homeDispatchId } : {}),
         ...(livePanes.paneKeys.has(src.paneKey) ||
-        (src.ptyId !== undefined && livePanes.ptyIds.has(src.ptyId))
+        (src.ptyId !== undefined && livePanes.ptyIds.has(src.ptyId)) ||
+        // Why: a restored prompt reads idle by this mark, so it needs its PTY known gone (ORCA-1783).
+        (src.restoredUnconfirmed && !restoredPtyGone(src.paneKey, src.connectionId))
           ? {}
           : { noLiveTerminal: true as const })
       }
