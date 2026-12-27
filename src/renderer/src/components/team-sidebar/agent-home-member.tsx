@@ -38,6 +38,7 @@ export function MemberHome({
 }): React.JSX.Element {
   const now = useNow(30_000)
   const line = teamMemberCardLine(member)
+  const status = teamMemberStatusOf(member)
   // Why no button for a permission: the header's terminal icon is where it is answered, the one
   // place that opens the terminal (ORCA-1652); a question waits in the lead's Needs you.
   const answer =
@@ -68,7 +69,8 @@ export function MemberHome({
       <AgentHomeHeader
         role="member"
         facts={member}
-        tone={teamMemberStatusOf(member).tone}
+        tone={status.tone}
+        mark={status.mark}
         characterKey={member.characterKey}
         title={member.name}
         ticket={member.ticket?.identifier ?? null}

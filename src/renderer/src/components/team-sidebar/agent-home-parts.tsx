@@ -20,6 +20,7 @@ export function AgentHomeHeader({
   role,
   facts,
   tone,
+  mark = true,
   characterKey,
   title,
   ticket = null,
@@ -36,6 +37,8 @@ export function AgentHomeHeader({
   facts: TeamAgentFacts
   /** The mark's tone, from the same status reading as `line`. */
   tone: TeamStatus
+  /** Off when the line alone says what the agent waits on, as a permission prompt. */
+  mark?: boolean
   characterKey: string | null
   title: string
   /** The member's ticket, after its name, muted and in mono as on its row (ORCA-1652). */
@@ -69,6 +72,7 @@ export function AgentHomeHeader({
       }}
       status={tone}
       size={40}
+      dot={mark}
     />
   )
   return (

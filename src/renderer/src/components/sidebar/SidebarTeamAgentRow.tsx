@@ -13,7 +13,7 @@ import { cn } from '@/lib/utils'
 import { branchName } from '@/lib/git-utils'
 import { translate } from '@/i18n/i18n'
 import { statusToneTextClass } from '@/components/status-tone'
-import { teamAgentToneOf } from '@/components/team-panel/team-agent-status'
+import { teamAgentMarkOf, teamAgentToneOf } from '@/components/team-panel/team-agent-status'
 import { AgentAvatar } from '@/components/team-sidebar/AgentAvatar'
 import {
   statusToneOfCi,
@@ -126,6 +126,7 @@ export const SidebarTeamAgentRow = React.memo(function SidebarTeamAgentRow({
           }}
           status={teamAgentToneOf(row)}
           size={20}
+          dot={teamAgentMarkOf(row)}
         />
         {plainLead ? null : (
           <span

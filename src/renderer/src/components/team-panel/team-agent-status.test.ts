@@ -48,7 +48,8 @@ describe('teamLeadStatusOf', () => {
       tone: 'attention',
       label: 'Waiting for you',
       line: 'Question on NETSA-47',
-      asks: true
+      asks: true,
+      mark: true
     })
   })
 
@@ -64,7 +65,8 @@ describe('teamLeadStatusOf', () => {
       tone: 'working',
       label: 'Working',
       line: 'Running a command',
-      asks: false
+      asks: false,
+      mark: true
     })
   })
 
@@ -118,7 +120,15 @@ describe('teamMemberStatusOf', () => {
       tone: 'attention',
       label: 'Waiting for you',
       line: 'Permission prompt: Bash',
-      asks: true
+      asks: true,
+      // Why: the needs-you `?` repeated what the line already says (ORCA-1783).
+      mark: false
     })
+  })
+
+  it('keeps the needs-you mark when the member waits on an answer in the Inbox', () => {
+    const view = teamMemberStatusOf({ ...base, needsYou: true, ask: { kind: 'inbox' } })
+    expect(view.line).toBe('Waiting for your answer')
+    expect(view.mark).toBe(true)
   })
 })
