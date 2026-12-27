@@ -1,9 +1,14 @@
 import { teamLeadStateText } from '@/components/team-panel/team-agent-status'
 import { translate } from '@/i18n/i18n'
 import type { AgentStatusState } from '../../../../shared/agent-status-types'
-import type { TeamCondition, TeamStatus } from '../../../../shared/team-panel-model-types'
+import type {
+  TeamCondition,
+  TeamMemberCard,
+  TeamStatus
+} from '../../../../shared/team-panel-model-types'
 import type { TeamSidebarProjectPrefs } from '../../../../shared/team-sidebar-project-prefs'
-import type { TeamSidebarLeadRow } from './team-sidebar-leads'
+import type { TeamSidebarLeadRow, TeamSidebarLeadTeam } from './team-sidebar-leads'
+import { teamSidebarLeadMemberCounts } from './team-sidebar-lead-member-card'
 
 // Why a cap: the names are saved in the UI state, which must not grow without bound.
 const MAX_TEAMS = 200
@@ -68,6 +73,26 @@ export function teamSidebarOtherLeadState(
     liveAction: null,
     waitingOn: (row.team?.working ?? 0) + (row.team?.waiting ?? 0)
   })
+}
+
+/**
+ * Another lead's team as its row counts it: its host's count, raised to the members shown under it,
+ * so the row's state and counts never say less than its rows (ORCA-1783).
+ */
+export function teamSidebarLeadTeamShown(
+  team: TeamSidebarLeadTeam | null,
+  cards: readonly TeamMemberCard[]
+): TeamSidebarLeadTeam | null {
+  if (cards.length === 0) {
+    return team
+  }
+  const seen = teamSidebarLeadMemberCounts(cards)
+  return {
+    ...team,
+    members: Math.max(team?.members ?? 0, cards.length),
+    working: Math.max(team?.working ?? 0, seen.working),
+    waiting: Math.max(team?.waiting ?? 0, seen.waiting)
+  }
 }
 
 export type TeamSidebarTeamCounts = { working: number; needsYou: number }

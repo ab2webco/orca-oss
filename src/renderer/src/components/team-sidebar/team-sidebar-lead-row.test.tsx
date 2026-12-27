@@ -151,4 +151,28 @@ describe("another lead's team row", () => {
     expect(rowText(closed)).toEqual({ name: 'Clara', ticket: 'PAY-1', act: 'Running a command' })
     expect(rowText(closed)).toEqual(rowText(open))
   })
+
+  // Why: api-pagos-demo's lead read Ready with no count while its two open members read Working.
+  it('counts and words the lead by the members it shows when its host counts none', async () => {
+    seed(entry(LEAD_PANE, { state: 'done' }), member(1, 'Clara · PAY-1'), member(2, 'Moss · PAY-2'))
+    const view = await mount(
+      <TeamSidebarLeads
+        rows={[leadRow()]}
+        openTeamStatus={null}
+        openLeadName={null}
+        now={NOW}
+        onSelect={() => {}}
+      />
+    )
+    const team = view.querySelector('[data-team-sidebar-team="api-pagos-demo"]')!
+    const lead = team.querySelector('[data-team-sidebar-lead]')!
+
+    expect(team.querySelectorAll('[data-team-sidebar-lead-member]')).toHaveLength(2)
+    expect(lead.querySelector('[data-team-row-part="act"]')?.textContent).toBe(
+      'Waiting on 2 agents'
+    )
+    expect(team.querySelector('[data-team-row-part="counts"]')?.getAttribute('aria-label')).toBe(
+      '2 working'
+    )
+  })
 })

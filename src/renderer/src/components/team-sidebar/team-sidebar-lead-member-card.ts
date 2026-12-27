@@ -67,3 +67,14 @@ export function teamSidebarLeadMemberCardOf(
     found: false
   }
 }
+
+/** Who on a team works and who needs the person, from the member cards shown. */
+export function teamSidebarLeadMemberCounts(cards: readonly TeamMemberCard[]): {
+  working: number
+  waiting: number
+} {
+  return {
+    working: cards.filter((card) => card.status === 'working').length,
+    waiting: cards.filter((card) => card.needsYou).length
+  }
+}

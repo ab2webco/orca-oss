@@ -12,6 +12,7 @@ import {
 import { useGoToLeadShortcut, TeamSidebarSectionLabel } from './team-sidebar-sections'
 import { TeamSidebarTeamRow } from './team-sidebar-team-row'
 import { TeamSidebarLeadMembers, useTeamSidebarLeadMemberCards } from './team-sidebar-lead-members'
+import { teamSidebarLeadTeamShown } from './team-sidebar-teams'
 import { teamSidebarOtherLeadState } from './team-sidebar-teams'
 import { useTeamSidebarTeamOpen } from './use-team-sidebar-team-open'
 import { useTeamSidebarProjectQuestions } from './use-team-sidebar-projects'
@@ -45,6 +46,8 @@ function LeadRow({
   const questions = useTeamSidebarProjectQuestions(row.projectName)
   const { open, toggle } = useTeamSidebarTeamOpen(row.projectName, row.current)
   const cards = useTeamSidebarLeadMemberCards(row)
+  // Why the members shown too: a host that counts none while two rows here work read Ready and 0 (ORCA-1783).
+  const team = teamSidebarLeadTeamShown(row.team, cards)
   const since = teamSidebarLeadActiveSince(row, paneStateStartedAt)
   const status = row.offline
     ? null
@@ -60,7 +63,7 @@ function LeadRow({
       projectName={row.projectName}
       leadName={leadName}
       face={{ characterKey: null, name: leadName, status, dot: true }}
-      state={row.offline ? null : teamSidebarOtherLeadState(row, paneState, status)}
+      state={row.offline ? null : teamSidebarOtherLeadState({ ...row, team }, paneState, status)}
       note={note.length > 0 ? note.join(' · ') : null}
       since={row.offline ? null : since}
       now={now}
@@ -68,7 +71,7 @@ function LeadRow({
       counts={
         row.offline
           ? { working: 0, needsYou: 0 }
-          : { working: row.team?.working ?? 0, needsYou: (row.team?.waiting ?? 0) + questions }
+          : { working: team?.working ?? 0, needsYou: (team?.waiting ?? 0) + questions }
       }
       current={row.current}
       open={open}
