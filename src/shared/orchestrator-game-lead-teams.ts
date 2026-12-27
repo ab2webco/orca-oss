@@ -22,13 +22,12 @@ type AgentRow = {
 }
 type WorkspaceRows = {
   worktreeId: string
-  workspaceKind?: 'git' | 'folder-workspace'
   agents: readonly AgentRow[]
 }
 
 /**
- * Counts as game.state lists members: rows the lead's pane launched in another worktree, and in a
- * folder its own, so the lead's in-process subagents in its own worktree never count as members.
+ * Counts as game.state lists members: every row the lead's pane dispatched, in its own worktree
+ * too, where a member without one of its own runs (ORCA-1783). Subagents ride on the lead's row.
  */
 export function gameLeadTeamCountsOf(
   leads: readonly { handle: string; paneKey?: string }[],
@@ -42,9 +41,7 @@ export function gameLeadTeamCountsOf(
     const home = workspaces.find((one) => one.agents.some((row) => row.paneKey === paneKey))
     const stateSince = home?.agents.find((row) => row.paneKey === paneKey)?.stateStartedAt
     const rows = workspaces.flatMap((one) =>
-      one === home && one.workspaceKind !== 'folder-workspace'
-        ? []
-        : one.agents.filter((row) => row.parentPaneKey === paneKey && row.paneKey !== paneKey)
+      one.agents.filter((row) => row.parentPaneKey === paneKey && row.paneKey !== paneKey)
     )
     return [
       {

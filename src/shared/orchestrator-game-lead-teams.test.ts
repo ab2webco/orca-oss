@@ -28,28 +28,17 @@ describe('gameLeadTeamCountsOf', () => {
     ])
   })
 
-  it("never counts the lead's own subagents in its git worktree", () => {
-    const teams = gameLeadTeamCountsOf(
-      [{ handle: 'term_lead', paneKey: 'lead:1' }],
-      [{ worktreeId: 'w-lead', agents: [row('lead:1', null), row('lead:sub', 'lead:1')] }]
-    )
-
-    expect(teams[0]).toMatchObject({ members: 0, working: 0 })
-  })
-
-  it('counts members beside the lead in a folder, which has no worktree per agent', () => {
+  // ORCA-1783: a member dispatched beside its lead read 0 here while game.state listed it.
+  it("counts members beside the lead in its own git worktree or folder, never the lead's row", () => {
     const teams = gameLeadTeamCountsOf(
       [{ handle: 'term_lead', paneKey: 'lead:1' }],
       [
-        {
-          worktreeId: 'folder',
-          workspaceKind: 'folder-workspace',
-          agents: [row('lead:1', null), row('m:1', 'lead:1')]
-        }
+        { worktreeId: 'w-lead', agents: [row('lead:1', 'lead:1'), row('m:1', 'lead:1')] },
+        { worktreeId: 'folder', agents: [row('m:2', 'lead:1')] }
       ]
     )
 
-    expect(teams[0]).toMatchObject({ members: 1, working: 1 })
+    expect(teams[0]).toMatchObject({ members: 2, working: 2 })
   })
 
   // ORCA-1783: another project's lead read "35 min", its start, while it ran a turn every minute.
