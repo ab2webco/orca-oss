@@ -12,7 +12,8 @@ const leader = (over: Record<string, unknown> = {}) => ({
   toolInput: 'ACME-222',
   isLeader: true,
   isMember: false,
-  launch: { model: 'Opus 5.5', effort: 'high' },
+  // Why the session's: the lead's card names only the model its session runs (ORCA-1783).
+  launch: { model: 'Opus 5.5', effort: 'high', source: 'session' },
   ...over
 })
 
@@ -42,7 +43,7 @@ describe('the lead card on the Team sheet', () => {
     const lead = teamLeadViewOf(stateWith())?.lead
     expect(lead?.name).toBe('Castillo')
     expect(lead?.host).toEqual({ kind: 'local' })
-    expect(lead?.model).toEqual({ label: 'Opus 5.5', effort: 'high', source: 'launch' })
+    expect(lead?.model).toEqual({ label: 'Opus 5.5', effort: 'high', source: 'session' })
     expect(lead && teamLeadLiveText(lead, en)).toBe('Orchestrating · Read · ACME-222')
   })
 

@@ -89,7 +89,8 @@ export const leader = {
   toolInput: 'ORCA-9',
   isLeader: true,
   isMember: false,
-  launch: { model: 'Opus 5.5', effort: 'high' },
+  // Why the session's: the lead's card names only the model its session runs (ORCA-1783).
+  launch: { model: 'Opus 5.5', effort: 'high', source: 'session' },
   advisor: {
     model: null,
     effort: null,
