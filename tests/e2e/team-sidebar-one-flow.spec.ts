@@ -192,8 +192,13 @@ test('Team shows the open project once, nothing twice, and every project in reac
   await expect(body.locator('[data-team-sidebar-section="leads"]')).toHaveCount(0)
   await expect(body.locator('[data-team-sidebar-host-header]')).toHaveCount(0)
   const leadRow = team.locator('[data-sidebar-team-row="lead"]')
-  // Why either: the plain look calls the lead by its role, the game look by its name.
-  await expect(leadRow.locator('[data-team-row-part="name"] b')).toHaveText(/^(Lead|Alfred)$/)
+  // Why the project first: the team row names its project; the game look adds the lead's name,
+  // or its role while it has none.
+  await expect(leadRow.locator('[data-team-row-part="project"]')).toHaveText(openName)
+  const leadName = leadRow.locator('[data-team-row-part="name"]')
+  if ((await leadName.count()) > 0) {
+    await expect(leadName).toHaveText(/^(Lead|Alfred)$/)
+  }
   await expect(leadRow.locator('[data-game-lead-crown]')).toHaveCount(0)
   await expect(leadRow.locator('[data-team-row-part="kind"]')).toHaveCount(0)
   // One owner question: the Needs you line and the rail badge say it; the lead row keeps a plain
