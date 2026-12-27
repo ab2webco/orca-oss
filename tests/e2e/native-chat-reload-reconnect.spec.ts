@@ -73,8 +73,11 @@ test('a lead chat reconnects to its running PTY when the restored pane attaches 
 
   // Why: the owner's restored lead attached after the chat's last render; delay the reattach to match.
   await electronApp.evaluate(({ ipcMain }, delayMs) => {
-    const handlers = (ipcMain as unknown as { _invokeHandlers: Map<string, Function> })
-      ._invokeHandlers
+    const handlers = (
+      ipcMain as unknown as {
+        _invokeHandlers: Map<string, (...args: unknown[]) => unknown>
+      }
+    )._invokeHandlers
     const spawn = handlers.get('pty:spawn')!
     handlers.set('pty:spawn', async (...args: unknown[]) => {
       await new Promise((resolve) => setTimeout(resolve, delayMs))
