@@ -1710,6 +1710,19 @@ export const createTerminalSlice: StateCreator<AppState, [], [], TerminalSlice> 
         ? []
         : retirementPlan.localOrSshPtyIds.map(async (ptyId) => window.api.pty.kill(ptyId))
       const localOrSshTaskCount = retirementTasks.length
+      if (
+        closeReason === 'user' &&
+        !opts?.remoteCloseOwnedByHost &&
+        retirementPlan.worktreeId &&
+        typeof window !== 'undefined'
+      ) {
+        // Why: a dead PTY sends no exit to retire the tab, so the host session would restore it on reload.
+        void window.api?.pty
+          ?.retireClosedTab?.(retirementPlan.worktreeId, tabId)
+          ?.catch((error: unknown) => {
+            console.warn('[terminal-retirement] closed tab retirement failed', { tabId, error })
+          })
+      }
       if (!opts?.remoteCloseOwnedByHost) {
         for (const terminal of retirementPlan.runtimeTerminals) {
           if (!terminal.environmentId && !fallbackWorktreeRoute) {

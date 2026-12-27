@@ -712,6 +712,7 @@ import {
   type RetiredTerminalSurface
 } from './mobile-session-terminal-retirement'
 import { retireTerminalSurfaceFromPersistence } from './mobile-session-terminal-persistence-retirement'
+import { retireClosedTerminalTabFromPersistence } from './terminal-tab-close-persistence-retirement'
 import {
   advanceTerminalTopologyRevision,
   hasHostAuthoritativeTerminalMembership,
@@ -31929,6 +31930,32 @@ export class OrcaRuntimeService {
     return { handle, environmentId: server.environmentId, host: server.name, navigated: true }
   }
 
+  /**
+   * Makes an explicit whole-tab close durable in its host's session partition, PTY dead or not.
+   * Why: only a PTY exit retired the tab, so a dead tab kept its membership and came back on reload.
+   */
+  retireExplicitlyClosedTerminalTab(worktreeId: string, tabId: string): boolean {
+    const store = this.store
+    const hostId =
+      this.tryGetWorkspaceSessionHostIdForWorktree(worktreeId) ?? LOCAL_EXECUTION_HOST_ID
+    const session = store?.getWorkspaceSession?.(hostId)
+    if (!session || !store?.setWorkspaceSession || !store.flushOrThrow) {
+      return false
+    }
+    const next = retireClosedTerminalTabFromPersistence(session, tabId)
+    if (next === session) {
+      return false
+    }
+    try {
+      store.setWorkspaceSession(next, hostId)
+      store.flushOrThrow()
+      return true
+    } catch (error) {
+      console.error('[runtime] failed to persist the closed tab retirement:', error)
+      return false
+    }
+  }
+
   async closeTerminal(handle: string): Promise<RuntimeTerminalClose> {
     const sleepingRecord = this.sleepingHandleRecords.get(handle)
     if (sleepingRecord) {
@@ -31961,6 +31988,7 @@ export class OrcaRuntimeService {
           this.notifier.closeTerminal?.(tabId)
         }
         const ptyKilled = await this.stopExplicitlyClosedTabPtys(ptyIdsToKill, pty.pty.ptyId)
+        this.retireExplicitlyClosedTerminalTab(pty.pty.worktreeId, tabId)
         return { handle, tabId, ptyKilled }
       }
       if (siblingCount <= 1 && !surface && pty.pty.tabId && this.notifier?.closeTerminalTab) {
@@ -31970,6 +31998,7 @@ export class OrcaRuntimeService {
           origin: 'runtime'
         })
         const ptyKilled = await this.stopExplicitlyClosedTabPtys(ptyIdsToKill, pty.pty.ptyId)
+        this.retireExplicitlyClosedTerminalTab(pty.pty.worktreeId, tabId)
         return { handle, tabId, ptyKilled }
       }
       // Why: fork keeps verified teardown on the no-tab-notifier fallback; kill alone can return before the process exits.
@@ -31990,6 +32019,9 @@ export class OrcaRuntimeService {
         } else {
           this.notifier?.closeTerminal(tabId)
         }
+      }
+      if (siblingCount <= 1) {
+        this.retireExplicitlyClosedTerminalTab(pty.pty.worktreeId, tabId)
       }
       return { handle, tabId, ptyKilled }
     }
@@ -32014,6 +32046,9 @@ export class OrcaRuntimeService {
       : false
     if (siblingCount > 1 ? !ptyKilled : !this.notifier?.closeTerminalTab) {
       this.notifier?.closeTerminal(leaf.tabId, leaf.paneRuntimeId)
+    }
+    if (siblingCount <= 1) {
+      this.retireExplicitlyClosedTerminalTab(leaf.worktreeId, leaf.tabId)
     }
     return { handle, tabId: leaf.tabId, ptyKilled }
   }
@@ -32116,6 +32151,7 @@ export class OrcaRuntimeService {
         origin: 'runtime'
       })
       const ptyKilled = await this.stopPtysAndWait(ptyIds)
+      this.retireExplicitlyClosedTerminalTab(pty.pty.worktreeId, tabId)
       this.claudeAgentTeams.removeTeamForLeaderHandle(handle)
       this.retireClosedTabSleepingAgentSessions(pty.pty.worktreeId, tabId)
       return { handle, tabId, closeMode: 'tab', ptyKilled }
@@ -32128,6 +32164,7 @@ export class OrcaRuntimeService {
       origin: 'runtime'
     })
     const ptyKilled = await this.stopPtysAndWait(ptyIds)
+    this.retireExplicitlyClosedTerminalTab(leaf.worktreeId, leaf.tabId)
     this.claudeAgentTeams.removeTeamForLeaderHandle(handle)
     this.retireClosedTabSleepingAgentSessions(leaf.worktreeId, leaf.tabId)
     return { handle, tabId: leaf.tabId, closeMode: 'tab', ptyKilled }
