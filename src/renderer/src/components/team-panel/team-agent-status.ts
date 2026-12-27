@@ -7,6 +7,7 @@ import type {
 import { teamIdleCiOf } from '../../../../shared/team-member-shown-state'
 import { teamAskText, teamConditionText } from './team-card-text'
 import { teamActionWords } from './team-live-action-words'
+import { teamQueueReasonText } from './team-queue-reason-text'
 
 /** One agent's status as every surface shows it: the mark's tone, a short label, and a human line. */
 export type TeamAgentStatusView = {
@@ -96,7 +97,7 @@ export function teamMemberStatusOf(
       label: teamConditionText('queued'),
       line: translate('teamPanel.card.queuedOn', 'Queued #{{position}} · waiting on {{reason}}', {
         position: member.queue.position,
-        reason: member.queue.waitingOn
+        reason: teamQueueReasonText(member.queue.waitingOn)
       }),
       asks: false,
       mark: true

@@ -20764,7 +20764,13 @@
       "cancelLaunchConfirm": "Cancel the launch of {{name}}? It leaves the queue and never starts; launch it again later if needed.",
       "cancelLaunchKeep": "Keep it queued",
       "pausedNoTerminal": "Paused: its terminal closed. Resume it to open one.",
-      "openTerminalOf": "Open {{name}}'s terminal"
+      "openTerminalOf": "Open {{name}}'s terminal",
+      "queueReason": {
+        "memory": "free memory",
+        "setupOf": "the setup slot, held by {{name}}",
+        "setupBefore": "the setup before it",
+        "anotherSetup": "another setup"
+      }
     },
     "activity": {
       "state": "State",

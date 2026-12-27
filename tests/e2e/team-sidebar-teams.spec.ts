@@ -265,6 +265,34 @@ test('every lead is a team row that opens on its own, kept across a reload, in S
   ).toHaveCount(0)
   await shot(orcaPage, testInfo, 'es-offline-host', 220)
 
+  // A queued member's reason reads in Spanish and whole at the default width.
+  await setTeamSidebarSeed(
+    electronApp,
+    seedOf(OTHERS, {
+      state: {
+        queuedMembers: [
+          {
+            ticket: 'ORCA-2204',
+            name: 'Clover',
+            position: 1,
+            waitingOn: 'memory pressure: 3.1 GB free, a setup needs 4.0 GB'
+          }
+        ]
+      }
+    })
+  )
+  await rereadLeads(orcaPage)
+  await orcaPage.evaluate(() => window.__store!.getState().setSidebarWidth(280))
+  const queuedLine = body.locator('[data-sidebar-team-row="member"] [data-team-row-part="act"]', {
+    hasText: 'En cola'
+  })
+  await expect(queuedLine).toHaveText('En cola #1 · espera memoria libre')
+  expect(
+    await queuedLine.evaluate((el) => el.scrollWidth <= el.clientWidth),
+    'the queued line is cut off at the default width'
+  ).toBe(true)
+  await shot(orcaPage, testInfo, 'es-queued-member')
+
   // English: the same four teams.
   await writeSettings(orcaPage, { uiLanguage: 'en' })
   await setTeamSidebarSeed(electronApp, seedOf(OTHERS))

@@ -23,6 +23,8 @@ export type TeamSidebarSeed = {
   leadTeams?: Record<string, unknown>[]
   /** The game.leads read fails, as a host that went offline. */
   leadsFail?: boolean
+  /** Fields set on the game.state read, such as queued members the host holds. */
+  state?: Record<string, unknown>
 }
 
 type RuntimeCall = (event: unknown, args: { method: string }) => Promise<unknown>
@@ -68,6 +70,7 @@ export async function installTeamSidebarSeed(app: ElectronApplication): Promise<
           return match ? { ...agent, review: match[1] } : agent
         })
         response.result.agents = [...real, ...seed.agents]
+        Object.assign(response.result, seed.state ?? {})
         if (seed.project) {
           response.result.project = seed.project
         }

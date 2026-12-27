@@ -20746,12 +20746,18 @@
       "removePausedConfirm": "¿Quitar a {{name}}? Orca olvida su registro guardado y detiene su terminal si sigue abierta. Ningún otro miembro se toca.",
       "removeCancel": "Cancelar",
       "moveAccount": "Mover a otra cuenta",
-      "queuedOn": "En cola #{{position}} · esperando a {{reason}}",
+      "queuedOn": "En cola #{{position}} · espera {{reason}}",
       "cancelLaunch": "Cancelar lanzamiento",
       "cancelLaunchConfirm": "¿Cancelar el lanzamiento de {{name}}? Sale de la cola y nunca arranca; lánzalo de nuevo más tarde si hace falta.",
       "cancelLaunchKeep": "Dejarlo en cola",
       "pausedNoTerminal": "En pausa: su terminal se cerró. Reanúdalo para abrir uno.",
-      "openTerminalOf": "Abrir la terminal de {{name}}"
+      "openTerminalOf": "Abrir la terminal de {{name}}",
+      "queueReason": {
+        "memory": "memoria libre",
+        "setupOf": "la preparación de {{name}}",
+        "setupBefore": "la preparación anterior",
+        "anotherSetup": "otra preparación"
+      }
     },
     "activity": {
       "state": "Estado",
