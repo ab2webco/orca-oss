@@ -81,6 +81,30 @@ describe('gameAgentOf', () => {
     expect(gameAgentOf({ ...row, toolInput: null }, null)).not.toHaveProperty('toolInput')
     expect(gameAgentOf({ ...row, toolInput: '  ' }, null)).not.toHaveProperty('toolInput')
   })
+
+  // ORCA-1783: after a restart Bruno read "En reposo" while his host counted him waiting on the person.
+  it('keeps a row restored waiting on the person waiting, and a restored working one idle', () => {
+    const row = {
+      paneKey: 'tab:leaf',
+      agentType: 'claude' as const,
+      displayName: 'Bruno · RES-3',
+      taskTitle: null,
+      toolName: 'Bash',
+      toolInput: 'pnpm db:migrate',
+      restoredUnconfirmed: true
+    }
+    expect(gameAgentOf({ ...row, state: 'waiting' }, null)).toMatchObject({
+      state: 'waiting',
+      toolName: 'Bash',
+      toolInput: 'pnpm db:migrate'
+    })
+    expect(gameAgentOf({ ...row, state: 'blocked' }, null).state).toBe('waiting')
+    // Why (ORCA-1130): a working turn may have ended while Orca was down; a prompt cannot be answered.
+    expect(gameAgentOf({ ...row, state: 'working' }, null)).toMatchObject({
+      state: 'idle',
+      toolName: null
+    })
+  })
 })
 
 describe('gameReviewOf', () => {

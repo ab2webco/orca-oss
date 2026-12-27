@@ -254,6 +254,36 @@ describe("another lead's team row", () => {
     )
   })
 
+  // ORCA-1783: after a restart Bruno read "En reposo" while his lead's row and host said waiting 1.
+  it('shows a member restored waiting for the person as waiting, never idle, as its host counts it', async () => {
+    seed(
+      entry(LEAD_PANE, { state: 'done' }),
+      member(1, 'Bruno · RES-3', { state: 'waiting', toolName: 'Bash', restoredUnconfirmed: true })
+    )
+    const view = await mount(
+      <TeamSidebarLeads
+        rows={[
+          leadRow({
+            projectName: 'app-reservas-demo',
+            team: { members: 1, working: 0, waiting: 1 }
+          })
+        ]}
+        openTeamStatus={null}
+        openLeadName={null}
+        now={NOW}
+        onSelect={() => {}}
+      />
+    )
+    const row = view.querySelector('[data-team-sidebar-lead-member]')!
+    const team = view.querySelector('[data-team-sidebar-team="app-reservas-demo"]')!
+
+    expect(rowText(row).act).not.toBe('Idle')
+    expect(row.querySelector('[data-asks]')).not.toBeNull()
+    expect(team.querySelector('[data-team-row-part="counts"]')?.getAttribute('aria-label')).toBe(
+      '1 needs you'
+    )
+  })
+
   // Why: under an offline host, members still read Working and Waiting for you with live marks.
   it('shows no live state for the members of a lead whose host is offline', async () => {
     seed(

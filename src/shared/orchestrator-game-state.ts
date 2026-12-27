@@ -312,13 +312,16 @@ export function gameAgentOf(
   terminalHandle: string | null = null
 ): GameAgent {
   // Why (ORCA-1130): a row restored from disk may describe a turn that ended while Orca was down.
-  const unconfirmed = row.restoredUnconfirmed === true
+  // A prompt waiting on the person is kept: nobody could answer it then, so it still waits and must
+  // not read idle while its host counts it waiting (ORCA-1783).
+  const state = gameAgentStateOf(row.state)
+  const unconfirmed = row.restoredUnconfirmed === true && state !== 'waiting'
   const toolInput = unconfirmed ? null : gameToolInputOf(row.toolInput)
   return {
     paneKey: row.paneKey,
     displayName: row.displayName ?? row.taskTitle,
     agentType: row.agentType,
-    state: unconfirmed ? 'idle' : gameAgentStateOf(row.state),
+    state: unconfirmed ? 'idle' : state,
     toolName: unconfirmed ? null : row.toolName,
     ...(toolInput ? { toolInput } : {}),
     isLeader: row.paneKey === leaderPaneKey,

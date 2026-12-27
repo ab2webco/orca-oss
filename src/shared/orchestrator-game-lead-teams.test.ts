@@ -1,7 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import { gameLeadTeamCountsOf, parseGameLeadTeams } from './orchestrator-game-lead-teams'
 
-const row = (paneKey: string, parentPaneKey: string | null, state = 'working' as const) => ({
+const row = (
+  paneKey: string,
+  parentPaneKey: string | null,
+  state: 'working' | 'waiting' = 'working'
+) => ({
   paneKey,
   parentPaneKey,
   state
@@ -39,6 +43,24 @@ describe('gameLeadTeamCountsOf', () => {
     )
 
     expect(teams[0]).toMatchObject({ members: 2, working: 2 })
+  })
+
+  // ORCA-1783: a restored row counts as its member's row reads it: a prompt still waits, a turn may have ended.
+  it('counts a restored waiting member as waiting, and a restored working one as not working', () => {
+    const teams = gameLeadTeamCountsOf(
+      [{ handle: 'term_lead', paneKey: 'lead:1' }],
+      [
+        {
+          worktreeId: 'w-m',
+          agents: [
+            { ...row('m:1', 'lead:1', 'waiting'), restoredUnconfirmed: true },
+            { ...row('m:2', 'lead:1'), restoredUnconfirmed: true }
+          ]
+        }
+      ]
+    )
+
+    expect(teams[0]).toMatchObject({ members: 2, working: 0, waiting: 1 })
   })
 
   // ORCA-1783: another project's lead read "35 min", its start, while it ran a turn every minute.

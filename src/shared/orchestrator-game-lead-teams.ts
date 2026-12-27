@@ -19,6 +19,7 @@ type AgentRow = {
   parentPaneKey: string | null
   state: AgentStatusState
   stateStartedAt?: number
+  restoredUnconfirmed?: boolean
 }
 type WorkspaceRows = {
   worktreeId: string
@@ -48,7 +49,8 @@ export function gameLeadTeamCountsOf(
         handle: lead.handle,
         paneKey,
         members: rows.length,
-        working: rows.filter((row) => row.state === 'working').length,
+        // Why not a restored working row: its turn may have ended, so its member's row reads it idle.
+        working: rows.filter((row) => row.state === 'working' && !row.restoredUnconfirmed).length,
         waiting: rows.filter((row) => row.state === 'blocked' || row.state === 'waiting').length,
         ...(isTime(stateSince) ? { stateSince } : {})
       }
