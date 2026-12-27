@@ -17,7 +17,7 @@ import { ROW_BUTTON } from './team-sidebar-row-classes'
 
 const NOTE = 'truncate py-0.5 pl-6 pr-2 text-[11.5px] leading-4 text-muted-foreground'
 
-/** Another lead's members this window sees, as the open team's cards. */
+/** Another lead's members this window sees, as the open team's cards; offline, none reads live. */
 export function useTeamSidebarLeadMemberCards(lead: TeamSidebarLeadRow): TeamMemberCard[] {
   const lines = useAppStore(
     useShallow((s) =>
@@ -25,7 +25,8 @@ export function useTeamSidebarLeadMemberCards(lead: TeamSidebarLeadRow): TeamMem
         ? teamSidebarLeadMemberLines(
             s.agentStatusByPaneKey.values(),
             s.tabsByWorktree,
-            lead.paneKey
+            lead.paneKey,
+            lead.offline
           )
         : []
     )

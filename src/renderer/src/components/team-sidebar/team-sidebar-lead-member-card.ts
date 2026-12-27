@@ -11,11 +11,12 @@ import { memberAskOf } from '../../../../shared/team-member-shown-state'
 /**
  * Another lead's member as the open team's card reads it, from the status row this window sees: the
  * same name, ticket, condition and live action, so its row says what the open team's row says
- * (ORCA-1783).
+ * (ORCA-1783). `offline`: its lead's host did not answer, so nothing it shows is live.
  */
 export function teamSidebarLeadMemberCardOf(
   entry: AgentStatusEntry,
-  worktreeId: string
+  worktreeId: string,
+  offline: boolean
 ): TeamMemberCard {
   const agent = gameAgentOf(
     {
@@ -32,10 +33,10 @@ export function teamSidebarLeadMemberCardOf(
   )
   const shown = agent.displayName ?? entry.paneKey
   const identifier = ticketInText(shown)
-  const ask = memberAskOf(agent, false)
-  const needsYou = ask !== null || agent.state === 'waiting'
-  const condition = agent.state
-  const active = agent.state === 'working' || agent.state === 'waiting'
+  const ask = offline ? null : memberAskOf(agent, false)
+  const needsYou = !offline && (ask !== null || agent.state === 'waiting')
+  const condition = offline ? 'unreachable' : agent.state
+  const active = !offline && (agent.state === 'working' || agent.state === 'waiting')
   return {
     paneKey: entry.paneKey,
     terminalHandle: entry.terminalHandle ?? null,

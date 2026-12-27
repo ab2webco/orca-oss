@@ -175,4 +175,27 @@ describe("another lead's team row", () => {
       '2 working'
     )
   })
+
+  // Why: under an offline host, members still read Working and Waiting for you with live marks.
+  it('shows no live state for the members of a lead whose host is offline', async () => {
+    seed(
+      entry(LEAD_PANE, { state: 'done' }),
+      member(1, 'Clara · PAY-1', { toolName: 'Bash' }),
+      member(2, 'Fern · PAY-3', { state: 'waiting' })
+    )
+    const view = await mount(
+      <TeamSidebarLeads
+        rows={[leadRow({ offline: true })]}
+        openTeamStatus={null}
+        openLeadName={null}
+        now={NOW}
+        onSelect={() => {}}
+      />
+    )
+    const rows = [...view.querySelectorAll('[data-team-sidebar-lead-member]')]
+
+    expect(rows.map((row) => rowText(row).act)).toEqual(['Host unreachable', 'Host unreachable'])
+    expect(rows.some((row) => row.querySelector('[data-asks]'))).toBe(false)
+    expect(view.textContent).not.toMatch(/Working|Waiting for you|Running a command/)
+  })
 })

@@ -94,7 +94,8 @@ export function teamSidebarProjectLive(
 export function teamSidebarLeadMemberLines(
   entries: Iterable<AgentStatusEntry>,
   tabsByWorktree: Readonly<Record<string, readonly { id: string }[]>>,
-  leadPaneKey: string
+  leadPaneKey: string,
+  offline = false
 ): string[] {
   const lead = hostPaneKeyOf(leadPaneKey)
   const worktreeIdByTabId = new Map<string, string>()
@@ -113,7 +114,7 @@ export function teamSidebarLeadMemberLines(
     if (!worktreeId) {
       continue
     }
-    lines.push(JSON.stringify(teamSidebarLeadMemberCardOf(entry, worktreeId)))
+    lines.push(JSON.stringify(teamSidebarLeadMemberCardOf(entry, worktreeId, offline)))
   }
   return lines.sort()
 }
