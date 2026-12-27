@@ -1,6 +1,7 @@
 import { ticketInText } from '../../../../shared/orchestrator-game-ticket-id'
 import { isAskUserQuestionTool } from '../../../../shared/agent-question-answered-intent'
 import { toolDisplayWords } from '../../../../shared/tool-display-words'
+import { teamOtherAgentToolWords } from './team-live-action-words'
 import {
   teamModelCreditTextOf,
   teamModelLabelText
@@ -109,9 +110,21 @@ export function teamSessionStateText(condition: TeamCondition): string {
     : teamConditionText(condition)
 }
 
+const CLAUDE_TOOL_NAMES: ReadonlySet<string> = new Set([
+  'Bash',
+  'Edit',
+  'MultiEdit',
+  'Write',
+  'NotebookEdit'
+])
+
 /** What a tool works on, named as every tool label is: `Bash · gh pr checks 924`; alone, as words. */
 export const teamToolText = (tool: string, detail: string | null): string =>
-  detail ? `${tool} · ${detail}` : toolDisplayWords(tool)
+  detail
+    ? `${tool} · ${detail}`
+    : // Why Claude's names kept: Bash alone reads Bash; only another agent's raw name needs words (ORCA-1783).
+      ((CLAUDE_TOOL_NAMES.has(tool) ? null : teamOtherAgentToolWords(tool)) ??
+      toolDisplayWords(tool))
 
 /** What the agent does now; agent words (tool detail, questions) are shown as written. */
 export function teamLiveText(action: TeamLiveAction | null, condition: TeamCondition): string {
