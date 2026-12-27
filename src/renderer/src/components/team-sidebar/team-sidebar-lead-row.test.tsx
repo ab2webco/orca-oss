@@ -1,0 +1,154 @@
+// @vitest-environment happy-dom
+
+import { act } from 'react'
+import { createRoot } from 'react-dom/client'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { TooltipProvider } from '@/components/ui/tooltip'
+import type { AgentStatusEntry } from '../../../../shared/agent-status-types'
+import type { TeamMemberCard } from '../../../../shared/team-panel-model-types'
+import type { TeamSidebarLeadRow } from './team-sidebar-leads'
+
+const NOW = Date.now()
+const LEAD_PANE = 'tab-lead:00000000-0000-4000-8000-000000000001'
+const state: {
+  agentStatusByPaneKey: Map<string, AgentStatusEntry>
+  tabsByWorktree: Record<string, { id: string }[]>
+} = { agentStatusByPaneKey: new Map(), tabsByWorktree: {} }
+
+vi.mock('@/store', () => ({
+  useAppStore: (pick: (s: unknown) => unknown) =>
+    pick({ ...state, getKnownWorktreeById: () => null, openTaskPage: () => {} })
+}))
+vi.mock('@/components/team-panel/use-team-panel-look', () => ({ useTeamPanelLook: () => 'game' }))
+vi.mock('./use-team-sidebar-team-open', () => ({
+  useTeamSidebarTeamOpen: () => ({ open: true, toggle: () => {} })
+}))
+vi.mock('./use-team-sidebar-projects', () => ({ useTeamSidebarProjectQuestions: () => 0 }))
+vi.mock('./use-team-sidebar-leads', () => ({ useTeamSidebarLeads: () => [] }))
+vi.mock('@/components/sidebar/sidebar-team-roster', () => ({
+  useSidebarTeamRosterStore: () => null
+}))
+vi.mock('@/hooks/useShortcutLabel', () => ({ useShortcutKeyComboDetails: () => [undefined] }))
+
+const { TeamSidebarLeads } = await import('./TeamSidebarLeads')
+const { SidebarTeamAgentRow } = await import('@/components/sidebar/SidebarTeamAgentRow')
+const { sidebarTeamRowActivity } = await import('@/components/sidebar/sidebar-team-row-lines')
+
+function entry(paneKey: string, over: Partial<AgentStatusEntry>): AgentStatusEntry {
+  return {
+    state: 'working',
+    prompt: '',
+    updatedAt: NOW - 1_000,
+    stateStartedAt: NOW - 60_000,
+    paneKey,
+    stateHistory: [],
+    ...over
+  } as AgentStatusEntry
+}
+
+const member = (n: number, name: string, over: Partial<AgentStatusEntry> = {}) =>
+  entry(`tab-m${n}:00000000-0000-4000-8000-00000000010${n}`, {
+    worktreeId: `wt-m${n}`,
+    orchestration: {
+      taskId: `t${n}`,
+      dispatchId: `d${n}`,
+      parentPaneKey: LEAD_PANE,
+      displayName: name
+    },
+    ...over
+  })
+
+const leadRow = (over: Partial<TeamSidebarLeadRow> = {}): TeamSidebarLeadRow => ({
+  key: 'local:term_lead',
+  hostId: 'local',
+  handle: 'term_lead',
+  paneKey: LEAD_PANE,
+  worktreeId: 'wt-lead',
+  label: 'Alfred',
+  projectName: 'api-pagos-demo',
+  hostLabel: null,
+  since: null,
+  unproven: false,
+  current: false,
+  team: null,
+  offline: false,
+  ...over
+})
+
+const roots: ReturnType<typeof createRoot>[] = []
+afterEach(async () => {
+  await act(async () => roots.splice(0).forEach((root) => root.unmount()))
+  document.body.innerHTML = ''
+})
+beforeEach(() => {
+  state.agentStatusByPaneKey = new Map()
+  state.tabsByWorktree = {}
+})
+
+async function mount(node: React.ReactNode): Promise<HTMLElement> {
+  const container = document.createElement('div')
+  document.body.appendChild(container)
+  const root = createRoot(container)
+  roots.push(root)
+  await act(async () => root.render(<TooltipProvider>{node}</TooltipProvider>))
+  return container
+}
+
+function seed(...entries: AgentStatusEntry[]): void {
+  state.agentStatusByPaneKey = new Map(entries.map((one) => [one.paneKey, one]))
+}
+
+const rowText = (row: Element): Record<string, string | null> => ({
+  name: row.querySelector('[data-team-row-part="name"]')?.textContent ?? null,
+  ticket: row.querySelector('[data-team-row-ticket]')?.textContent ?? null,
+  act: row.querySelector('[data-team-row-part="act"]')?.textContent ?? null
+})
+
+describe("another lead's team row", () => {
+  // Why: Clara read "Clara" + "PAY-1" + "Running a command" open, "Clara · PAY-1" + "Working" closed.
+  it("draws a member as the open team's row does: name, ticket and what it does", async () => {
+    seed(
+      entry(LEAD_PANE, { state: 'done' }),
+      member(1, 'Clara · PAY-1', { toolName: 'Bash', toolInput: 'pnpm test' })
+    )
+    const view = await mount(
+      <TeamSidebarLeads
+        rows={[leadRow()]}
+        openTeamStatus={null}
+        openLeadName={null}
+        now={NOW}
+        onSelect={() => {}}
+      />
+    )
+    const closed = view.querySelector('[data-team-sidebar-lead-member]')!
+    const openCard = {
+      paneKey: 'open:clara',
+      worktreeId: null,
+      name: 'Clara',
+      characterKey: null,
+      host: { kind: 'local' },
+      status: 'working',
+      condition: 'working',
+      needsYou: false,
+      ask: null,
+      liveAction: { kind: 'tool', tool: 'Bash', detail: 'pnpm test' },
+      pr: null,
+      ticket: { identifier: 'PAY-1', title: null, url: null, statusGroup: null }
+    } as unknown as TeamMemberCard
+    const openRow = { role: 'member' as const, card: openCard }
+    const open = await mount(
+      <SidebarTeamAgentRow
+        row={openRow}
+        look="game"
+        showPr
+        now={NOW}
+        since={NOW - 60_000}
+        child
+        lines={{ activity: sidebarTeamRowActivity(openRow), extra: null }}
+      />
+    )
+
+    expect(rowText(closed)).toEqual({ name: 'Clara', ticket: 'PAY-1', act: 'Running a command' })
+    expect(rowText(closed)).toEqual(rowText(open))
+  })
+})

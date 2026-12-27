@@ -114,9 +114,11 @@ describe('teamSidebarLeadMemberLines', () => {
       lead
     )
 
-    expect(panes.map((line) => JSON.parse(line) as { worktreeId: string; state: string })).toEqual([
-      expect.objectContaining({ worktreeId: 'w-b', state: 'working' }),
-      expect.objectContaining({ worktreeId: 'w-c', state: 'done' })
+    expect(
+      panes.map((line) => JSON.parse(line) as { worktreeId: string; condition: string })
+    ).toEqual([
+      expect.objectContaining({ worktreeId: 'w-b', condition: 'working' }),
+      expect.objectContaining({ worktreeId: 'w-c', condition: 'done' })
     ])
   })
 })

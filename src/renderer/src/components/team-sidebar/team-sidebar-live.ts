@@ -5,6 +5,7 @@ import {
   type AgentStatusEntry
 } from '../../../../shared/agent-status-types'
 import type { TeamSidebarLeadRow } from './team-sidebar-leads'
+import { teamSidebarLeadMemberCardOf } from './team-sidebar-lead-member-card'
 
 export type TeamSidebarLiveCount = { working: number; waiting: number }
 
@@ -85,18 +86,10 @@ export function teamSidebarProjectLive(
   return { working: working + unseen.working, waiting: waiting + unseen.waiting, unseen }
 }
 
-export type TeamSidebarLeadMember = {
-  worktreeId: string
-  paneKey: string
-  state: AgentStatusEntry['state']
-  name: string
-  since: number
-}
-
 /**
- * Another lead's members this window sees: the agents whose orchestration parent is the lead's
- * pane, as its host writes it. Each is one JSON line, so a store selector stays equal while
- * nothing changed (ORCA-1783).
+ * Another lead's members this window sees, as the open team's cards: the agents whose orchestration
+ * parent is the lead's pane, as its host writes it. Each is one JSON line, so a store selector stays
+ * equal while nothing changed (ORCA-1783).
  */
 export function teamSidebarLeadMemberLines(
   entries: Iterable<AgentStatusEntry>,
@@ -120,16 +113,7 @@ export function teamSidebarLeadMemberLines(
     if (!worktreeId) {
       continue
     }
-    const name =
-      entry.orchestration?.displayName ?? entry.orchestration?.taskTitle ?? entry.prompt.trim()
-    const member: TeamSidebarLeadMember = {
-      worktreeId,
-      paneKey: entry.paneKey,
-      state: entry.state,
-      name: name || entry.paneKey,
-      since: entry.stateStartedAt
-    }
-    lines.push(JSON.stringify(member))
+    lines.push(JSON.stringify(teamSidebarLeadMemberCardOf(entry, worktreeId)))
   }
   return lines.sort()
 }

@@ -11,7 +11,7 @@ import {
 } from './team-sidebar-leads'
 import { useGoToLeadShortcut, TeamSidebarSectionLabel } from './team-sidebar-sections'
 import { TeamSidebarTeamRow } from './team-sidebar-team-row'
-import { TeamSidebarLeadMembers } from './team-sidebar-lead-members'
+import { TeamSidebarLeadMembers, useTeamSidebarLeadMemberCards } from './team-sidebar-lead-members'
 import { teamSidebarOtherLeadState } from './team-sidebar-teams'
 import { useTeamSidebarTeamOpen } from './use-team-sidebar-team-open'
 import { useTeamSidebarProjectQuestions } from './use-team-sidebar-projects'
@@ -44,6 +44,7 @@ function LeadRow({
   )
   const questions = useTeamSidebarProjectQuestions(row.projectName)
   const { open, toggle } = useTeamSidebarTeamOpen(row.projectName, row.current)
+  const cards = useTeamSidebarLeadMemberCards(row)
   const since = teamSidebarLeadActiveSince(row, paneStateStartedAt)
   const status = row.offline
     ? null
@@ -76,7 +77,7 @@ function LeadRow({
       selectData={{ 'data-team-sidebar-lead': row.key }}
       sceneKey={null}
     >
-      <TeamSidebarLeadMembers lead={row} now={now} />
+      <TeamSidebarLeadMembers lead={row} cards={cards} now={now} />
     </TeamSidebarTeamRow>
   )
 }
