@@ -66,7 +66,9 @@ export function teamSidebarLeadMemberCardOf(
     needsYou,
     ask,
     limitResetsAt: null,
-    found: false
+    found: false,
+    // Why: this window has no liveness for its PTY, so the host's count says whether it still waits.
+    ...(needsYou && entry.restoredUnconfirmed === true ? { restoredPrompt: true as const } : {})
   }
 }
 
@@ -81,8 +83,16 @@ export function teamSidebarLeadMemberCounts(cards: readonly TeamMemberCard[]): {
   }
 }
 
-/** The members a team row shows here: how many, and who works or needs the person. */
-export type TeamSidebarSeenMembers = { members: number; working: number; waiting: number }
+/**
+ * The members a team row shows here: how many, and who works or needs the person. `restored`: the
+ * restored prompts left out of them, which the host's count stands for once it answers (ORCA-1783).
+ */
+export type TeamSidebarSeenMembers = {
+  members: number
+  working: number
+  waiting: number
+  restored?: number
+}
 
 /**
  * Another lead's team as its row and Working now count it. The members shown here are read live,

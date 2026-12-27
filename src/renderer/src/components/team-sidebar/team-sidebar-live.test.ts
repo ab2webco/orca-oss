@@ -167,3 +167,49 @@ describe('teamSidebarLeadMemberLines', () => {
     ])
   })
 })
+
+// ORCA-1783 (G1): a restored prompt whose PTY is gone read idle in its row yet still needed the person
+// in the project row and another lead's row, as this window cannot tell gone from alive.
+describe('a restored waiting member, which only its host can confirm', () => {
+  const lead = `tab-l:${LEAF[0]}`
+  const tabs = { 'w-m': [{ id: 'tab-m' }] }
+  const entries = [
+    entry(`tab-m:${LEAF[1]}`, {
+      state: 'waiting',
+      restoredUnconfirmed: true,
+      toolName: 'Bash',
+      orchestration: { taskId: 't', dispatchId: 'd', parentPaneKey: lead }
+    } as Partial<AgentStatusEntry>)
+  ]
+  const readAll = (team: { members: number; working: number; waiting: number } | null) => {
+    const cards = teamSidebarLeadMemberLines(entries, tabs, lead).map(
+      (line) => JSON.parse(line) as TeamMemberCard
+    )
+    const project = teamSidebarProjectLive(
+      ['w-m'],
+      [{ paneKey: lead, team }],
+      teamSidebarLiveOf(entries, tabs)
+    )
+    return {
+      row: cards[0].needsYou,
+      project: project.waiting,
+      lead: teamSidebarLeadTeamShown(team, cards)?.waiting ?? 0,
+      working: project.working
+    }
+  }
+
+  it('counts 0 everywhere once its host knows its PTY is gone', () => {
+    expect(readAll({ members: 1, working: 0, waiting: 0 })).toMatchObject({
+      project: 0,
+      lead: 0,
+      working: 0
+    })
+  })
+
+  it.each([
+    ['its host counts it waiting, alive or unknown', { members: 1, working: 0, waiting: 1 }],
+    ['its host has not answered yet', null]
+  ])('counts 1 everywhere, as its row reads it, while %s', (_case, team) => {
+    expect(readAll(team)).toEqual({ row: true, project: 1, lead: 1, working: 0 })
+  })
+})

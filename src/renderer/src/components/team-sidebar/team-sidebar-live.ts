@@ -43,6 +43,15 @@ export function teamSidebarLiveOf(
       continue
     }
     const card = teamSidebarLeadMemberCardOf(entry, worktreeId, false)
+    const parent = entry.orchestration?.parentPaneKey
+    const lead = parent ? hostPaneKeyOf(parent) : null
+    const member = lead !== null && lead !== hostPaneKeyOf(entry.paneKey)
+    // Why: a member's restored prompt is not seen here; its lead's host count says if it still waits.
+    if (member && card.restoredPrompt) {
+      const seen = membersByLeadPane.get(lead) ?? NO_MEMBERS
+      membersByLeadPane.set(lead, { ...seen, restored: (seen.restored ?? 0) + 1 })
+      continue
+    }
     const working = card.status === 'working' ? 1 : 0
     const waiting = card.needsYou ? 1 : 0
     if (working + waiting > 0) {
@@ -52,11 +61,10 @@ export function teamSidebarLiveOf(
         waiting: count.waiting + waiting
       })
     }
-    const parent = entry.orchestration?.parentPaneKey
-    const lead = parent ? hostPaneKeyOf(parent) : null
-    if (lead && lead !== hostPaneKeyOf(entry.paneKey)) {
+    if (member) {
       const seen = membersByLeadPane.get(lead) ?? NO_MEMBERS
       membersByLeadPane.set(lead, {
+        ...seen,
         members: seen.members + 1,
         working: seen.working + working,
         waiting: seen.waiting + waiting
@@ -71,10 +79,14 @@ export function teamSidebarLeadUnseen(
   lead: Pick<TeamSidebarLeadRow, 'paneKey' | 'team'>,
   live: TeamSidebarLive
 ): TeamSidebarLiveCount {
-  if (!lead.team || !lead.paneKey) {
+  if (!lead.paneKey) {
     return { working: 0, waiting: 0 }
   }
   const seen = live.membersByLeadPane.get(hostPaneKeyOf(lead.paneKey)) ?? NO_MEMBERS
+  if (!lead.team) {
+    // Why: before its host answers, a restored prompt counts as its row reads it.
+    return { working: 0, waiting: seen.restored ?? 0 }
+  }
   const shown = teamSidebarLeadTeamCountsOf(lead.team, seen)
   return {
     working: (shown?.working ?? 0) - seen.working,

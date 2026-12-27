@@ -84,9 +84,11 @@ export function teamSidebarLeadTeamShown(
   team: TeamSidebarLeadTeam | null,
   cards: readonly TeamMemberCard[]
 ): TeamSidebarLeadTeam | null {
+  // Why with a host count only: before it answers, nothing else stands for a restored prompt.
+  const seen = team ? cards.filter((card) => !card.restoredPrompt) : cards
   return teamSidebarLeadTeamCountsOf(team, {
-    members: cards.length,
-    ...teamSidebarLeadMemberCounts(cards)
+    members: seen.length,
+    ...teamSidebarLeadMemberCounts(seen)
   })
 }
 

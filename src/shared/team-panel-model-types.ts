@@ -160,6 +160,8 @@ export type TeamMemberCard = TeamAgentFacts & {
   inFolder?: true
   /** A queued launch's place in its host's setup queue and what holds it there (ORCA-1480). */
   queue?: { position: number; waitingOn: string }
+  /** A prompt restored from disk that only its host can confirm, whose count stands for it (ORCA-1783). */
+  restoredPrompt?: true
 }
 
 /** A question the Inbox holds (its ticket's, or one asked in its pane), or a permission prompt only its terminal can answer. */
