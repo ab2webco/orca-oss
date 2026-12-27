@@ -4394,7 +4394,7 @@ export class OrcaRuntimeService {
     handleOfPane: (paneKey) =>
       this.getPtyRecordForPaneKey(paneKey)?.connected
         ? this.getTerminalHandleForPaneKey(paneKey)
-        : null,
+        : this.handleOfUnmountedPane(paneKey),
     paneState: async (handle) => {
       const pane = await this.inspectGameLeadPane(handle).catch(() => null)
       return leadPaneStateOf(pane?.foregroundProcess ?? null)
@@ -32963,6 +32963,25 @@ export class OrcaRuntimeService {
       return false
     }
     return pty ? this.isPotentiallyWritablePty(pty) : leaf.connected
+  }
+
+  // Why the saved layout: after a restart an unmounted tab has no leaf, yet its layout names the daemon PTY its lead runs in.
+  private handleOfUnmountedPane(paneKey: string): string | null {
+    const parsed = parsePaneKey(paneKey)
+    const session = this.store?.getWorkspaceSession?.()
+    const ptyId = parsed
+      ? session?.terminalLayoutsByTabId?.[parsed.tabId]?.ptyIdsByLeafId?.[parsed.leafId]
+      : undefined
+    const pty = ptyId ? this.ptysById.get(ptyId) : undefined
+    const ownTab = session?.tabsByWorktree?.[pty?.worktreeId ?? '']?.some(
+      (tab) => tab.id === parsed?.tabId
+    )
+    if (!pty?.connected || !ownTab || this.isSshOwnedPtyId(pty.ptyId) || pty.paneKey) {
+      return null
+    }
+    // Why bind it: its listing and Team row open the pane by this key, as an adopted orphan's does.
+    pty.paneKey = paneKey
+    return this.issuePtyHandle(pty)
   }
 
   // Why the daemon: after a restart the provider holds a local PTY only once its tab mounts, and the daemon still runs it.

@@ -24,8 +24,13 @@ afterEach(() => {
 })
 
 // Why the casts: a real lead needs `orca game lead` from a placed Claude pane; the pane graph here is real.
-function runtimeWithLeadPane(leadPtyId: string, leadConnectionId: string | null = null) {
-  userData.dir = mkdtempSync(join(tmpdir(), 'orca-lead-liveness-'))
+function runtimeWithLeadPane(
+  leadPtyId: string,
+  leadConnectionId: string | null = null,
+  /** The user data of the run before an Orca restart; its lead's tab has not mounted in this one. */
+  restartedFrom: string | null = null
+) {
+  userData.dir = restartedFrom ?? mkdtempSync(join(tmpdir(), 'orca-lead-liveness-'))
   const ptyIdOf = new Map([
     [LEAD, leadPtyId],
     [CALLER, 'pty-caller']
@@ -33,6 +38,23 @@ function runtimeWithLeadPane(leadPtyId: string, leadConnectionId: string | null 
   const alive = new Set(ptyIdOf.values())
   // Why: after a restart the provider holds a daemon PTY only once its pane mounts; the daemon still runs it.
   const unattached = new Map<string, { foreground: string | null; daemonAlive: boolean }>()
+  if (restartedFrom) {
+    unattached.set(leadPtyId, { foreground: 'claude', daemonAlive: true })
+  }
+  // Why: the saved layout still names the lead pane's PTY while the window has no leaf for it.
+  const defaults = getDefaultWorkspaceSession()
+  const session = {
+    ...defaults,
+    tabsByWorktree: { [WORKTREE_ID]: [{ id: LEAD.tabId, worktreeId: WORKTREE_ID }] },
+    terminalLayoutsByTabId: {
+      [LEAD.tabId]: {
+        root: { type: 'leaf', leafId: LEAD.leafId },
+        activeLeafId: LEAD.leafId,
+        expandedLeafId: null,
+        ptyIdsByLeafId: { [LEAD.leafId]: leadPtyId }
+      }
+    }
+  }
   const store = {
     getRepos: () => [],
     getRepo: () => undefined,
@@ -40,7 +62,7 @@ function runtimeWithLeadPane(leadPtyId: string, leadConnectionId: string | null 
     getWorktreeMeta: () => undefined,
     getSettings: () => ({ workspaceDir: '/tmp/workspaces' }),
     getProjects: () => [],
-    getWorkspaceSession: () => getDefaultWorkspaceSession(),
+    getWorkspaceSession: () => session,
     setWorkspaceSession: () => undefined
   }
   const runtime = new OrcaRuntimeService(store as never)
@@ -59,18 +81,25 @@ function runtimeWithLeadPane(leadPtyId: string, leadConnectionId: string | null 
   })
   runtime.attachWindow(1)
   for (const [pane, ptyId] of ptyIdOf) {
-    runtime.registerPty(ptyId, WORKTREE_ID, pane === LEAD ? leadConnectionId : null, pane)
+    const unmounted = restartedFrom !== null && pane === LEAD
+    runtime.registerPty(
+      ptyId,
+      WORKTREE_ID,
+      pane === LEAD ? leadConnectionId : null,
+      unmounted ? undefined : pane
+    )
   }
+  const mounted = () => [...ptyIdOf].filter(([pane]) => restartedFrom === null || pane !== LEAD)
   const syncGraph = () =>
     runtime.syncWindowGraph(1, {
-      tabs: [...ptyIdOf.keys()].map((pane) => ({
+      tabs: mounted().map(([pane]) => ({
         tabId: pane.tabId,
         worktreeId: WORKTREE_ID,
         title: 'Claude',
         activeLeafId: pane.leafId,
         layout: { type: 'leaf' as const, leafId: pane.leafId }
       })),
-      leaves: [...ptyIdOf].map(([pane, ptyId], index) => ({
+      leaves: mounted().map(([pane, ptyId], index) => ({
         tabId: pane.tabId,
         worktreeId: WORKTREE_ID,
         leafId: pane.leafId,
@@ -100,7 +129,8 @@ function runtimeWithLeadPane(leadPtyId: string, leadConnectionId: string | null 
   }))
   const leads = runtime.getGameLeads()
   return {
-    lead: handleOf(LEAD),
+    userDataDir: userData.dir,
+    lead: restartedFrom ? null : handleOf(LEAD),
     caller: handleOf(CALLER),
     /** The renderer drops an exited pane's ptyId from its graph, unless it has not seen the exit yet. */
     exitLead: (exitCode: number, renderer: 'dropsPtyId' | 'keepsPtyId' | 'notSynced') => {
@@ -123,6 +153,7 @@ function runtimeWithLeadPane(leadPtyId: string, leadConnectionId: string | null 
       return handleOf(LEAD)
     },
     listed: async () => (await leads.list()).leads.map((one) => one.handle),
+    listedPanes: async () => (await leads.list()).leads.map((one) => one.paneKey ?? null),
     claimFrom: (terminalHandle: string) =>
       leads.register({ terminalHandle, project: 'orca-oss', label: 'Alfred', claim: true })
   }
@@ -131,20 +162,20 @@ function runtimeWithLeadPane(leadPtyId: string, leadConnectionId: string | null 
 describe('game lead liveness, through the runtime', () => {
   it('keeps a lead whose pane runs Claude, and turns another claiming pane away', async () => {
     const game = runtimeWithLeadPane('pty-lead')
-    await expect(game.claimFrom(game.lead)).resolves.toEqual({ registered: true })
+    await expect(game.claimFrom(game.lead!)).resolves.toEqual({ registered: true })
 
     await expect(game.claimFrom(game.caller)).resolves.toEqual({
       registered: false,
-      live: { handle: game.lead }
+      live: { handle: game.lead! }
     })
-    expect(await game.listed()).toEqual([game.lead])
+    expect(await game.listed()).toEqual([game.lead!])
   })
 
   it.each(['dropsPtyId', 'keepsPtyId', 'notSynced'] as const)(
     'drops a lead whose Claude session exited (renderer %s), so another pane claims it',
     async (renderer) => {
       const game = runtimeWithLeadPane('pty-lead')
-      await game.claimFrom(game.lead)
+      await game.claimFrom(game.lead!)
 
       game.exitLead(0, renderer)
 
@@ -158,7 +189,7 @@ describe('game lead liveness, through the runtime', () => {
     'drops an SSH lead whose Claude session exited (renderer %s)',
     async (renderer) => {
       const game = runtimeWithLeadPane('ssh:conn-1@@relay-lead', 'conn-1')
-      await game.claimFrom(game.lead)
+      await game.claimFrom(game.lead!)
 
       game.exitLead(0, renderer)
 
@@ -169,27 +200,27 @@ describe('game lead liveness, through the runtime', () => {
 
   it('keeps an SSH lead through a relay drop, inside the reconnect grace', async () => {
     const game = runtimeWithLeadPane('ssh:conn-1@@relay-lead', 'conn-1')
-    await game.claimFrom(game.lead)
+    await game.claimFrom(game.lead!)
 
     game.exitLead(-1, 'notSynced')
 
-    expect(await game.listed()).toEqual([game.lead])
+    expect(await game.listed()).toEqual([game.lead!])
     await expect(game.claimFrom(game.caller)).resolves.toEqual({
       registered: false,
-      live: { handle: game.lead }
+      live: { handle: game.lead! }
     })
   })
 
   it('keeps a lead whose tab has not mounted since a restart while the daemon still runs its Claude', async () => {
     const game = runtimeWithLeadPane('pty-lead')
-    await game.claimFrom(game.lead)
+    await game.claimFrom(game.lead!)
 
     game.restartWithLeadUnmounted({ foreground: 'claude', alive: true })
 
-    expect(await game.listed()).toEqual([game.lead])
+    expect(await game.listed()).toEqual([game.lead!])
     await expect(game.claimFrom(game.caller)).resolves.toEqual({
       registered: false,
-      live: { handle: game.lead }
+      live: { handle: game.lead! }
     })
   })
 
@@ -198,7 +229,7 @@ describe('game lead liveness, through the runtime', () => {
     ['the daemon no longer runs its PTY', { foreground: null, alive: false }]
   ])('drops an unmounted lead after a restart when %s', async (_case, daemon) => {
     const game = runtimeWithLeadPane('pty-lead')
-    await game.claimFrom(game.lead)
+    await game.claimFrom(game.lead!)
 
     game.restartWithLeadUnmounted(daemon)
 
@@ -206,9 +237,24 @@ describe('game lead liveness, through the runtime', () => {
     await expect(game.claimFrom(game.caller)).resolves.toEqual({ registered: true })
   })
 
+  // Why: after a restart only leads whose tab had mounted came back; the others' daemon PTYs ran on.
+  it('restores a kept lead after a restart while its tab has not mounted and the daemon runs it', async () => {
+    const before = runtimeWithLeadPane('pty-lead')
+    await before.claimFrom(before.lead!)
+
+    const after = runtimeWithLeadPane('pty-lead', null, before.userDataDir)
+
+    expect(await after.listed()).toEqual([expect.stringMatching(/^term_/)])
+    expect(await after.listedPanes()).toEqual([makePaneKey(LEAD.tabId, LEAD.leafId)])
+    await expect(after.claimFrom(after.caller)).resolves.toEqual({
+      registered: false,
+      live: { handle: (await after.listed())[0] }
+    })
+  })
+
   it('keeps the lead pane as the lead after it answers to a new handle (ORCA-1221)', async () => {
     const game = runtimeWithLeadPane('pty-lead')
-    await game.claimFrom(game.lead)
+    await game.claimFrom(game.lead!)
 
     const lead = game.reattachLeadAs('term_env')
 
