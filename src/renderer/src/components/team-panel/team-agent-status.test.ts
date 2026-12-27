@@ -26,6 +26,20 @@ describe('teamActionWords', () => {
     )
   })
 
+  // ORCA-1783: a Codex member editing read "Apply patch" in the Spanish UI, a tool name no one translated.
+  it("words every agent's edit and command tools through the translated lines", () => {
+    expect(teamActionWords({ kind: 'tool', tool: 'apply_patch', detail: 'src/a/b.ts' })).toBe(
+      'Editing b.ts'
+    )
+    expect(teamActionWords({ kind: 'tool', tool: 'apply_patch', detail: null })).toBe(
+      'Editing files'
+    )
+    expect(teamActionWords({ kind: 'tool', tool: 'exec_command', detail: 'ls' })).toBe(
+      'Running a command'
+    )
+    expect(teamActionWords({ kind: 'tool', tool: 'Shell', detail: 'ls' })).toBe('Running a command')
+  })
+
   it('keeps a linked id and leaves a question to Needs you', () => {
     expect(
       teamActionWords({ kind: 'link', name: 'Plane', id: 'NETSA-49', url: 'u', running: true })
