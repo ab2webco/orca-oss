@@ -85,6 +85,7 @@ export function TeamSidebarTeamRow(props: TeamSidebarTeamRowProps): React.JSX.El
       {...props.selectData}
       data-current={current ? 'true' : undefined}
       data-team-card-lit={shownLit ? '' : undefined}
+      data-team-sidebar-shortcut={props.hint ? '' : undefined}
       onClick={props.onSelect}
       className={cn(
         ROW_BUTTON,

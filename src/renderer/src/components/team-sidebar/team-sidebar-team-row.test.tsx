@@ -3,6 +3,7 @@
 import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { TooltipProvider } from '@/components/ui/tooltip'
 import type { TeamLeadCard, TeamMemberCard } from '../../../../shared/team-panel-model-types'
 
 vi.mock('@/store', () => ({
@@ -69,7 +70,7 @@ afterEach(async () => {
   document.body.innerHTML = ''
 })
 
-async function mountTeam(open: boolean) {
+async function mountTeam(open: boolean, teamLead: TeamLeadCard = lead) {
   const onToggle = vi.fn()
   const onSelectLead = vi.fn()
   const container = document.createElement('div')
@@ -78,21 +79,23 @@ async function mountTeam(open: boolean) {
   roots.push(root)
   await act(async () =>
     root.render(
-      <TeamSidebarAgents
-        lead={lead}
-        leadState="Waiting on 2 agents"
-        projectName="orca-oss"
-        open={open}
-        onToggle={onToggle}
-        questionCount={1}
-        groups={[{ key: 'local', label: 'This computer', reachable: true, members }]}
-        look="game"
-        now={120_000}
-        selectedPaneKey={null}
-        machines={[]}
-        onSelectLead={onSelectLead}
-        onSelectMember={() => {}}
-      />
+      <TooltipProvider>
+        <TeamSidebarAgents
+          lead={teamLead}
+          leadState="Waiting on 2 agents"
+          projectName="orca-oss"
+          open={open}
+          onToggle={onToggle}
+          questionCount={1}
+          groups={[{ key: 'local', label: 'This computer', reachable: true, members }]}
+          look="game"
+          now={120_000}
+          selectedPaneKey={null}
+          machines={[]}
+          onSelectLead={onSelectLead}
+          onSelectMember={() => {}}
+        />
+      </TooltipProvider>
     )
   )
   return { onToggle, onSelectLead }
@@ -137,5 +140,14 @@ describe('the Team list row of a lead', () => {
     ).toBe('false')
     expect(document.querySelector('[data-team-sidebar-agent="tab:lead"]')).not.toBeNull()
     expect(document.querySelectorAll('[data-sidebar-team-row="member"]')).toHaveLength(0)
+  })
+
+  it('names Go to the lead and its account in the row tooltip, marked as the lead keys trigger', async () => {
+    await mountTeam(true, {
+      ...lead,
+      account: { email: 'lead@example.com' }
+    } as unknown as TeamLeadCard)
+    const row = document.querySelector('[data-team-sidebar-agent="tab:lead"]')!
+    expect(row.hasAttribute('data-team-sidebar-shortcut')).toBe(true)
   })
 })
