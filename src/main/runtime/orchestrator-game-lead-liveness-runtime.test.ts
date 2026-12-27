@@ -18,6 +18,18 @@ import { OrcaRuntimeService } from './orca-runtime'
 const WORKTREE_ID = 'repo-lead::/tmp/game-lead-liveness'
 const LEAD = { tabId: 'tab-lead', leafId: '11111111-1111-4111-8111-111111111111' }
 const CALLER = { tabId: 'tab-caller', leafId: '22222222-2222-4222-8222-222222222222' }
+const OTHER = { tabId: 'tab-other', leafId: '33333333-3333-4333-8333-333333333333' }
+
+/** How the restarted runtime holds the PTY the lead's saved layout names. */
+type RestartedLeadPty = {
+  /** Another pane already bound to that PTY. */
+  boundTo?: typeof LEAD
+  /** The worktree the PTY registered in, when not the lead tab's own. */
+  worktreeId?: string
+  disconnected?: boolean
+  /** What the daemon runs in it; Claude by default. */
+  foreground?: string
+}
 
 afterEach(() => {
   rmSync(userData.dir, { recursive: true, force: true })
@@ -28,7 +40,8 @@ function runtimeWithLeadPane(
   leadPtyId: string,
   leadConnectionId: string | null = null,
   /** The user data of the run before an Orca restart; its lead's tab has not mounted in this one. */
-  restartedFrom: string | null = null
+  restartedFrom: string | null = null,
+  restartedPty: RestartedLeadPty = {}
 ) {
   userData.dir = restartedFrom ?? mkdtempSync(join(tmpdir(), 'orca-lead-liveness-'))
   const ptyIdOf = new Map([
@@ -39,7 +52,10 @@ function runtimeWithLeadPane(
   // Why: after a restart the provider holds a daemon PTY only once its pane mounts; the daemon still runs it.
   const unattached = new Map<string, { foreground: string | null; daemonAlive: boolean }>()
   if (restartedFrom) {
-    unattached.set(leadPtyId, { foreground: 'claude', daemonAlive: true })
+    unattached.set(leadPtyId, {
+      foreground: restartedPty.foreground ?? 'claude',
+      daemonAlive: true
+    })
   }
   // Why: the saved layout still names the lead pane's PTY while the window has no leaf for it.
   const defaults = getDefaultWorkspaceSession()
@@ -84,9 +100,9 @@ function runtimeWithLeadPane(
     const unmounted = restartedFrom !== null && pane === LEAD
     runtime.registerPty(
       ptyId,
-      WORKTREE_ID,
+      unmounted ? (restartedPty.worktreeId ?? WORKTREE_ID) : WORKTREE_ID,
       pane === LEAD ? leadConnectionId : null,
-      unmounted ? undefined : pane
+      unmounted ? restartedPty.boundTo : pane
     )
   }
   const mounted = () => [...ptyIdOf].filter(([pane]) => restartedFrom === null || pane !== LEAD)
@@ -110,6 +126,10 @@ function runtimeWithLeadPane(
   syncGraph()
   for (const ptyId of alive) {
     runtime.onPtySpawned(ptyId)
+  }
+  if (restartedPty.disconnected) {
+    const ptys = (runtime as unknown as { ptysById: Map<string, { connected: boolean }> }).ptysById
+    ptys.get(leadPtyId)!.connected = false
   }
   const internals = runtime as unknown as {
     getTerminalHandleForPaneKey: (paneKey: string) => string | null
@@ -154,6 +174,12 @@ function runtimeWithLeadPane(
     },
     listed: async () => (await leads.list()).leads.map((one) => one.handle),
     listedPanes: async () => (await leads.list()).leads.map((one) => one.paneKey ?? null),
+    restoring: async () => (await leads.list()).restoring ?? [],
+    /** The pane the lead's layout PTY answers to now. */
+    leadPtyPane: () =>
+      (runtime as unknown as { ptysById: Map<string, { paneKey?: string | null }> }).ptysById.get(
+        leadPtyId
+      )?.paneKey ?? null,
     claimFrom: (terminalHandle: string) =>
       leads.register({ terminalHandle, project: 'orca-oss', label: 'Alfred', claim: true })
   }
@@ -250,6 +276,39 @@ describe('game lead liveness, through the runtime', () => {
       registered: false,
       live: { handle: (await after.listed())[0] }
     })
+  })
+
+  // Why each: the saved layout may name a PTY that is not this pane's to take (ORCA-1821 F4).
+  it.each([
+    ['another pane is already bound to it', { boundTo: OTHER }],
+    ['it registered in another worktree', { worktreeId: 'repo-other::/tmp/elsewhere' }],
+    ['it is not connected', { disconnected: true }]
+  ] as [string, RestartedLeadPty][])(
+    'never restores an unmounted lead through its layout PTY when %s',
+    async (_case, restartedPty) => {
+      const before = runtimeWithLeadPane('pty-lead')
+      await before.claimFrom(before.lead!)
+
+      const after = runtimeWithLeadPane('pty-lead', null, before.userDataDir, restartedPty)
+
+      expect(await after.listed()).toEqual([])
+      expect(await after.restoring()).toEqual([
+        { project: 'orca-oss', paneKey: makePaneKey(LEAD.tabId, LEAD.leafId) }
+      ])
+      const bound = restartedPty.boundTo
+      expect(after.leadPtyPane()).toBe(bound ? makePaneKey(bound.tabId, bound.leafId) : null)
+    }
+  )
+
+  it('forgets a kept lead whose unmounted pane is back at its shell after a restart', async () => {
+    const before = runtimeWithLeadPane('pty-lead')
+    await before.claimFrom(before.lead!)
+
+    const after = runtimeWithLeadPane('pty-lead', null, before.userDataDir, { foreground: 'zsh' })
+
+    expect(await after.listed()).toEqual([])
+    expect(await after.restoring()).toEqual([])
+    await expect(after.claimFrom(after.caller)).resolves.toEqual({ registered: true })
   })
 
   it('keeps the lead pane as the lead after it answers to a new handle (ORCA-1221)', async () => {
