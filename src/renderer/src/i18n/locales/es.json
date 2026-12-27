@@ -22479,12 +22479,10 @@
     },
     "noLead": {
       "unnamed": "El lead",
-      "leadOn": "{{name}} · {{host}}",
       "title": "Sin lead en {{project}}",
       "line": "Un lead dirige al equipo y te reporta.",
       "start": "Iniciar lead",
       "setUp": "Configurar proyecto",
-      "projectLead": "Lead del proyecto",
       "workingOne": "1 agente trabajando aquí",
       "workingMany": "{{count}} agentes trabajando aquí"
     },
