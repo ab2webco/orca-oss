@@ -209,7 +209,8 @@ test('every lead is a team row that opens on its own, kept across a reload, in S
   await expect(body.locator(`[data-team-sidebar-team="${open}"]`)).toHaveCount(1)
   const cineco = body.locator('[data-team-sidebar-team="cineco"]')
   await expect(cineco).toHaveAttribute('data-open', 'false')
-  await expect(cineco.locator('[data-team-row-part="act"]')).toHaveText('Esperando a 3 agentes')
+  // Why 2 of 3: the lead waits on its working members; Fern needs the person, Needs you says so.
+  await expect(cineco.locator('[data-team-row-part="act"]')).toHaveText('Esperando a 2 agentes')
   await expect(cineco.locator('[data-team-row-part="age"]')).toHaveText('1 min')
   await expect(cineco.locator('[data-team-row-part="name"]')).toHaveText('Castle')
   const selectedBefore = await orcaPage.evaluate(() => window.__store!.getState().activeWorktreeId)
@@ -300,7 +301,7 @@ test('every lead is a team row that opens on its own, kept across a reload, in S
   await seedPanes(orcaPage, OTHERS)
   await expect(
     body.locator('[data-team-sidebar-team="cineco"] [data-team-row-part="act"]').first()
-  ).toHaveText('Waiting on 3 agents')
+  ).toHaveText('Waiting on 2 agents')
   await shot(orcaPage, testInfo, 'en-4-teams-two-open')
   await shot(orcaPage, testInfo, 'en-4-teams-two-open', 220)
 })
