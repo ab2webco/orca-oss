@@ -32,7 +32,7 @@ import { TeamSidebarProjectSettings } from './team-sidebar-project-settings'
 import { AgentFacePainter } from './agent-face-painter'
 import { useTeamSceneStyle } from '@/components/team-scene/use-team-scene-style'
 import { TeamReadNoticeConnected } from '@/components/team-panel/team-panel-read-error'
-import { teamSidebarProjectLead } from './team-sidebar-leads'
+import { teamSidebarLeadRowsListed, teamSidebarProjectLead } from './team-sidebar-leads'
 import { TeamSidebarNoLeadConnected } from './team-sidebar-no-lead'
 import {
   TeamSidebarAgents,
@@ -191,6 +191,7 @@ export function TeamSidebarBody(): React.JSX.Element {
   const projectLead = team ? null : teamSidebarProjectLead(leads)
   // Why: the open project's lead leads its team block, so the Leads list holds the others (ORCA-1783).
   const otherLeads = useMemo(() => leads.filter((row) => !row.current), [leads])
+  const leadRows = useMemo(() => teamSidebarLeadRowsListed(leads, team !== null), [leads, team])
   const otherRows = useMemo(
     () => projectRows.filter((row) => row.key !== openKey),
     [openKey, projectRows]
@@ -235,13 +236,14 @@ export function TeamSidebarBody(): React.JSX.Element {
     body = (
       <>
         {solo ? <TeamSidebarSolo model={solo} /> : null}
-        <TeamSidebarNoLeadConnected
-          projectRows={projectRows}
-          projectLead={projectLead}
-          onStart={startTeam ? (accountId) => startTeam('lead', accountId) : null}
-          onSetUp={startTeam ? () => startTeam('setup') : null}
-          onSelectLead={selectTeamSidebarLead}
-        />
+        {/* Why none with a lead: it draws below as its project's team row, never a card (ORCA-1783). */}
+        {projectLead ? null : (
+          <TeamSidebarNoLeadConnected
+            projectRows={projectRows}
+            onStart={startTeam ? (accountId) => startTeam('lead', accountId) : null}
+            onSetUp={startTeam ? () => startTeam('setup') : null}
+          />
+        )}
       </>
     )
   }
@@ -284,7 +286,7 @@ export function TeamSidebarBody(): React.JSX.Element {
         {body}
         <TeamSidebarLeads
           heading={!team}
-          rows={otherLeads}
+          rows={leadRows}
           openTeamStatus={null}
           openLeadName={null}
           now={now}

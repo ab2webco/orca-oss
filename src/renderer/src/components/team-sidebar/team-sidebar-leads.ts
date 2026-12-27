@@ -155,6 +155,20 @@ export function teamSidebarLeadStatus(
   }
 }
 
+/**
+ * The leads the Team list draws as rows: with the open project's team read, the others, since its
+ * team block leads them; before that read, or with its lead on another host, every one, the open
+ * project's first, so its lead is the same team row from the start (ORCA-1783).
+ */
+export function teamSidebarLeadRowsListed(
+  rows: readonly TeamSidebarLeadRow[],
+  teamRead: boolean
+): TeamSidebarLeadRow[] {
+  return teamRead
+    ? rows.filter((row) => !row.current)
+    : [...rows.filter((row) => row.current), ...rows.filter((row) => !row.current)]
+}
+
 /** The open project's lead, on this computer or a paired host; null when no host runs one. */
 export function teamSidebarProjectLead(
   rows: readonly TeamSidebarLeadRow[]

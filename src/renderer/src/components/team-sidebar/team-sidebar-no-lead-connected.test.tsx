@@ -25,15 +25,7 @@ vi.mock('./team-start-lead', () => ({
 const { TeamSidebarNoLeadConnected } = await import('./team-sidebar-no-lead')
 
 const renderConnected = () =>
-  render(
-    <TeamSidebarNoLeadConnected
-      projectRows={[]}
-      projectLead={null}
-      onStart={vi.fn()}
-      onSetUp={vi.fn()}
-      onSelectLead={vi.fn()}
-    />
-  )
+  render(<TeamSidebarNoLeadConnected projectRows={[]} onStart={vi.fn()} onSetUp={vi.fn()} />)
 
 beforeEach(() => {
   state.repos = [{ id: 'r-orca', displayName: 'orca-oss' }]
