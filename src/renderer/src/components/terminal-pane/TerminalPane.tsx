@@ -285,6 +285,7 @@ import {
 import { useTerminalQuickCommandHosts } from '@/hooks/use-terminal-quick-command-hosts'
 import { refreshTerminalImeInputContext } from './terminal-ime-input-context-refresh'
 import { useTabStartupCommand } from './use-tab-startup-command'
+import { usePaneBoundPtyIds } from './use-pane-bound-pty-ids'
 
 type TerminalPaneProps = {
   tabId: string
@@ -368,6 +369,10 @@ function TerminalPane(
     new Map()
   )
   const paneTransportsRef = useRef<Map<number, PtyTransport>>(new Map())
+  const { boundPtyIds, notePaneBoundPty, notePanePtyExited } = usePaneBoundPtyIds()
+  // Why: render reads the bound id React observes; the ref only covers a pane no bind reported.
+  const renderedPtyIdOfPane = (paneId: number): string | null =>
+    boundPtyIds[paneId] ?? paneTransportsRef.current.get(paneId)?.getPtyId() ?? null
   // Why kept across renders: a leaf is only "retired" relative to the layout the
   // host named BEFORE this one, so the comparison needs the previous snapshot.
   const hostLayoutLeafIdsRef = useRef<ReadonlySet<string>>(new Set())
@@ -1367,13 +1372,15 @@ function TerminalPane(
   const syncPanePtyLayoutBinding = useCallback(
     (paneId: number, ptyId: string | null): void => {
       writePanePtyLayoutBinding(paneId, ptyId, false)
+      notePaneBoundPty(paneId, ptyId)
       consumeStartupOnPtyBound(ptyId)
     },
-    [writePanePtyLayoutBinding, consumeStartupOnPtyBound]
+    [writePanePtyLayoutBinding, notePaneBoundPty, consumeStartupOnPtyBound]
   )
 
   const clearExitedPanePtyLayoutBinding = useCallback(
     (paneId: number, exitedPtyId: string): void => {
+      notePanePtyExited(paneId, exitedPtyId)
       const existingLayout = useAppStore.getState().terminalLayoutsByTabId[tabId] ?? EMPTY_LAYOUT
       const { ptyIdsByLeafId: _existingPtyIdsByLeafId, ...layoutWithoutPtyBindings } =
         existingLayout
@@ -1396,7 +1403,7 @@ function TerminalPane(
         ...(Object.keys(nextBindings).length > 0 ? { ptyIdsByLeafId: nextBindings } : {})
       })
     },
-    [setTabLayout, tabId]
+    [notePanePtyExited, setTabLayout, tabId]
   )
 
   const {
@@ -3183,9 +3190,7 @@ function TerminalPane(
     isChatViewMode && chatLeafId
       ? (managedPanes.find((pane) => pane.leafId === chatLeafId) ?? null)
       : null
-  const chatPanePtyId = chatPane
-    ? (paneTransportsRef.current.get(chatPane.id)?.getPtyId() ?? null)
-    : null
+  const chatPanePtyId = chatPane ? renderedPtyIdOfPane(chatPane.id) : null
   // Why: Claude's hooks name an Agent Teams pane 'claude', and upstream's chat gate only knows that name.
   const asChatAgent = <T extends string | null>(agent: T): T | 'claude' =>
     agent === 'claude-agent-teams' ? 'claude' : agent
@@ -3298,9 +3303,7 @@ function TerminalPane(
         }}
       />
       {managedPanes.map((pane) => {
-        const ptyId =
-          paneTransportsRef.current.get(pane.id)?.getPtyId() ??
-          savedLayout.ptyIdsByLeafId?.[pane.leafId]
+        const ptyId = renderedPtyIdOfPane(pane.id) ?? savedLayout.ptyIdsByLeafId?.[pane.leafId]
         if (!ptyId) {
           return null
         }
@@ -3639,7 +3642,7 @@ function TerminalPane(
         : null}
       {managedPanes.map((pane) => {
         // Why: pane IDs collide across tabs, so key overlays by the transport's actual ptyId to avoid wrong-pane banners.
-        const ptyId = paneTransportsRef.current.get(pane.id)?.getPtyId()
+        const ptyId = renderedPtyIdOfPane(pane.id)
         if (!ptyId) {
           return null
         }
