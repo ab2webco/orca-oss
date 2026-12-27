@@ -3,11 +3,9 @@ import { useShallow } from 'zustand/react/shallow'
 import { cn } from '@/lib/utils'
 import { useAppStore } from '@/store'
 import { translate } from '@/i18n/i18n'
-import { activateWorktreeAgentTab } from '@/components/sidebar/worktree-agent-row-actions'
 import { SidebarTeamAgentRow } from '@/components/sidebar/SidebarTeamAgentRow'
 import { sidebarTeamRowActivity } from '@/components/sidebar/sidebar-team-row-lines'
 import { useTeamPanelLook } from '@/components/team-panel/use-team-panel-look'
-import { parsePaneKey } from '../../../../shared/stable-pane-id'
 import { LOCAL_EXECUTION_HOST_ID, type ExecutionHostId } from '../../../../shared/execution-host'
 import type { GamePanelLook } from '../../../../shared/orchestrator-game-panel'
 import type { TeamMemberCard } from '../../../../shared/team-panel-model-types'
@@ -15,6 +13,8 @@ import { teamMemberOrder } from '../../../../shared/team-member-shown-state'
 import type { TeamSidebarLeadRow } from './team-sidebar-leads'
 import { teamSidebarLeadMemberLines } from './team-sidebar-live'
 import { ROW_BUTTON } from './team-sidebar-row-classes'
+import { selectTeamSidebarRow } from './team-sidebar-follow'
+import type { TeamSidebarSelection } from './team-sidebar-model'
 
 const NOTE = 'truncate py-0.5 pl-6 pr-2 text-[11.5px] leading-4 text-muted-foreground'
 
@@ -38,6 +38,22 @@ export function useTeamSidebarLeadMemberCards(lead: TeamSidebarLeadRow): TeamMem
   )
 }
 
+/**
+ * Another project's member, selected as the open team's are: its row takes the highlight and its
+ * Home opens once its project's team is read; a paired host's member keeps its host (ORCA-1783).
+ */
+function teamSidebarLeadMemberSelectionOf(
+  card: Pick<TeamMemberCard, 'paneKey' | 'worktreeId'>,
+  hostId: string
+): TeamSidebarSelection {
+  return {
+    kind: 'member',
+    paneKey: card.paneKey,
+    worktreeId: card.worktreeId,
+    ...(hostId === LOCAL_EXECUTION_HOST_ID ? {} : { executionHostId: hostId as ExecutionHostId })
+  }
+}
+
 function MemberRow({
   card,
   hostId,
@@ -49,24 +65,13 @@ function MemberRow({
   look: GamePanelLook
   now: number
 }): React.JSX.Element {
-  const tabId = parsePaneKey(card.paneKey)?.tabId ?? null
   const row = { role: 'member' as const, card }
   return (
     <button
       type="button"
       data-team-sidebar-lead-member={card.paneKey}
-      disabled={tabId === null || card.worktreeId === null}
-      onClick={() =>
-        tabId &&
-        card.worktreeId &&
-        activateWorktreeAgentTab(
-          card.worktreeId,
-          tabId,
-          card.paneKey,
-          // Why only a remote host: this computer's worktrees activate as they always have.
-          hostId === LOCAL_EXECUTION_HOST_ID ? undefined : (hostId as ExecutionHostId)
-        )
-      }
+      disabled={card.worktreeId === null}
+      onClick={() => selectTeamSidebarRow(teamSidebarLeadMemberSelectionOf(card, hostId))}
       className={cn(ROW_BUTTON, 'pl-6')}
     >
       {/* Why the open team's row: a member reads the same whether its project is open or not (ORCA-1783). */}
