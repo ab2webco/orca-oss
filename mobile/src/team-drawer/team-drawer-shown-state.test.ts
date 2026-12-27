@@ -67,8 +67,13 @@ describe('the phone reads the desktop derived state', () => {
     expect(asking?.phase).toBeNull()
   })
 
-  it('says the lead waits on its members instead of Done', () => {
-    const view = viewOf([member(), member({ paneKey: 'tab-3:leaf', state: 'waiting' })])
+  // Why both working: one waiting for the person is not one the lead waits on (ORCA-1783).
+  it('says the lead waits on its working members instead of Done', () => {
+    const view = viewOf([
+      member(),
+      member({ paneKey: 'tab-3:leaf' }),
+      member({ paneKey: 'tab-4:leaf', state: 'waiting' })
+    ])
     expect(view?.lead && teamLeadLiveText(view.lead, teamCardWordsOf('en'))).toBe(
       'Waiting on 2 agents'
     )
