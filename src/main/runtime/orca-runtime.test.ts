@@ -119,6 +119,8 @@ import {
 } from '../../shared/constants'
 import { advertisedUrlWatcher } from '../ports/advertised-url-watcher'
 import { makePaneKey } from '../../shared/stable-pane-id'
+import { gameLeadTeamCountsOf } from '../../shared/orchestrator-game-lead-teams'
+import { gameAgentOf } from '../../shared/orchestrator-game-state'
 import {
   SETUP_AGENT_SEQUENCE_STARTUP_COMMAND_ENV,
   SETUP_AGENT_SEQUENCE_STARTUP_SCRIPT_ENV
@@ -39862,6 +39864,293 @@ describe('OrcaRuntimeService', () => {
     })
     expect(byPane.get(`tab-2:${liveLeaf}`)).toMatchObject({ dispatched: true })
     expect(byPane.get(`tab-2:${liveLeaf}`)).not.toHaveProperty('noLiveTerminal')
+  })
+
+  // ORCA-1783 (R3): a member restored waiting on the person read Needs you for good after a reboot killed its PTY.
+  describe('a restored waiting member after a restart, by what is known of its PTY', () => {
+    const leafId = '99999999-9999-4999-8999-999999999999'
+    const tabId = 'tab-r3'
+    const paneKey = `${tabId}:${leafId}`
+    const leadKey = 'tab-lead:aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
+    const sshPtyId = 'ssh:conn-1@@relay-1'
+    type Case = {
+      connectionId: string | null
+      savedPtyId: string
+      /** The controller inventory lists the saved PTY; no inventory at all when null. */
+      daemonLists: boolean | null
+      /** The restarted runtime holds the PTY record, not yet bound to the unmounted pane. */
+      registered: boolean
+      /** The SSH relay dropped, so the record reads disconnected. */
+      dropped?: boolean
+      /** The daemon provider replaced the in-process one, which lists nothing; true by default. */
+      daemonInstalled?: boolean
+      /** The tab mounted again, its leaf bound to the saved PTY id: a fresh shell, or the same PTY reattached. */
+      mounted?: 'fresh' | 'reattached'
+      /** Its pane is in no saved layout, so no saved PTY id names it. */
+      unsaved?: boolean
+    }
+    async function restoredRowOf(c: Case) {
+      const now = Date.now()
+      // Why the saved layout: the member's tab has not mounted since the restart, so no leaf names its PTY.
+      const session = {
+        ...getDefaultWorkspaceSession(),
+        tabsByWorktree: {
+          [TEST_WORKTREE_ID]: [{ id: tabId, worktreeId: TEST_WORKTREE_ID, ptyId: null }]
+        },
+        terminalLayoutsByTabId: c.unsaved
+          ? {}
+          : {
+              [tabId]: {
+                root: { type: 'leaf', leafId },
+                activeLeafId: leafId,
+                expandedLeafId: null,
+                ptyIdsByLeafId: { [leafId]: c.savedPtyId }
+              }
+            }
+      }
+      const runtime = new OrcaRuntimeService(
+        { ...store, getWorkspaceSession: () => session } as never,
+        undefined,
+        {
+          canRecoverPersistentLocalPtys: () => c.daemonInstalled ?? true,
+          getAgentStatusSnapshot: () => [
+            {
+              paneKey,
+              worktreeId: TEST_WORKTREE_ID,
+              tabId,
+              state: 'waiting' as const,
+              prompt: 'Allow Bash?',
+              agentType: 'claude',
+              connectionId: c.connectionId,
+              receivedAt: now - 60_000,
+              stateStartedAt: now - 60_000,
+              restoredUnconfirmed: true
+            }
+          ]
+        } as never
+      )
+      runtime.setPtyController({
+        write: () => true,
+        kill: () => true,
+        getForegroundProcess: async () => null,
+        ...(c.daemonLists === null
+          ? {}
+          : {
+              listProcesses: async () =>
+                c.daemonLists
+                  ? [{ id: c.savedPtyId, cwd: TEST_WORKTREE_PATH, title: 'claude' }]
+                  : []
+            })
+      })
+      runtime.attachWindow(1)
+      runtime.syncWindowGraph(1, { tabs: [], leaves: [] })
+      if (c.registered) {
+        runtime.registerPty(c.savedPtyId, TEST_WORKTREE_ID, c.connectionId)
+        runtime.onPtySpawned(c.savedPtyId)
+      }
+      if (c.dropped) {
+        const ptys = (runtime as unknown as { ptysById: Map<string, { connected: boolean }> })
+          .ptysById
+        ptys.get(c.savedPtyId)!.connected = false
+      }
+      if (c.mounted) {
+        runtime.syncWindowGraph(1, {
+          tabs: [
+            {
+              tabId,
+              worktreeId: TEST_WORKTREE_ID,
+              title: 'Claude',
+              activeLeafId: leafId,
+              layout: null
+            }
+          ],
+          leaves: [
+            { tabId, worktreeId: TEST_WORKTREE_ID, leafId, paneRuntimeId: 1, ptyId: c.savedPtyId }
+          ]
+        })
+        runtime.onPtySpawned(c.savedPtyId)
+        if (c.mounted === 'fresh') {
+          // Why optional: the spawn handler reports a fresh, not reattached, PTY through it (ORCA-1783).
+          ;(runtime as { notePaneSpawnedFresh?: (key: string) => void }).notePaneSpawnedFresh?.(
+            paneKey
+          )
+        }
+      }
+      const { worktrees } = await runtime.getWorktreePs()
+      const row = worktrees
+        .find((w) => w.worktreeId === TEST_WORKTREE_ID)
+        ?.agents.find((one) => one.paneKey === paneKey)
+      expect(row).toBeDefined()
+      // Why both readers: the member's row and its host's count (game.leadTeams) read the same rows.
+      const [team] = gameLeadTeamCountsOf(
+        [{ handle: 'term_lead', paneKey: leadKey }],
+        [{ worktreeId: TEST_WORKTREE_ID, agents: [{ ...row!, parentPaneKey: leadKey }] }]
+      )
+      return { row: row!, shown: gameAgentOf(row!, leadKey).state, waiting: team.waiting }
+    }
+
+    // Why WSL too: its hooks come through a relay connection, yet its PTY is this host's daemon's.
+    it.each([
+      ['local', null],
+      ['WSL-relayed', 'wsl:ubuntu-1']
+    ])(
+      'reads idle, and leaves its host count, once the installed daemon no longer lists its %s PTY',
+      async (_name, connectionId) => {
+        const read = await restoredRowOf({
+          connectionId,
+          savedPtyId: 'pty-old',
+          daemonLists: false,
+          registered: false
+        })
+        expect(read.row.noLiveTerminal).toBe(true)
+        expect(read).toMatchObject({ shown: 'idle', waiting: 0 })
+      }
+    )
+
+    // ORCA-1783, fourth review C2: no saved layout names it, and nothing live does either.
+    it.each([
+      ['local', null],
+      ['WSL-relayed', 'wsl:ubuntu-1']
+    ])(
+      'reads idle, and leaves its host count, when its %s pane is in no saved layout and the inventory is read',
+      async (_name, connectionId) => {
+        const read = await restoredRowOf({
+          connectionId,
+          savedPtyId: 'pty-old',
+          daemonLists: false,
+          registered: false,
+          unsaved: true
+        })
+        expect(read.row.noLiveTerminal).toBe(true)
+        expect(read).toMatchObject({ shown: 'idle', waiting: 0 })
+      }
+    )
+
+    // Why the same id: a cold restore spawns the new shell under the saved PTY id, so only the spawn tells them apart.
+    it.each([
+      ['local', { connectionId: null, savedPtyId: 'pty-old', daemonLists: true, registered: true }],
+      [
+        'WSL-relayed',
+        { connectionId: 'wsl:ubuntu-1', savedPtyId: 'pty-old', daemonLists: true, registered: true }
+      ],
+      ['SSH', { connectionId: 'conn-1', savedPtyId: sshPtyId, daemonLists: null, registered: true }]
+    ] as [string, Case][])(
+      'reads idle, and leaves its host count, once its %s pane remounts with a fresh shell',
+      async (_name, c) => {
+        const read = await restoredRowOf({ ...c, mounted: 'fresh' })
+        expect(read.row.noLiveTerminal).toBe(true)
+        expect(read).toMatchObject({ shown: 'idle', waiting: 0 })
+      }
+    )
+
+    it.each([
+      [
+        'alive: its local pane remounted and the daemon reattached the same PTY',
+        {
+          connectionId: null,
+          savedPtyId: 'pty-old',
+          daemonLists: true,
+          registered: true,
+          mounted: 'reattached'
+        }
+      ],
+      [
+        'alive: its WSL pane remounted and the daemon reattached the same PTY',
+        {
+          connectionId: 'wsl:ubuntu-1',
+          savedPtyId: 'pty-old',
+          daemonLists: true,
+          registered: true,
+          mounted: 'reattached'
+        }
+      ],
+      [
+        'alive: its SSH pane remounted and the relay reattached the same PTY',
+        {
+          connectionId: 'conn-1',
+          savedPtyId: sshPtyId,
+          daemonLists: null,
+          registered: true,
+          mounted: 'reattached'
+        }
+      ],
+      [
+        'alive: its tab has not mounted, but the daemon still runs its PTY',
+        { connectionId: null, savedPtyId: 'pty-old', daemonLists: true, registered: true }
+      ],
+      [
+        'alive: its WSL hooks come through a relay, and the daemon still runs its PTY',
+        {
+          connectionId: 'wsl:ubuntu-1',
+          savedPtyId: 'pty-old',
+          daemonLists: true,
+          registered: false
+        }
+      ],
+      [
+        'unknown: its SSH relay dropped',
+        {
+          connectionId: 'conn-1',
+          savedPtyId: sshPtyId,
+          daemonLists: false,
+          registered: true,
+          dropped: true
+        }
+      ],
+      [
+        'unknown: its SSH host has not reconnected since the restart',
+        { connectionId: 'conn-1', savedPtyId: sshPtyId, daemonLists: false, registered: false }
+      ],
+      [
+        'unknown: the daemon provider is not installed yet, so the in-process one lists nothing',
+        {
+          connectionId: null,
+          savedPtyId: 'pty-old',
+          daemonLists: false,
+          registered: false,
+          daemonInstalled: false
+        }
+      ],
+      [
+        'unknown: the controller has no inventory to read',
+        { connectionId: null, savedPtyId: 'pty-old', daemonLists: null, registered: false }
+      ],
+      [
+        'unknown: its pane is in no saved layout and its SSH host has not reconnected',
+        {
+          connectionId: 'conn-1',
+          savedPtyId: sshPtyId,
+          daemonLists: false,
+          registered: false,
+          unsaved: true
+        }
+      ],
+      [
+        'unknown: its pane is in no saved layout and the controller has no inventory to read',
+        {
+          connectionId: null,
+          savedPtyId: 'pty-old',
+          daemonLists: null,
+          registered: false,
+          unsaved: true
+        }
+      ],
+      [
+        'unknown: its pane is in no saved layout and the daemon provider is not installed yet',
+        {
+          connectionId: null,
+          savedPtyId: 'pty-old',
+          daemonLists: false,
+          registered: false,
+          daemonInstalled: false,
+          unsaved: true
+        }
+      ]
+    ] as [string, Case][])('keeps waiting while %s', async (_name, c) => {
+      const read = await restoredRowOf(c)
+      expect(read.row).not.toHaveProperty('noLiveTerminal')
+      expect(read).toMatchObject({ shown: 'waiting', waiting: 1 })
+    })
   })
 
   it("tags a pane another host's home placed with that home's Dispatch (ORCA-1513)", async () => {

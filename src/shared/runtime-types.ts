@@ -884,7 +884,7 @@ export type RuntimeWorktreeAgentRow = {
   dispatched?: true
   /** The Dispatch a home on another host placed it with, while it runs; absent from an older host (ORCA-1513). */
   homeDispatchId?: string
-  /** Its own pane has no live terminal in this read, whatever else runs in the worktree; absent from an older host (ORCA-1538). */
+  /** Its own pane has no live terminal in this read, whatever else runs in the worktree; absent from an older host (ORCA-1538). On a restored row, only once its PTY is known gone (ORCA-1783). */
   noLiveTerminal?: true
   /** See AgentStatusPayload.backgroundOnly; absent from an older host (ORCA-1618). */
   backgroundOnly?: true

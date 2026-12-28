@@ -1226,6 +1226,9 @@ const api = {
     kill: (id: string, opts?: { keepHistory?: boolean }): Promise<void> =>
       ipcRenderer.invoke('pty:kill', { id, keepHistory: opts?.keepHistory ?? false }),
 
+    retireClosedTab: (worktreeId: string, tabId: string): Promise<boolean> =>
+      ipcRenderer.invoke('pty:retireClosedTab', { worktreeId, tabId }),
+
     listSessions: (scope?: PtySessionListScope): Promise<PtyListedSession[]> =>
       ipcRenderer.invoke('pty:listSessions', scope),
     getAuthoritativeBufferSnapshotCapabilities: (

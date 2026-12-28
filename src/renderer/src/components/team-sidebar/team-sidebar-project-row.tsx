@@ -11,6 +11,7 @@ import { ROW_BUTTON, ROW_CURRENT } from './team-sidebar-sections'
 import { TeamSidebarAgentTabs } from './team-sidebar-agent-tabs'
 import type { TeamSidebarProjectRow } from './use-team-sidebar-projects'
 import type { TeamSidebarLive } from './team-sidebar-live'
+import { LOCAL_EXECUTION_HOST_ID } from '../../../../shared/execution-host'
 
 const countText = (count: number, one: [string, string], many: [string, string]): string =>
   count === 1 ? translate(one[0], one[1]) : translate(many[0], many[1], { count })
@@ -46,6 +47,7 @@ export function TeamSidebarProjectRowView({
   current,
   expanded,
   pinned,
+  showHosts = true,
   now,
   onSelect,
   onToggle,
@@ -56,6 +58,8 @@ export function TeamSidebarProjectRowView({
   current: boolean
   expanded: boolean
   pinned: boolean
+  /** False when every listed project is on one host, so the line would repeat it on each row. */
+  showHosts?: boolean
   now: number
   onSelect: () => void
   onToggle: () => void
@@ -71,6 +75,23 @@ export function TeamSidebarProjectRowView({
   const pinLabel = pinned
     ? translate('teamSidebar.projects.unpin', 'Unpin')
     : translate('teamSidebar.projects.pin', 'Pin to top')
+  const hostLine = [
+    // Why only other hosts: "This computer" under almost every row said nothing (ORCA-1783).
+    ...(showHosts
+      ? row.hosts
+          .filter((host) => host.hostId !== LOCAL_EXECUTION_HOST_ID)
+          .map((host) => host.label)
+      : []),
+    ...(expandable && !open
+      ? [
+          countText(
+            tabCount,
+            ['teamSidebar.projects.tabsOne', '1 tab'],
+            ['teamSidebar.projects.tabsMany', '{{count}} tabs']
+          )
+        ]
+      : [])
+  ].join(' · ')
   const addHereLabel = translate('teamSidebar.projects.addHere', 'Add on this computer')
   return (
     <div className="group/row relative" data-team-sidebar-project-row={row.key}>
@@ -102,19 +123,14 @@ export function TeamSidebarProjectRowView({
               />
             ) : null}
           </span>
-          <span
-            data-team-sidebar-project-hosts=""
-            className="truncate text-[11px] text-muted-foreground"
-          >
-            {row.hosts.map((host) => host.label).join(' · ')}
-            {expandable && !open
-              ? ` · ${countText(
-                  tabCount,
-                  ['teamSidebar.projects.tabsOne', '1 tab'],
-                  ['teamSidebar.projects.tabsMany', '{{count}} tabs']
-                )}`
-              : ''}
-          </span>
+          {hostLine ? (
+            <span
+              data-team-sidebar-project-hosts=""
+              className="truncate text-[11px] text-muted-foreground"
+            >
+              {hostLine}
+            </span>
+          ) : null}
         </span>
         <span
           data-team-sidebar-project-live=""

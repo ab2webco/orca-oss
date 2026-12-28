@@ -84,16 +84,27 @@ describe('what a finished turn says about the work', () => {
 
 // Why (ORCA-1205): the lead read "Terminado · Coordina 3 agentes" while it waited on working members.
 describe('a lead whose turn ended while members work', () => {
-  it('waits on the members not finished yet, instead of reading done', () => {
+  // ORCA-1783: "Esperando a 2 agentes" beside badge 1, one member working and one "En reposo".
+  it('waits on its working members only, the count its badge and rows show', () => {
     const cards = cardsOf([
       agent({ paneKey: 'a', state: 'working' }),
       agent({ paneKey: 'b', state: 'waiting', toolName: 'Bash' }),
       agent({ paneKey: 'c', review: review({ ci: 'failure' }) }),
-      agent({ paneKey: 'd', review: review({ state: 'merged', ci: 'success' }) })
+      agent({ paneKey: 'd', review: review({ state: 'merged', ci: 'success' }) }),
+      agent({ paneKey: 'e' })
     ])
-    expect(cards?.lead).toMatchObject({ condition: 'idle', waitingOn: 3 })
+    const working = cards!.members.filter((card) => card.status === 'working')
+    expect(working.map((card) => card.paneKey)).toEqual(['a'])
+    expect(cards?.lead).toMatchObject({ condition: 'idle', waitingOn: 1 })
     const scene = teamSceneInputOf({ lead: cards!.lead, advisor: null, members: cards!.members })
     expect(scene.lead.activity).toBe('resting')
+  })
+
+  // ORCA-1783: both members "En reposo", no badge, and the lead still said "Esperando a 2 agentes".
+  it('waits on nobody while every member rests at its prompt', () => {
+    const cards = cardsOf([agent({ paneKey: 'a' }), agent({ paneKey: 'b' })])
+    expect(cards?.members.map((card) => card.condition)).toEqual(['idle', 'idle'])
+    expect(cards?.lead).toMatchObject({ condition: 'done', waitingOn: 0 })
   })
 
   it('reads done once no member is left to wait on', () => {

@@ -26,6 +26,20 @@ describe('teamActionWords', () => {
     )
   })
 
+  // ORCA-1783: a Codex member editing read "Apply patch" in the Spanish UI, a tool name no one translated.
+  it("words every agent's edit and command tools through the translated lines", () => {
+    expect(teamActionWords({ kind: 'tool', tool: 'apply_patch', detail: 'src/a/b.ts' })).toBe(
+      'Editing b.ts'
+    )
+    expect(teamActionWords({ kind: 'tool', tool: 'apply_patch', detail: null })).toBe(
+      'Editing files'
+    )
+    expect(teamActionWords({ kind: 'tool', tool: 'exec_command', detail: 'ls' })).toBe(
+      'Running a command'
+    )
+    expect(teamActionWords({ kind: 'tool', tool: 'Shell', detail: 'ls' })).toBe('Running a command')
+  })
+
   it('keeps a linked id and leaves a question to Needs you', () => {
     expect(
       teamActionWords({ kind: 'link', name: 'Plane', id: 'NETSA-49', url: 'u', running: true })
@@ -48,7 +62,8 @@ describe('teamLeadStatusOf', () => {
       tone: 'attention',
       label: 'Waiting for you',
       line: 'Question on NETSA-47',
-      asks: true
+      asks: true,
+      mark: true
     })
   })
 
@@ -64,7 +79,8 @@ describe('teamLeadStatusOf', () => {
       tone: 'working',
       label: 'Working',
       line: 'Running a command',
-      asks: false
+      asks: false,
+      mark: true
     })
   })
 
@@ -118,7 +134,15 @@ describe('teamMemberStatusOf', () => {
       tone: 'attention',
       label: 'Waiting for you',
       line: 'Permission prompt: Bash',
-      asks: true
+      asks: true,
+      // Why: the needs-you `?` repeated what the line already says (ORCA-1783).
+      mark: false
     })
+  })
+
+  it('keeps the needs-you mark when the member waits on an answer in the Inbox', () => {
+    const view = teamMemberStatusOf({ ...base, needsYou: true, ask: { kind: 'inbox' } })
+    expect(view.line).toBe('Waiting for your answer')
+    expect(view.mark).toBe(true)
   })
 })

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { buildOrchestratorGameState } from './orchestrator-game-state-builder'
+import { teamCardsOf } from '../../shared/team-panel-member-cards'
 
 const none = async () => null
 
@@ -363,5 +364,34 @@ describe('buildOrchestratorGameState fleet', () => {
     })
 
     expect(state.agents.map((agent) => agent.paneKey)).toEqual(['tab-4:member'])
+  })
+
+  // ORCA-1783: the fleet set a launch for members only, so the real lead card never named a model.
+  it("names the model the lead's own session serves on its card, and only the lead's", async () => {
+    const row = {
+      state: 'working' as const,
+      agentType: 'claude',
+      displayName: null,
+      taskTitle: null,
+      toolName: null
+    }
+    const handles: Record<string, string> = { 'tab-1:lead': 'term_lead', 'tab-2:mate': 'term_mate' }
+    const state = await buildOrchestratorGameState({
+      settings: undefined,
+      worktree: null,
+      agents: Object.keys(handles).map((paneKey) => ({ ...row, paneKey })),
+      leaderPaneKey: 'tab-1:lead',
+      terminalHandleOf: (paneKey) => handles[paneKey] ?? null,
+      leadSessionModelOf: () => ({ model: 'Sonnet 5.6', effort: 'medium', source: 'session' }),
+      readReview: none,
+      readPlane: none,
+      readLinear: none
+    })
+
+    expect(teamCardsOf(state, new Set())?.lead.model).toMatchObject({
+      label: 'Sonnet 5.6',
+      source: 'session'
+    })
+    expect(state.agents.find((one) => one.paneKey === 'tab-2:mate')).not.toHaveProperty('launch')
   })
 })

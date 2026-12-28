@@ -391,7 +391,7 @@ test('a first run reaches every new view with no old screen, dead end or console
     await orcaPage.getByRole('button', { name: 'Cancel', exact: true }).click()
     await expect(stopConfirm).toHaveCount(0)
 
-    // "Go to the lead" cycles every lead, so its keys sit on the Team heading, not on one row.
+    // "Go to the lead" names its keys in the lead row's tooltip, never drawn beside it (ORCA-1783).
     const leadKeys = body.locator('[data-team-sidebar-section="team"] [data-team-sidebar-shortcut]')
     await expect(leadKeys).toHaveCount(1)
     await leadKeys.hover()
@@ -430,8 +430,8 @@ test('a first run reaches every new view with no old screen, dead end or console
     await rail.locator('[data-team-rail="team"]').click()
     await expect(body).toBeVisible()
 
-    // 8. A second project joins Projects and opens from it; back on the lead's project, a member
-    // host that went offline says so.
+    // 8. A second project opens when added; back on the lead's project, a member host that went
+    // offline says so.
     const secondRepo = createGitRepo(root, 'second-app')
     await stubFolderPicker(electronApp, secondRepo)
     await rail.locator('[data-team-rail="workspaces"]').click()
@@ -448,9 +448,9 @@ test('a first run reaches every new view with no old screen, dead end or console
       .click()
     await expect(workspaces).toContainText('second-app', { timeout: 30_000 })
     await rail.locator('[data-team-rail="team"]').click()
-    const projects = body.locator('[data-team-sidebar-project]')
-    await expect(projects).toHaveCount(2)
-    await projects.filter({ hasText: 'second-app' }).click()
+    // Why no Projects list: second-app opens on top, and demo-app's lead row in Leads opens it (ORCA-1783).
+    await expect(body.locator('[data-team-sidebar-open-project]')).toHaveText('second-app')
+    await expect(body.locator('[data-team-sidebar-project]')).toHaveCount(0)
     await expect
       .poll(() =>
         orcaPage.evaluate(() => {
@@ -462,12 +462,16 @@ test('a first run reaches every new view with no old screen, dead end or console
       .toBe('second-app')
     // The team follows the open project: second-app has no lead yet, so it says how to start one,
     // and the other project's lead stays one click away.
-    await expect(body).toContainText('No lead in second-app')
+    // Why 'this project': the header names it once (ORCA-1783).
+    await expect(body.locator('[data-team-sidebar-no-lead]')).toContainText(
+      'No lead in this project'
+    )
+    await expect(body).not.toContainText('No lead in second-app')
     const leadRows = body.locator('[data-team-sidebar-section="leads"] [data-team-sidebar-lead]')
     await expect(leadRows).toHaveCount(1, { timeout: 45_000 })
     await expect(leadRows.first()).toContainText('demo-app')
 
-    // A second lead starts in second-app: Leads lists both, the open project's first.
+    // A second lead starts in second-app: its team leads the view and Leads keeps the other one.
     await ensureTerminalVisible(orcaPage)
     await createTerminalTabFromMenu(orcaPage)
     await waitForActivePanePtyId(orcaPage)
@@ -492,10 +496,12 @@ test('a first run reaches every new view with no old screen, dead end or console
         return registered.result.registered
       })
       .toBe(true)
-    await expect(leadRows).toHaveCount(2, { timeout: 45_000 })
-    await expect(leadRows.first()).toContainText('second-app')
-    await expect(leadRows.first()).toHaveAttribute('data-current', 'true')
-    await expect(body.locator('[data-team-sidebar-section="team"]')).toBeVisible()
+    await expect(body.locator('[data-team-sidebar-section="team"]')).toBeVisible({
+      timeout: 45_000
+    })
+    // Why one: the open project shows once, in the header and its team (ORCA-1783).
+    await expect(leadRows).toHaveCount(1)
+    await expect(leadRows.first()).toContainText('demo-app')
     await capturePanel(orcaPage, 'flow-8-two-leads', testInfo)
 
     // Workspaces lists the other project's lead above the workspaces; the open project's lead is its

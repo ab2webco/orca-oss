@@ -30,6 +30,7 @@ import type { GameAgentSubagent } from './orchestrator-game-subagents'
 import type { SupportedUiLocale } from './ui-locale'
 import type { GameMemberLaunch } from './orchestrator-game-member-launch'
 import { gameToolInputOf } from './orchestrator-game-tool-input'
+import { isUnconfirmedRestoredRow } from './orchestrator-game-restored-row'
 import type { GameSavedMembersState } from './orchestrator-game-saved-members-state'
 import type { WorkerReportClaims } from './worker-report-claims'
 
@@ -307,18 +308,18 @@ export function gameAgentOf(
     RuntimeWorktreeAgentRow,
     'paneKey' | 'state' | 'agentType' | 'displayName' | 'taskTitle' | 'toolName'
   > &
-    Partial<Pick<RuntimeWorktreeAgentRow, 'toolInput' | 'restoredUnconfirmed'>>,
+    Partial<Pick<RuntimeWorktreeAgentRow, 'toolInput' | 'restoredUnconfirmed' | 'noLiveTerminal'>>,
   leaderPaneKey: string | null,
   terminalHandle: string | null = null
 ): GameAgent {
-  // Why (ORCA-1130): a row restored from disk may describe a turn that ended while Orca was down.
-  const unconfirmed = row.restoredUnconfirmed === true
+  const state = gameAgentStateOf(row.state)
+  const unconfirmed = isUnconfirmedRestoredRow(row)
   const toolInput = unconfirmed ? null : gameToolInputOf(row.toolInput)
   return {
     paneKey: row.paneKey,
     displayName: row.displayName ?? row.taskTitle,
     agentType: row.agentType,
-    state: unconfirmed ? 'idle' : gameAgentStateOf(row.state),
+    state: unconfirmed ? 'idle' : state,
     toolName: unconfirmed ? null : row.toolName,
     ...(toolInput ? { toolInput } : {}),
     isLeader: row.paneKey === leaderPaneKey,

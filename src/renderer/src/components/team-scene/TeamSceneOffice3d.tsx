@@ -18,7 +18,7 @@ import { useDioramaCameraInput } from './use-diorama-camera-input'
 import { teamSceneLabel } from './team-scene-copy'
 import { useTeamSceneStatusColors } from './team-scene-status-colors'
 import { useTeamSceneDioramaLook } from './use-team-scene-style'
-import { localHostDisplayLabel } from '@/lib/local-host-display-label'
+import { teamLocalHostLabel } from '@/lib/team-local-host-label'
 import { translate } from '@/i18n/i18n'
 import { TeamBuildingResizeHandle } from './TeamBuildingResizeHandle'
 import { OFFICE3D_HEIGHT_KEY, office3dDefaultHeight } from './team-office3d-height'
@@ -132,7 +132,7 @@ export function TeamSceneOffice3d({
       traffic: traffic.current,
       covered: DIORAMA_CAMERA_BAND,
       words: {
-        thisMachine: localHostDisplayLabel(),
+        thisMachine: teamLocalHostLabel(),
         offline: translate('teamPanel.machines.offline', 'Offline'),
         lobby: translate('auto.components.team-scene.TeamSceneOffice3d.lobby', 'Lobby')
       }

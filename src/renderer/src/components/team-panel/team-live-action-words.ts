@@ -1,6 +1,7 @@
 import { translate } from '@/i18n/i18n'
 import type { TeamLiveAction } from '../../../../shared/team-panel-model-types'
 import { toolDisplayWords } from '../../../../shared/tool-display-words'
+import { TEAM_EDIT_TOOLS, TEAM_SHELL_TOOLS } from '../../../../shared/team-flow-phase'
 
 function fileName(detail: string | null): string | null {
   const name = detail?.trim().split(/[\\/]/).pop()
@@ -45,7 +46,22 @@ export function teamActionWords(action: TeamLiveAction | null): string | null {
     case 'Task':
     case 'Agent':
       return translate('teamPanel.status.delegating', 'Delegating to a subagent')
-    default:
-      return toolDisplayWords(action.tool)
   }
+  return teamOtherAgentToolWords(action.tool, file) ?? toolDisplayWords(action.tool)
+}
+
+/**
+ * Another agent's edit or shell tool in words, null for any other tool. Why every agent's names:
+ * Codex edits with apply_patch, which read "Apply patch" in Spanish (ORCA-1783).
+ */
+export function teamOtherAgentToolWords(tool: string, file: string | null = null): string | null {
+  if (TEAM_EDIT_TOOLS.has(tool)) {
+    return file
+      ? translate('teamPanel.status.editingFile', 'Editing {{file}}', { file })
+      : translate('teamPanel.status.editing', 'Editing files')
+  }
+  if (TEAM_SHELL_TOOLS.has(tool) || tool === 'Shell') {
+    return translate('teamPanel.status.command', 'Running a command')
+  }
+  return null
 }

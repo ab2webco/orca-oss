@@ -34,7 +34,7 @@ async function render(members: TeamMemberCard[]): Promise<HTMLElement> {
   document.body.appendChild(container)
   const root = createRoot(container)
   roots.push(root)
-  await act(async () => root.render(<AgentHomeNow members={members} now={0} />))
+  await act(async () => root.render(<AgentHomeNow leadKey="tab:lead" members={members} now={0} />))
   return container
 }
 

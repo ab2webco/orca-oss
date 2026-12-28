@@ -17,6 +17,14 @@ export type TeamSidebarSeed = {
   delayMs?: number
   /** A PR for real members, keyed by text in their display name: E2E reaches no PR provider. */
   memberReviews?: Record<string, Record<string, unknown>>
+  /** Other projects' leads on top of the real game.leads read, as a host lists them. */
+  leads?: Record<string, unknown>[]
+  /** Their member counts on top of the real game.leadTeams read. */
+  leadTeams?: Record<string, unknown>[]
+  /** The game.leads read fails, as a host that went offline. */
+  leadsFail?: boolean
+  /** Fields set on the game.state read, such as queued members the host holds. */
+  state?: Record<string, unknown>
 }
 
 type RuntimeCall = (event: unknown, args: { method: string }) => Promise<unknown>
@@ -43,8 +51,17 @@ export async function installTeamSidebarSeed(app: ElectronApplication): Promise<
       if (args.method === 'game.state' && seed?.fail) {
         throw new Error('The host did not answer the game.state read.')
       }
+      if (args.method === 'game.leads' && seed?.leadsFail) {
+        throw new Error('The host did not answer the game.leads read.')
+      }
       const response = (await real(event, args)) as {
-        result?: { agents?: unknown[]; project?: unknown }
+        result?: { agents?: unknown[]; project?: unknown; leads?: unknown[]; teams?: unknown[] }
+      }
+      if (args.method === 'game.leads' && seed?.leads && response?.result) {
+        response.result.leads = [...(response.result.leads ?? []), ...seed.leads]
+      }
+      if (args.method === 'game.leadTeams' && seed?.leadTeams && response?.result) {
+        response.result.teams = [...(response.result.teams ?? []), ...seed.leadTeams]
       }
       if (args.method === 'game.state' && response?.result?.agents && seed) {
         const reviews = Object.entries(seed.memberReviews ?? {})
@@ -53,6 +70,7 @@ export async function installTeamSidebarSeed(app: ElectronApplication): Promise<
           return match ? { ...agent, review: match[1] } : agent
         })
         response.result.agents = [...real, ...seed.agents]
+        Object.assign(response.result, seed.state ?? {})
         if (seed.project) {
           response.result.project = seed.project
         }

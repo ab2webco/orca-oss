@@ -19,6 +19,7 @@ const row = (overrides: Partial<TeamSidebarLeadRow> = {}): TeamSidebarLeadRow =>
   unproven: false,
   current: true,
   team: null,
+  offline: false,
   ...overrides
 })
 
@@ -33,40 +34,13 @@ describe('teamSidebarProjectLead', () => {
 })
 
 describe('TeamSidebarNoLead', () => {
-  // Why: the owner saw 'No lead in this project' and 'Start the lead' while Alfred ran on the iMac.
-  it('shows the project lead that runs on a paired host, selects it on click, and never offers a start', () => {
-    const onSelectLead = vi.fn()
-    const view = render(
-      <TeamSidebarNoLead
-        projectName="helpdesk_netsat"
-        projectLead={row()}
-        hasProject
-        onAddProject={vi.fn()}
-        configured
-        onStart={null}
-        onSetUp={null}
-        onSelectLead={onSelectLead}
-      />
-    )
-
-    fireEvent.click(view.getByRole('button', { name: 'Alfred · iMac' }))
-
-    expect(onSelectLead).toHaveBeenCalledWith(row())
-    // Why no 'on': the machine reads as its host label does everywhere else.
-    expect(view.queryByText(/ on |· en /)).toBeNull()
-    expect(view.queryByRole('button', { name: /Start/ })).toBeNull()
-    expect(view.queryByText(/No lead/)).toBeNull()
-  })
-
   it('offers one Start lead, and Set up project only while the project is not set up', () => {
     const props = {
       projectName: 'helpdesk_netsat',
-      projectLead: null,
       hasProject: true,
       onAddProject: vi.fn(),
       onStart: vi.fn(),
-      onSetUp: vi.fn(),
-      onSelectLead: vi.fn()
+      onSetUp: vi.fn()
     }
     const bare = render(<TeamSidebarNoLead {...props} configured={false} />)
     expect(bare.getByText('No lead in helpdesk_netsat')).toBeTruthy()
@@ -85,13 +59,11 @@ describe('TeamSidebarNoLead', () => {
   it('says how many agents work here, beside Start lead, and nothing while none works', () => {
     const props = {
       projectName: 'koombea-ci',
-      projectLead: null,
       hasProject: true,
       onAddProject: vi.fn(),
       configured: true,
       onStart: vi.fn(),
-      onSetUp: vi.fn(),
-      onSelectLead: vi.fn()
+      onSetUp: vi.fn()
     }
     const busy = render(<TeamSidebarNoLead {...props} workingHere={2} />)
     expect(busy.getByText('2 agents working here')).toBeTruthy()
@@ -112,13 +84,11 @@ describe('TeamSidebarNoLead', () => {
     const view = render(
       <TeamSidebarNoLead
         projectName={null}
-        projectLead={null}
         hasProject={false}
         onAddProject={onAddProject}
         configured={false}
         onStart={vi.fn()}
         onSetUp={vi.fn()}
-        onSelectLead={vi.fn()}
       />
     )
     expect(view.queryByText(/No lead/)).toBeNull()

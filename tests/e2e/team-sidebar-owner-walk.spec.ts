@@ -74,7 +74,8 @@ async function expectRailView(page: Page, id: string): Promise<void> {
   }
 }
 
-type Projects = { lead: string; plain: string }
+/** lead and plain are repo ids; leadName is the lead's project as its team row names it. */
+type Projects = { lead: string; leadName: string; plain: string }
 
 async function walk(
   page: Page,
@@ -87,6 +88,9 @@ async function walk(
   await rail.locator('[data-team-rail="team"]').click()
   await expect(body).toBeVisible()
   const agents = body.locator('[data-team-sidebar-agent]')
+  // The lead's row, by its project's name: the open team's, or its row under Leads once another opens.
+  const leadRowCss = `[data-team-sidebar-team=${JSON.stringify(projects.leadName)}] :is([data-sidebar-team-row="lead"], [data-team-sidebar-lead])`
+  const leadRow = body.locator(leadRowCss)
   await expect
     .poll(() => agents.count(), { timeout: 120_000, message: `${round}: the team never drew` })
     .toBe(4)
@@ -124,15 +128,23 @@ async function walk(
   await expectRightTab(page, 'agent', `${round}: member Home after the UI save`)
   await captureRightPanel(page, `${round}-member-home`, testInfo)
 
-  // (3) The lead's project opens its team; a project with no lead, its files.
-  await clickTeamSidebarProject(body, projects.lead)
+  // (3) The open project shows once, as the header and its team, never again in Projects
+  // (ORCA-1783); a project with no lead opens its files, and the lead's project, now a row in
+  // Leads, opens its team.
+  await expect(body.locator(`[data-team-sidebar-project="${projects.lead}"]`)).toHaveCount(0)
+  await leadRow.click()
   await expectRightTab(page, 'agent', `${round}: lead's project`)
   await expect(home).toHaveAttribute('data-agent-home-role', 'lead')
   await clickTeamSidebarProject(body, projects.plain)
   await expectRightTab(page, 'explorer', `${round}: project Files`)
   await expect(rightSidebar(page).getByText('package.json').first()).toBeVisible()
   // Why back to the lead's project: the rail views below read the selected project's team.
-  await clickTeamSidebarProject(body, projects.lead)
+  // Why one CSS chain: chaining the leadRow locator would look for a whole sidebar inside Leads.
+  await expect(
+    body.locator(`[data-team-sidebar-section="leads"] ${leadRowCss}`),
+    `${round}: the lead's row under Leads`
+  ).toHaveCount(1)
+  await leadRow.click()
   await expectRightTab(page, 'agent', `${round}: back to the lead's project`)
 
   // (4) Every icon on the rail opens its view.
@@ -158,10 +170,11 @@ test('the right sidebar and rail open what the owner selects, also after a reloa
   await startLead(electronApp, orcaPage)
   await setTeamSidebarSeed(electronApp, { agents: SMALL_TEAM, project: QUEUE })
   const projects: Projects = {
-    lead: await orcaPage.evaluate(() => {
+    ...(await orcaPage.evaluate(() => {
       const state = window.__store!.getState()
-      return state.getKnownWorktreeById(state.activeWorktreeId!)!.repoId
-    }),
+      const lead = state.getKnownWorktreeById(state.activeWorktreeId!)!.repoId
+      return { lead, leadName: state.repos.find((repo) => repo.id === lead)!.displayName }
+    })),
     plain: await addProjectWithoutLead(orcaPage)
   }
 

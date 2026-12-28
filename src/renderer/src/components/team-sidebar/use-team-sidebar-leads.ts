@@ -26,9 +26,15 @@ type LeadsByHost = Readonly<Record<string, readonly TeamSidebarLeadListing[]>>
 type TeamsByHost = Readonly<Record<string, readonly GameLeadTeamCount[] | null>>
 
 // Why a store: Team and Workspaces swap on the rail, and the block must not blink empty on each swap.
-const useLeadsByHostStore = create<{ byHost: LeadsByHost; teamsByHost: TeamsByHost }>(() => ({
+const useLeadsByHostStore = create<{
+  byHost: LeadsByHost
+  teamsByHost: TeamsByHost
+  /** Hosts whose last leads read failed. */
+  offline: Readonly<Record<string, boolean>>
+}>(() => ({
   byHost: {},
-  teamsByHost: {}
+  teamsByHost: {},
+  offline: {}
 }))
 
 // Why shallow: the poll restarts only when the set of registries changes, not on every repo edit.
@@ -47,12 +53,17 @@ function usePollLeads(hostIds: readonly ExecutionHostId[]): void {
           .then((roster) => {
             if (live) {
               useLeadsByHostStore.setState((s) => ({
-                byHost: { ...s.byHost, [hostId]: roster.leads }
+                byHost: { ...s.byHost, [hostId]: roster.leads },
+                offline: { ...s.offline, [hostId]: false }
               }))
             }
           })
           // Why keep the last read: one failed read of a paired host does not erase its lead.
-          .catch(() => undefined)
+          .catch(() => {
+            if (live) {
+              useLeadsByHostStore.setState((s) => ({ offline: { ...s.offline, [hostId]: true } }))
+            }
+          })
         readTeamLeadTeams(gameInboxTargetOf(hostId))
           .then((teams) => {
             if (live) {
@@ -79,6 +90,7 @@ export function useTeamSidebarLeads(): TeamSidebarLeadRow[] {
   usePollLeads(hostIds)
   const byHost = useLeadsByHostStore((s) => s.byHost)
   const teamsByHost = useLeadsByHostStore((s) => s.teamsByHost)
+  const offline = useLeadsByHostStore((s) => s.offline)
   const hostLabelOf = useTeamSidebarHostLabel()
   const repos = useAppStore((s) => s.repos)
   const worktreesByRepo = useAppStore((s) => s.worktreesByRepo)
@@ -98,11 +110,12 @@ export function useTeamSidebarLeads(): TeamSidebarLeadRow[] {
       hostLabel: hostLabelOf(hostId),
       local: hostId === LOCAL_EXECUTION_HOST_ID,
       leads: byHost[hostId] ?? [],
-      teams: teamsByHost[hostId] ?? null
+      teams: teamsByHost[hostId] ?? null,
+      offline: offline[hostId] === true
     }))
     const openProject = activeWorktreeId ? projectOfWorktree(activeWorktreeId) : null
     return teamSidebarLeads(hosts, projectOfWorktree, openProject)
-  }, [activeWorktreeId, byHost, hostIds, hostLabelOf, repos, teamsByHost, worktreesByRepo])
+  }, [activeWorktreeId, byHost, hostIds, hostLabelOf, offline, repos, teamsByHost, worktreesByRepo])
   // Why published: Go to lead runs outside React and must cycle the same list the Leads block shows.
   useEffect(() => {
     useTeamSidebarLeadRowsStore.setState({ rows })

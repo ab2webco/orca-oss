@@ -20764,7 +20764,13 @@
       "cancelLaunchConfirm": "Cancel the launch of {{name}}? It leaves the queue and never starts; launch it again later if needed.",
       "cancelLaunchKeep": "Keep it queued",
       "pausedNoTerminal": "Paused: its terminal closed. Resume it to open one.",
-      "openTerminalOf": "Open {{name}}'s terminal"
+      "openTerminalOf": "Open {{name}}'s terminal",
+      "queueReason": {
+        "memory": "free memory",
+        "setupOf": "the setup slot, held by {{name}}",
+        "setupBefore": "the setup before it",
+        "anotherSetup": "another setup"
+      }
     },
     "activity": {
       "state": "State",
@@ -20792,6 +20798,7 @@
       "stepSearchedWeb": "Searched the web for {{target}}",
       "needsYou": "Needs you",
       "otherSessions": "Other sessions",
+      "countNeedsYou": "{{count}} needs you",
       "countNeedsYou_one": "{{count}} needs you",
       "countNeedsYou_other": "{{count}} need you",
       "countWorking": "{{count}} working",
@@ -22321,29 +22328,20 @@
       "machines": "Machines"
     },
     "needsYou": {
-      "placeholder": "Answer"
+      "placeholder": "Answer",
+      "otherQuestions": "Questions in other projects"
     },
     "host": {
       "offline": "Offline",
       "menu": "Host options",
-      "openMachine": "Open {{name}} in Machines"
+      "openMachine": "Open {{name}} in Machines",
+      "thisMac": "This Mac",
+      "thisComputer": "This computer"
     },
     "projects": {
       "title": "Projects",
       "of": "{{shown}} of {{total}}",
-      "search": "Search projects",
-      "clearSearch": "Clear search",
-      "noMatch": "No project matches “{{query}}”",
       "none": "No project here",
-      "chips": "Show projects",
-      "chip": {
-        "all": "All",
-        "active": "Active",
-        "lead": "With lead",
-        "recent": "Recent"
-      },
-      "countOne": "1 project",
-      "countMany": "{{count}} projects",
       "group": {
         "pinned": "Pinned",
         "active": "Active now",
@@ -22471,12 +22469,10 @@
     },
     "noLead": {
       "unnamed": "The lead",
-      "leadOn": "{{name}} · {{host}}",
       "title": "No lead in {{project}}",
       "line": "A lead runs the team and reports to you.",
       "start": "Start lead",
       "setUp": "Set up project",
-      "projectLead": "Project lead",
       "workingOne": "1 agent working here",
       "workingMany": "{{count}} agents working here"
     },
@@ -22503,6 +22499,12 @@
     },
     "workingNow": {
       "team": "{{count}} in {{lead}}'s team"
+    },
+    "teams": {
+      "show": "Show {{project}}'s team",
+      "hide": "Hide {{project}}'s team",
+      "unseen": "{{count}} more not shown here",
+      "noAgents": "No agents"
     }
   },
   "rightSidebar": {

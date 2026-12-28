@@ -34,12 +34,16 @@ export function teamIdleCiOf(
   return ci === 'failure' || ci === 'pending' ? ci : null
 }
 
-// Why not these: a closed, failed or paused session runs nothing the lead could wait on.
-const HELD: ReadonlySet<TeamCondition> = new Set(['gone', 'startFailed', 'paused'])
+/**
+ * A member a lead whose turn ended still waits on: one that works now. Its words, its badge and
+ * its rows count this one set; a resting or finished member is not waited on (ORCA-1783).
+ */
+export const isWorkingMember = (card: Pick<TeamMemberCard, 'status'>): boolean =>
+  card.status === 'working'
 
-/** A member a lead whose turn ended still waits on. */
-export const isPendingMember = (card: Pick<TeamMemberCard, 'status' | 'condition'>): boolean =>
-  card.status !== 'done' && card.status !== 'closed' && !HELD.has(card.condition)
+/** How many members work now, the one count a lead's words and working badge show. */
+export const workingMemberCount = (cards: readonly Pick<TeamMemberCard, 'status'>[]): number =>
+  cards.filter(isWorkingMember).length
 
 /**
  * What a member waits on the person for. Why the Inbox first: an answer there is what it waits on;
@@ -55,4 +59,22 @@ export function memberAskOf(agent: GameAgent, inboxQuestion: boolean): TeamMembe
   return isAskUserQuestionTool(agent.toolName ?? undefined)
     ? { kind: 'inbox' }
     : { kind: 'permission', tool: agent.toolName ? agentToolLabelOf(agent.toolName) : null }
+}
+
+const orderNameOf = (card: Pick<TeamMemberCard, 'name' | 'paneKey'>): string =>
+  card.name ?? card.paneKey
+
+/**
+ * The order a team lists its members in, open or not: who needs the person first, the rest by name,
+ * so no row moves under the person's pointer when a member starts or stops working (ORCA-1783).
+ */
+export function teamMemberOrder(
+  a: Pick<TeamMemberCard, 'needsYou' | 'name' | 'paneKey'>,
+  b: Pick<TeamMemberCard, 'needsYou' | 'name' | 'paneKey'>
+): number {
+  return (
+    Number(b.needsYou) - Number(a.needsYou) ||
+    orderNameOf(a).localeCompare(orderNameOf(b), 'en', { numeric: true, sensitivity: 'base' }) ||
+    (a.paneKey < b.paneKey ? -1 : a.paneKey > b.paneKey ? 1 : 0)
+  )
 }

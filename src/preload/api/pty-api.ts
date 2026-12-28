@@ -133,6 +133,8 @@ export type PtyApi = {
   signal: (id: string, signal: string) => void
   clearBuffer: (id: string) => void
   kill: (id: string, opts?: { keepHistory?: boolean }) => Promise<void>
+  /** Retires an explicitly closed tab from its host's persisted session, PTY dead or not. */
+  retireClosedTab?: (worktreeId: string, tabId: string) => Promise<boolean>
   ackColdRestore: (id: string) => void
   ackData: (id: string, charCount: number, processedChars?: number) => void
   onDeliveryResyncRequest: (callback: (payload: { requestId: number }) => void) => () => void

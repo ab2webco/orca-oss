@@ -52,7 +52,8 @@ describe('TeamHostName', () => {
     await act(async () => {
       await i18n.changeLanguage('es')
     })
-    expect(container.textContent).toBe('Este equipo')
+    // Why not Este equipo: beside a Team it reads as "this team" (ORCA-1783).
+    expect(container.textContent).toBe('Esta computadora')
   })
 
   it('names a remote machine by its host', async () => {

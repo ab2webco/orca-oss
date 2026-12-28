@@ -2727,6 +2727,7 @@ export function registerPtyHandlers(
   // Remove prior handlers so re-registration (e.g. macOS re-activate creating a new window) doesn't double-register.
   ipcMain.removeHandler('pty:spawn')
   ipcMain.removeHandler('pty:kill')
+  ipcMain.removeHandler('pty:retireClosedTab')
   ipcMain.removeHandler('pty:listSessions')
   ipcMain.removeHandler('pty:hasPty')
   ipcMain.removeHandler('pty:hasChildProcesses')
@@ -6317,6 +6318,9 @@ export function registerPtyHandlers(
         }
         // Why: runtime-owned CLI PTYs bypass the renderer pty:spawn handler; record paneKey here too since hook titles and cache cleanup need this reverse lookup.
         const paneKey = rememberPaneKeyForPty(result.id, env?.ORCA_PANE_KEY)
+        if (paneKey && result.isReattach !== true) {
+          runtime?.notePaneSpawnedFresh?.(paneKey)
+        }
         const pendingSerializer = paneKey ? pendingByPaneKey.get(paneKey) : undefined
         const inheritRendererReadiness =
           result.isReattach === true &&
@@ -8250,6 +8254,9 @@ export function registerPtyHandlers(
         const rememberedPaneKey = validatedPaneKey
           ? rememberPaneKeyForPty(result.id, validatedPaneKey)
           : null
+        if (rememberedPaneKey && result.isReattach !== true) {
+          runtime?.notePaneSpawnedFresh?.(rememberedPaneKey)
+        }
         if (legacySpawnPaneKey && migrationUnsupportedPaneKey) {
           agentHookServer.registerPaneKeyAlias(
             legacySpawnPaneKey.paneKey,
@@ -8926,6 +8933,22 @@ export function registerPtyHandlers(
       sendPtyExitToRenderer({ id: args.id, code: -1 })
     }
   })
+
+  // Why: a tab closed with a dead PTY gets no exit, so its host membership needs this explicit retirement.
+  ipcMain.handle(
+    'pty:retireClosedTab',
+    (_event, args: { worktreeId?: unknown; tabId?: unknown }): boolean => {
+      if (
+        typeof args?.worktreeId !== 'string' ||
+        !args.worktreeId ||
+        typeof args.tabId !== 'string' ||
+        !args.tabId
+      ) {
+        throw new Error('Invalid closed tab')
+      }
+      return runtime?.retireExplicitlyClosedTerminalTab(args.worktreeId, args.tabId) ?? false
+    }
+  )
 
   ipcMain.handle(
     'pty:listSessions',

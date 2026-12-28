@@ -66,9 +66,9 @@ export const teamRows = (page: Page, text?: string | RegExp): Locator => {
   const rows = teamView(page).locator('[data-team-sidebar-agent]')
   return text === undefined ? rows : rows.filter({ hasText: text })
 }
-/** The member rows on the left, never the lead's (its row carries the crown), optionally by text. */
+/** The member rows on the left, never the lead's, optionally by text; the lead's has no crown (ORCA-1783). */
 export const memberRows = (page: Page, text?: string | RegExp): Locator =>
-  teamRows(page, text).filter({ hasNot: page.locator('[data-game-lead-crown]') })
+  teamRows(page, text).filter({ hasNot: page.locator('[data-sidebar-team-row="lead"]') })
 export const homeMembers = (page: Page, text?: string | RegExp): Locator => {
   const rows = agentHome(page).locator('[data-agent-home-member]')
   return text === undefined ? rows : rows.filter({ hasText: text })

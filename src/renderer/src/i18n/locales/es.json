@@ -20746,12 +20746,18 @@
       "removePausedConfirm": "¿Quitar a {{name}}? Orca olvida su registro guardado y detiene su terminal si sigue abierta. Ningún otro miembro se toca.",
       "removeCancel": "Cancelar",
       "moveAccount": "Mover a otra cuenta",
-      "queuedOn": "En cola #{{position}} · esperando a {{reason}}",
+      "queuedOn": "En cola #{{position}} · espera {{reason}}",
       "cancelLaunch": "Cancelar lanzamiento",
       "cancelLaunchConfirm": "¿Cancelar el lanzamiento de {{name}}? Sale de la cola y nunca arranca; lánzalo de nuevo más tarde si hace falta.",
       "cancelLaunchKeep": "Dejarlo en cola",
       "pausedNoTerminal": "En pausa: su terminal se cerró. Reanúdalo para abrir uno.",
-      "openTerminalOf": "Abrir la terminal de {{name}}"
+      "openTerminalOf": "Abrir la terminal de {{name}}",
+      "queueReason": {
+        "memory": "memoria libre",
+        "setupOf": "la preparación de {{name}}",
+        "setupBefore": "la preparación anterior",
+        "anotherSetup": "otra preparación"
+      }
     },
     "activity": {
       "state": "Estado",
@@ -20779,6 +20785,7 @@
       "stepSearchedWeb": "Buscó en la web {{target}}",
       "needsYou": "Te necesita",
       "otherSessions": "Otras sesiones",
+      "countNeedsYou": "{{count}} te necesita",
       "countNeedsYou_one": "{{count}} te necesita",
       "countNeedsYou_other": "{{count}} te necesitan",
       "countWorking": "{{count}} trabajando",
@@ -20787,7 +20794,7 @@
       "agent": "Agente"
     },
     "lead": {
-      "badge": "Líder",
+      "badge": "Lead",
       "coordinatesOne": "Coordina 1 agente",
       "coordinatesMany": "Coordina {{count}} agentes",
       "waitingOnOne": "Esperando a 1 agente",
@@ -22324,7 +22331,7 @@
     "rail": {
       "team": "Equipo",
       "label": "Navegación",
-      "workspaces": "Workspaces",
+      "workspaces": "Espacios de trabajo",
       "more": "Más",
       "activity": "Actividad",
       "customize": "En el riel",
@@ -22332,29 +22339,20 @@
       "machines": "Máquinas"
     },
     "needsYou": {
-      "placeholder": "Responder"
+      "placeholder": "Responder",
+      "otherQuestions": "Preguntas en otros proyectos"
     },
     "host": {
       "offline": "Sin conexión",
       "menu": "Opciones del host",
-      "openMachine": "Abrir {{name}} en Máquinas"
+      "openMachine": "Abrir {{name}} en Máquinas",
+      "thisMac": "Esta Mac",
+      "thisComputer": "Esta computadora"
     },
     "projects": {
       "title": "Proyectos",
       "of": "{{shown}} de {{total}}",
-      "search": "Buscar proyectos",
-      "clearSearch": "Borrar búsqueda",
-      "noMatch": "Ningún proyecto coincide con “{{query}}”",
       "none": "Ningún proyecto aquí",
-      "chips": "Mostrar proyectos",
-      "chip": {
-        "all": "Todos",
-        "active": "Activos",
-        "lead": "Con lead",
-        "recent": "Recientes"
-      },
-      "countOne": "1 proyecto",
-      "countMany": "{{count}} proyectos",
       "group": {
         "pinned": "Fijados",
         "active": "Activos ahora",
@@ -22482,12 +22480,10 @@
     },
     "noLead": {
       "unnamed": "El lead",
-      "leadOn": "{{name}} · {{host}}",
       "title": "Sin lead en {{project}}",
       "line": "Un lead dirige al equipo y te reporta.",
       "start": "Iniciar lead",
       "setUp": "Configurar proyecto",
-      "projectLead": "Lead del proyecto",
       "workingOne": "1 agente trabajando aquí",
       "workingMany": "{{count}} agentes trabajando aquí"
     },
@@ -22514,6 +22510,12 @@
     },
     "workingNow": {
       "team": "{{count}} en el equipo de {{lead}}"
+    },
+    "teams": {
+      "show": "Mostrar el equipo de {{project}}",
+      "hide": "Ocultar el equipo de {{project}}",
+      "unseen": "{{count}} más sin mostrar aquí",
+      "noAgents": "Sin agentes"
     }
   },
   "rightSidebar": {

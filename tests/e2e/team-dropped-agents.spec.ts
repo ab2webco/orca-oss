@@ -11,6 +11,7 @@ import { ensureTerminalVisible, waitForActiveWorktree, waitForSessionReady } fro
 import { waitForActivePaneHookDescriptor, waitForActivePanePtyId } from './helpers/terminal'
 import { writeSettings } from './helpers/settings-write'
 import { RuntimeClient } from '../../src/cli/runtime-client'
+import { teamLocalHostLabel } from './helpers/team-local-host-label'
 
 type RuntimeCall = (event: unknown, args: { method: string }) => Promise<unknown>
 
@@ -138,7 +139,7 @@ test('the lead Home lists the sessions the lead dropped, apart from its members,
   await expect(remote).toContainText('fabolivark/orca-1485-drop-keyed-by-session')
   const folder = section.locator(`[data-team-dropped="${DROPPED[1].paneKey}"]`)
   await expect(folder).toContainText('E2E-1490')
-  await expect(folder.locator('[data-team-host]')).toHaveText('This computer')
+  await expect(folder.locator('[data-team-host]')).toHaveText(teamLocalHostLabel())
 
   // Why read once: the window caps the panel, and the max is what that cap leaves.
   const defaultWidth = await orcaPage.evaluate(() => window.__store!.getState().rightSidebarWidth)

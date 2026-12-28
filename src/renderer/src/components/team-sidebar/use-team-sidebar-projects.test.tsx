@@ -28,13 +28,20 @@ const state: Record<string, unknown> = {
   agentStatusByPaneKey: new Map([
     [
       `tab-k:${LEAF}`,
-      { paneKey: `tab-k:${LEAF}`, state: 'working', updatedAt: now, stateStartedAt: now }
+      {
+        paneKey: `tab-k:${LEAF}`,
+        state: 'working',
+        prompt: '',
+        updatedAt: now,
+        stateStartedAt: now
+      }
     ],
     [
       `tab-x:${LEAF}`,
       {
         paneKey: `tab-x:${LEAF}`,
         state: 'blocked',
+        prompt: '',
         worktreeId: 'w-k',
         updatedAt: now,
         stateStartedAt: now

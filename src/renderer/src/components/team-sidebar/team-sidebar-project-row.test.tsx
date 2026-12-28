@@ -38,7 +38,7 @@ function renderRow(row: TeamSidebarProjectRow) {
   return render(
     <TeamSidebarProjectRowView
       row={row}
-      live={{ byWorktree: new Map(), membersByLeadPane: new Map() }}
+      live={{ byWorktree: new Map(), membersByLeadPane: new Map(), offlineMembers: new Set() }}
       current={false}
       expanded={false}
       pinned={false}

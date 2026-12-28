@@ -8,6 +8,7 @@ import { activeTeamMembersOf } from '@/components/team-panel/team-lead-facts'
 import type { TeamMemberCard } from '../../../../shared/team-panel-model-types'
 import { AgentHomeNote, AgentHomeSection } from './agent-home-parts'
 import { AgentHomeNowRow } from './agent-home-now-row'
+import { useMarkAgentHomeEmptyShown } from './agent-home-empty-shown'
 
 /**
  * What a member is doing, in words: its state's line, else the first line of its latest report
@@ -25,10 +26,35 @@ export function teamNowDoingOf(card: TeamMemberCard): { text: string; asks: bool
 }
 
 /** Team now: one row per active member, what it is doing, its PR and CI, and since when (ORCA-1652). */
+function AgentHomeNoMembers({
+  leadKey,
+  onStart
+}: {
+  leadKey: string
+  onStart: () => void
+}): React.JSX.Element {
+  // Why: while this block is on screen the Team sidebar leaves its own start action out (ORCA-1783).
+  useMarkAgentHomeEmptyShown(leadKey)
+  return (
+    <div
+      data-agent-home-empty="members"
+      className="flex flex-wrap items-center justify-between gap-2"
+    >
+      <AgentHomeNote>{translate('teamPanel.tabs.team.emptyTitle', 'No agents yet')}</AgentHomeNote>
+      <Button size="xs" variant="outline" onClick={onStart}>
+        {translate('teamSidebar.add.fromTicket', 'Start from a ticket')}
+      </Button>
+    </div>
+  )
+}
+
 export function AgentHomeNow({
+  leadKey,
   members,
   now
 }: {
+  /** The lead whose Home this is: its empty block stands in for the sidebar's start action. */
+  leadKey: string
   members: readonly TeamMemberCard[]
   now: number
 }): React.JSX.Element {
@@ -51,17 +77,7 @@ export function AgentHomeNow({
               )}
         </AgentHomeNote>
       ) : active.length === 0 ? (
-        <div
-          data-agent-home-empty="members"
-          className="flex flex-wrap items-center justify-between gap-2"
-        >
-          <AgentHomeNote>
-            {translate('teamPanel.tabs.team.emptyTitle', 'No agents yet')}
-          </AgentHomeNote>
-          <Button size="xs" variant="outline" onClick={() => openTaskPage()}>
-            {translate('teamSidebar.add.fromTicket', 'Start from a ticket')}
-          </Button>
-        </div>
+        <AgentHomeNoMembers leadKey={leadKey} onStart={() => openTaskPage()} />
       ) : (
         <div className="-mx-2 flex flex-col">
           {active.map((card) => (

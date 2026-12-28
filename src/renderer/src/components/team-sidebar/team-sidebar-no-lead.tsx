@@ -2,40 +2,33 @@ import React from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import { useAppStore } from '@/store'
 import { useProjectSettingLayers } from '@/components/team-panel/team-panel-setting-layers'
-import { ChevronRight, CircleAlert, Crown, FolderPlus, Loader2 } from 'lucide-react'
+import { CircleAlert, Crown, FolderPlus, Loader2 } from 'lucide-react'
 import { translate } from '@/i18n/i18n'
 import { Button } from '@/components/ui/button'
-import type { TeamSidebarLeadRow } from './team-sidebar-leads'
-import { TeamSidebarSectionLabel } from './team-sidebar-sections'
 import { TeamStartLeadButton, type StartLead } from './team-start-lead'
 import { useNow } from '@/components/dashboard/useNow'
 import { statusToneTextClass } from '@/components/status-tone'
 import { useLeadStartPending } from '@/components/team-panel/lead-start-pending'
 import { leadCheckOf } from '@/components/onboarding/onboarding-checks'
 import { cn } from '@/lib/utils'
-import { localHostDisplayLabel } from '@/lib/local-host-display-label'
 import { StatusDot } from '@/components/StatusDot'
 import type { TeamSidebarProjectRow } from './use-team-sidebar-projects'
 
 /**
- * The Team view when this workspace's host runs no team: the project's lead on another host, which a
- * click opens, or one contained empty state with a single Start (ORCA-1652).
+ * The Team view when no host runs the open project's lead: one contained empty state with a single
+ * Start (ORCA-1652). A lead on another host draws as its project's team row instead (ORCA-1783).
  */
 export function TeamSidebarNoLead({
   projectName,
-  projectLead,
   hasProject,
   onAddProject,
   configured,
   onStart,
   startControl = null,
   onSetUp,
-  onSelectLead,
   workingHere = 0
 }: {
   projectName: string | null
-  /** The project's lead on any host; with one, Start is never offered. */
-  projectLead: TeamSidebarLeadRow | null
   /** Any project is added; with none, only Add project is offered. */
   hasProject: boolean
   onAddProject: () => void
@@ -45,35 +38,9 @@ export function TeamSidebarNoLead({
   /** Replaces the plain Start with one that picks the account (ORCA-1652). */
   startControl?: React.ReactNode
   onSetUp: (() => void) | null
-  onSelectLead: (row: TeamSidebarLeadRow) => void
   /** Agents working in this project with no lead; the owner chose the count alone (ORCA-1757). */
   workingHere?: number
 }): React.JSX.Element {
-  if (projectLead) {
-    const name = projectLead.label ?? translate('teamSidebar.noLead.unnamed', 'The lead')
-    const host = projectLead.hostLabel ?? localHostDisplayLabel()
-    return (
-      <section data-team-sidebar-section="project-lead">
-        <TeamSidebarSectionLabel
-          title={translate('teamSidebar.noLead.projectLead', 'Project lead')}
-        />
-        <div className="px-1">
-          <button
-            type="button"
-            data-team-sidebar-project-lead={projectLead.key}
-            className="flex h-7 w-full min-w-0 items-center gap-[7px] rounded-md px-2 text-left text-[12.5px] text-foreground transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
-            onClick={() => onSelectLead(projectLead)}
-          >
-            <Crown className="size-3 shrink-0 text-foreground" aria-hidden="true" />
-            <span className="min-w-0 flex-1 truncate">
-              {translate('teamSidebar.noLead.leadOn', '{{name}} · {{host}}', { name, host })}
-            </span>
-            <ChevronRight className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
-          </button>
-        </div>
-      </section>
-    )
-  }
   if (!hasProject) {
     return (
       <div className="px-3 py-2">
@@ -173,18 +140,14 @@ function useActiveProject(): { repoId: string | null; name: string | null } {
 /** The empty state wired to the active project, its setup and the leads every host reports. */
 export function TeamSidebarNoLeadConnected({
   projectRows,
-  projectLead,
   onStart,
-  onSetUp,
-  onSelectLead
+  onSetUp
 }: {
   /** The Projects rows, whose live count says how many agents work here. */
   projectRows: readonly TeamSidebarProjectRow[]
-  projectLead: TeamSidebarLeadRow | null
   onStart: StartLead | null
   onSetUp: (() => void) | null
-  onSelectLead: (row: TeamSidebarLeadRow) => void
-}): React.JSX.Element {
+}): React.JSX.Element | null {
   const project = useActiveProject()
   const hasProject = useAppStore((s) => s.repos.length > 0)
   const openModal = useAppStore((s) => s.openModal)
@@ -198,7 +161,12 @@ export function TeamSidebarNoLeadConnected({
   const now = useNow(1_000)
   // Why the onboarding's check: one rule says when a started lead is late enough to call failed.
   const start = leadCheckOf({ hasLead: false, hasWorkspace: true, startedAt, now })
-  if (!projectLead && (start.kind === 'checking' || start.kind === 'fail')) {
+  // Why: with no workspace open there is no project to say has no lead; the leads and projects
+  // listed below are the way in, and the card read as one of them having none (ORCA-1783).
+  if (hasProject && project.repoId === null) {
+    return null
+  }
+  if (start.kind === 'checking' || start.kind === 'fail') {
     return (
       <TeamSidebarLeadStarting
         failed={start.kind === 'fail'}
@@ -208,15 +176,14 @@ export function TeamSidebarNoLeadConnected({
   }
   return (
     <TeamSidebarNoLead
-      projectName={project.name}
-      projectLead={projectLead}
+      // Why no name: the header above already names the open project (ORCA-1783).
+      projectName={null}
       hasProject={hasProject}
       onAddProject={() => openModal('add-repo')}
       configured={configured}
       onStart={onStart ? () => onStart(null) : null}
-      startControl={projectLead ? null : <TeamStartLeadButton onStart={onStart} />}
+      startControl={<TeamStartLeadButton onStart={onStart} />}
       onSetUp={onSetUp}
-      onSelectLead={onSelectLead}
       workingHere={projectRows.find((row) => row.name === project.name)?.working ?? 0}
     />
   )

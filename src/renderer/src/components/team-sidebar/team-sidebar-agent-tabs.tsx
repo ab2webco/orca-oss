@@ -2,6 +2,7 @@ import React, { useCallback } from 'react'
 import { useWorktreeAgentRows } from '@/components/sidebar/useWorktreeAgentRows'
 import { CompactAgentRow } from '@/components/sidebar/worktree-card-compact-agent-row'
 import { activateWorktreeAgentTab } from '@/components/sidebar/worktree-agent-row-actions'
+import { hostPaneKeyOf } from '@/components/team-panel/team-panel-lead-read'
 import { LOCAL_EXECUTION_HOST_ID, type ExecutionHostId } from '../../../../shared/execution-host'
 import type { DashboardAgentRow } from '@/components/dashboard/useDashboardData'
 
@@ -21,12 +22,15 @@ export function TeamSidebarAgentTabs({
   worktreeId,
   hostId,
   show,
-  now
+  now,
+  hide
 }: {
   worktreeId: string
   hostId: string
   show: TeamSidebarAgentTabsShow
   now: number
+  /** Pane keys (`hostPaneKeyOf`) not to draw, such as an offline host's lead's members. */
+  hide?: ReadonlySet<string>
 }): React.JSX.Element | null {
   const rows = useWorktreeAgentRows(worktreeId)
   const onActivate = useCallback(
@@ -40,7 +44,7 @@ export function TeamSidebarAgentTabs({
       ),
     [hostId, worktreeId]
   )
-  const shown = rows.filter((row) => keeps(row, show))
+  const shown = rows.filter((row) => keeps(row, show) && !hide?.has(hostPaneKeyOf(row.paneKey)))
   if (shown.length === 0) {
     return null
   }

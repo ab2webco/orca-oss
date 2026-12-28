@@ -1,7 +1,15 @@
 import { teamHostText } from '@/components/team-panel/team-card-text'
-import type { GameOwnerQuestion } from '../../../../shared/orchestrator-game-owner-questions'
+import {
+  gameOwnerQuestionTickets,
+  type GameOwnerQuestion
+} from '../../../../shared/orchestrator-game-owner-questions'
 import type { ActiveRightSidebarTab } from '../../../../shared/ui-chrome-types'
-import type { TeamMemberCard, TeamSessionRef } from '../../../../shared/team-panel-model-types'
+import type {
+  TeamLeadCard,
+  TeamMemberCard,
+  TeamSessionRef
+} from '../../../../shared/team-panel-model-types'
+import { teamLeadToneOfCondition } from '../../../../shared/team-panel-member-cards'
 import { toRuntimeExecutionHostId, type ExecutionHostId } from '../../../../shared/execution-host'
 
 export type TeamSidebarHostGroup = {
@@ -42,6 +50,24 @@ export function teamSidebarOpenQuestions(
   questions: readonly GameOwnerQuestion[]
 ): GameOwnerQuestion[] {
   return questions.filter((one) => !one.answer && !one.withdrawn)
+}
+
+/**
+ * The open questions no member already counts: a member whose ticket a question names waits on it
+ * in the Inbox, and needs the person once for it, so the team's badge counts it once (ORCA-1783).
+ */
+export function teamSidebarQuestionsBeyondMembers(
+  questions: readonly GameOwnerQuestion[],
+  members: readonly Pick<TeamMemberCard, 'ask' | 'ticket'>[]
+): GameOwnerQuestion[] {
+  const carried = new Set(
+    members.flatMap((card) =>
+      card.ask?.kind === 'inbox' && card.ticket ? [card.ticket.identifier.toUpperCase()] : []
+    )
+  )
+  return questions.filter(
+    (one) => !gameOwnerQuestionTickets(one).some((ticket) => carried.has(ticket.toUpperCase()))
+  )
 }
 
 export type TeamSidebarProjectRepo = {
@@ -173,7 +199,15 @@ export function teamSidebarProjects(
 }
 
 export type TeamSidebarSelection =
-  | { kind: 'lead'; paneKey: string; worktreeId: string | null }
+  | {
+      kind: 'lead'
+      paneKey: string
+      worktreeId: string | null
+      /** The paired host the lead runs on, where its worktree opens (ORCA-1783). */
+      executionHostId?: ExecutionHostId
+      /** Its name as its row shows it, for the Home when its team is not read here. */
+      name?: string
+    }
   | {
       kind: 'member'
       paneKey: string
@@ -224,4 +258,30 @@ export function nextMemberNeedingYou(
   const at = members.findIndex((card) => card.paneKey === selectedPaneKey)
   const after = needing.find((card) => members.indexOf(card) > at)
   return (after ?? needing[0]).paneKey
+}
+
+const MAIN_BRANCHES = new Set(['main', 'master'])
+
+/**
+ * The lead row's branch: only when the lead works off the main checkout, which is where a lead
+ * usually runs and so says nothing (ORCA-1783). An unknown checkout is judged by its branch name.
+ */
+export function teamSidebarLeadBranch(
+  branch: string | null,
+  isMainWorktree: boolean | null
+): string | null {
+  if (!branch || isMainWorktree === true) {
+    return null
+  }
+  return isMainWorktree === false || !MAIN_BRANCHES.has(branch) ? branch : null
+}
+
+/**
+ * The lead as Team's row draws it: the owner's question already shows in the Needs you line and the
+ * rail badge, so the row keeps a plain state, with no question text or attention mark (ORCA-1783).
+ */
+export function teamSidebarLeadRowCard(lead: TeamLeadCard): TeamLeadCard {
+  return lead.ownerAsk
+    ? { ...lead, ownerAsk: null, status: teamLeadToneOfCondition(lead.condition) }
+    : lead
 }

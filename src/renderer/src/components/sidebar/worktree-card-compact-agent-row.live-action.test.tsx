@@ -52,6 +52,19 @@ describe('CompactAgentRow live line', () => {
     expect(markup).not.toContain('Fix the tooltip')
   })
 
+  // Why: a Codex agent editing with apply_patch read "Apply patch" in Spanish in Workspaces (ORCA-1783).
+  it("words Codex's apply_patch and exec_command as the Team rows do, not by their raw names", () => {
+    expect(render(agent({ agentType: 'codex', toolName: 'apply_patch' }))).toContain(
+      'Editing files'
+    )
+    expect(render(agent({ agentType: 'codex', toolName: 'exec_command' }))).toContain(
+      'Running a command'
+    )
+    expect(render(agent({ agentType: 'codex', toolName: 'apply_patch' }))).not.toContain(
+      'Apply patch'
+    )
+  })
+
   it('shows a blocked agent question in the attention tone', () => {
     const interactivePrompt = JSON.stringify({
       questions: [{ question: 'Apply the migration now?', options: [{ label: 'Now' }] }]

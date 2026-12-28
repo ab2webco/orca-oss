@@ -11,8 +11,18 @@ import {
 } from './team-sidebar-working-now'
 
 vi.mock('./team-sidebar-agent-tabs', () => ({
-  TeamSidebarAgentTabs: ({ worktreeId, show }: { worktreeId: string; show: string }) => (
-    <div data-testid="agent-tabs">{`${worktreeId}:${show}`}</div>
+  TeamSidebarAgentTabs: ({
+    worktreeId,
+    show,
+    hide
+  }: {
+    worktreeId: string
+    show: string
+    hide?: ReadonlySet<string>
+  }) => (
+    <div data-testid="agent-tabs" data-hide={[...(hide ?? [])].join(',')}>
+      {`${worktreeId}:${show}`}
+    </div>
   )
 }))
 
@@ -30,7 +40,8 @@ const lead: TeamSidebarLeadRow = {
   since: null,
   unproven: false,
   current: false,
-  team: { members: 4, working: 3, waiting: 0 }
+  team: { members: 4, working: 3, waiting: 0 },
+  offline: false
 }
 
 function row(name: string, over: Partial<TeamSidebarProjectRow>): TeamSidebarProjectRow {
@@ -59,8 +70,11 @@ const live = {
     ['w-koombea-ci', { working: 1, waiting: 1 }],
     ['w-lead', { working: 1, waiting: 0 }]
   ]),
-  membersByLeadPane: new Map([['lead:1', { working: 1, waiting: 0 }]])
+  membersByLeadPane: new Map([['lead:1', { members: 1, working: 1, waiting: 0 }]]),
+  offlineMembers: new Set<string>()
 }
+
+const NONE: ReadonlySet<string> = new Set()
 
 describe('TeamSidebarWorkingNow', () => {
   const rows = [
@@ -76,7 +90,13 @@ describe('TeamSidebarWorkingNow', () => {
 
   it('reads every busy project on one line, folded until opened', () => {
     const { container } = render(
-      <TeamSidebarWorkingNow rows={rows} live={live} now={0} onSelectLead={vi.fn()} />
+      <TeamSidebarWorkingNow
+        rows={rows}
+        shownBelow={NONE}
+        live={live}
+        now={0}
+        onSelectLead={vi.fn()}
+      />
     )
 
     const line = container.querySelector('[data-team-sidebar-working-now]')
@@ -86,10 +106,46 @@ describe('TeamSidebarWorkingNow', () => {
     expect(screen.queryByTestId('agent-tabs')).toBeNull()
   })
 
+  // Why (ORCA-1783): "1 working · docs" over docs under Active now named it twice.
+  it('names only the busy projects the list below does not show, and still lists every tab', () => {
+    const { container } = render(
+      <TeamSidebarWorkingNow
+        rows={rows}
+        shownBelow={new Set(['koombea-ci'])}
+        live={live}
+        now={0}
+        onSelectLead={vi.fn()}
+      />
+    )
+    const line = container.querySelector('[data-team-sidebar-working-now] button')!
+    expect(line.textContent).toBe('5 working· orca-oss 4')
+
+    cleanup()
+    const all = render(
+      <TeamSidebarWorkingNow
+        rows={rows}
+        shownBelow={new Set(['koombea-ci', 'orca-oss'])}
+        live={live}
+        now={0}
+        onSelectLead={vi.fn()}
+      />
+    )
+    const button = all.container.querySelector('[data-team-sidebar-working-now] button')!
+    expect(button.textContent).toBe('5 working')
+    fireEvent.click(button)
+    expect(screen.getAllByTestId('agent-tabs')).toHaveLength(2)
+  })
+
   it("opens to each workspace's working tabs and a lead's unseen members", () => {
     const onSelectLead = vi.fn()
     const { container } = render(
-      <TeamSidebarWorkingNow rows={rows} live={live} now={0} onSelectLead={onSelectLead} />
+      <TeamSidebarWorkingNow
+        rows={rows}
+        shownBelow={NONE}
+        live={live}
+        now={0}
+        onSelectLead={onSelectLead}
+      />
     )
 
     fireEvent.click(container.querySelector('[data-team-sidebar-working-now] button')!)
@@ -104,9 +160,33 @@ describe('TeamSidebarWorkingNow', () => {
     expect(onSelectLead).toHaveBeenCalledWith(lead)
   })
 
+  // Why: an offline host's lead's member read unreachable in its row, yet the list showed it working.
+  it("leaves an offline host's lead's members out of the tabs it opens to", () => {
+    const { container } = render(
+      <TeamSidebarWorkingNow
+        rows={rows}
+        shownBelow={NONE}
+        live={{ ...live, offlineMembers: new Set(['tab-m1:leaf']) }}
+        now={0}
+        onSelectLead={vi.fn()}
+      />
+    )
+    fireEvent.click(container.querySelector('[data-team-sidebar-working-now] button')!)
+
+    const tabs = screen.getAllByTestId('agent-tabs')
+    expect(tabs.length).toBeGreaterThan(0)
+    expect(tabs.map((one) => one.getAttribute('data-hide'))).toEqual(tabs.map(() => 'tab-m1:leaf'))
+  })
+
   it('draws nothing while no agent works', () => {
     const { container } = render(
-      <TeamSidebarWorkingNow rows={[row('quiet', {})]} live={live} now={0} onSelectLead={vi.fn()} />
+      <TeamSidebarWorkingNow
+        rows={[row('quiet', {})]}
+        shownBelow={NONE}
+        live={live}
+        now={0}
+        onSelectLead={vi.fn()}
+      />
     )
 
     expect(container.innerHTML).toBe('')

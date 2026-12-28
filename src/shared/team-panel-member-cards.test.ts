@@ -62,8 +62,17 @@ describe('teamCardsOf', () => {
       condition: 'working',
       since: 5,
       liveAction: { kind: 'tool', tool: 'Bash', detail: null },
-      model: { label: 'Opus 5.5', effort: 'high', source: 'launch' }
+      // Why none: the project's choice is not what the session runs (ORCA-1783).
+      model: null
     })
+  })
+
+  // ORCA-1783: the lead's card said Opus 5.5 while its terminal said Sonnet 5.6.
+  // The served half is proven on a host-built state in orchestrator-game-state-builder-fleet.test.ts.
+  it("never names the project's pick as the lead's model", () => {
+    const config = { autostart: false, cap: 4, agent: 'claude', model: 'Opus 5.5', effort: 'high' }
+    const unknown = teamCardsOf(state([lead], { lead: config }), new Set())
+    expect(unknown?.lead.model).toBeNull()
   })
 
   it('reads a member ticket, PR, host, model and account', () => {
@@ -404,15 +413,18 @@ describe('teamCardsOf', () => {
     expect(cards?.members[1]?.queue).toEqual({ position: 1, waitingOn: 'ORCA-4' })
   })
 
-  it('orders members needs-you first, then by status, keeping the host order otherwise', () => {
-    const order = cardsOf([
-      agent({ paneKey: 'idle', state: 'idle' }),
-      agent({ paneKey: 'work1' }),
-      agent({ paneKey: 'risk', limit: { resetsAt: null } }),
-      agent({ paneKey: 'wait', state: 'waiting' }),
-      agent({ paneKey: 'work2' })
-    ])?.members.map((one) => one.paneKey)
-    expect(order).toEqual(['wait', 'risk', 'work1', 'work2', 'idle'])
+  // ORCA-1783: Leo and Marta swapped places between two reads 12 s apart, under the owner's pointer.
+  it('keeps members in one order between reads, moving only one that starts to need the person', () => {
+    const names = (agents: GameAgent[]) => cardsOf(agents)?.members.map((one) => one.name)
+    const leo = (state: GameAgent['state']) =>
+      agent({ paneKey: 'tab-leo:leaf', displayName: 'Leo · ORCA-1', state })
+    const marta = (state: GameAgent['state']) =>
+      agent({ paneKey: 'tab-marta:leaf', displayName: 'Marta · ORCA-2', state })
+
+    expect(names([marta('idle'), leo('working')])).toEqual(['Leo', 'Marta'])
+    // Why reversed: the host lists worktrees by their last output, which moves on every read.
+    expect(names([leo('idle'), marta('working')])).toEqual(['Leo', 'Marta'])
+    expect(names([leo('working'), marta('waiting')])).toEqual(['Marta', 'Leo'])
   })
 
   it('keys a member to its roster character across languages and pane keys', () => {
@@ -506,7 +518,10 @@ describe('teamCardsOf', () => {
         agent({ paneKey: 'b:1', displayName: 'NETSA-207 Replace marketing-site' }),
         agent({ paneKey: 'c:1', displayName: 'NETSA-208 Fix the form' })
       ])?.members ?? []
-    expect(members.map((one) => [one.name, one.ticket?.identifier, one.characterKey])).toEqual([
+    const byPane = ['a:1', 'b:1', 'c:1'].map((paneKey) =>
+      members.find((one) => one.paneKey === paneKey)
+    )
+    expect(byPane.map((one) => [one?.name, one?.ticket?.identifier, one?.characterKey])).toEqual([
       ['Arthur', 'ORCA-1', 'arthur'],
       ['Merlin', 'NETSA-207', 'merlin'],
       ['Lancelot', 'NETSA-208', 'lancelot']
@@ -582,7 +597,10 @@ describe('teamCardsOf', () => {
       })
     ])
 
-    expect(cards?.members.map((one) => one.worktreeId)).toEqual(['repo::/w/main', null])
+    const worktreeOf = (paneKey: string) =>
+      cards?.members.find((one) => one.paneKey === paneKey)?.worktreeId
+    expect(worktreeOf('tab-2:leaf-2')).toBe('repo::/w/main')
+    expect(worktreeOf('remote:ctx_9')).toBeNull()
   })
 
   it('leaves out agents that are neither the lead nor members', () => {

@@ -136,7 +136,9 @@ test('Team cards carry names, live detail and V28 status marks', async ({
       paneKey: pane.paneKey,
       worktreeId,
       state: 'working',
-      prompt: 'Lead the team'
+      prompt: 'Lead the team',
+      // Why: the lead's card names the model its own session reports, never a hand-made launch.
+      model: 'claude-opus-5-5'
     })
 
     const run = await client.call<{ run: { id: string } }>('orchestration.runCreate', {
@@ -222,9 +224,9 @@ test('Team cards carry names, live detail and V28 status marks', async ({
     await postHooks()
 
     await expect(leadCard).toContainText('Alfred')
-    // The lead asked about ORCA-1141, so its Home says it waits, not what its tool runs; the line
-    // names no ticket by decision (agent-home-lead-status.ts), Bandeja's Pending holds the question.
-    await expect(leadCard.locator('[data-agent-home-line]')).toHaveText('Te espera')
+    // The lead asked about ORCA-1141, but its Home reads its own state, working, never the question
+    // nor a member's command: Needs you and Bandeja's Pending hold the question (ORCA-1783).
+    await expect(leadCard.locator('[data-agent-home-line]')).toHaveText('Trabajando')
     await expect(leadCard).not.toContainText('Ejecutando un comando')
     await openTeamInbox(orcaPage, 'pending')
     await expect(
@@ -232,6 +234,9 @@ test('Team cards carry names, live detail and V28 status marks', async ({
     ).toContainText('¿Mergeo #14 ahora?')
     await openLeadHome(orcaPage)
     // The model sits in the header's facts line in the UI font now, not mono (ORCA-1652 contract).
+    await expect(panel.locator('[data-agent-home-meta] [data-team-model]')).toContainText(
+      'Opus 5.5'
+    )
     await expect(panel.locator('[data-agent-home-meta] [data-team-model]')).not.toHaveCSS(
       'font-family',
       /mono/i

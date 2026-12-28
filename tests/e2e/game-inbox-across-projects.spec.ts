@@ -158,11 +158,11 @@ test('another project’s question is announced, counted, answered and opens the
     await expect(inbox.locator('[data-game-owner-question]')).toHaveCount(2)
     // V28's card starts closed (ORCA-1095); opened here so the boxes are measured, not skipped.
     // ORCA-1754: both questions have options, so their typed answer sits behind Other.
-    // The sidebar's one textbox besides answers is the Projects search (ORCA-1757).
+    // The sidebar has no textbox besides answers: finding a project is the rail's Search (ORCA-1783).
     await expect(inbox.getByRole('textbox', { name: 'Search projects', exact: true })).toHaveCount(
-      1
+      0
     )
-    await expect(inbox.getByRole('textbox')).toHaveCount(1)
+    await expect(inbox.getByRole('textbox')).toHaveCount(0)
     const typeOther = inbox
       .locator('[data-game-owner-question]')
       .getByRole('button', { name: 'Other', exact: true })
@@ -171,7 +171,7 @@ test('another project’s question is announced, counted, answered and opens the
       await typeOther.first().click()
     }
     await expect(inbox.locator('[data-game-owner-question]').getByRole('textbox')).toHaveCount(2)
-    await expect(inbox.getByRole('textbox')).toHaveCount(3)
+    await expect(inbox.getByRole('textbox')).toHaveCount(2)
 
     for (const width of [1440, 768, 390, 320]) {
       await orcaPage.setViewportSize({ width, height: 900 })

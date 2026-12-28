@@ -712,6 +712,7 @@ import {
   type RetiredTerminalSurface
 } from './mobile-session-terminal-retirement'
 import { retireTerminalSurfaceFromPersistence } from './mobile-session-terminal-persistence-retirement'
+import { retireClosedTerminalTabFromPersistence } from './terminal-tab-close-persistence-retirement'
 import {
   advanceTerminalTopologyRevision,
   hasHostAuthoritativeTerminalMembership,
@@ -3944,6 +3945,8 @@ export class OrcaRuntimeService {
   // only inventory-discovered sessions no local spawn published this
   // generation (a replacement spawn under a reused id starts clean).
   private spawnPublishedPtys = new Set<string>()
+  /** Panes a PTY was spawned into in this run, not reattached: a restored row there lost its PTY (ORCA-1783). */
+  private freshlySpawnedPaneKeys = new Set<string>()
 
   // Why: per-PTY driver state. The "driver" is whoever currently owns the
   // input/resize floor. While `kind === 'mobile'` the desktop renderer drops
@@ -4393,14 +4396,14 @@ export class OrcaRuntimeService {
     handleOfPane: (paneKey) =>
       this.getPtyRecordForPaneKey(paneKey)?.connected
         ? this.getTerminalHandleForPaneKey(paneKey)
-        : null,
+        : this.handleOfUnmountedPane(paneKey),
     paneState: async (handle) => {
-      const pane = await this.inspectTerminalProcess(handle).catch(() => null)
+      const pane = await this.inspectGameLeadPane(handle).catch(() => null)
       return leadPaneStateOf(pane?.foregroundProcess ?? null)
     },
     // Why the read itself: isGameLeadPaneRunning lists a pane it cannot read, as over a down SSH relay.
     paneUnreadable: async (handle) =>
-      !(await this.inspectTerminalProcess(handle).catch(() => null))?.foregroundProcess,
+      !(await this.inspectGameLeadPane(handle).catch(() => null))?.foregroundProcess,
     takeOverRun: (fromPaneKey, to) =>
       takeOverGameLeadRun(
         this.getOrchestrationDb(),
@@ -11227,6 +11230,11 @@ export class OrcaRuntimeService {
         this.resolveWritableWaiters(leaf)
       }
     }
+  }
+
+  /** A cold restore reuses the old PTY id, so only the spawn knows the pane's shell is new, not the one restored rows came from. */
+  notePaneSpawnedFresh(paneKey: string): void {
+    this.freshlySpawnedPaneKeys.add(paneKey)
   }
 
   registerPty(
@@ -21492,13 +21500,37 @@ export class OrcaRuntimeService {
       }
     }
 
+    // Why (ORCA-1783): only a local PTY the read inventory lacks, or a local pane no saved layout names, is gone; an SSH one or an unread inventory is unknown.
+    // Why the daemon check: until its provider replaces the in-process one, the local list is empty.
+    // Why WSL as local: its relay only carries hooks, and its PTY is this host's daemon's, as the stale filter reads it.
+    const restoredPtyGone = (paneKey: string, connectionId: string | null): boolean => {
+      const pane = parsePaneKey(paneKey)
+      if (
+        (connectionId !== null && !isWslHookRelayConnectionId(connectionId)) ||
+        freshPtyLiveness === null ||
+        !this.canRecoverPersistentLocalPtysFn() ||
+        !pane
+      ) {
+        return false
+      }
+      const ptyId = [...sessionsByHostId.values()]
+        .map((one) => one.terminalLayoutsByTabId?.[pane.tabId]?.ptyIdsByLeafId?.[pane.leafId])
+        .find((id) => typeof id === 'string')
+      return (
+        ptyId === undefined ||
+        (!this.isServeOrSshOwnedPtyId(ptyId) &&
+          !ptyId.startsWith('remote:') &&
+          !freshPtyLiveness.has(ptyId))
+      )
+    }
     this.attachAgentRowsToSummaries(
       summaries,
       runtimeWorktreeSummaryPathIndex,
       missingRuntimeWorktreeIds,
       mirroredWorktreeIdByTabId,
       connectedPtyEvidence,
-      livePanes
+      livePanes,
+      restoredPtyGone
     )
 
     const sorted = [...summaries.values()].sort(compareWorktreePs)
@@ -21523,7 +21555,8 @@ export class OrcaRuntimeService {
       paneKeys: ReadonlySet<string>
       ptyIds: ReadonlySet<string>
     },
-    livePanes: { paneKeys: ReadonlySet<string>; ptyIds: ReadonlySet<string> }
+    livePanes: { paneKeys: ReadonlySet<string>; ptyIds: ReadonlySet<string> },
+    restoredPtyGone: (paneKey: string, connectionId: string | null) => boolean
   ): void {
     // Why: most agents report via hooks (agent-hooks/server), not OSC, so the
     // hook snapshot is the primary source — same one the desktop sidebar reads.
@@ -21668,8 +21701,11 @@ export class OrcaRuntimeService {
         ...(orchestration?.orphaned ? { orphaned: true } : {}),
         ...(orchestration ? { dispatched: true as const } : {}),
         ...(homeDispatchId ? { homeDispatchId } : {}),
-        ...(livePanes.paneKeys.has(src.paneKey) ||
-        (src.ptyId !== undefined && livePanes.ptyIds.has(src.ptyId))
+        // Why: a restored prompt reads idle by this mark, so it needs its PTY known gone, or replaced by a fresh shell (ORCA-1783).
+        ...(!(src.restoredUnconfirmed && this.freshlySpawnedPaneKeys.has(src.paneKey)) &&
+        (livePanes.paneKeys.has(src.paneKey) ||
+          (src.ptyId !== undefined && livePanes.ptyIds.has(src.ptyId)) ||
+          (src.restoredUnconfirmed && !restoredPtyGone(src.paneKey, src.connectionId)))
           ? {}
           : { noLiveTerminal: true as const })
       }
@@ -31929,6 +31965,32 @@ export class OrcaRuntimeService {
     return { handle, environmentId: server.environmentId, host: server.name, navigated: true }
   }
 
+  /**
+   * Makes an explicit whole-tab close durable in its host's session partition, PTY dead or not.
+   * Why: only a PTY exit retired the tab, so a dead tab kept its membership and came back on reload.
+   */
+  retireExplicitlyClosedTerminalTab(worktreeId: string, tabId: string): boolean {
+    const store = this.store
+    const hostId =
+      this.tryGetWorkspaceSessionHostIdForWorktree(worktreeId) ?? LOCAL_EXECUTION_HOST_ID
+    const session = store?.getWorkspaceSession?.(hostId)
+    if (!session || !store?.setWorkspaceSession || !store.flushOrThrow) {
+      return false
+    }
+    const next = retireClosedTerminalTabFromPersistence(session, tabId)
+    if (next === session) {
+      return false
+    }
+    try {
+      store.setWorkspaceSession(next, hostId)
+      store.flushOrThrow()
+      return true
+    } catch (error) {
+      console.error('[runtime] failed to persist the closed tab retirement:', error)
+      return false
+    }
+  }
+
   async closeTerminal(handle: string): Promise<RuntimeTerminalClose> {
     const sleepingRecord = this.sleepingHandleRecords.get(handle)
     if (sleepingRecord) {
@@ -31961,6 +32023,7 @@ export class OrcaRuntimeService {
           this.notifier.closeTerminal?.(tabId)
         }
         const ptyKilled = await this.stopExplicitlyClosedTabPtys(ptyIdsToKill, pty.pty.ptyId)
+        this.retireExplicitlyClosedTerminalTab(pty.pty.worktreeId, tabId)
         return { handle, tabId, ptyKilled }
       }
       if (siblingCount <= 1 && !surface && pty.pty.tabId && this.notifier?.closeTerminalTab) {
@@ -31970,6 +32033,7 @@ export class OrcaRuntimeService {
           origin: 'runtime'
         })
         const ptyKilled = await this.stopExplicitlyClosedTabPtys(ptyIdsToKill, pty.pty.ptyId)
+        this.retireExplicitlyClosedTerminalTab(pty.pty.worktreeId, tabId)
         return { handle, tabId, ptyKilled }
       }
       // Why: fork keeps verified teardown on the no-tab-notifier fallback; kill alone can return before the process exits.
@@ -31990,6 +32054,9 @@ export class OrcaRuntimeService {
         } else {
           this.notifier?.closeTerminal(tabId)
         }
+      }
+      if (siblingCount <= 1) {
+        this.retireExplicitlyClosedTerminalTab(pty.pty.worktreeId, tabId)
       }
       return { handle, tabId, ptyKilled }
     }
@@ -32014,6 +32081,9 @@ export class OrcaRuntimeService {
       : false
     if (siblingCount > 1 ? !ptyKilled : !this.notifier?.closeTerminalTab) {
       this.notifier?.closeTerminal(leaf.tabId, leaf.paneRuntimeId)
+    }
+    if (siblingCount <= 1) {
+      this.retireExplicitlyClosedTerminalTab(leaf.worktreeId, leaf.tabId)
     }
     return { handle, tabId: leaf.tabId, ptyKilled }
   }
@@ -32116,6 +32186,7 @@ export class OrcaRuntimeService {
         origin: 'runtime'
       })
       const ptyKilled = await this.stopPtysAndWait(ptyIds)
+      this.retireExplicitlyClosedTerminalTab(pty.pty.worktreeId, tabId)
       this.claudeAgentTeams.removeTeamForLeaderHandle(handle)
       this.retireClosedTabSleepingAgentSessions(pty.pty.worktreeId, tabId)
       return { handle, tabId, closeMode: 'tab', ptyKilled }
@@ -32128,6 +32199,7 @@ export class OrcaRuntimeService {
       origin: 'runtime'
     })
     const ptyKilled = await this.stopPtysAndWait(ptyIds)
+    this.retireExplicitlyClosedTerminalTab(leaf.worktreeId, leaf.tabId)
     this.claudeAgentTeams.removeTeamForLeaderHandle(handle)
     this.retireClosedTabSleepingAgentSessions(leaf.worktreeId, leaf.tabId)
     return { handle, tabId: leaf.tabId, closeMode: 'tab', ptyKilled }
@@ -32928,11 +33000,49 @@ export class OrcaRuntimeService {
     return pty ? this.isPotentiallyWritablePty(pty) : leaf.connected
   }
 
+  // Why the saved layout: after a restart an unmounted tab has no leaf, yet its layout names the daemon PTY its lead runs in.
+  private handleOfUnmountedPane(paneKey: string): string | null {
+    const parsed = parsePaneKey(paneKey)
+    const session = this.store?.getWorkspaceSession?.()
+    const ptyId = parsed
+      ? session?.terminalLayoutsByTabId?.[parsed.tabId]?.ptyIdsByLeafId?.[parsed.leafId]
+      : undefined
+    const pty = ptyId ? this.ptysById.get(ptyId) : undefined
+    const ownTab = session?.tabsByWorktree?.[pty?.worktreeId ?? '']?.some(
+      (tab) => tab.id === parsed?.tabId
+    )
+    if (!parsed || !pty?.connected || !ownTab || this.isSshOwnedPtyId(pty.ptyId) || pty.paneKey) {
+      return null
+    }
+    // Why bind both: its listing and Team row open the pane by this key, and the phone and a close find
+    // its tab by the tab id, as an adopted orphan's are (ORCA-1783).
+    pty.tabId = parsed.tabId
+    pty.paneKey = paneKey
+    return this.issuePtyHandle(pty)
+  }
+
+  // Why the daemon: after a restart the provider holds a local PTY only once its tab mounts, and the daemon still runs it.
+  private async inspectGameLeadPane(handle: string): Promise<{ foregroundProcess: string | null }> {
+    try {
+      return await this.inspectTerminalProcess(handle)
+    } catch (error) {
+      const ptyId = this.resolveLeafForHandle(handle)?.ptyId
+      const local = ptyId && !this.isSshOwnedPtyId(ptyId) && !ptyId.startsWith('remote:')
+      if (!(error instanceof Error && error.message === 'terminal_gone') || !local) {
+        throw error
+      }
+      if ((await this.ptyController?.probePtyLiveness?.(ptyId).catch(() => null)) !== true) {
+        throw error
+      }
+      return { foregroundProcess: (await this.ptyController?.getForegroundProcess(ptyId)) ?? null }
+    }
+  }
+
   // Why a host without a process read counts as running: refusing a second lead is the safe side.
   private async isGameLeadPaneRunning(handle: string): Promise<boolean> {
     let foregroundProcess: string | null
     try {
-      foregroundProcess = (await this.inspectTerminalProcess(handle)).foregroundProcess
+      foregroundProcess = (await this.inspectGameLeadPane(handle)).foregroundProcess
     } catch (error) {
       // Why local only: an SSH provider forgets its PTYs while the relay reconnects.
       const gone = error instanceof Error && error.message === 'terminal_gone'
@@ -34321,6 +34431,18 @@ export class OrcaRuntimeService {
       advisorOf: (paneKey) => this.gameMemberAdvisors.of(paneKey, Date.now()),
       stewardOf: (paneKey) => this.gameMemberStewardFor(paneKey),
       launchOf: (paneKey) => this.gameMemberLaunchFor(paneKey),
+      leadSessionModelOf: (paneKey) => {
+        const entry = this.getAgentStatusSnapshotFn?.().find(
+          (one) => one.paneKey === paneKey && one.model
+        )
+        return entry
+          ? gameMemberLaunchOf({
+              model: entry.model,
+              effort: entry.effort ?? null,
+              source: 'session'
+            })
+          : null
+      },
       reportClaimsOf: (paneKey) => this.gameMemberReportClaimsFor(paneKey),
       subagentsOf: (paneKey) => gameSubagentsOf(this.getAgentStatusSnapshotFn?.() ?? [], paneKey),
       // Why no terminal too: a running pane keeps a 'live' record; the host's remote check is the same (ORCA-915).

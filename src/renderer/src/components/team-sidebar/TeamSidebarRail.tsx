@@ -1,4 +1,5 @@
 import React from 'react'
+import { useTranslation } from 'react-i18next'
 import { useShortcutKeyComboDetails } from '@/hooks/useShortcutLabel'
 import { translate } from '@/i18n/i18n'
 import { ContextMenu, ContextMenuTrigger } from '@/components/ui/context-menu'
@@ -41,6 +42,8 @@ function Hideable({
 
 /** The slim icon rail left of the sidebar panel: the entries the person pinned, then More, which always stays (ORCA-1652). */
 export function TeamSidebarRail(): React.JSX.Element {
+  // Why: the sidebar is a memo boundary; without this the rail kept English after a switch to Spanish.
+  useTranslation()
   const hasLead = useHasGameLeadHandle()
   const { entries, setPinned } = useTeamSidebarRailEntries()
   const shown = new Map(entries.filter((entry) => entry.pinned).map((entry) => [entry.id, entry]))

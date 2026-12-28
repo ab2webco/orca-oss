@@ -1,7 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import { gameLeadTeamCountsOf, parseGameLeadTeams } from './orchestrator-game-lead-teams'
 
-const row = (paneKey: string, parentPaneKey: string | null, state = 'working' as const) => ({
+const row = (
+  paneKey: string,
+  parentPaneKey: string | null,
+  state: 'working' | 'waiting' = 'working'
+) => ({
   paneKey,
   parentPaneKey,
   state
@@ -28,28 +32,72 @@ describe('gameLeadTeamCountsOf', () => {
     ])
   })
 
-  it("never counts the lead's own subagents in its git worktree", () => {
+  // ORCA-1783: a member dispatched beside its lead read 0 here while game.state listed it.
+  it("counts members beside the lead in its own git worktree or folder, never the lead's row", () => {
     const teams = gameLeadTeamCountsOf(
       [{ handle: 'term_lead', paneKey: 'lead:1' }],
-      [{ worktreeId: 'w-lead', agents: [row('lead:1', null), row('lead:sub', 'lead:1')] }]
+      [
+        { worktreeId: 'w-lead', agents: [row('lead:1', 'lead:1'), row('m:1', 'lead:1')] },
+        { worktreeId: 'folder', agents: [row('m:2', 'lead:1')] }
+      ]
     )
 
-    expect(teams[0]).toMatchObject({ members: 0, working: 0 })
+    expect(teams[0]).toMatchObject({ members: 2, working: 2 })
   })
 
-  it('counts members beside the lead in a folder, which has no worktree per agent', () => {
+  // ORCA-1783: a restored row counts as its member's row reads it: a prompt still waits, a turn may have ended.
+  it('counts a restored waiting member as waiting, and a restored working one as not working', () => {
     const teams = gameLeadTeamCountsOf(
       [{ handle: 'term_lead', paneKey: 'lead:1' }],
       [
         {
-          worktreeId: 'folder',
-          workspaceKind: 'folder-workspace',
-          agents: [row('lead:1', null), row('m:1', 'lead:1')]
+          worktreeId: 'w-m',
+          agents: [
+            { ...row('m:1', 'lead:1', 'waiting'), restoredUnconfirmed: true },
+            { ...row('m:2', 'lead:1'), restoredUnconfirmed: true }
+          ]
         }
       ]
     )
 
-    expect(teams[0]).toMatchObject({ members: 1, working: 1 })
+    expect(teams[0]).toMatchObject({ members: 2, working: 0, waiting: 1 })
+  })
+
+  // ORCA-1783 (R3): the host counts a restored prompt as its member's row reads it once its PTY is gone.
+  it('does not count a restored waiting member whose PTY its host knows is gone', () => {
+    const teams = gameLeadTeamCountsOf(
+      [{ handle: 'term_lead', paneKey: 'lead:1' }],
+      [
+        {
+          worktreeId: 'w-m',
+          agents: [
+            { ...row('m:1', 'lead:1', 'waiting'), restoredUnconfirmed: true, noLiveTerminal: true },
+            { ...row('m:2', 'lead:1', 'waiting'), restoredUnconfirmed: true }
+          ]
+        }
+      ]
+    )
+
+    expect(teams[0]).toMatchObject({ members: 2, working: 0, waiting: 1 })
+  })
+
+  // ORCA-1783: another project's lead read "35 min", its start, while it ran a turn every minute.
+  it("carries when the lead's own pane last changed state, for its row's age", () => {
+    const teams = gameLeadTeamCountsOf(
+      [{ handle: 'term_lead', paneKey: 'lead:1' }],
+      [
+        {
+          worktreeId: 'w-lead',
+          agents: [{ paneKey: 'lead:1', parentPaneKey: null, state: 'done', stateStartedAt: 9_000 }]
+        }
+      ]
+    )
+
+    expect(teams[0]?.stateSince).toBe(9_000)
+    expect(parseGameLeadTeams({ teams })[0]?.stateSince).toBe(9_000)
+    expect(
+      parseGameLeadTeams({ teams: [{ ...teams[0], stateSince: 'soon' }] })[0]
+    ).not.toHaveProperty('stateSince')
   })
 
   it('skips a lead the host has not placed in a pane', () => {

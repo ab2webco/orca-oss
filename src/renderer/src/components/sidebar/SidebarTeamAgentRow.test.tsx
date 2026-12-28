@@ -131,7 +131,7 @@ describe('SidebarTeamAgentRow (V30 row)', () => {
     )
     const name = row.querySelector('[data-team-row-part="name"]')!
     expect(name.querySelector('b')!.textContent).toBe('Squire')
-    expect(name.querySelector('[data-team-row-ticket]')!.textContent).toBe('ORCA-1034')
+    expect(row.querySelector('[data-team-row-ticket]')!.textContent).toBe('ORCA-1034')
     expect(row.querySelector('[data-team-row-part="age"]')!.textContent).toBe('4 min')
   })
 
@@ -260,6 +260,28 @@ describe('SidebarTeamAgentRow (V30 row)', () => {
     expect(host.querySelector('[data-status-glyph="question"]')).not.toBeNull()
   })
 
+  it('says a permission prompt by its line alone, with no question glyph (ORCA-1783)', async () => {
+    const host = await render(
+      <SidebarTeamAgentRow
+        row={{
+          role: 'member',
+          card: member({
+            status: 'attention',
+            needsYou: true,
+            ask: { kind: 'permission', tool: 'Bash' }
+          })
+        }}
+        look="game"
+        showPr
+        now={NOW}
+        since={null}
+        lines={{ activity: { text: 'Permission prompt: Bash', asks: true }, extra: null }}
+      />
+    )
+    expect(host.querySelector('[data-status-glyph="question"]')).toBeNull()
+    expect(host.querySelector('[data-asks]')?.textContent).toBe('Permission prompt: Bash')
+  })
+
   it('crowns the lead and prints its branch beside the name', async () => {
     const host = await render(
       <SidebarTeamAgentRow
@@ -274,7 +296,7 @@ describe('SidebarTeamAgentRow (V30 row)', () => {
     const name = row.querySelector('[data-team-row-part="name"]')!
     expect(name.querySelector('[data-game-lead-crown]')).not.toBeNull()
     expect(name.querySelector('b')!.textContent).toBe('Castle')
-    expect(name.querySelector('[data-team-row-ticket]')!.textContent).toBe('main')
+    expect(row.querySelector('[data-team-row-ticket]')!.textContent).toBe('main')
     expect(row.querySelector('[data-team-row-part="age"]')!.textContent).toBe('13 h')
   })
 

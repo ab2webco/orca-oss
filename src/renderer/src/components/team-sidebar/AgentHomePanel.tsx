@@ -7,7 +7,10 @@ import { teamModelText } from '@/components/team-panel/team-card-text'
 import { TeamOpenTerminalButton } from '@/components/team-panel/TeamOpenTerminalButton'
 import { TeamLeadRetireAction } from '@/components/team-panel/TeamLeadRetireAction'
 import { teamLeadStatusOf } from '@/components/team-panel/team-agent-status'
-import { TeamReadNoticeConnected } from '@/components/team-panel/team-panel-read-error'
+import {
+  TeamReadError,
+  TeamReadNoticeConnected
+} from '@/components/team-panel/team-panel-read-error'
 import { TeamStaleNotice } from '@/components/team-panel/team-panel-stale-notice'
 import { useTeamStopResume } from '@/components/team-panel/use-team-stop-resume'
 import { useTeamLeadPrompt } from '@/components/team-panel/use-team-lead-prompt'
@@ -36,6 +39,7 @@ import { openLeadInbox, openLeadTab } from './team-sidebar-lead-home'
 import { useTeamSidebarAgentCard } from './use-team-sidebar-agent-card'
 import { AgentFacePainter } from './agent-face-painter'
 import { AgentHomeSkeleton } from './team-sidebar-skeleton'
+import { AgentHomeElsewhere } from './agent-home-elsewhere'
 
 function LeadHome({
   team,
@@ -95,7 +99,7 @@ function LeadHome({
         characterKey={lead.characterKey}
         title={lead.name}
         line={status.text}
-        lineAsks={status.asks}
+        lineAsks={false}
         repoId={project?.repoId ?? null}
         project={project?.name ?? null}
         model={teamModelText(lead.model)}
@@ -122,7 +126,7 @@ function LeadHome({
       </div>
       {/* Why not with the Display: it shows the alerts and the queue, and each fact shows once (ORCA-1758). */}
       {display ? null : <AgentHomeNeedsYouLine team={team} facts={facts} />}
-      <AgentHomeNow members={team.members} now={now} />
+      <AgentHomeNow leadKey={lead.paneKey} members={team.members} now={now} />
       {display ? null : <AgentHomeQueueLine team={team} facts={facts} />}
     </>
   )
@@ -144,6 +148,16 @@ export default function AgentHomePanel(): React.JSX.Element {
         <AgentHomeSkeleton label={translate('teamSidebar.agent.loading', 'Reading the team…')} />
       </div>
     )
+  }
+  if (read.state === 'error') {
+    return (
+      <div data-agent-home="" data-agent-home-state="error">
+        <TeamReadError retry={read.retry} />
+      </div>
+    )
+  }
+  if (read.state === 'elsewhere') {
+    return <AgentHomeElsewhere name={read.name} hostId={read.hostId} />
   }
   if (read.state !== 'ready') {
     return (

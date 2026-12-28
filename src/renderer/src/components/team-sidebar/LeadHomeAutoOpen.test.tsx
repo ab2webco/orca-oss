@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 
 import { act } from 'react'
+import { renderHook } from '@testing-library/react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -14,6 +15,8 @@ type State = {
   rightSidebarWidth: number
   activityBarPosition: string
   getKnownWorktreeById: (id: string) => { repoId: string } | undefined
+  agentStatusByPaneKey: Map<string, unknown>
+  repos: { id: string; displayName: string }[]
   setRightSidebarTab: (tab: string) => void
   setRightSidebarOpen: (open: boolean) => void
 }
@@ -30,8 +33,20 @@ vi.mock('@/store', () => ({
   })
 }))
 let kind: 'team' | 'solo' | null = null
+/** The team read as the card hook sees it; this test file only publishes the lead. */
+const teamSource = () =>
+  kind === 'team'
+    ? {
+        section: {
+          kind: 'ready',
+          value: { kind: 'team', lead: { paneKey: 'pane-lead', worktreeId: 'wt-1' }, members: [] }
+        },
+        retry: null
+      }
+    : { section: { kind: 'loading', team: true }, retry: null }
 vi.mock('@/components/team-panel/use-team-panel-model', () => ({
   useTeamPanelKind: () => kind,
+  useTeamPanelModel: () => teamSource(),
   teamPanelLeadNow: () => (kind === 'team' ? { paneKey: 'pane-lead', worktreeId: 'wt-1' } : null)
 }))
 
@@ -39,6 +54,7 @@ const { LeadHomeAutoOpen } = await import('./LeadHomeAutoOpen')
 const { openLeadHomeOnLeadStart, resetTeamTabDefaultedForTests } =
   await import('./lead-home-auto-open')
 const { useTeamSidebarStore } = await import('./team-sidebar-store')
+const { useTeamSidebarAgentCard } = await import('./use-team-sidebar-agent-card')
 
 let stored: Record<string, unknown>
 const set = vi.fn(async (patch: Record<string, unknown>) => void Object.assign(stored, patch))
@@ -63,6 +79,8 @@ beforeEach(() => {
     rightSidebarWidth: 350,
     activityBarPosition: 'top',
     getKnownWorktreeById: (id) => (repoOf[id] ? { repoId: repoOf[id] } : undefined),
+    agentStatusByPaneKey: new Map(),
+    repos: [{ id: 'repo-a', displayName: 'Reservas' }],
     setRightSidebarTab: (tab) => void (state.rightSidebarTab = tab),
     setRightSidebarOpen: (open) => void (state.rightSidebarOpen = open)
   }
@@ -112,6 +130,24 @@ describe("The lead's Home on a lead start (ORCA-1414, ORCA-1652)", () => {
     window.innerWidth = 1440
     openLeadHomeOnLeadStart('wt-1')
     expect(state).toMatchObject({ rightSidebarOpen: true, rightSidebarTab: 'agent' })
+  })
+
+  // ORCA-1783: the start lands before the team read, so the pick names the lead by worktree alone.
+  it("shows the lead's card once its team is read, never reading the team forever", async () => {
+    await mount()
+    act(() => leadStarted?.('wt-1'))
+    const card = renderHook(() => useTeamSidebarAgentCard())
+    expect(card.result.current).toEqual({ state: 'loading' })
+
+    kind = 'team'
+    card.rerender()
+
+    expect(card.result.current).toMatchObject({
+      state: 'ready',
+      card: { role: 'lead', lead: { paneKey: 'pane-lead' } },
+      project: { repoId: 'repo-a', name: 'Reservas' }
+    })
+    card.unmount()
   })
 
   it('leaves the sidebar alone when another project is shown', () => {

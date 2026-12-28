@@ -65,8 +65,8 @@ vi.mock('react', async () => {
   }
 })
 
-vi.mock('@/lib/use-local-host-name', () => ({
-  useLocalHostName: () => 'This computer'
+vi.mock('@/lib/team-local-host-label', () => ({
+  useTeamLocalHostName: () => 'This computer'
 }))
 
 vi.mock('@dnd-kit/sortable', () => ({

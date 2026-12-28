@@ -14,10 +14,11 @@ import { teamFlowPhaseOf } from './team-flow-phase'
 import { memberPhaseOf } from './orchestrator-game-member-phase'
 import {
   isFinishedWork,
-  isPendingMember,
   isRedCiReview,
   memberAskOf,
-  shownConditionOf
+  shownConditionOf,
+  teamMemberOrder,
+  workingMemberCount
 } from './team-member-shown-state'
 import {
   memberNamesOf,
@@ -30,6 +31,7 @@ import type {
   TeamLeadCard,
   TeamLiveAction,
   TeamMemberCard,
+  TeamModel,
   TeamPullRequest,
   TeamStatus
 } from './team-panel-model-types'
@@ -39,16 +41,6 @@ import { teamHostOf } from './team-panel-host'
 export type TeamCards = { lead: TeamLeadCard; members: TeamMemberCard[] }
 
 type Work = { review: GameReview | null; workItem: GameAgent['workItem'] | null }
-
-const STATUS_RANK: Record<TeamStatus, number> = {
-  attention: 0,
-  failed: 1,
-  risk: 2,
-  working: 3,
-  done: 4,
-  idle: 5,
-  closed: 6
-}
 
 const conditionOf = (agent: GameAgent): TeamCondition => {
   const remote = agent.remote
@@ -102,6 +94,10 @@ const statusOf = (condition: TeamCondition, needsYou: boolean, work: Work): Team
       return isRedCiReview(work.review) ? 'failed' : 'idle'
   }
 }
+
+/** A lead's tone from its condition alone, for a row that leaves the owner's question elsewhere. */
+export const teamLeadToneOfCondition = (condition: TeamCondition): TeamStatus =>
+  statusOf(condition, false, { review: null, workItem: null })
 
 // Why: a worker's Bash line carries its dispatch capability, a bearer secret no card may show.
 const DISPATCH_CAPABILITY = /dcap_[A-Za-z0-9_-]+/g
@@ -213,6 +209,15 @@ function memberCardOf(
   }
 }
 
+/**
+ * The model the lead's card names: only what its session served, else none. The steward's, the
+ * advisor's or the project's choice named Opus 5.5 while the lead's terminal ran Sonnet 5.6 (ORCA-1783).
+ */
+export const teamLeadModelOf = (
+  leader: Pick<GameAgent, 'advisor' | 'launch' | 'steward'>
+): TeamModel | null =>
+  leader.launch?.source === 'session' && leader.launch.model ? teamAgentModelOf(leader) : null
+
 /** The lead and member cards of a game project; null when the state has no lead. */
 export function teamCardsOf(
   state: OrchestratorGameState,
@@ -241,7 +246,7 @@ export function teamCardsOf(
     condition: leaderCondition,
     since: leader.stateSince ?? null,
     liveAction: liveActionOf(leader),
-    model: teamAgentModelOf(leader, state.lead),
+    model: teamLeadModelOf(leader),
     account: accountOf(leader, state),
     ...gameAdvisorDecisionsOf(leader.advisor),
     ...teamStewardOf(leader.steward),
@@ -268,7 +273,11 @@ export function teamCardsOf(
   )
   const pausedCount = state.pausedMembers?.length ?? 0
   const members = [
-    ...live.map((one, at) => memberCardOf(one, state, questionTickets, roster, names[at] ?? null)),
+    // Why not the host's order: it lists worktrees by their last output, which moves every read.
+    ...live
+      .map((one, at) => memberCardOf(one, state, questionTickets, roster, names[at] ?? null))
+      .sort(teamMemberOrder),
+    // Why last, as recorded: neither runs a turn, and the queue keeps its own positions.
     ...(state.pausedMembers ?? []).map((one, at) =>
       offlineCardOf(one, 'paused', roster, offlineNames[at] ?? null)
     ),
@@ -276,10 +285,7 @@ export function teamCardsOf(
       offlineCardOf(one, 'queued', roster, offlineNames[pausedCount + at] ?? null)
     )
   ]
-    .map((card, index) => ({ card, index }))
-    .sort((a, b) => STATUS_RANK[a.card.status] - STATUS_RANK[b.card.status] || a.index - b.index)
-    .map(({ card }) => card)
-  const waitingOn = members.filter(isPendingMember).length
+  const waitingOn = workingMemberCount(members)
   // Why (ORCA-1205): a lead whose turn ended still coordinates while members work.
   const condition = leaderCondition === 'done' && waitingOn > 0 ? 'idle' : leaderCondition
   return { lead: { ...lead, condition, waitingOn }, members }

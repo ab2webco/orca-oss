@@ -92,10 +92,12 @@ test('the Team sidebar leads with the team and its right sidebar follows the sel
     // Why: the Workspace board has one home, the Workspaces header (ORCA-1652).
     await expect(orcaPage.locator('[data-workspace-board-trigger]')).toHaveCount(0)
 
-    // No lead yet: the empty state offers a way to start one, and Projects still lists the repo.
+    // No lead yet: the empty state offers a way to start one. The only project is the open one,
+    // which the header names, so no Projects list repeats it (ORCA-1783).
     const notice = body.locator('[data-team-sidebar-notice]')
-    await expect(notice).toContainText('No lead in ')
-    await expect(body.locator('[data-team-sidebar-project]')).toHaveCount(1)
+    await expect(notice).toContainText('No lead in this project')
+    await expect(body.locator('[data-team-sidebar-open-project]')).not.toBeEmpty()
+    await expect(body.locator('[data-team-sidebar-section="projects"]')).toHaveCount(0)
     await capturePanel(orcaPage, 'empty', testInfo)
 
     // A lead whose game.state read answers late and then fails: loading, then the error with Retry.
@@ -308,12 +310,14 @@ test('the Team sidebar leads with the team and its right sidebar follows the sel
     await expect(tabs.first()).not.toHaveAttribute('data-right-sidebar-tab', 'agent')
     await expect(orcaPage.locator('[data-right-sidebar-tab="agent"]')).toHaveCount(0)
 
-    // A project with a lead opens its team (ORCA-1757); one without a lead shows its files.
+    // The open project is the team on top, not a row in Projects (ORCA-1783): its lead row opens
+    // its Home. A project without a lead shows its files.
     const leadRepoId = await orcaPage.evaluate(
       (id) => window.__store!.getState().getKnownWorktreeById(id)!.repoId,
       worktreeId
     )
-    await clickTeamSidebarProject(body, leadRepoId)
+    await expect(body.locator(`[data-team-sidebar-project="${leadRepoId}"]`)).toHaveCount(0)
+    await body.locator('[data-team-sidebar-section="team"] [data-sidebar-team-row="lead"]').click()
     await expect(home).toHaveAttribute('data-agent-home-role', 'lead')
     await clickTeamSidebarProject(body, await addProjectWithoutLead(orcaPage))
     await expect
@@ -329,9 +333,16 @@ test('the Team sidebar leads with the team and its right sidebar follows the sel
     await orcaPage.keyboard.press('Escape')
     // Why wait: a menu still in its exit animation reads the next + press as a click outside it.
     await expect(menu).toHaveCount(0)
-    // Back to the lead's project, whose team lists the lead; another workspace active again, so the
-    // lead's row below proves it opens the lead's worktree.
-    await clickTeamSidebarProject(body, leadRepoId)
+    // Back to the lead's project from Leads, where a project with a lead is listed (ORCA-1783); another
+    // workspace active again, so the lead's row below proves it opens the lead's worktree.
+    const leadRepoName = await orcaPage.evaluate(
+      (id) => window.__store!.getState().repos.find((repo) => repo.id === id)!.displayName,
+      leadRepoId
+    )
+    await body.locator('[data-team-sidebar-lead]').filter({ hasText: leadRepoName }).click()
+    // Its team row names the open project now, so the header leaves it out (ORCA-1783).
+    await expect(body.locator(`[data-team-sidebar-team="${leadRepoName}"]`)).toHaveCount(1)
+    await expect(body.locator('[data-team-sidebar-open-project]')).toBeEmpty()
     await orcaPage.evaluate(
       (id) => window.__store!.getState().setActiveWorktree(id),
       memberWorktreeId
@@ -359,9 +370,9 @@ test('the Team sidebar leads with the team and its right sidebar follows the sel
     await setTeamSidebarSeed(electronApp, { agents: FULL_TEAM, project: QUEUE })
     await expect.poll(() => agents.count(), { timeout: 60_000 }).toBe(14)
     await expect(body.locator('[data-team-sidebar-agent="seed:1700"]')).toContainText(LONG_NAME)
-    await expect(body.locator(`[data-team-sidebar-project="${repoId}"]`)).toContainText(
-      LONG_PROJECT
-    )
+    // The open project shows once, on its team row, not in the header or Projects (ORCA-1783).
+    await expect(body.locator(`[data-team-sidebar-team="${LONG_PROJECT}"]`)).toHaveCount(1)
+    await expect(body.locator('[data-team-sidebar-open-project]')).toBeEmpty()
     for (const width of PANEL_WIDTHS) {
       await orcaPage.evaluate((w) => window.__store!.getState().setSidebarWidth(w), width)
       const fit = await body.evaluate((node) => {

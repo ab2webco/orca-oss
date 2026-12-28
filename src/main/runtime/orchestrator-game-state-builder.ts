@@ -207,6 +207,7 @@ export async function buildOrchestratorGameState(
     advisorOf: input.advisorOf,
     stewardOf: input.stewardOf,
     launchOf: input.launchOf,
+    leadSessionModelOf: input.leadSessionModelOf,
     reportClaimsOf: input.reportClaimsOf,
     subagentsOf: input.subagentsOf,
     asleepHandleOf: input.asleepHandleOf,

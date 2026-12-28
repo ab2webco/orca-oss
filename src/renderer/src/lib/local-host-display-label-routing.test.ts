@@ -4,6 +4,9 @@ import { describe, expect, it } from 'vitest'
 
 const rendererDir = resolve(import.meta.dirname, '..')
 const OWNER = join('lib', 'local-host-display-label.ts')
+// Why a second owner: Team names this machine This Mac or This computer, since the shared Spanish
+// label "Este equipo" reads there as "this team" (ORCA-1783).
+const TEAM_OWNER = join('lib', 'team-local-host-label.ts')
 // Why these three: each names the local machine with the shared 'Local Mac' wording.
 const SHARED_LABELS =
   /\b(getLocalExecutionHostLabel|getExecutionHostLabel|buildExecutionHostRegistry)\b/
@@ -33,8 +36,9 @@ describe('local host label routing', () => {
   })
 
   it('spells This computer nowhere else', () => {
-    const offenders = sources().filter((file) =>
-      LITERAL_LABEL.test(readFileSync(join(rendererDir, file), 'utf8'))
+    const offenders = sources().filter(
+      (file) =>
+        file !== TEAM_OWNER && LITERAL_LABEL.test(readFileSync(join(rendererDir, file), 'utf8'))
     )
     expect(offenders).toEqual([])
   })

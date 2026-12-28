@@ -61,10 +61,12 @@ export async function emitCodexHookStatus(
     /** The tool's raw input, e.g. `{ command }` for Bash; Orca derives the one-line preview. */
     toolInput?: Record<string, unknown>
     lastAssistantMessage?: string
+    /** The model the session reports, as Codex's own hook payload carries it. */
+    model?: string
   }
 ): Promise<void> {
   const [tabId] = status.paneKey.split(':')
-  const payload =
+  const event =
     status.state === 'working'
       ? status.tool
         ? {
@@ -80,6 +82,7 @@ export async function emitCodexHookStatus(
           hook_event_name: 'Stop',
           last_assistant_message: status.lastAssistantMessage
         }
+  const payload = status.model ? { ...event, model: status.model } : event
   const response = await fetch(`http://127.0.0.1:${endpoint.port}/hook/codex`, {
     method: 'POST',
     headers: {

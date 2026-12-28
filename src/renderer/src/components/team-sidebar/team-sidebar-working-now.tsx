@@ -3,9 +3,8 @@ import { ChevronRight, Crown } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { translate } from '@/i18n/i18n'
 import { StatusDot } from '@/components/StatusDot'
-import { hostPaneKeyOf } from '@/components/team-panel/team-panel-lead-read'
 import type { TeamSidebarLeadRow } from './team-sidebar-leads'
-import type { TeamSidebarLive } from './team-sidebar-live'
+import { teamSidebarLeadUnseen, type TeamSidebarLive } from './team-sidebar-live'
 import type { TeamSidebarProjectRow } from './use-team-sidebar-projects'
 import { TeamSidebarAgentTabs } from './team-sidebar-agent-tabs'
 import { LINK } from './team-sidebar-home-links'
@@ -22,11 +21,7 @@ export function teamSidebarWorkingSummary(
 
 /** Members a lead's host counts working that no row here shows; the lead's team holds them. */
 export function unseenWorkingOf(lead: TeamSidebarLeadRow, live: TeamSidebarLive): number {
-  if (!lead.team || !lead.paneKey) {
-    return 0
-  }
-  const seen = live.membersByLeadPane.get(hostPaneKeyOf(lead.paneKey))?.working ?? 0
-  return Math.max(0, lead.team.working - seen)
+  return teamSidebarLeadUnseen(lead, live).working
 }
 
 /**
@@ -35,11 +30,14 @@ export function unseenWorkingOf(lead: TeamSidebarLeadRow, live: TeamSidebarLive)
  */
 export function TeamSidebarWorkingNow({
   rows,
+  shownBelow,
   live,
   now,
   onSelectLead
 }: {
   rows: readonly TeamSidebarProjectRow[]
+  /** Keys of the projects the Projects list below shows; the line does not name them again. */
+  shownBelow: ReadonlySet<string>
   live: TeamSidebarLive
   now: number
   onSelectLead: (lead: TeamSidebarLeadRow) => void
@@ -51,6 +49,10 @@ export function TeamSidebarWorkingNow({
     return null
   }
   const summary = teamSidebarWorkingSummary(busy)
+  // Why: a busy project listed under Active now read twice, once here and once there (ORCA-1783).
+  const unseen = teamSidebarWorkingSummary(busy.filter((row) => !shownBelow.has(row.key)))
+  // Why: with one host across the projects its name would repeat under each one (ORCA-1783).
+  const manyHosts = new Set(rows.flatMap((row) => row.hosts.map((host) => host.hostId))).size > 1
   const count = translate('teamSidebar.projects.working', '{{count}} working', { count: total })
   return (
     <div className="px-2 pt-2" data-team-sidebar-working-now={total}>
@@ -63,7 +65,7 @@ export function TeamSidebarWorkingNow({
       >
         <StatusDot tone="info" glyph="spinner" />
         <span className="shrink-0 font-medium text-foreground">{count}</span>
-        <span className="min-w-0 truncate text-muted-foreground">· {summary}</span>
+        {unseen ? <span className="min-w-0 truncate text-muted-foreground">· {unseen}</span> : null}
         <ChevronRight
           className={cn(
             'ml-auto size-3.5 shrink-0 text-muted-foreground transition-transform duration-150',
@@ -80,7 +82,7 @@ export function TeamSidebarWorkingNow({
               className="flex flex-col"
             >
               <span className="truncate px-1 pb-0.5 pt-1.5 text-[11px] text-muted-foreground">
-                {[row.name, ...row.hosts.map((host) => host.label)].join(' · ')}
+                {[row.name, ...(manyHosts ? row.hosts.map((host) => host.label) : [])].join(' · ')}
               </span>
               {row.worktrees
                 .filter((one) => (live.byWorktree.get(one.id)?.working ?? 0) > 0)
@@ -91,6 +93,7 @@ export function TeamSidebarWorkingNow({
                     hostId={one.hostId}
                     show="working"
                     now={now}
+                    hide={live.offlineMembers}
                   />
                 ))}
               {row.leads.map((lead) => {

@@ -1,27 +1,24 @@
 import { translate } from '@/i18n/i18n'
-import { teamLeadStatusOf } from '@/components/team-panel/team-agent-status'
+import { teamLeadStateText } from '@/components/team-panel/team-agent-status'
 import type { TeamLeadCard, TeamPanelGameModel } from '../../../../shared/team-panel-model-types'
 
 /**
- * The lead's status under its name on its Home: one plain word or two (Working, Ready, Waiting for
- * you), a STOP's paused launches, or that Orca cannot see it running; never a ticket (ORCA-1652).
+ * The lead's status under its name on its Home and on its Team row: its state line (Ready, Working,
+ * Waiting on 3 agents), a STOP's paused launches, or that Orca cannot see it running; never the
+ * owner's question, which Needs you holds (ORCA-1652, ORCA-1783).
  */
 export function leadHomeStatusOf(
-  lead: Pick<
-    TeamLeadCard,
-    'status' | 'condition' | 'ownerAsk' | 'liveAction' | 'waitingOn' | 'unproven'
-  >,
+  lead: Pick<TeamLeadCard, 'status' | 'condition' | 'liveAction' | 'waitingOn' | 'unproven'>,
   stopped: Pick<NonNullable<TeamPanelGameModel['stopped']>, 'since' | 'by'> | null,
   leadName: string | null = null
-): { text: string; asks: boolean } {
+): { text: string } {
   if (stopped) {
-    return { text: pausedText(stopped, leadName), asks: false }
+    return { text: pausedText(stopped, leadName) }
   }
   if (lead.unproven) {
-    return { text: translate('teamPanel.lead.notSeenRunning', 'Not seen running'), asks: false }
+    return { text: translate('teamPanel.lead.notSeenRunning', 'Not seen running') }
   }
-  const view = teamLeadStatusOf(lead)
-  return { text: view.label, asks: view.asks }
+  return { text: teamLeadStateText(lead) }
 }
 
 function pausedText(

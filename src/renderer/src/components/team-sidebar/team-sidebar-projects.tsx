@@ -1,8 +1,7 @@
 import React, { useMemo, useState } from 'react'
-import { Check, ChevronDown, ChevronRight, Search, Server, X } from 'lucide-react'
+import { Check, ChevronDown, ChevronRight, Server } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { translate } from '@/i18n/i18n'
-import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
 import {
   DropdownMenu,
@@ -12,12 +11,8 @@ import {
   DropdownMenuTrigger
 } from '@/components/ui/dropdown-menu'
 import { LOCAL_EXECUTION_HOST_ID } from '../../../../shared/execution-host'
-import {
-  TEAM_SIDEBAR_PROJECT_CHIPS,
-  type TeamSidebarProjectChip
-} from '../../../../shared/team-sidebar-project-prefs'
 import { TeamSidebarSectionLabel } from './team-sidebar-sections'
-import { teamSidebarChipCounts, teamSidebarProjectList } from './team-sidebar-project-list'
+import { teamSidebarProjectList } from './team-sidebar-project-list'
 import {
   updateTeamSidebarProjectPrefs,
   useTeamSidebarProjectPrefs
@@ -25,19 +20,6 @@ import {
 import { TeamSidebarProjectRowView } from './team-sidebar-project-row'
 import type { TeamSidebarProjectRow } from './use-team-sidebar-projects'
 import type { TeamSidebarLive } from './team-sidebar-live'
-
-const CHIP_LABEL: Record<TeamSidebarProjectChip, [string, string]> = {
-  all: ['teamSidebar.projects.chip.all', 'All'],
-  active: ['teamSidebar.projects.chip.active', 'Active'],
-  lead: ['teamSidebar.projects.chip.lead', 'With lead'],
-  recent: ['teamSidebar.projects.chip.recent', 'Recent']
-}
-
-// SidebarFilter's pill, with the rail's on-state fill.
-const CHIP =
-  'flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-[11px] text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring'
-const CHIP_ON =
-  'bg-worktree-sidebar-foreground/10 text-foreground hover:bg-worktree-sidebar-foreground/10'
 
 type HostOption = { hostId: string; label: string }
 
@@ -85,7 +67,7 @@ function HostFilter({
           )}
         >
           <Server className="size-3.5" />
-          <span className={cn('max-w-16 truncate', !chosen && '@max-[250px]:hidden')}>{label}</span>
+          {chosen ? <span className="max-w-16 truncate">{label}</span> : null}
           <ChevronDown className="size-3" />
         </Button>
       </DropdownMenuTrigger>
@@ -161,35 +143,34 @@ function GroupHeader({
 }
 
 /**
- * Projects by what happens in them: search, a host filter and chips over Pinned, Active now, Recent and
- * Others, each choice kept across restarts (ORCA-1757, the owner-approved prototype).
+ * The other projects by what happens in them: Pinned, Active now, Recent and Others, those that need
+ * the person first. A host menu only when they span two hosts, group headings only when there are two
+ * groups; the rail's Search finds one by name (ORCA-1757, ORCA-1783).
  */
 export function TeamSidebarProjectsSection({
   rows,
   live,
-  currentKey,
   now,
   onSelect
 }: {
+  /** The projects to list: the open one and those a lead row opens are already left out. */
   rows: readonly TeamSidebarProjectRow[]
   live: TeamSidebarLive
-  currentKey: string | null
   now: number
   onSelect: (row: TeamSidebarProjectRow) => void
 }): React.JSX.Element | null {
   const prefs = useTeamSidebarProjectPrefs()
-  const [query, setQuery] = useState('')
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(() => new Set())
   const hostOptions = useMemo(() => hostOptionsOf(rows), [rows])
-  // Why: a saved host that holds no project now reads as All hosts, never as an empty list.
-  const hostId = hostOptions.some((one) => one.hostId === prefs.hostId) ? prefs.hostId : null
+  const manyHosts = hostOptions.length > 1
+  // Why: a saved host that holds no project now, or the only one, reads as All hosts, never as a filter.
+  const hostId =
+    manyHosts && hostOptions.some((one) => one.hostId === prefs.hostId) ? prefs.hostId : null
   const list = useMemo(
-    () =>
-      teamSidebarProjectList(rows, { chip: prefs.chip, hostId, query, pinned: prefs.pinned }, now),
-    [hostId, now, prefs.chip, prefs.pinned, query, rows]
+    () => teamSidebarProjectList(rows, { hostId, pinned: prefs.pinned }, now),
+    [hostId, now, prefs.pinned, rows]
   )
-  const chipCounts = useMemo(() => teamSidebarChipCounts(rows, hostId, now), [hostId, now, rows])
-  // Why: with no project the empty state above already says so and offers Add project.
+  // Why: with no other project there is nothing to list; the header already names the open one.
   if (rows.length === 0) {
     return null
   }
@@ -199,9 +180,10 @@ export function TeamSidebarProjectsSection({
       key={row.key}
       row={row}
       live={live}
-      current={row.key === currentKey}
+      current={false}
       expanded={expanded.has(row.key)}
       pinned={pinned.has(row.key)}
+      showHosts={manyHosts}
       now={now}
       onSelect={() => onSelect(row)}
       onToggle={() =>
@@ -223,47 +205,42 @@ export function TeamSidebarProjectsSection({
       }
     />
   )
-  const searching = query.trim() !== ''
-  const asRows = list.body.kind === 'flat' ? list.body.rows : null
-  let body: React.ReactNode
-  if (asRows) {
-    body =
-      asRows.length === 0 ? (
-        <p data-team-sidebar-projects-empty="" className="px-3 py-2 text-xs text-muted-foreground">
-          {searching
-            ? translate('teamSidebar.projects.noMatch', 'No project matches “{{query}}”', {
-                query: query.trim()
-              })
-            : translate('teamSidebar.projects.none', 'No project here')}
-        </p>
-      ) : (
-        asRows.map(rowView)
-      )
-  } else if (list.body.kind === 'groups') {
-    const groups: [string, string, string, TeamSidebarProjectRow[]][] = [
-      ['pinned', 'teamSidebar.projects.group.pinned', 'Pinned', list.body.pinned],
-      ['active', 'teamSidebar.projects.group.active', 'Active now', list.body.active],
-      ['recent', 'teamSidebar.projects.group.recent', 'Recent', list.body.recent]
-    ]
-    const others = list.body.others
-    body = (
+  const groups: [string, string, string, TeamSidebarProjectRow[]][] = [
+    ['pinned', 'teamSidebar.projects.group.pinned', 'Pinned', list.body.pinned],
+    ['active', 'teamSidebar.projects.group.active', 'Active now', list.body.active],
+    ['recent', 'teamSidebar.projects.group.recent', 'Recent', list.body.recent]
+  ]
+  const others = list.body.others
+  const groupCount =
+    groups.filter(([, , , members]) => members.length > 0).length + (others.length > 0 ? 1 : 0)
+  // Why: one group under the Projects heading only says the heading twice (ORCA-1783).
+  const headed = groupCount > 1
+  const body =
+    list.shown === 0 ? (
+      <p data-team-sidebar-projects-empty="" className="px-3 py-2 text-xs text-muted-foreground">
+        {translate('teamSidebar.projects.none', 'No project here')}
+      </p>
+    ) : (
       <>
         {groups.map(([group, key, fallback, members]) =>
           members.length > 0 ? (
             <React.Fragment key={group}>
-              <GroupHeader
-                group={group}
-                title={translate(key, fallback)}
-                count={members.length}
-                open
-                onToggle={null}
-              />
+              {headed ? (
+                <GroupHeader
+                  group={group}
+                  title={translate(key, fallback)}
+                  count={members.length}
+                  open
+                  onToggle={null}
+                />
+              ) : null}
               {members.map(rowView)}
             </React.Fragment>
           ) : null
         )}
         {others.length > 0 ? (
           <>
+            {/* Why always: Others folds its rows, so its heading is the control that opens them. */}
             <GroupHeader
               group="others"
               title={translate('teamSidebar.projects.group.others', 'Others')}
@@ -281,84 +258,33 @@ export function TeamSidebarProjectsSection({
         ) : null}
       </>
     )
-  }
   return (
-    // Why a container query: a small window draws the sidebar narrower than its saved width.
-    // Below 250 px the four chips and the host label no longer fit one line (the 220 px minimum).
-    <section data-team-sidebar-section="projects" className="@container">
-      <TeamSidebarSectionLabel
-        title={translate('teamSidebar.projects.title', 'Projects')}
-        count={
-          list.filtered
-            ? translate('teamSidebar.projects.of', '{{shown}} of {{total}}', {
-                shown: list.shown,
-                total: list.total
-              })
-            : list.total
-        }
-      />
-      <div className="flex flex-col gap-1.5 px-2 pb-1">
-        <div className="flex min-w-0 items-center gap-1">
-          <div className="relative flex min-w-0 flex-1 items-center">
-            <Search className="pointer-events-none absolute left-2 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
-            <Input
-              value={query}
-              data-team-sidebar-project-search=""
-              aria-label={translate('teamSidebar.projects.search', 'Search projects')}
-              placeholder={translate('teamSidebar.projects.search', 'Search projects')}
-              className="h-7 border-worktree-sidebar-border bg-background pl-7 text-xs md:text-xs"
-              onChange={(event) => setQuery(event.target.value)}
-              onKeyDown={(event) => {
-                if (event.key === 'Escape') {
-                  setQuery('')
-                }
-              }}
-            />
-            {searching ? (
-              <button
-                type="button"
-                aria-label={translate('teamSidebar.projects.clearSearch', 'Clear search')}
-                onClick={() => setQuery('')}
-                className="absolute right-1 grid size-5 place-items-center rounded-sm text-muted-foreground hover:text-foreground"
-              >
-                <X className="size-3" />
-              </button>
-            ) : null}
-          </div>
-          <HostFilter
-            hostId={hostId}
-            options={hostOptions}
-            onChange={(next) =>
-              updateTeamSidebarProjectPrefs((before) => ({ ...before, hostId: next }))
+    <section data-team-sidebar-section="projects">
+      <div className="flex items-center pr-2">
+        <div className="min-w-0 flex-1">
+          <TeamSidebarSectionLabel
+            title={translate('teamSidebar.projects.title', 'Projects')}
+            count={
+              list.filtered
+                ? translate('teamSidebar.projects.of', '{{shown}} of {{total}}', {
+                    shown: list.shown,
+                    total: list.total
+                  })
+                : list.total
             }
           />
         </div>
-        <div
-          className="flex flex-wrap gap-1 @max-[250px]:gap-0.5"
-          role="radiogroup"
-          aria-label={translate('teamSidebar.projects.chips', 'Show projects')}
-        >
-          {TEAM_SIDEBAR_PROJECT_CHIPS.map((chip) => (
-            <button
-              key={chip}
-              type="button"
-              role="radio"
-              aria-checked={prefs.chip === chip}
-              data-team-sidebar-project-chip={chip}
-              title={`${translate(CHIP_LABEL[chip][0], CHIP_LABEL[chip][1])} · ${
-                chipCounts[chip] === 1
-                  ? translate('teamSidebar.projects.countOne', '1 project')
-                  : translate('teamSidebar.projects.countMany', '{{count}} projects', {
-                      count: chipCounts[chip]
-                    })
-              }`}
-              onClick={() => updateTeamSidebarProjectPrefs((before) => ({ ...before, chip }))}
-              className={cn(CHIP, '@max-[250px]:px-1.5', prefs.chip === chip && CHIP_ON)}
-            >
-              {translate(CHIP_LABEL[chip][0], CHIP_LABEL[chip][1])}
-            </button>
-          ))}
-        </div>
+        {manyHosts ? (
+          <div className="pt-2">
+            <HostFilter
+              hostId={hostId}
+              options={hostOptions}
+              onChange={(next) =>
+                updateTeamSidebarProjectPrefs((before) => ({ ...before, hostId: next }))
+              }
+            />
+          </div>
+        ) : null}
       </div>
       <div className="flex flex-col px-1">{body}</div>
     </section>
