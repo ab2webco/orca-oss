@@ -17,18 +17,23 @@ import {
 const MAX_TEAMS = 200
 
 /**
- * Whether a team shows its members: the person's choice, kept by project name, else open for the
- * open project and closed for the others (ORCA-1783).
+ * Whether a team shows its members: the person's choice for the first name that has one, so a lead's
+ * own choice wins over one saved by project name, else open for the open project (ORCA-1783).
  */
 export function teamSidebarTeamOpen(
   prefs: Pick<TeamSidebarProjectPrefs, 'teamsOpen' | 'teamsClosed'>,
-  name: string,
+  names: readonly string[],
   openProject: boolean
 ): boolean {
-  if (prefs.teamsClosed?.includes(name)) {
-    return false
+  for (const name of names) {
+    if (prefs.teamsClosed?.includes(name)) {
+      return false
+    }
+    if (prefs.teamsOpen?.includes(name)) {
+      return true
+    }
   }
-  return openProject || prefs.teamsOpen?.includes(name) === true
+  return openProject
 }
 
 /** The prefs with one team opened or closed; every other team keeps its own choice. */
@@ -41,10 +46,12 @@ export function withTeamSidebarTeamOpen(
     (names ?? []).filter((one) => one !== name)
   const teamsOpen = open ? [name, ...without(prefs.teamsOpen)] : without(prefs.teamsOpen)
   const teamsClosed = open ? without(prefs.teamsClosed) : [name, ...without(prefs.teamsClosed)]
+  const { teamsOpen: _open, teamsClosed: _closed, ...rest } = prefs
+  // Why no empty list: an older host's strict prefs schema drops the whole value for a field it lacks.
   return {
-    ...prefs,
-    teamsOpen: teamsOpen.slice(0, MAX_TEAMS),
-    teamsClosed: teamsClosed.slice(0, MAX_TEAMS)
+    ...rest,
+    ...(teamsOpen.length > 0 ? { teamsOpen: teamsOpen.slice(0, MAX_TEAMS) } : {}),
+    ...(teamsClosed.length > 0 ? { teamsClosed: teamsClosed.slice(0, MAX_TEAMS) } : {})
   }
 }
 

@@ -199,7 +199,15 @@ export function teamSidebarProjects(
 }
 
 export type TeamSidebarSelection =
-  | { kind: 'lead'; paneKey: string; worktreeId: string | null }
+  | {
+      kind: 'lead'
+      paneKey: string
+      worktreeId: string | null
+      /** The paired host the lead runs on, where its worktree opens (ORCA-1783). */
+      executionHostId?: ExecutionHostId
+      /** Its name as its row shows it, for the Home when its team is not read here. */
+      name?: string
+    }
   | {
       kind: 'member'
       paneKey: string

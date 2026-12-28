@@ -5,6 +5,7 @@ import type { TeamStatus } from '../../../../shared/team-panel-model-types'
 import {
   teamSidebarLeadActiveSince,
   teamSidebarLeadName,
+  teamSidebarLeadSelectionOf,
   teamSidebarLeadStatus,
   workspacesLeadRows,
   type TeamSidebarLeadRow
@@ -19,13 +20,10 @@ import { useNow } from '@/components/dashboard/useNow'
 import { useSidebarTeamRosterStore } from '@/components/sidebar/sidebar-team-roster'
 import { useTeamSidebarLeads } from './use-team-sidebar-leads'
 import { selectTeamSidebarRow } from './team-sidebar-follow'
-import type { TeamSidebarSelection } from './team-sidebar-model'
+import { useTeamSidebarAgent } from './use-team-sidebar-agent'
+import { hostPaneKeyOf } from '@/components/team-panel/team-panel-lead-read'
 
-const leadSelectionOf = (row: TeamSidebarLeadRow): TeamSidebarSelection => ({
-  kind: 'lead',
-  paneKey: row.paneKey ?? '',
-  worktreeId: row.worktreeId
-})
+const leadSelectionOf = teamSidebarLeadSelectionOf
 
 /** A click on a lead's own row, which also brings the lead's tab forward (ORCA-1783). */
 export const selectTeamSidebarLead = (row: TeamSidebarLeadRow): void =>
@@ -59,11 +57,15 @@ function LeadRow({
   )
   const projectQuestions = useTeamSidebarProjectQuestions(row.projectName)
   const questions = countsQuestions ? projectQuestions : 0
-  // Why its own key: a second lead's chevron would open and close the project's team too (ORCA-1783).
-  const { open, toggle } = useTeamSidebarTeamOpen(
-    row.secondLead ? row.key : row.projectName,
-    row.current
-  )
+  // Why the lead's own key: two leads of one project would open and close together (ORCA-1783).
+  const { open, toggle } = useTeamSidebarTeamOpen(row.key, row.projectName, row.current)
+  const agent = useTeamSidebarAgent()
+  // Why the selection: a second lead's row is not the open project's, yet it is the one clicked.
+  const highlighted = agent
+    ? agent.kind === 'lead' &&
+      row.paneKey !== null &&
+      hostPaneKeyOf(agent.paneKey) === hostPaneKeyOf(row.paneKey)
+    : row.current
   const cards = useTeamSidebarLeadMemberCards(row)
   // Why the members shown first: they update live, the host's count every 30 s (ORCA-1783).
   const team = teamSidebarLeadTeamShown(row.team, cards)
@@ -92,7 +94,7 @@ function LeadRow({
           ? { working: 0, needsYou: 0 }
           : { working: team?.working ?? 0, needsYou: (team?.waiting ?? 0) + questions }
       }
-      current={row.current}
+      current={highlighted}
       open={open}
       onToggle={toggle}
       onSelect={() => onSelect(row)}

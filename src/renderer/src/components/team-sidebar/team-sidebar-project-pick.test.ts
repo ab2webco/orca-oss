@@ -14,7 +14,13 @@ type Worktree = { id: string; lastActivityAt: number }
 const fake: {
   repos: Repo[]
   worktreesByRepo: Record<string, Worktree[]>
-  leads: { projectName: string; paneKey: string | null; worktreeId: string | null }[]
+  leads: {
+    projectName: string
+    hostId: string
+    paneKey: string | null
+    worktreeId: string | null
+    label: string | null
+  }[]
 } = { repos: [], worktreesByRepo: {}, leads: [] }
 vi.mock('@/store', () => ({
   useAppStore: { getState: () => ({ repos: fake.repos, worktreesByRepo: fake.worktreesByRepo }) }
@@ -43,11 +49,26 @@ describe('openTeamSidebarProjectOfRepo', () => {
   })
 
   it('opens the lead of a project found on a paired host, as its Team row does', () => {
-    fake.leads = [{ projectName: 'tambora-web', paneKey: 'tab:lead', worktreeId: 'w-m1' }]
+    fake.leads = [
+      {
+        projectName: 'tambora-web',
+        hostId: 'runtime:m1',
+        paneKey: 'tab:lead',
+        worktreeId: 'w-m1',
+        label: 'Bruno'
+      }
+    ]
 
     expect(openTeamSidebarProjectOfRepo('r-m1')).toBe(true)
 
-    expect(select).toHaveBeenCalledWith({ kind: 'lead', paneKey: 'tab:lead', worktreeId: 'w-m1' })
+    // Why its host: without it the lead's worktree on the paired host never opens (ORCA-1783).
+    expect(select).toHaveBeenCalledWith({
+      kind: 'lead',
+      paneKey: 'tab:lead',
+      worktreeId: 'w-m1',
+      executionHostId: 'runtime:m1',
+      name: 'Bruno'
+    })
   })
 
   it("opens a project with no lead on this computer's newest workspace, whichever host matched", () => {

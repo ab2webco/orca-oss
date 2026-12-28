@@ -7,6 +7,7 @@ import {
   parseExecutionHostId,
   type ExecutionHostId
 } from '../../../../shared/execution-host'
+import type { TeamSidebarSelection } from './team-sidebar-model'
 
 /** One lead as `game.leads` lists it; a field an older host leaves out stays absent. */
 export type TeamSidebarLeadListing = {
@@ -185,14 +186,29 @@ export function teamSidebarLeadRowsListed(
   if (teamLeadPaneKey === null) {
     return withSecondLeads([...current, ...rows.filter((row) => !row.current)], current[0])
   }
-  const key = hostPaneKeyOf(teamLeadPaneKey)
-  // Why a fallback: a row whose pane key this window cannot match is still the one the block draws.
-  const drawn =
-    current.find((row) => row.paneKey !== null && hostPaneKeyOf(row.paneKey) === key) ?? current[0]
+  const drawn = teamSidebarDrawnLead(rows, teamLeadPaneKey)
   return withSecondLeads(
     rows.filter((row) => row !== drawn),
     drawn
   )
+}
+
+/**
+ * The row of the lead the open team's block draws: the one its pane key names, else the project's
+ * only lead. With two and no match, none: hiding either could hide the one not drawn (ORCA-1783).
+ */
+export function teamSidebarDrawnLead(
+  rows: readonly TeamSidebarLeadRow[],
+  teamLeadPaneKey: string | null
+): TeamSidebarLeadRow | undefined {
+  if (teamLeadPaneKey === null) {
+    return undefined
+  }
+  const current = rows.filter((row) => row.current)
+  const key = hostPaneKeyOf(teamLeadPaneKey)
+  const matched = current.find((row) => row.paneKey !== null && hostPaneKeyOf(row.paneKey) === key)
+  // Why a fallback: a row whose pane key this window cannot match is still the one the block draws.
+  return matched ?? (current.length === 1 ? current[0] : undefined)
 }
 
 /** The open project's lead, on this computer or a paired host; null when no host runs one. */
@@ -210,9 +226,24 @@ export function workspacesLeadRows(
   if (listedLeadPaneKey === null) {
     return [...rows]
   }
-  const drawn = rows.find((row) => row.paneKey === listedLeadPaneKey)
+  // Why the host's spelling: a web client's pane key names the same lead another way (ORCA-1783).
+  const key = hostPaneKeyOf(listedLeadPaneKey)
+  const drawn = rows.find((row) => row.paneKey !== null && hostPaneKeyOf(row.paneKey) === key)
   return withSecondLeads(
     rows.filter((row) => row !== drawn),
     drawn
   )
+}
+
+/** A lead row's selection: a paired host's lead keeps its host, so its worktree opens there (ORCA-1783). */
+export function teamSidebarLeadSelectionOf(row: TeamSidebarLeadRow): TeamSidebarSelection {
+  return {
+    kind: 'lead',
+    paneKey: row.paneKey ?? '',
+    worktreeId: row.worktreeId,
+    ...(row.hostId === LOCAL_EXECUTION_HOST_ID
+      ? {}
+      : { executionHostId: row.hostId as ExecutionHostId }),
+    ...(row.label ? { name: row.label } : {})
+  }
 }

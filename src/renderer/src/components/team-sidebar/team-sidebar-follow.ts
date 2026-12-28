@@ -21,12 +21,13 @@ export function selectTeamSidebarRow(
   // Why the active host: a paired host's team lives on its workspace, and activating without the host drops it back to local.
   const host = state.activeWorkspaceExecutionHostId
   // Why its own host only: opened as local, a paired host's member worktree moves the Team panel off its lead's team (ORCA-1759).
-  const memberHost = selection.kind === 'member' ? selection.executionHostId : undefined
-  if (memberHost) {
-    if (follow.worktreeId && state.getKnownWorktreeById(follow.worktreeId, memberHost)) {
+  // Why a lead's too: a second lead on a paired host opened nothing, so the Home kept the first lead's team (ORCA-1783).
+  const agentHost = selection.kind === 'project' ? undefined : selection.executionHostId
+  if (agentHost) {
+    if (follow.worktreeId && state.getKnownWorktreeById(follow.worktreeId, agentHost)) {
       activateAndRevealWorktree(follow.worktreeId, {
         revealInSidebar: false,
-        executionHostId: memberHost
+        executionHostId: agentHost
       })
     }
   } else if (follow.worktreeId && host && state.getKnownWorktreeById(follow.worktreeId, host)) {

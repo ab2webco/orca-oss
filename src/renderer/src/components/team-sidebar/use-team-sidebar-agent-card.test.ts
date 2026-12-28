@@ -116,3 +116,39 @@ describe("another team's live member whose workspace this window does not hold",
     expect(result.current).toEqual({ state: 'gone', agent: CLARA })
   })
 })
+
+// ORCA-1783: two leads of one project; the team read here is the first one's.
+describe('a selected lead that is not the lead of the team read here', () => {
+  const SECOND = {
+    kind: 'lead' as const,
+    paneKey: 'tab-reservas-m1:1',
+    worktreeId: 'w-reservas-m1',
+    executionHostId: 'runtime:m1' as const,
+    name: 'Bruno'
+  }
+
+  it("says where it works, on its host, never showing the other lead's card", () => {
+    agent = SECOND
+    const { result } = renderHook(() => useTeamSidebarAgentCard())
+    expect(result.current).toEqual({
+      state: 'elsewhere',
+      agent: SECOND,
+      name: 'Bruno',
+      hostId: 'runtime:m1'
+    })
+    expect(getKnownWorktreeById).toHaveBeenCalledWith('w-reservas-m1', 'runtime:m1')
+  })
+
+  it('reads as loading while its own workspace, held here, has its team read', () => {
+    agent = SECOND
+    knownWorktrees = ['w-reservas', 'w-reservas-m1']
+    const { result } = renderHook(() => useTeamSidebarAgentCard())
+    expect(result.current).toEqual({ state: 'loading' })
+  })
+
+  it("still shows the read team's own lead its card", () => {
+    agent = { kind: 'lead', paneKey: 'tab-reservas:1', worktreeId: 'w-reservas' }
+    const { result } = renderHook(() => useTeamSidebarAgentCard())
+    expect(result.current).toMatchObject({ state: 'ready', card: { role: 'lead' } })
+  })
+})

@@ -59,6 +59,25 @@ describe('selectTeamSidebarRow', () => {
     })
   })
 
+  // ORCA-1783: the open project's lead runs here, its second lead on a paired host.
+  it("opens a second lead's workspace on its own host, not the active one", () => {
+    fake.activeWorktreeId = 'wt-local'
+    fake.activeWorkspaceExecutionHostId = null
+    fake.known = { 'wt-local': null, 'wt-m1': 'runtime:m1' }
+
+    selectTeamSidebarRow({
+      kind: 'lead',
+      paneKey: 'pane-m1',
+      worktreeId: 'wt-m1',
+      executionHostId: 'runtime:m1'
+    })
+
+    expect(activate).toHaveBeenCalledWith('wt-m1', {
+      revealInSidebar: false,
+      executionHostId: 'runtime:m1'
+    })
+  })
+
   it('opens a local lead with no host', () => {
     fake.activeWorktreeId = 'wt-other'
     fake.activeWorkspaceExecutionHostId = null

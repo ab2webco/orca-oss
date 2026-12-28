@@ -36,7 +36,11 @@ import { TeamSidebarProjectSettings } from './team-sidebar-project-settings'
 import { AgentFacePainter } from './agent-face-painter'
 import { useTeamSceneStyle } from '@/components/team-scene/use-team-scene-style'
 import { TeamReadNoticeConnected } from '@/components/team-panel/team-panel-read-error'
-import { teamSidebarLeadRowsListed, teamSidebarProjectLead } from './team-sidebar-leads'
+import {
+  teamSidebarDrawnLead,
+  teamSidebarLeadRowsListed,
+  teamSidebarProjectLead
+} from './team-sidebar-leads'
 import { TeamSidebarNoLeadConnected } from './team-sidebar-no-lead'
 import {
   TeamSidebarAgents,
@@ -72,10 +76,13 @@ function TeamViewFaces({
 
 function TeamView({
   team,
-  projectName
+  projectName,
+  leadKey
 }: {
   team: TeamPanelGameModel
   projectName: string
+  /** The drawn lead's row key, so its open state is the one its row had; null before the leads read. */
+  leadKey: string | null
 }): React.JSX.Element {
   const look = useTeamPanelLook({ background: true })
   const now = useNow(30_000)
@@ -88,7 +95,7 @@ function TeamView({
   const inboxVisible = useTeamInboxVisible()
   const queue = teamQueueEntriesOf(team)
   const leadRef = { paneKey: team.lead.paneKey, worktreeId: leadWorktreeId }
-  const teamOpen = useTeamSidebarTeamOpen(projectName, true)
+  const teamOpen = useTeamSidebarTeamOpen(leadKey ?? projectName, projectName, true)
   useRestoreTeamSelection(team.lead)
   const groups = useMemo(
     () => teamSidebarHostGroups(team.members, localHostName),
@@ -223,7 +230,13 @@ export function TeamSidebarBody(): React.JSX.Element {
 
   let body: React.JSX.Element
   if (team) {
-    body = <TeamView team={team} projectName={openRow?.name ?? team.projectName} />
+    body = (
+      <TeamView
+        team={team}
+        projectName={openRow?.name ?? team.projectName}
+        leadKey={teamSidebarDrawnLead(leads, teamLeadPaneKey)?.key ?? null}
+      />
+    )
   } else if (section.kind === 'loading') {
     body = (
       <div data-team-sidebar-loading="">

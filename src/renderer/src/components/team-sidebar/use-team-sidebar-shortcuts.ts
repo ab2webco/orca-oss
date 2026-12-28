@@ -11,7 +11,7 @@ import { selectTeamSidebarRow } from './team-sidebar-follow'
 import { openLeadInbox } from './team-sidebar-lead-home'
 import { useTeamSidebarStore, type TeamSidebarView } from './team-sidebar-store'
 import { goToLeadTarget } from './team-sidebar-go-to-lead'
-import { teamSidebarLeadStatus } from './team-sidebar-leads'
+import { teamSidebarLeadSelectionOf, teamSidebarLeadStatus } from './team-sidebar-leads'
 import { useTeamSidebarLeadRowsStore } from './use-team-sidebar-leads'
 
 function showView(view: TeamSidebarView): void {
@@ -61,11 +61,7 @@ const RUN: Partial<Record<KeybindingActionId, () => void>> = {
     )
     if (target) {
       showView('team')
-      selectTeamSidebarRow({
-        kind: 'lead',
-        paneKey: target.paneKey ?? '',
-        worktreeId: target.worktreeId
-      })
+      selectTeamSidebarRow(teamSidebarLeadSelectionOf(target))
     } else if (openLead) {
       // Why: a closed sidebar never drew the Leads list, but the open project's lead is known.
       showView('team')

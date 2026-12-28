@@ -1,4 +1,6 @@
 import { useAppStore } from '@/store'
+import { translate } from '@/i18n/i18n'
+import { hostPaneKeyOf } from '@/components/team-panel/team-panel-lead-read'
 import type { AppState } from '@/store/types'
 import { useTeamPanelModel } from '@/components/team-panel/use-team-panel-model'
 import type {
@@ -48,6 +50,9 @@ function teamSidebarElsewhereNameOf(
     : null
 }
 
+const isTeamLeadOf = (team: TeamPanelGameModel | null, paneKey: string): boolean =>
+  team !== null && hostPaneKeyOf(team.lead.paneKey) === hostPaneKeyOf(paneKey)
+
 /** The selected lead or member's live card from the team model, and the project it works in. */
 export function useTeamSidebarAgentCard(): TeamSidebarAgentCard {
   const agent = useTeamSidebarAgent()
@@ -67,6 +72,11 @@ export function useTeamSidebarAgentCard(): TeamSidebarAgentCard {
     repoId ? (s.repos.find((one) => one.id === repoId)?.displayName ?? null) : null
   )
   const elsewhere = useAppStore((s) => teamSidebarElsewhereNameOf(s, agent))
+  const leadHeldHere = useAppStore((s) =>
+    agent?.kind === 'lead' && agent.worktreeId
+      ? s.getKnownWorktreeById(agent.worktreeId, agent.executionHostId) !== undefined
+      : false
+  )
   if (!agent) {
     return { state: 'none' }
   }
@@ -78,6 +88,17 @@ export function useTeamSidebarAgentCard(): TeamSidebarAgentCard {
     return { state: 'loading' }
   }
   const team = section.value.kind === 'team' ? section.value : null
+  // Why: with two leads, the team read here may be the other lead's; its card is never this one's (ORCA-1783).
+  if (agent.kind === 'lead' && !isTeamLeadOf(team, agent.paneKey)) {
+    return leadHeldHere
+      ? { state: 'loading' }
+      : {
+          state: 'elsewhere',
+          agent,
+          name: agent.name ?? translate('teamPanel.lead.badge', 'Lead'),
+          hostId: agent.executionHostId ?? LOCAL_EXECUTION_HOST_ID
+        }
+  }
   const member =
     agent.kind === 'member' ? team?.members.find((one) => one.paneKey === agent.paneKey) : null
   if (!member && elsewhere) {

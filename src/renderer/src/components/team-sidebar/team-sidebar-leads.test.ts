@@ -130,6 +130,14 @@ describe('workspacesLeadRows', () => {
     expect(workspacesLeadRows([open], 'pane-lead')).toEqual([])
   })
 
+  // ORCA-1783: a web client's team names its lead's pane by its surface tab, the leads list by the host's.
+  it('leaves out the drawn lead when the team names its pane the web way', () => {
+    const leaf = '00000000-0000-4000-8000-000000000001'
+    const open = lead('helpdesk', `tab-lead:${leaf}`)
+    const other = lead('orca-oss', 'pane-other')
+    expect(workspacesLeadRows([open, other], `web-terminal-tab-lead:${leaf}`)).toEqual([other])
+  })
+
   it("lists the open project's other lead as a row of its own, not the open team's", () => {
     const open = { ...lead('helpdesk', 'pane-lead'), current: true }
     const second = { ...lead('helpdesk', 'pane-m1'), key: 'm1', current: true }

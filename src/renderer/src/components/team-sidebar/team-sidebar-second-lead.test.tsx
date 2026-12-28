@@ -19,7 +19,8 @@ const THERE_PANE = 'tab-there:00000000-0000-4000-8000-000000000002'
 const hoisted = vi.hoisted(() => ({
   statuses: new Map<string, unknown>(),
   leads: [] as unknown[],
-  roster: null as unknown
+  roster: null as unknown,
+  agent: null as unknown
 }))
 
 const prefsStore = create<{ prefs: TeamSidebarProjectPrefs }>(() => ({
@@ -53,6 +54,7 @@ vi.mock('./use-team-sidebar-leads', () => ({ useTeamSidebarLeads: () => hoisted.
 vi.mock('@/components/sidebar/sidebar-team-roster', () => ({
   useSidebarTeamRosterStore: (pick: (s: unknown) => unknown) => pick({ model: hoisted.roster })
 }))
+vi.mock('./use-team-sidebar-agent', () => ({ useTeamSidebarAgent: () => hoisted.agent }))
 vi.mock('@/hooks/useShortcutLabel', () => ({ useShortcutKeyComboDetails: () => [undefined] }))
 
 const { TeamSidebarLeads, WorkspacesLeads } = await import('./TeamSidebarLeads')
@@ -97,6 +99,7 @@ const status = (paneKey: string, state: AgentStatusEntry['state']): [string, Age
 ]
 
 const roots: ReturnType<typeof createRoot>[] = []
+const unmountAll = async () => act(async () => roots.splice(0).forEach((root) => root.unmount()))
 afterEach(async () => {
   await act(async () => roots.splice(0).forEach((root) => root.unmount()))
   document.body.innerHTML = ''
@@ -106,6 +109,7 @@ beforeEach(() => {
   hoisted.statuses = new Map([status(HERE_PANE, 'waiting'), status(THERE_PANE, 'working')])
   hoisted.leads = []
   hoisted.roster = null
+  hoisted.agent = null
 })
 
 async function mount(node: React.ReactNode): Promise<HTMLElement> {
@@ -178,5 +182,73 @@ describe('a second lead of the open project, on another host', () => {
     await act(async () => (closeFirst as HTMLElement).click())
     expect(first().open).toBe('false')
     expect(second().open).toBe('true')
+  })
+})
+
+const list = (rows: readonly TeamSidebarLeadRow[]) =>
+  mount(
+    <TeamSidebarLeads
+      rows={rows}
+      openTeamStatus={null}
+      openLeadName={null}
+      now={NOW}
+      onSelect={() => {}}
+    />
+  )
+const toggle = async (view: HTMLElement, key: string) => {
+  const button = rowOf(view, key).querySelector('[data-team-sidebar-team-toggle]')
+  await act(async () => (button as HTMLElement).click())
+}
+
+// ORCA-1783, third review: the same two-leads case on the highlight and the open state.
+describe('two leads of one project', () => {
+  it('highlights the second lead when it is the one clicked, not the first', async () => {
+    hoisted.agent = { kind: 'lead', paneKey: THERE_PANE, worktreeId: 'wt-there' }
+    const view = await list(teamSidebarLeadRowsListed([here, there], null))
+
+    expect(read(rowOf(view, there.key)).current).toBe(true)
+    expect(read(rowOf(view, here.key)).current).toBe(false)
+  })
+
+  it('opens and closes each lead of a project that is not open on its own', async () => {
+    const away = [here, there].map((row) => ({ ...row, current: false, projectName: 'cineco' }))
+    const view = await list(away)
+
+    await toggle(view, there.key)
+    expect(read(rowOf(view, there.key)).open).toBe('true')
+    expect(read(rowOf(view, here.key)).open).toBe('false')
+  })
+
+  it('keeps a choice saved by project name until the lead has one of its own', async () => {
+    prefsStore.setState({ prefs: { ...DEFAULT_TEAM_SIDEBAR_PROJECT_PREFS, teamsOpen: ['cineco'] } })
+    const away = [here, there].map((row) => ({ ...row, current: false, projectName: 'cineco' }))
+    const view = await list(away)
+
+    expect(read(rowOf(view, here.key)).open).toBe('true')
+    await toggle(view, there.key)
+    expect(read(rowOf(view, there.key)).open).toBe('false')
+    expect(read(rowOf(view, here.key)).open).toBe('true')
+  })
+
+  it('keeps a lead closed when it stops being the second lead, as before the team read', async () => {
+    // Why: the team read drew this computer's lead, so the other is the second lead; it is closed.
+    let view = await list(teamSidebarLeadRowsListed([here, there], HERE_PANE))
+    await toggle(view, there.key)
+    await toggle(view, there.key)
+    expect(read(rowOf(view, there.key)).open).toBe('false')
+    await unmountAll()
+
+    // Why: before the next read, the project's first listed lead is the team's row, open by default.
+    view = await list(teamSidebarLeadRowsListed([there, here], null))
+    expect(read(rowOf(view, there.key)).open).toBe('false')
+  })
+
+  it('lists both when the team read names neither, so neither is hidden or drawn twice', () => {
+    const rows = teamSidebarLeadRowsListed(
+      [here, there],
+      'tab-x:00000000-0000-4000-8000-00000000000f'
+    )
+    expect(rows.map((row) => row.key)).toEqual([here.key, there.key])
+    expect(rows.every((row) => row.secondLead)).toBe(true)
   })
 })

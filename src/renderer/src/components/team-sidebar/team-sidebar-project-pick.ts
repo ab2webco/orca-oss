@@ -3,7 +3,7 @@ import { getRepoExecutionHostId, LOCAL_EXECUTION_HOST_ID } from '../../../../sha
 import { selectTeamSidebarRow } from './team-sidebar-follow'
 import { openTeamSidebarLocalRepo } from './team-sidebar-project-open'
 import { teamSidebarProjects, type TeamSidebarProject } from './team-sidebar-model'
-import type { TeamSidebarLeadRow } from './team-sidebar-leads'
+import { teamSidebarLeadSelectionOf, type TeamSidebarLeadRow } from './team-sidebar-leads'
 import { useTeamSidebarLeadRowsStore } from './use-team-sidebar-leads'
 
 export type TeamSidebarProjectPick = Pick<
@@ -15,7 +15,7 @@ export type TeamSidebarProjectPick = Pick<
 export function selectTeamSidebarProject(row: TeamSidebarProjectPick): void {
   const lead = row.leads.find((one) => one.current) ?? row.leads[0]
   if (lead) {
-    selectTeamSidebarRow({ kind: 'lead', paneKey: lead.paneKey ?? '', worktreeId: lead.worktreeId })
+    selectTeamSidebarRow(teamSidebarLeadSelectionOf(lead))
     return
   }
   if (row.latestWorktreeId === null && row.localRepoId) {
