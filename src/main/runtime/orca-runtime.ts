@@ -21500,7 +21500,7 @@ export class OrcaRuntimeService {
       }
     }
 
-    // Why (ORCA-1783): only a local PTY the read inventory lacks is gone; an SSH one or an unread inventory is unknown.
+    // Why (ORCA-1783): only a local PTY the read inventory lacks, or a local pane no saved layout names, is gone; an SSH one or an unread inventory is unknown.
     // Why the daemon check: until its provider replaces the in-process one, the local list is empty.
     // Why WSL as local: its relay only carries hooks, and its PTY is this host's daemon's, as the stale filter reads it.
     const restoredPtyGone = (paneKey: string, connectionId: string | null): boolean => {
@@ -21517,10 +21517,10 @@ export class OrcaRuntimeService {
         .map((one) => one.terminalLayoutsByTabId?.[pane.tabId]?.ptyIdsByLeafId?.[pane.leafId])
         .find((id) => typeof id === 'string')
       return (
-        ptyId !== undefined &&
-        !this.isServeOrSshOwnedPtyId(ptyId) &&
-        !ptyId.startsWith('remote:') &&
-        !freshPtyLiveness.has(ptyId)
+        ptyId === undefined ||
+        (!this.isServeOrSshOwnedPtyId(ptyId) &&
+          !ptyId.startsWith('remote:') &&
+          !freshPtyLiveness.has(ptyId))
       )
     }
     this.attachAgentRowsToSummaries(

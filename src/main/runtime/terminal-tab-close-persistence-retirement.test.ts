@@ -65,6 +65,57 @@ describe('retireClosedTerminalTabFromPersistence', () => {
     ).toEqual([])
   })
 
+  // ORCA-1783, fourth review C1: a closed tab with no leaves must not come back after a restart.
+  it.each([
+    ['no PTY and no layout', null, null],
+    [
+      'a PTY and a layout with no root',
+      'pty-gone',
+      { root: null, activeLeafId: null, expandedLeafId: null, ptyIdsByLeafId: {} }
+    ]
+  ] as const)(
+    'retires a closed tab with %s from tabs, unified tabs and groups',
+    (_n, ptyId, layout) => {
+      const unified = (id: string, groupId: string) => ({
+        id,
+        entityId: id,
+        groupId,
+        worktreeId: WORKTREE_ID,
+        contentType: 'terminal' as const,
+        label: 'Terminal',
+        customLabel: null,
+        color: null,
+        sortOrder: 0,
+        createdAt: 1
+      })
+      const prior = session({
+        tabsByWorktree: { [WORKTREE_ID]: [tab('closed', ptyId), tab('kept', 'pty-kept')] },
+        terminalLayoutsByTabId: layout ? { closed: layout } : {},
+        unifiedTabs: { [WORKTREE_ID]: [unified('closed', 'g1'), unified('kept', 'g1')] },
+        tabGroups: {
+          [WORKTREE_ID]: [
+            {
+              id: 'g1',
+              worktreeId: WORKTREE_ID,
+              activeTabId: 'closed',
+              tabOrder: ['closed', 'kept']
+            }
+          ]
+        },
+        activeTabIdByWorktree: { [WORKTREE_ID]: 'closed' }
+      })
+
+      const next = retireClosedTerminalTabFromPersistence(prior, 'closed')
+
+      expect(next.tabsByWorktree[WORKTREE_ID]!.map((one) => one.id)).toEqual(['kept'])
+      expect(next.tabsByWorktree[WORKTREE_ID]![0]!.ptyId).toBe('pty-kept')
+      expect(next.unifiedTabs?.[WORKTREE_ID]!.map((one) => one.id)).toEqual(['kept'])
+      expect(next.tabGroups?.[WORKTREE_ID]![0]!.tabOrder).toEqual(['kept'])
+      expect(next.activeTabIdByWorktree?.[WORKTREE_ID]).toBe('kept')
+      expect(next.terminalLayoutsByTabId.closed).toBeUndefined()
+    }
+  )
+
   it('returns the same session for a tab it does not list', () => {
     const prior = session({ tabsByWorktree: { [WORKTREE_ID]: [tab('other', 'pty-other')] } })
 

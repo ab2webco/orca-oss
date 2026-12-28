@@ -39886,6 +39886,8 @@ describe('OrcaRuntimeService', () => {
       daemonInstalled?: boolean
       /** The tab mounted again, its leaf bound to the saved PTY id: a fresh shell, or the same PTY reattached. */
       mounted?: 'fresh' | 'reattached'
+      /** Its pane is in no saved layout, so no saved PTY id names it. */
+      unsaved?: boolean
     }
     async function restoredRowOf(c: Case) {
       const now = Date.now()
@@ -39895,14 +39897,16 @@ describe('OrcaRuntimeService', () => {
         tabsByWorktree: {
           [TEST_WORKTREE_ID]: [{ id: tabId, worktreeId: TEST_WORKTREE_ID, ptyId: null }]
         },
-        terminalLayoutsByTabId: {
-          [tabId]: {
-            root: { type: 'leaf', leafId },
-            activeLeafId: leafId,
-            expandedLeafId: null,
-            ptyIdsByLeafId: { [leafId]: c.savedPtyId }
-          }
-        }
+        terminalLayoutsByTabId: c.unsaved
+          ? {}
+          : {
+              [tabId]: {
+                root: { type: 'leaf', leafId },
+                activeLeafId: leafId,
+                expandedLeafId: null,
+                ptyIdsByLeafId: { [leafId]: c.savedPtyId }
+              }
+            }
       }
       const runtime = new OrcaRuntimeService(
         { ...store, getWorkspaceSession: () => session } as never,
@@ -40003,6 +40007,25 @@ describe('OrcaRuntimeService', () => {
       }
     )
 
+    // ORCA-1783, fourth review C2: no saved layout names it, and nothing live does either.
+    it.each([
+      ['local', null],
+      ['WSL-relayed', 'wsl:ubuntu-1']
+    ])(
+      'reads idle, and leaves its host count, when its %s pane is in no saved layout and the inventory is read',
+      async (_name, connectionId) => {
+        const read = await restoredRowOf({
+          connectionId,
+          savedPtyId: 'pty-old',
+          daemonLists: false,
+          registered: false,
+          unsaved: true
+        })
+        expect(read.row.noLiveTerminal).toBe(true)
+        expect(read).toMatchObject({ shown: 'idle', waiting: 0 })
+      }
+    )
+
     // Why the same id: a cold restore spawns the new shell under the saved PTY id, so only the spawn tells them apart.
     it.each([
       ['local', { connectionId: null, savedPtyId: 'pty-old', daemonLists: true, registered: true }],
@@ -40091,6 +40114,37 @@ describe('OrcaRuntimeService', () => {
       [
         'unknown: the controller has no inventory to read',
         { connectionId: null, savedPtyId: 'pty-old', daemonLists: null, registered: false }
+      ],
+      [
+        'unknown: its pane is in no saved layout and its SSH host has not reconnected',
+        {
+          connectionId: 'conn-1',
+          savedPtyId: sshPtyId,
+          daemonLists: false,
+          registered: false,
+          unsaved: true
+        }
+      ],
+      [
+        'unknown: its pane is in no saved layout and the controller has no inventory to read',
+        {
+          connectionId: null,
+          savedPtyId: 'pty-old',
+          daemonLists: null,
+          registered: false,
+          unsaved: true
+        }
+      ],
+      [
+        'unknown: its pane is in no saved layout and the daemon provider is not installed yet',
+        {
+          connectionId: null,
+          savedPtyId: 'pty-old',
+          daemonLists: false,
+          registered: false,
+          daemonInstalled: false,
+          unsaved: true
+        }
       ]
     ] as [string, Case][])('keeps waiting while %s', async (_name, c) => {
       const read = await restoredRowOf(c)

@@ -34,15 +34,25 @@ export function retireClosedTerminalTabFromPersistence(
   const leafIds: string[] = []
   collectLeafIds(layout?.root, leafIds)
   if (leafIds.length === 0) {
-    // Why: a layoutless legacy tab retires as its one final surface, matched by the tab's PTY.
-    return tab.ptyId
-      ? retireTerminalSurfaceFromPersistence(session, {
-          worktreeId,
-          parentTabId: tabId,
-          leafId: tabId,
-          ptyId: tab.ptyId
-        })
-      : session
+    // Why: a tab with no leaves (no layout, or a null root) retires as its one final surface. Its
+    // layout goes and its PTY is stood in for when it has none, so the tab, its unified tab and
+    // its group entry all leave the saved session, even with a dead or never-bound PTY.
+    const ptyId = tab.ptyId ?? `closed:${tabId}`
+    const terminalLayoutsByTabId = { ...session.terminalLayoutsByTabId }
+    delete terminalLayoutsByTabId[tabId]
+    return retireTerminalSurfaceFromPersistence(
+      {
+        ...session,
+        terminalLayoutsByTabId,
+        tabsByWorktree: {
+          ...session.tabsByWorktree,
+          [worktreeId]: session.tabsByWorktree[worktreeId]!.map((one) =>
+            one.id === tabId ? { ...one, ptyId } : one
+          )
+        }
+      },
+      { worktreeId, parentTabId: tabId, leafId: tabId, ptyId }
+    )
   }
   let next = session
   for (const leafId of leafIds) {
