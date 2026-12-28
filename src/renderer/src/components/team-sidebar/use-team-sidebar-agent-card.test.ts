@@ -151,4 +151,20 @@ describe('a selected lead that is not the lead of the team read here', () => {
     const { result } = renderHook(() => useTeamSidebarAgentCard())
     expect(result.current).toMatchObject({ state: 'ready', card: { role: 'lead' } })
   })
+
+  it('shows the read lead its card when a lead start picked it by worktree before the read', () => {
+    agent = { kind: 'lead', paneKey: '', worktreeId: 'w-reservas' }
+    const { result } = renderHook(() => useTeamSidebarAgentCard())
+    expect(result.current).toMatchObject({
+      state: 'ready',
+      card: { role: 'lead', lead: { paneKey: 'tab-reservas:1' } }
+    })
+  })
+
+  it("never gives a lead picked by another worktree the read lead's card", () => {
+    agent = { kind: 'lead', paneKey: '', worktreeId: 'w-reservas-m1' }
+    knownWorktrees = ['w-reservas', 'w-reservas-m1']
+    const { result } = renderHook(() => useTeamSidebarAgentCard())
+    expect(result.current).toEqual({ state: 'loading' })
+  })
 })

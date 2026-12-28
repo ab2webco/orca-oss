@@ -50,8 +50,16 @@ function teamSidebarElsewhereNameOf(
     : null
 }
 
-const isTeamLeadOf = (team: TeamPanelGameModel | null, paneKey: string): boolean =>
-  team !== null && hostPaneKeyOf(team.lead.paneKey) === hostPaneKeyOf(paneKey)
+function isTeamLeadOf(team: TeamPanelGameModel | null, agent: TeamSidebarAgentSelection): boolean {
+  if (team === null) {
+    return false
+  }
+  // Why: a lead start picks its lead before the team is read, by worktree alone, with no pane key.
+  if (!agent.paneKey) {
+    return agent.worktreeId !== null && team.lead.worktreeId === agent.worktreeId
+  }
+  return hostPaneKeyOf(team.lead.paneKey) === hostPaneKeyOf(agent.paneKey)
+}
 
 /** The selected lead or member's live card from the team model, and the project it works in. */
 export function useTeamSidebarAgentCard(): TeamSidebarAgentCard {
@@ -89,7 +97,7 @@ export function useTeamSidebarAgentCard(): TeamSidebarAgentCard {
   }
   const team = section.value.kind === 'team' ? section.value : null
   // Why: with two leads, the team read here may be the other lead's; its card is never this one's (ORCA-1783).
-  if (agent.kind === 'lead' && !isTeamLeadOf(team, agent.paneKey)) {
+  if (agent.kind === 'lead' && !isTeamLeadOf(team, agent)) {
     return leadHeldHere
       ? { state: 'loading' }
       : {
