@@ -173,7 +173,8 @@ function takeoverPath(lockPath: string, key: string, index: number): string {
 /**
  * Wins the one right to change the lock from the text `key` names, or returns null while a live process
  * has it. Why never delete a dead claimant's file here: a second remover could delete a live one with
- * it; the next index is free instead, and the files go once that text is gone.
+ * it; the next index is free instead, and the files go once that text is gone. Limit: a live holder
+ * stalled past the max age counts as left over, so a second holder can act on the same text.
  */
 function claimTakeover(
   lockPath: string,
@@ -209,9 +210,9 @@ function changeLockIfUnchanged(
   if (index === null) {
     return false
   }
-  const unchanged = readLockText(lockPath) === expected
+  let changed = false
   try {
-    if (!unchanged) {
+    if (readLockText(lockPath) !== expected) {
       return false
     }
     if (next === null) {
@@ -219,10 +220,12 @@ function changeLockIfUnchanged(
     } else {
       replaceLock(lockPath, next)
     }
+    changed = true
     return true
   } finally {
-    // Why: once `expected` is replaced every takeover file of it is spent; before that only ours is ours.
-    for (let spent = unchanged ? 0 : index; spent <= index; spent += 1) {
+    // Why: once `expected` is replaced every takeover file of it is spent; before that, even after a
+    // failed write, only ours is ours.
+    for (let spent = changed ? 0 : index; spent <= index; spent += 1) {
       rmSync(takeoverPath(lockPath, key, spent), { force: true })
     }
   }

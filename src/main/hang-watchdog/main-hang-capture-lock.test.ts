@@ -29,6 +29,7 @@ import {
 // Why a module mock: a volume without hard links, or another process acting between two calls, cannot be made on demand.
 const fsHooks = vi.hoisted(() => ({
   noHardLinks: false,
+  beforeRename: null as ((from: string, to: string) => void) | null,
   afterRename: null as ((from: string, to: string) => void) | null,
   afterRead: null as ((path: string) => void) | null
 }))
@@ -44,6 +45,7 @@ vi.mock('node:fs', async (importOriginal) => {
       actual.linkSync(existing, newPath)
     },
     renameSync: (from: NodeFs.PathLike, to: NodeFs.PathLike): void => {
+      fsHooks.beforeRename?.(String(from), String(to))
       actual.renameSync(from, to)
       fsHooks.afterRename?.(String(from), String(to))
     },
@@ -65,6 +67,7 @@ describe('main hang capture lock', () => {
   })
   afterEach(() => {
     fsHooks.noHardLinks = false
+    fsHooks.beforeRename = null
     fsHooks.afterRename = null
     fsHooks.afterRead = null
     rmSync(dir, { recursive: true, force: true })
@@ -281,6 +284,63 @@ describe('main hang capture lock', () => {
         claimed: true
       })
       expect(JSON.parse(readFileSync(lockPath, 'utf8')).reportPath).toBe('a.txt')
+      expect(readdirSync(join(dir, 'logs'))).toEqual(['main-hang-633-capture.lock'])
+    })
+
+    it("keeps a crashed claimant's takeover file when a takeover fails to write, so a third claimant stays out", () => {
+      staleLock()
+      const key = createHash('sha256')
+        .update(readFileSync(lockPath, 'utf8'))
+        .digest('hex')
+        .slice(0, 16)
+      const CRASHED = 5151
+      writeFileSync(
+        `${lockPath}.${key}-0.takeover`,
+        JSON.stringify({ ownerPid: CRASHED, reportPath: '', startedAt: Date.now() })
+      )
+      const owners = {
+        now: () => Date.now(),
+        isAlive: (pid: number) => pid !== DEAD && pid !== CRASHED
+      }
+      const winners: string[] = []
+      const claim = (reportPath: string, ownerPid: number, deps = owners): void => {
+        if (claimMainHangCapture(lockPath, lock(reportPath, ownerPid), deps).claimed) {
+          winners.push(reportPath)
+        }
+      }
+      let failedWrite: unknown = null
+      let crashedSeen = false
+      claim('y.txt', 200, {
+        now: () => Date.now(),
+        // Why: runs after Y found index 0 dead and before it takes index 1.
+        isAlive: (pid) => {
+          if (pid === CRASHED && !crashedSeen) {
+            crashedSeen = true
+            fsHooks.beforeRename = (_from, to) => {
+              if (to === lockPath) {
+                fsHooks.beforeRename = null
+                throw Object.assign(new Error('ENOSPC: no space left'), { code: 'ENOSPC' })
+              }
+            }
+            try {
+              claim('w.txt', 400)
+            } catch (error) {
+              failedWrite = error
+            }
+            // Why: Z tries right after Y re-reads the lock under its takeover file.
+            fsHooks.afterRead = (path) => {
+              if (path === lockPath) {
+                fsHooks.afterRead = null
+                claim('z.txt', 300)
+              }
+            }
+          }
+          return owners.isAlive(pid)
+        }
+      })
+      expect(failedWrite).toMatchObject({ code: 'ENOSPC' })
+      expect(winners).toEqual(['y.txt'])
+      expect(JSON.parse(readFileSync(lockPath, 'utf8')).reportPath).toBe('y.txt')
       expect(readdirSync(join(dir, 'logs'))).toEqual(['main-hang-633-capture.lock'])
     })
 
