@@ -38,16 +38,11 @@ const PR_GLYPH_ICON: Record<TeamRowPrGlyph, typeof CircleCheck> = {
 
 type NameParts = { name: string; mono: string | null }
 
-function namePartsOf(
-  row: SidebarTeamRow,
-  game: boolean,
-  leadBranch: string | null | undefined
-): NameParts {
+function namePartsOf(row: SidebarTeamRow, game: boolean): NameParts {
   if (row.role === 'lead') {
-    const branch = leadBranch === undefined ? row.card.branch : leadBranch
     return {
       name: game ? row.card.name : translate('teamPanel.lead.badge', 'Lead'),
-      mono: branch ? branchName(branch) : null
+      mono: row.card.branch ? branchName(row.card.branch) : null
     }
   }
   const ticket = row.card.ticket?.identifier ?? null
@@ -72,8 +67,7 @@ export const SidebarTeamAgentRow = React.memo(function SidebarTeamAgentRow({
   since,
   child = false,
   lines = null,
-  actionSlot = null,
-  plainLeadBranch
+  actionSlot = null
 }: {
   row: SidebarTeamRow
   look: GamePanelLook
@@ -87,16 +81,10 @@ export const SidebarTeamAgentRow = React.memo(function SidebarTeamAgentRow({
   lines?: SidebarTeamRowLines | null
   /** Row actions drawn at the end of the activity line, which makes room, so the name, ticket, PR chip and age stay whole. */
   actionSlot?: 'hover' | 'always' | null
-  /**
-   * Team's lead row: face, name, state and time, with no crown or branch icon beside the face, and
-   * this branch, or none (ORCA-1783). Absent: the row as every other list draws it.
-   */
-  plainLeadBranch?: string | null
 }): React.JSX.Element {
   // Why: a memo row whose props stay the same on a language switch must relabel itself.
   useTranslation()
-  const plainLead = row.role === 'lead' && plainLeadBranch !== undefined
-  const { name, mono } = namePartsOf(row, look === 'game', plainLeadBranch)
+  const { name, mono } = namePartsOf(row, look === 'game')
   const pr = row.role === 'member' && showPr ? row.card.pr : null
   const ciTone = pr ? statusToneOfCi(pr) : null
   const KindIcon = pr ? GitPullRequest : GitBranch
@@ -128,25 +116,23 @@ export const SidebarTeamAgentRow = React.memo(function SidebarTeamAgentRow({
           size={20}
           dot={teamAgentMarkOf(row)}
         />
-        {plainLead ? null : (
-          <span
-            data-team-row-part="kind"
-            data-kind={pr ? 'pr' : 'branch'}
-            data-ci-tone={ciTone ?? undefined}
-            className={cn(
-              'grid shrink-0 place-items-center',
-              ciTone ? statusToneTextClass(ciTone) : 'text-muted-foreground'
-            )}
-          >
-            <KindIcon className="size-3" aria-hidden="true" />
-          </span>
-        )}
+        <span
+          data-team-row-part="kind"
+          data-kind={pr ? 'pr' : 'branch'}
+          data-ci-tone={ciTone ?? undefined}
+          className={cn(
+            'grid shrink-0 place-items-center',
+            ciTone ? statusToneTextClass(ciTone) : 'text-muted-foreground'
+          )}
+        >
+          <KindIcon className="size-3" aria-hidden="true" />
+        </span>
         {/* Why basis auto: the name holds its width; the PR chip gives way before it (ORCA-1783). */}
         <span
           data-team-row-part="name"
           className="flex h-4.5 min-w-0 flex-[0_1_auto] items-center overflow-hidden"
         >
-          {row.role === 'lead' && !plainLead ? (
+          {row.role === 'lead' ? (
             <Crown
               data-game-lead-crown=""
               className="mr-[5px] size-3 shrink-0 text-foreground"
@@ -197,14 +183,13 @@ export const SidebarTeamAgentRow = React.memo(function SidebarTeamAgentRow({
           {since !== null ? teamAgeText(since, now) : null}
         </span>
       </div>
-      {/* Why pl-[46px]: the act-lines start under the name, past the avatar, the icon and their gaps; 27 with no icon. */}
+      {/* Why pl-[46px]: the act-lines start under the name, past the avatar, the icon and their gaps. */}
       {lines?.activity ? (
         <span
           data-team-row-part="act"
           data-asks={lines.activity.asks ? '' : undefined}
           className={cn(
-            '-mt-1 truncate text-[11.5px] leading-4',
-            plainLead ? 'pl-[27px]' : 'pl-[46px]',
+            '-mt-1 truncate pl-[46px] text-[11.5px] leading-4',
             actionSlot === 'always' && 'pr-16',
             actionSlot === 'hover' && 'group-focus-within/row:pr-16 group-hover/row:pr-16',
             lines.activity.asks ? 'text-agent-question-text' : 'text-muted-foreground'
@@ -217,8 +202,7 @@ export const SidebarTeamAgentRow = React.memo(function SidebarTeamAgentRow({
         <span
           data-team-row-part="extra"
           className={cn(
-            'truncate text-[11.5px] leading-4 text-muted-foreground',
-            plainLead ? 'pl-[27px]' : 'pl-[46px]',
+            'truncate pl-[46px] text-[11.5px] leading-4 text-muted-foreground',
             !lines.activity && '-mt-1'
           )}
         >

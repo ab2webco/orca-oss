@@ -3,6 +3,7 @@ export type TeamSidebarProjectChip = (typeof TEAM_SIDEBAR_PROJECT_CHIPS)[number]
 
 /** The Team sidebar's Projects choices, kept across restarts (ORCA-1757). */
 export type TeamSidebarProjectPrefs = {
+  /** No chip filters now (ORCA-1783); kept because an older host's ui.set refuses prefs without it. */
   chip: TeamSidebarProjectChip
   /** An execution host id; null shows every host. */
   hostId: string | null

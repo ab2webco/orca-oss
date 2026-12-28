@@ -300,41 +300,6 @@ describe('SidebarTeamAgentRow (V30 row)', () => {
     expect(row.querySelector('[data-team-row-part="age"]')!.textContent).toBe('13 h')
   })
 
-  // Why (ORCA-1783): Team's lead row is face, name, state and time; the crown and icon repeated the face.
-  it("draws Team's lead plain: no crown or branch icon, and only the branch it is given", async () => {
-    const plain = await render(
-      <SidebarTeamAgentRow
-        row={{ role: 'lead', card: lead }}
-        look="game"
-        showPr
-        now={NOW}
-        since={lead.since}
-        lines={{ activity: { text: 'Waiting on you', asks: true }, extra: null }}
-        plainLeadBranch={null}
-      />
-    )
-    const row = plain.querySelector('[data-sidebar-team-row="lead"]')!
-    const parts = [...row.querySelectorAll('[data-team-row-part]')].map((child) =>
-      child.getAttribute('data-team-row-part')
-    )
-    expect(parts).toEqual(['state', 'name', 'age', 'act'])
-    expect(row.querySelector('[data-game-lead-crown]')).toBeNull()
-    expect(row.querySelector('[data-team-row-ticket]')).toBeNull()
-    expect(row.querySelector('[data-team-row-part="name"]')!.textContent).toBe('Castle')
-
-    const offMain = await render(
-      <SidebarTeamAgentRow
-        row={{ role: 'lead', card: lead }}
-        look="game"
-        showPr
-        now={NOW}
-        since={lead.since}
-        plainLeadBranch="refs/heads/fix-sidebar"
-      />
-    )
-    expect(offMain.querySelector('[data-team-row-ticket]')!.textContent).toBe('fix-sidebar')
-  })
-
   it('prints the lead branch without its refs/heads/ prefix', async () => {
     const host = await render(
       <SidebarTeamAgentRow
