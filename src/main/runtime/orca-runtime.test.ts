@@ -39884,6 +39884,8 @@ describe('OrcaRuntimeService', () => {
       dropped?: boolean
       /** The daemon provider replaced the in-process one, which lists nothing; true by default. */
       daemonInstalled?: boolean
+      /** The tab mounted again, its leaf bound to the saved PTY id: a fresh shell, or the same PTY reattached. */
+      mounted?: 'fresh' | 'reattached'
     }
     async function restoredRowOf(c: Case) {
       const now = Date.now()
@@ -39947,6 +39949,29 @@ describe('OrcaRuntimeService', () => {
           .ptysById
         ptys.get(c.savedPtyId)!.connected = false
       }
+      if (c.mounted) {
+        runtime.syncWindowGraph(1, {
+          tabs: [
+            {
+              tabId,
+              worktreeId: TEST_WORKTREE_ID,
+              title: 'Claude',
+              activeLeafId: leafId,
+              layout: null
+            }
+          ],
+          leaves: [
+            { tabId, worktreeId: TEST_WORKTREE_ID, leafId, paneRuntimeId: 1, ptyId: c.savedPtyId }
+          ]
+        })
+        runtime.onPtySpawned(c.savedPtyId)
+        if (c.mounted === 'fresh') {
+          // Why optional: the spawn handler reports a fresh, not reattached, PTY through it (ORCA-1783).
+          ;(runtime as { notePaneSpawnedFresh?: (key: string) => void }).notePaneSpawnedFresh?.(
+            paneKey
+          )
+        }
+      }
       const { worktrees } = await runtime.getWorktreePs()
       const row = worktrees
         .find((w) => w.worktreeId === TEST_WORKTREE_ID)
@@ -39978,7 +40003,54 @@ describe('OrcaRuntimeService', () => {
       }
     )
 
+    // Why the same id: a cold restore spawns the new shell under the saved PTY id, so only the spawn tells them apart.
     it.each([
+      ['local', { connectionId: null, savedPtyId: 'pty-old', daemonLists: true, registered: true }],
+      [
+        'WSL-relayed',
+        { connectionId: 'wsl:ubuntu-1', savedPtyId: 'pty-old', daemonLists: true, registered: true }
+      ],
+      ['SSH', { connectionId: 'conn-1', savedPtyId: sshPtyId, daemonLists: null, registered: true }]
+    ] as [string, Case][])(
+      'reads idle, and leaves its host count, once its %s pane remounts with a fresh shell',
+      async (_name, c) => {
+        const read = await restoredRowOf({ ...c, mounted: 'fresh' })
+        expect(read.row.noLiveTerminal).toBe(true)
+        expect(read).toMatchObject({ shown: 'idle', waiting: 0 })
+      }
+    )
+
+    it.each([
+      [
+        'alive: its local pane remounted and the daemon reattached the same PTY',
+        {
+          connectionId: null,
+          savedPtyId: 'pty-old',
+          daemonLists: true,
+          registered: true,
+          mounted: 'reattached'
+        }
+      ],
+      [
+        'alive: its WSL pane remounted and the daemon reattached the same PTY',
+        {
+          connectionId: 'wsl:ubuntu-1',
+          savedPtyId: 'pty-old',
+          daemonLists: true,
+          registered: true,
+          mounted: 'reattached'
+        }
+      ],
+      [
+        'alive: its SSH pane remounted and the relay reattached the same PTY',
+        {
+          connectionId: 'conn-1',
+          savedPtyId: sshPtyId,
+          daemonLists: null,
+          registered: true,
+          mounted: 'reattached'
+        }
+      ],
       [
         'alive: its tab has not mounted, but the daemon still runs its PTY',
         { connectionId: null, savedPtyId: 'pty-old', daemonLists: true, registered: true }

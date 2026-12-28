@@ -3945,6 +3945,8 @@ export class OrcaRuntimeService {
   // only inventory-discovered sessions no local spawn published this
   // generation (a replacement spawn under a reused id starts clean).
   private spawnPublishedPtys = new Set<string>()
+  /** Panes a PTY was spawned into in this run, not reattached: a restored row there lost its PTY (ORCA-1783). */
+  private freshlySpawnedPaneKeys = new Set<string>()
 
   // Why: per-PTY driver state. The "driver" is whoever currently owns the
   // input/resize floor. While `kind === 'mobile'` the desktop renderer drops
@@ -11228,6 +11230,11 @@ export class OrcaRuntimeService {
         this.resolveWritableWaiters(leaf)
       }
     }
+  }
+
+  /** A cold restore reuses the old PTY id, so only the spawn knows the pane's shell is new, not the one restored rows came from. */
+  notePaneSpawnedFresh(paneKey: string): void {
+    this.freshlySpawnedPaneKeys.add(paneKey)
   }
 
   registerPty(
@@ -21694,10 +21701,11 @@ export class OrcaRuntimeService {
         ...(orchestration?.orphaned ? { orphaned: true } : {}),
         ...(orchestration ? { dispatched: true as const } : {}),
         ...(homeDispatchId ? { homeDispatchId } : {}),
-        ...(livePanes.paneKeys.has(src.paneKey) ||
-        (src.ptyId !== undefined && livePanes.ptyIds.has(src.ptyId)) ||
-        // Why: a restored prompt reads idle by this mark, so it needs its PTY known gone (ORCA-1783).
-        (src.restoredUnconfirmed && !restoredPtyGone(src.paneKey, src.connectionId))
+        // Why: a restored prompt reads idle by this mark, so it needs its PTY known gone, or replaced by a fresh shell (ORCA-1783).
+        ...(!(src.restoredUnconfirmed && this.freshlySpawnedPaneKeys.has(src.paneKey)) &&
+        (livePanes.paneKeys.has(src.paneKey) ||
+          (src.ptyId !== undefined && livePanes.ptyIds.has(src.ptyId)) ||
+          (src.restoredUnconfirmed && !restoredPtyGone(src.paneKey, src.connectionId)))
           ? {}
           : { noLiveTerminal: true as const })
       }
