@@ -61,6 +61,20 @@ describe('teamSidebarLiveOf', () => {
       waiting: 0
     })
   })
+
+  // Why: after a reboot a plain agent restored at a prompt kept a needs-you on its project, its process gone.
+  it('counts no plain agent restored from disk until a live hook confirms it, as its worktree card does', () => {
+    const live = teamSidebarLiveOf(
+      [
+        entry(`tab-a:${LEAF[0]}`, { state: 'waiting', restoredUnconfirmed: true }),
+        entry(`tab-a:${LEAF[1]}`, { state: 'working', restoredUnconfirmed: true }),
+        entry(`tab-a:${LEAF[2]}`, { state: 'waiting' })
+      ],
+      { 'w-a': [{ id: 'tab-a' }] }
+    )
+
+    expect(Object.fromEntries(live.byWorktree)).toEqual({ 'w-a': { working: 0, waiting: 1 } })
+  })
 })
 
 describe('teamSidebarProjectLive', () => {
@@ -75,7 +89,7 @@ describe('teamSidebarProjectLive', () => {
   it("adds the members a lead's host counts that no row here shows", () => {
     const count = teamSidebarProjectLive(
       ['w-1'],
-      [{ paneKey: 'lead:1', team: { members: 4, working: 3, waiting: 1 } }],
+      [{ paneKey: 'lead:1', team: { members: 4, working: 3, waiting: 1 }, offline: false }],
       live
     )
 
@@ -83,15 +97,33 @@ describe('teamSidebarProjectLive', () => {
   })
 
   it('counts only rows when the host is older than game.leadTeams', () => {
-    const count = teamSidebarProjectLive(['w-1'], [{ paneKey: 'lead:1', team: null }], live)
+    const count = teamSidebarProjectLive(
+      ['w-1'],
+      [{ paneKey: 'lead:1', team: null, offline: false }],
+      live
+    )
 
     expect(count).toEqual({ working: 2, waiting: 1, unseen: { working: 0, waiting: 0 } })
+  })
+
+  // Why: a paired host went offline with 3 working members; its row said Offline while Working now kept 3.
+  it.each([
+    ['its last read', { members: 3, working: 3, waiting: 1 }],
+    ['no read yet', null]
+  ])("counts none of an offline host's lead's members from %s", (_case, team) => {
+    const restored = {
+      ...live,
+      membersByLeadPane: new Map([['lead:2', { members: 0, working: 0, waiting: 0, restored: 1 }]])
+    }
+    const count = teamSidebarProjectLive([], [{ paneKey: 'lead:2', team, offline: true }], restored)
+
+    expect(count).toEqual({ working: 0, waiting: 0, unseen: { working: 0, waiting: 0 } })
   })
 
   it('never subtracts when this window sees more members than the host counted', () => {
     const count = teamSidebarProjectLive(
       [],
-      [{ paneKey: 'lead:1', team: { members: 0, working: 0, waiting: 0 } }],
+      [{ paneKey: 'lead:1', team: { members: 0, working: 0, waiting: 0 }, offline: false }],
       live
     )
 
@@ -129,7 +161,7 @@ describe("Working now counts exactly the agents its project's rows show working"
     const live = teamSidebarLiveOf(entries, tabs)
     const count = teamSidebarProjectLive(
       ['w-l', 'w-m1', 'w-m2'],
-      [{ paneKey: lead, team: null }],
+      [{ paneKey: lead, team: null, offline: false }],
       live
     )
 
@@ -187,7 +219,7 @@ describe('a restored waiting member, which only its host can confirm', () => {
     )
     const project = teamSidebarProjectLive(
       ['w-m'],
-      [{ paneKey: lead, team }],
+      [{ paneKey: lead, team, offline: false }],
       teamSidebarLiveOf(entries, tabs)
     )
     return {

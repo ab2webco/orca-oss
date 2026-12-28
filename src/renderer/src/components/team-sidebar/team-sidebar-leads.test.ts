@@ -157,16 +157,26 @@ describe('teamSidebarLeadRowsListed', () => {
   it("lists the open project's lead first as a team row while its team is not read yet", () => {
     const open = lead('api-pagos-demo', true)
     const others = [lead('cineco', false), lead('orca-oss', false)]
-    expect(teamSidebarLeadRowsListed([others[0], open, others[1]], false)).toEqual([
-      open,
-      ...others
-    ])
+    expect(teamSidebarLeadRowsListed([others[0], open, others[1]], null)).toEqual([open, ...others])
   })
 
   it('lists only the other leads once the team block draws the open one', () => {
     const open = lead('api-pagos-demo', true)
     const other = lead('cineco', false)
-    expect(teamSidebarLeadRowsListed([open, other], true)).toEqual([other])
+    expect(teamSidebarLeadRowsListed([open, other], open.paneKey)).toEqual([other])
+  })
+
+  it("keeps a second lead of the open project on another host listed, beside the team block's", () => {
+    const here = lead('api-pagos-demo', true)
+    const there = {
+      ...lead('api-pagos-demo', true),
+      key: 'm1',
+      hostId: 'runtime:m1',
+      paneKey: 'pane-m1'
+    }
+    const other = lead('cineco', false)
+    expect(teamSidebarLeadRowsListed([here, there, other], here.paneKey)).toEqual([there, other])
+    expect(teamSidebarLeadRowsListed([here, there, other], there.paneKey)).toEqual([here, other])
   })
 })
 

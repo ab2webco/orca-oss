@@ -1,4 +1,5 @@
 import type { AgentStatusState } from '../../../../shared/agent-status-types'
+import { hostPaneKeyOf } from '@/components/team-panel/team-panel-lead-read'
 import type { TeamStatus } from '../../../../shared/team-panel-model-types'
 import type { GameLeadTeamCount } from '../../../../shared/orchestrator-game-lead-teams'
 import {
@@ -156,17 +157,24 @@ export function teamSidebarLeadStatus(
 }
 
 /**
- * The leads the Team list draws as rows: with the open project's team read, the others, since its
- * team block leads them; before that read, or with its lead on another host, every one, the open
- * project's first, so its lead is the same team row from the start (ORCA-1783).
+ * The leads the Team list draws as rows: with the open project's team read, every lead but the one
+ * its team block draws, so a second lead of the project on another host stays listed; before that
+ * read every one, the open project's first, so its lead is the same team row from the start (ORCA-1783).
+ * `teamLeadPaneKey`: the read team's lead pane, null before the read.
  */
 export function teamSidebarLeadRowsListed(
   rows: readonly TeamSidebarLeadRow[],
-  teamRead: boolean
+  teamLeadPaneKey: string | null
 ): TeamSidebarLeadRow[] {
-  return teamRead
-    ? rows.filter((row) => !row.current)
-    : [...rows.filter((row) => row.current), ...rows.filter((row) => !row.current)]
+  if (teamLeadPaneKey === null) {
+    return [...rows.filter((row) => row.current), ...rows.filter((row) => !row.current)]
+  }
+  const key = hostPaneKeyOf(teamLeadPaneKey)
+  const current = rows.filter((row) => row.current)
+  // Why a fallback: a row whose pane key this window cannot match is still the one the block draws.
+  const drawn =
+    current.find((row) => row.paneKey !== null && hostPaneKeyOf(row.paneKey) === key) ?? current[0]
+  return rows.filter((row) => row !== drawn)
 }
 
 /** The open project's lead, on this computer or a paired host; null when no host runs one. */

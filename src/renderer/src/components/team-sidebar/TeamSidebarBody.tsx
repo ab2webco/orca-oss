@@ -9,7 +9,11 @@ import { useTeamPanelModel } from '@/components/team-panel/use-team-panel-model'
 import { useTeamPanelLook } from '@/components/team-panel/use-team-panel-look'
 import { teamQueueEntriesOf } from '@/components/team-panel/team-panel-queue-section'
 import type { TeamMachine, TeamPanelGameModel } from '../../../../shared/team-panel-model-types'
-import { teamMemberSelectionOf, teamSidebarHostGroups } from './team-sidebar-model'
+import {
+  teamMemberSelectionOf,
+  teamSidebarHostGroups,
+  teamSidebarQuestionsBeyondMembers
+} from './team-sidebar-model'
 import { useTeamSidebarQuestions } from './use-team-sidebar-questions'
 import { useTeamSidebarStore } from './team-sidebar-store'
 import { selectTeamSidebarRow } from './team-sidebar-follow'
@@ -108,7 +112,7 @@ function TeamView({
         projectName={projectName}
         open={teamOpen.open}
         onToggle={teamOpen.toggle}
-        questionCount={questions.length}
+        questionCount={teamSidebarQuestionsBeyondMembers(questions, team.members).length}
         groups={groups}
         look={look}
         now={now}
@@ -188,9 +192,16 @@ export function TeamSidebarBody(): React.JSX.Element {
   const openKey = openRow?.key ?? team?.projectName ?? null
   // Why: the workspace's host may run no team while the project's lead runs on another (ORCA-1652).
   const projectLead = team ? null : teamSidebarProjectLead(leads)
-  // Why: the open project's lead leads its team block, so the Leads list holds the others (ORCA-1783).
-  const otherLeads = useMemo(() => leads.filter((row) => !row.current), [leads])
-  const leadRows = useMemo(() => teamSidebarLeadRowsListed(leads, team !== null), [leads, team])
+  const teamLeadPaneKey = team?.lead.paneKey ?? null
+  const leadRows = useMemo(
+    () => teamSidebarLeadRowsListed(leads, teamLeadPaneKey),
+    [leads, teamLeadPaneKey]
+  )
+  // Why: the open team's lead leads its team block, so the Leads list holds the others (ORCA-1783).
+  const otherLeads = useMemo(
+    () => (teamLeadPaneKey === null ? leads.filter((row) => !row.current) : leadRows),
+    [leadRows, leads, teamLeadPaneKey]
+  )
   const leadProjectKeys = useMemo(
     () => new Set(otherLeads.map((row) => row.projectName)),
     [otherLeads]

@@ -73,6 +73,15 @@ const LEADS = [
   leadRow('api-pagos-demo', 'w-pagos', 'tab-pagos-lead')
 ]
 let openProject = 'app-reservas-demo'
+/** What the Body hands its mocked parts, and what the open team holds, per test. */
+const seen = vi.hoisted(() => ({
+  agents: [] as { questionCount: number }[],
+  leads: [] as { rows: { key: string }[] }[],
+  labels: [] as { count: number }[],
+  members: [] as unknown[],
+  questions: [] as unknown[],
+  extraLeads: [] as unknown[]
+}))
 
 vi.mock('@/store', () => ({
   useAppStore: (select: (s: unknown) => unknown) => select(state)
@@ -84,7 +93,10 @@ vi.mock('./team-sidebar-host-label', () => ({
 }))
 vi.mock('./use-team-sidebar-leads', () => ({
   useTeamSidebarLeads: () =>
-    LEADS.map((row) => ({ ...row, current: row.projectName === openProject }))
+    [...LEADS, ...(seen.extraLeads as TeamSidebarLeadRow[])].map((row) => ({
+      ...row,
+      current: row.projectName === openProject
+    }))
 }))
 vi.mock('@/components/team-panel/use-team-panel-model', () => ({
   useTeamPanelModel: () => {
@@ -96,7 +108,7 @@ vi.mock('@/components/team-panel/use-team-panel-model', () => ({
           kind: 'team',
           projectName: openProject,
           lead: { paneKey: lead.paneKey, worktreeId: lead.worktreeId, name: 'Lead' },
-          members: [],
+          members: seen.members,
           stopped: false,
           machines: null
         }
@@ -117,7 +129,7 @@ vi.mock('@/components/team-panel/team-panel-read-error', () => ({
 }))
 vi.mock('@/components/team-scene/use-team-scene-style', () => ({ useTeamSceneStyle: () => null }))
 vi.mock('./use-team-sidebar-questions', () => ({
-  useTeamSidebarQuestions: () => ({ questions: [] })
+  useTeamSidebarQuestions: () => ({ questions: seen.questions })
 }))
 vi.mock('./team-sidebar-follow', () => ({ selectTeamSidebarRow: vi.fn() }))
 vi.mock('./team-sidebar-project-pick', () => ({ selectTeamSidebarProject: vi.fn() }))
@@ -126,7 +138,10 @@ vi.mock('./TeamSidebarAddMenu', () => ({ TeamSidebarAddMenu: () => null }))
 vi.mock('./TeamSidebarLeads', () => ({
   openTeamSidebarLead: vi.fn(),
   selectTeamSidebarLead: vi.fn(),
-  TeamSidebarLeads: () => null
+  TeamSidebarLeads: (props: { rows: { key: string }[] }) => {
+    seen.leads.push(props)
+    return null
+  }
 }))
 vi.mock('./team-sidebar-lead-home', () => ({
   openLeadInbox: vi.fn(),
@@ -147,8 +162,14 @@ vi.mock('./agent-face-painter', () => ({
 }))
 vi.mock('./team-sidebar-no-lead', () => ({ TeamSidebarNoLeadConnected: () => null }))
 vi.mock('./team-sidebar-sections', () => ({
-  TeamSidebarAgents: () => null,
-  TeamSidebarSectionLabel: () => null,
+  TeamSidebarAgents: (props: { questionCount: number }) => {
+    seen.agents.push(props)
+    return null
+  },
+  TeamSidebarSectionLabel: (props: { count: number }) => {
+    seen.labels.push(props)
+    return null
+  },
   useGoToLeadShortcut: () => []
 }))
 vi.mock('./agent-home-lead-status', () => ({ leadHomeStatusOf: () => ({ text: '' }) }))
@@ -158,7 +179,15 @@ vi.mock('./use-team-sidebar-team-open', () => ({
 vi.mock('./team-sidebar-projects', () => ({ TeamSidebarProjectsSection: () => null }))
 vi.mock('./team-sidebar-agent-tabs', () => ({ TeamSidebarAgentTabs: () => null }))
 
-afterEach(cleanup)
+afterEach(() => {
+  cleanup()
+  seen.agents = []
+  seen.leads = []
+  seen.labels = []
+  seen.members = []
+  seen.questions = []
+  seen.extraLeads = []
+})
 
 describe('the Working now line over every team', () => {
   it.each([
@@ -171,5 +200,61 @@ describe('the Working now line over every team', () => {
     const line = document.querySelector('[data-team-sidebar-working-now]')
     expect(line?.getAttribute('data-team-sidebar-working-now')).toBe(String(AGENTS.length))
     expect(screen.getByText('5 working')).toBeTruthy()
+  })
+})
+
+const question = (id: string, ticket: string) => ({
+  id,
+  ticket,
+  question: 'Merge it?',
+  options: [],
+  context: null,
+  askedAt: '2026-12-28T06:00:00.000Z',
+  answer: null
+})
+
+// Why (ORCA-1783): one owner question on a member's ticket read "2 te necesitan" on the open team.
+describe("the open team's needs-you count", () => {
+  it('counts a question on a member waiting for it once, through the member, and others alone', () => {
+    openProject = 'app-reservas-demo'
+    state.activeWorktreeId = 'w-reservas'
+    seen.members = [
+      {
+        paneKey: `tab-ines:${LEAF}`,
+        host: { kind: 'local' },
+        ticket: { identifier: 'ORCA-1', title: null, url: null, statusGroup: null },
+        ask: { kind: 'inbox' },
+        needsYou: true,
+        status: 'attention'
+      }
+    ]
+    seen.questions = [question('q-1', 'orca-1'), question('q-2', 'ORCA-9')]
+
+    render(<TeamSidebarBody />)
+
+    expect(seen.agents.at(-1)?.questionCount).toBe(1)
+  })
+})
+
+// Why (ORCA-1783): a second lead of the open project on a paired host was listed nowhere.
+describe('a second lead of the open project on another host', () => {
+  it('stays in the Leads list and its count, beside the team block that draws the first', () => {
+    openProject = 'app-reservas-demo'
+    state.activeWorktreeId = 'w-reservas'
+    seen.extraLeads = [
+      {
+        ...leadRow('app-reservas-demo', 'w-reservas-m1', 'tab-reservas-m1'),
+        key: 'runtime:m1:tab-reservas-m1',
+        hostId: 'runtime:m1'
+      }
+    ]
+
+    render(<TeamSidebarBody />)
+
+    expect(seen.leads.at(-1)?.rows.map((row) => row.key)).toEqual([
+      'local:tab-pagos-lead',
+      'runtime:m1:tab-reservas-m1'
+    ])
+    expect(seen.labels.at(-1)?.count).toBe(3)
   })
 })

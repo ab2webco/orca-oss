@@ -1,5 +1,8 @@
 import { teamHostText } from '@/components/team-panel/team-card-text'
-import type { GameOwnerQuestion } from '../../../../shared/orchestrator-game-owner-questions'
+import {
+  gameOwnerQuestionTickets,
+  type GameOwnerQuestion
+} from '../../../../shared/orchestrator-game-owner-questions'
 import type { ActiveRightSidebarTab } from '../../../../shared/ui-chrome-types'
 import type {
   TeamLeadCard,
@@ -47,6 +50,24 @@ export function teamSidebarOpenQuestions(
   questions: readonly GameOwnerQuestion[]
 ): GameOwnerQuestion[] {
   return questions.filter((one) => !one.answer && !one.withdrawn)
+}
+
+/**
+ * The open questions no member already counts: a member whose ticket a question names waits on it
+ * in the Inbox, and needs the person once for it, so the team's badge counts it once (ORCA-1783).
+ */
+export function teamSidebarQuestionsBeyondMembers(
+  questions: readonly GameOwnerQuestion[],
+  members: readonly Pick<TeamMemberCard, 'ask' | 'ticket'>[]
+): GameOwnerQuestion[] {
+  const carried = new Set(
+    members.flatMap((card) =>
+      card.ask?.kind === 'inbox' && card.ticket ? [card.ticket.identifier.toUpperCase()] : []
+    )
+  )
+  return questions.filter(
+    (one) => !gameOwnerQuestionTickets(one).some((ticket) => carried.has(ticket.toUpperCase()))
+  )
 }
 
 export type TeamSidebarProjectRepo = {

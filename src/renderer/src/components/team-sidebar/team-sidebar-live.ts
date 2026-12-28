@@ -52,6 +52,11 @@ export function teamSidebarLiveOf(
       membersByLeadPane.set(lead, { ...seen, restored: (seen.restored ?? 0) + 1 })
       continue
     }
+    // Why: no host count stands for another agent's restored row, and this window cannot see its
+    // process; the worktree card and tab marks skip it too until a live hook confirms it (ORCA-1783).
+    if (!member && entry.restoredUnconfirmed === true) {
+      continue
+    }
     const working = card.status === 'working' ? 1 : 0
     const waiting = card.needsYou ? 1 : 0
     if (working + waiting > 0) {
@@ -74,12 +79,15 @@ export function teamSidebarLiveOf(
   return { byWorktree, membersByLeadPane }
 }
 
-/** The members a lead's row counts that no row here shows, from the count its badge reads. */
+/**
+ * The members a lead's row counts that no row here shows, from the count its badge reads. None for
+ * an offline host's lead: its last read is not live, as its row's zeroed counts say (ORCA-1783).
+ */
 export function teamSidebarLeadUnseen(
-  lead: Pick<TeamSidebarLeadRow, 'paneKey' | 'team'>,
+  lead: Pick<TeamSidebarLeadRow, 'paneKey' | 'team' | 'offline'>,
   live: TeamSidebarLive
 ): TeamSidebarLiveCount {
-  if (!lead.paneKey) {
+  if (!lead.paneKey || lead.offline) {
     return { working: 0, waiting: 0 }
   }
   const seen = live.membersByLeadPane.get(hostPaneKeyOf(lead.paneKey)) ?? NO_MEMBERS
@@ -100,7 +108,7 @@ export function teamSidebarLeadUnseen(
  */
 export function teamSidebarProjectLive(
   worktreeIds: readonly string[],
-  leads: readonly Pick<TeamSidebarLeadRow, 'paneKey' | 'team'>[],
+  leads: readonly Pick<TeamSidebarLeadRow, 'paneKey' | 'team' | 'offline'>[],
   live: TeamSidebarLive
 ): TeamSidebarLiveCount & { unseen: TeamSidebarLiveCount } {
   let working = 0
