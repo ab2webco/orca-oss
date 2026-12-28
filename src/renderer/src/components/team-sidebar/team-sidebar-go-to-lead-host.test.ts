@@ -11,7 +11,7 @@ const app = {
   keybindings: {},
   activeModal: 'none',
   activeView: 'terminal',
-  agentStatusByPaneKey: {},
+  agentStatusByPaneKey: new Map<string, { state: string }>(),
   setSidebarOpen: vi.fn(),
   setActiveView: vi.fn()
 }
@@ -27,29 +27,25 @@ vi.mock('../../../../shared/keybindings', () => ({
   keybindingMatchesAction: (id: string) => id === 'team.goToLead'
 }))
 // Why: the open project's lead here, its second lead on a paired host, which the shortcut reaches next.
+const BRUNO = {
+  key: 'runtime:m1:term_there',
+  hostId: 'runtime:m1',
+  handle: 'term_there',
+  paneKey: 'tab-there:1',
+  worktreeId: 'wt-there',
+  label: 'Bruno',
+  projectName: 'api-pagos-demo',
+  hostLabel: 'm1',
+  since: null,
+  unproven: false,
+  current: false,
+  team: null,
+  offline: false,
+  secondLead: true
+}
+const leadRows: { rows: unknown[] } = { rows: [BRUNO] }
 vi.mock('./use-team-sidebar-leads', () => ({
-  useTeamSidebarLeadRowsStore: {
-    getState: () => ({
-      rows: [
-        {
-          key: 'runtime:m1:term_there',
-          hostId: 'runtime:m1',
-          handle: 'term_there',
-          paneKey: 'tab-there:1',
-          worktreeId: 'wt-there',
-          label: 'Bruno',
-          projectName: 'api-pagos-demo',
-          hostLabel: 'm1',
-          since: null,
-          unproven: false,
-          current: false,
-          team: null,
-          offline: false,
-          secondLead: true
-        }
-      ]
-    })
-  }
+  useTeamSidebarLeadRowsStore: { getState: () => leadRows }
 }))
 
 const { useTeamSidebarShortcuts } = await import('./use-team-sidebar-shortcuts')
@@ -67,5 +63,25 @@ describe('Go to lead', () => {
       executionHostId: 'runtime:m1',
       name: 'Bruno'
     })
+  })
+
+  // Why: the status map is a Map; indexing it with [] read no lead as needing the person.
+  it('goes first to the lead whose own pane waits on the person', () => {
+    select.mockClear()
+    const quiet = {
+      ...BRUNO,
+      key: 'local:term_here',
+      hostId: 'local',
+      paneKey: 'tab-here:1',
+      label: 'Ana'
+    }
+    leadRows.rows = [quiet, BRUNO]
+    app.agentStatusByPaneKey.set('tab-there:1', { state: 'waiting' })
+    renderHook(() => useTeamSidebarShortcuts())
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'l' }))
+
+    expect(select).toHaveBeenCalledWith(expect.objectContaining({ paneKey: 'tab-there:1' }))
+    leadRows.rows = [BRUNO]
+    app.agentStatusByPaneKey.clear()
   })
 })

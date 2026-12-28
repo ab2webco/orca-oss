@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { AgentStatusEntry } from '../../../../shared/agent-status-types'
 import type { TeamMemberCard } from '../../../../shared/team-panel-model-types'
 import {
@@ -9,7 +9,15 @@ import {
 import { teamSidebarLeadTeamShown } from './team-sidebar-teams'
 
 const NOW = 1_000_000
-const LEAF = ['1', '2', '3', '4'].map((n) => `00000000-0000-4000-8000-00000000000${n}`)
+
+// Why a fixed clock: a row silent past 30 minutes counts idle, measured against now.
+beforeEach(() => {
+  vi.useFakeTimers({ now: NOW })
+})
+afterEach(() => {
+  vi.useRealTimers()
+})
+const LEAF = ['1', '2', '3', '4', '5'].map((n) => `00000000-0000-4000-8000-00000000000${n}`)
 
 function entry(paneKey: string, over: Partial<AgentStatusEntry> = {}): AgentStatusEntry {
   return {
@@ -32,14 +40,17 @@ describe('teamSidebarLiveOf', () => {
         // Why: an SSH host's replayed agent carries its worktree before any tab here.
         entry(`tab-ssh:${LEAF[0]}`, { worktreeId: 'w-ssh' }),
         entry(`tab-a:${LEAF[2]}`, { state: 'done' }),
-        // Why counted: its row reads working however long its command runs (ORCA-1783).
-        entry(`tab-a:${LEAF[3]}`, { updatedAt: NOW - 31 * 60 * 1000 })
+        // Why not counted: its row reads idle once silent past 30 minutes, so Working now does too (ORCA-1783).
+        entry(`tab-a:${LEAF[3]}`, { updatedAt: NOW - 31 * 60 * 1000 }),
+        entry(`tab-a:${LEAF[4]}`, { state: 'blocked', updatedAt: NOW - 31 * 60 * 1000 })
       ],
-      { 'w-a': [{ id: 'tab-a' }] }
+      { 'w-a': [{ id: 'tab-a' }] },
+      new Set(),
+      NOW
     )
 
     expect(Object.fromEntries(live.byWorktree)).toEqual({
-      'w-a': { working: 2, waiting: 1 },
+      'w-a': { working: 1, waiting: 1 },
       'w-ssh': { working: 1, waiting: 0 }
     })
   })

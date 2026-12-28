@@ -17,13 +17,19 @@ let source: unknown = { section: { kind: 'loading' }, retry: null }
 let agent: TeamSidebarAgentSelection = CLARA
 let knownWorktrees: string[] = []
 let statuses = new Map<string, unknown>()
+let layouts: Record<string, unknown> = {}
 const getKnownWorktreeById = vi.fn((worktreeId: string, _hostId?: string) =>
   knownWorktrees.includes(worktreeId) ? { id: worktreeId, repoId: 'r-reservas' } : undefined
 )
 
 vi.mock('@/store', () => ({
   useAppStore: (select: (s: unknown) => unknown) =>
-    select({ getKnownWorktreeById, agentStatusByPaneKey: statuses, repos: [] })
+    select({
+      getKnownWorktreeById,
+      agentStatusByPaneKey: statuses,
+      terminalLayoutsByTabId: layouts,
+      repos: []
+    })
 }))
 vi.mock('./use-team-sidebar-agent', () => ({ useTeamSidebarAgent: () => agent }))
 vi.mock('@/components/team-panel/use-team-panel-model', () => ({
@@ -59,6 +65,7 @@ beforeEach(() => {
   source = OPEN_TEAM
   knownWorktrees = ['w-reservas']
   statuses = new Map()
+  layouts = {}
   getKnownWorktreeById.mockClear()
 })
 
@@ -142,6 +149,7 @@ describe('a selected lead that is not the lead of the team read here', () => {
   it('reads as loading while its own workspace, held here, has its team read', () => {
     agent = SECOND
     knownWorktrees = ['w-reservas', 'w-reservas-m1']
+    layouts = { 'tab-reservas-m1': { root: { type: 'leaf', leafId: '1' } } }
     const { result } = renderHook(() => useTeamSidebarAgentCard())
     expect(result.current).toEqual({ state: 'loading' })
   })
@@ -166,5 +174,20 @@ describe('a selected lead that is not the lead of the team read here', () => {
     knownWorktrees = ['w-reservas', 'w-reservas-m1']
     const { result } = renderHook(() => useTeamSidebarAgentCard())
     expect(result.current).toEqual({ state: 'loading' })
+  })
+
+  it('reads gone once its pane has ended, never reading the team forever', () => {
+    agent = SECOND
+    knownWorktrees = ['w-reservas', 'w-reservas-m1']
+    layouts = { 'tab-reservas-m1': { root: { type: 'leaf', leafId: '2' } } }
+    const { result } = renderHook(() => useTeamSidebarAgentCard())
+    expect(result.current).toEqual({ state: 'gone', agent: SECOND })
+  })
+
+  it('reads gone when the read is no team and its pane has no status left', () => {
+    agent = { kind: 'lead', paneKey: 'tab-reservas:1', worktreeId: 'w-reservas' }
+    source = { section: { kind: 'ready', value: { kind: 'none' } }, retry: null }
+    const { result } = renderHook(() => useTeamSidebarAgentCard())
+    expect(result.current).toMatchObject({ state: 'gone' })
   })
 })

@@ -1,4 +1,5 @@
 import { useMemo } from 'react'
+import { useNow } from '@/components/dashboard/useNow'
 import { hostPaneKeyOf } from '@/components/team-panel/team-panel-lead-read'
 import { useAppStore } from '@/store'
 import { useGameInboxAppState } from '@/components/game-inbox/game-inbox-app-state'
@@ -32,7 +33,13 @@ type LiveInputs = Pick<
  * Why a string: the status map changes on every agent ping; the sidebar redraws only when a count
  * does. Why the cache: the store runs every selector on any change, so counting waits for its inputs.
  */
-function liveSignatureSelector(offlineLeads: ReadonlySet<string>): (state: LiveInputs) => string {
+// Why a clock: a silent row decays to idle at 30 minutes with no store change to redraw the count.
+const LIVE_REFRESH_MS = 30_000
+
+function liveSignatureSelector(
+  offlineLeads: ReadonlySet<string>,
+  now: number
+): (state: LiveInputs) => string {
   let last: { statuses: unknown; tabs: unknown; signature: string } | null = null
   return (state) => {
     if (last?.statuses === state.agentStatusByPaneKey && last.tabs === state.tabsByWorktree) {
@@ -41,7 +48,8 @@ function liveSignatureSelector(offlineLeads: ReadonlySet<string>): (state: LiveI
     const live = teamSidebarLiveOf(
       state.agentStatusByPaneKey.values(),
       state.tabsByWorktree,
-      offlineLeads
+      offlineLeads,
+      now
     )
     const signature = JSON.stringify([
       [...live.byWorktree],
@@ -103,9 +111,10 @@ export function useTeamSidebarProjectRows(leads: readonly TeamSidebarLeadRow[]):
     .map((lead) => hostPaneKeyOf(lead.paneKey ?? ''))
     .sort()
     .join('\n')
+  const now = useNow(LIVE_REFRESH_MS)
   const selectSignature = useMemo(
-    () => liveSignatureSelector(new Set(offlineKey ? offlineKey.split('\n') : [])),
-    [offlineKey]
+    () => liveSignatureSelector(new Set(offlineKey ? offlineKey.split('\n') : []), now),
+    [offlineKey, now]
   )
   const signature = useAppStore(selectSignature)
   const live = useMemo(() => liveOfSignature(signature), [signature])

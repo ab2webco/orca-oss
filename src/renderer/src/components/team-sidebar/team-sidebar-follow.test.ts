@@ -1,3 +1,4 @@
+import { toWebTerminalSurfaceTabId } from '../../../../shared/workspace-layout/terminal-surface-id'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const activate = vi.fn()
@@ -101,6 +102,22 @@ describe('selectTeamSidebarRow', () => {
     )
 
     expect(focusTab).toHaveBeenCalledWith('tab-lead', leaf)
+  })
+
+  it("a click on a paired host's lead brings forward its web terminal surface tab here", () => {
+    const leaf = '0b8f6a52-7d1e-4c3a-9f4e-2a6b1c9d8e7f'
+    const surface = toWebTerminalSurfaceTabId('host-tab')
+    fake.activeWorktreeId = 'wt-lead'
+    fake.activeWorkspaceExecutionHostId = null
+    fake.known = { 'wt-lead': null }
+    fake.tabsByWorktree = { 'wt-lead': [{ id: 'tab-shell' }, { id: surface }] }
+
+    selectTeamSidebarRow(
+      { kind: 'lead', paneKey: `host-tab:${leaf}`, worktreeId: 'wt-lead' },
+      { showTab: true }
+    )
+
+    expect(focusTab).toHaveBeenCalledWith(surface, leaf)
   })
 
   it('a member row and Back to the lead leave the center tab as it is (ORCA-1652)', () => {

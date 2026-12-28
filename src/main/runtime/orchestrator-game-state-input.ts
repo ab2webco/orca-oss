@@ -110,6 +110,8 @@ export type OrchestratorGameStateInput = {
   advisorOf?: (paneKey: string) => GameMemberAdvisor | null
   stewardOf?: (paneKey: string) => GameMemberSteward | null
   launchOf?: (paneKey: string) => GameMemberLaunch | null
+  /** The model and effort the lead's own session serves, from its hooks; never a configured choice. */
+  leadSessionModelOf?: (paneKey: string) => GameMemberLaunch | null
   /** A member's settled worker_done claims (ORCA-1597). */
   reportClaimsOf?: (paneKey: string) => WorkerReportClaims | null
   /** A pane's live subagents (ORCA-1012). */

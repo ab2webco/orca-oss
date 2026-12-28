@@ -1,6 +1,10 @@
 import { resolveAgentStatusWorktreeId } from '@/lib/agent-status-worktree-attribution'
 import { hostPaneKeyOf } from '@/components/team-panel/team-panel-lead-read'
-import type { AgentStatusEntry } from '../../../../shared/agent-status-types'
+import { isExplicitAgentStatusFresh } from '@/lib/pane-agent-evidence'
+import {
+  AGENT_STATUS_STALE_AFTER_MS,
+  type AgentStatusEntry
+} from '../../../../shared/agent-status-types'
 import type { TeamSidebarLeadRow } from './team-sidebar-leads'
 import {
   teamSidebarLeadMemberCardOf,
@@ -24,13 +28,15 @@ const NO_MEMBERS: TeamSidebarSeenMembers = { members: 0, working: 0, waiting: 0 
 /**
  * Counts by the status rows, not the tabs: a row carries its worktree even before (or without) a tab
  * here, as an SSH host's replayed agent or a CLI-launched worker does (ORCA-1757). Each row counts
- * as its card reads it, with no cut of its own, so Working now says what the rows say (ORCA-1783).
+ * by its row's own rule: a workspace agent row silent past AGENT_STATUS_STALE_AFTER_MS reads idle, so
+ * it counts neither working nor waiting; a member's card has no such decay (ORCA-1783).
  * `offlineLeads`: the pane keys (`hostPaneKeyOf`) of leads whose host did not answer the last read.
  */
 export function teamSidebarLiveOf(
   entries: Iterable<AgentStatusEntry>,
   tabsByWorktree: Readonly<Record<string, readonly { id: string }[]>>,
-  offlineLeads: ReadonlySet<string> = new Set()
+  offlineLeads: ReadonlySet<string> = new Set(),
+  now = Date.now()
 ): TeamSidebarLive {
   const worktreeIdByTabId = new Map<string, string>()
   for (const [worktreeId, tabs] of Object.entries(tabsByWorktree)) {
@@ -67,8 +73,10 @@ export function teamSidebarLiveOf(
     if (!member && entry.restoredUnconfirmed === true) {
       continue
     }
-    const working = card.status === 'working' ? 1 : 0
-    const waiting = card.needsYou ? 1 : 0
+    // Why members exempt: a member's card has no decay, so its count follows its card, as its lead's badge does.
+    const fresh = member || isExplicitAgentStatusFresh(entry, now, AGENT_STATUS_STALE_AFTER_MS)
+    const working = fresh && card.status === 'working' ? 1 : 0
+    const waiting = fresh && card.needsYou ? 1 : 0
     if (working + waiting > 0) {
       const count = byWorktree.get(worktreeId) ?? { working: 0, waiting: 0 }
       byWorktree.set(worktreeId, {

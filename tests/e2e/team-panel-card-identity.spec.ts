@@ -51,8 +51,6 @@ async function addAdvisorAndPr(app: ElectronApplication): Promise<void> {
           one.isLeader
             ? {
                 ...one,
-                // Why a session launch: the lead's card names only the model its session runs (57de272061f).
-                launch: { model: 'Opus 5.5', effort: 'medium', source: 'session' },
                 advisor: {
                   model: 'Opus 5.5',
                   effort: 'medium',
@@ -138,7 +136,9 @@ test('Team cards carry names, live detail and V28 status marks', async ({
       paneKey: pane.paneKey,
       worktreeId,
       state: 'working',
-      prompt: 'Lead the team'
+      prompt: 'Lead the team',
+      // Why: the lead's card names the model its own session reports, never a hand-made launch.
+      model: 'claude-opus-5-5'
     })
 
     const run = await client.call<{ run: { id: string } }>('orchestration.runCreate', {
@@ -234,6 +234,9 @@ test('Team cards carry names, live detail and V28 status marks', async ({
     ).toContainText('¿Mergeo #14 ahora?')
     await openLeadHome(orcaPage)
     // The model sits in the header's facts line in the UI font now, not mono (ORCA-1652 contract).
+    await expect(panel.locator('[data-agent-home-meta] [data-team-model]')).toContainText(
+      'Opus 5.5'
+    )
     await expect(panel.locator('[data-agent-home-meta] [data-team-model]')).not.toHaveCSS(
       'font-family',
       /mono/i

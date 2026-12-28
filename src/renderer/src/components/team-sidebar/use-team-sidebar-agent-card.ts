@@ -11,6 +11,7 @@ import type {
 import { LOCAL_EXECUTION_HOST_ID, type ExecutionHostId } from '../../../../shared/execution-host'
 import { teamSidebarLeadMemberCardOf } from './team-sidebar-lead-member-card'
 import { useTeamSidebarAgent } from './use-team-sidebar-agent'
+import { classifyPaneKeyLiveness } from '@/store/slices/agent-status/live-status/agent-status-capacity-eviction'
 import type { TeamSidebarAgentSelection } from './team-sidebar-agent-view'
 
 export type TeamSidebarAgentCard =
@@ -61,6 +62,24 @@ function isTeamLeadOf(team: TeamPanelGameModel | null, agent: TeamSidebarAgentSe
   return hostPaneKeyOf(team.lead.paneKey) === hostPaneKeyOf(agent.paneKey)
 }
 
+/**
+ * Whether a team read for this held lead can still land: it was just started (no pane key yet), or its
+ * pane still runs. An ended lead reads gone instead of "Reading the team…" for good (ORCA-1783).
+ */
+function leadReadCanLand(
+  state: Pick<AppState, 'terminalLayoutsByTabId' | 'agentStatusByPaneKey'>,
+  agent: TeamSidebarAgentSelection
+): boolean {
+  if (!agent.paneKey) {
+    return true
+  }
+  const liveness = classifyPaneKeyLiveness(state.terminalLayoutsByTabId)(agent.paneKey)
+  return (
+    liveness === 'live' ||
+    (liveness === 'unprovable' && state.agentStatusByPaneKey.has(agent.paneKey))
+  )
+}
+
 /** The selected lead or member's live card from the team model, and the project it works in. */
 export function useTeamSidebarAgentCard(): TeamSidebarAgentCard {
   const agent = useTeamSidebarAgent()
@@ -85,6 +104,9 @@ export function useTeamSidebarAgentCard(): TeamSidebarAgentCard {
       ? s.getKnownWorktreeById(agent.worktreeId, agent.executionHostId) !== undefined
       : false
   )
+  const leadCanLand = useAppStore((s) =>
+    agent?.kind === 'lead' ? leadReadCanLand(s, agent) : false
+  )
   if (!agent) {
     return { state: 'none' }
   }
@@ -98,14 +120,15 @@ export function useTeamSidebarAgentCard(): TeamSidebarAgentCard {
   const team = section.value.kind === 'team' ? section.value : null
   // Why: with two leads, the team read here may be the other lead's; its card is never this one's (ORCA-1783).
   if (agent.kind === 'lead' && !isTeamLeadOf(team, agent)) {
-    return leadHeldHere
-      ? { state: 'loading' }
-      : {
-          state: 'elsewhere',
-          agent,
-          name: agent.name ?? translate('teamPanel.lead.badge', 'Lead'),
-          hostId: agent.executionHostId ?? LOCAL_EXECUTION_HOST_ID
-        }
+    if (leadHeldHere) {
+      return leadCanLand ? { state: 'loading' } : { state: 'gone', agent }
+    }
+    return {
+      state: 'elsewhere',
+      agent,
+      name: agent.name ?? translate('teamPanel.lead.badge', 'Lead'),
+      hostId: agent.executionHostId ?? LOCAL_EXECUTION_HOST_ID
+    }
   }
   const member =
     agent.kind === 'member' ? team?.members.find((one) => one.paneKey === agent.paneKey) : null

@@ -133,6 +133,8 @@ export async function gameFleetOf(args: {
   stewardOf?: (paneKey: string) => GameMemberSteward | null
   /** The model and effort Orca dispatched a member on; read only for members. */
   launchOf?: (paneKey: string) => GameMemberLaunch | null
+  /** The model and effort the lead's own session serves; read only for the lead. */
+  leadSessionModelOf?: (paneKey: string) => GameMemberLaunch | null
   reportClaimsOf?: (paneKey: string) => WorkerReportClaims | null
   /** A pane's live subagents (ORCA-1012); read only for the lead and members. */
   subagentsOf?: (paneKey: string) => GameAgentSubagent[] | null
@@ -208,7 +210,12 @@ export async function gameFleetOf(args: {
       const teamPane = isMember || row.paneKey === leaderPaneKey
       const advisor = teamPane ? (args.advisorOf?.(row.paneKey) ?? null) : null
       const subagents = teamPane ? (args.subagentsOf?.(row.paneKey) ?? null) : null
-      const launch = isMember ? (args.launchOf?.(row.paneKey) ?? null) : null
+      // Why the lead's own session: its card names only what its terminal really runs (ORCA-1783).
+      const launch = isMember
+        ? (args.launchOf?.(row.paneKey) ?? null)
+        : row.paneKey === leaderPaneKey
+          ? (args.leadSessionModelOf?.(row.paneKey) ?? null)
+          : null
       const reportClaims = isMember ? (args.reportClaimsOf?.(row.paneKey) ?? null) : null
       // Why the lead too: its steward moves effort between watching, reviewing and deciding (ORCA-1606).
       const steward = teamPane ? (args.stewardOf?.(row.paneKey) ?? null) : null

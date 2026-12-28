@@ -55,7 +55,7 @@ const RUN: Partial<Record<KeybindingActionId, () => void>> = {
       (row) =>
         teamSidebarLeadStatus(
           row,
-          row.paneKey ? (panes[row.paneKey]?.state ?? null) : null,
+          row.paneKey ? (panes.get(row.paneKey)?.state ?? null) : null,
           row.current ? (openLead?.status ?? null) : null
         ) === 'attention'
     )

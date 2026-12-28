@@ -1,3 +1,4 @@
+import { toWebTerminalSurfaceTabId } from '../../../../shared/workspace-layout/terminal-surface-id'
 import { useAppStore } from '@/store'
 import { activateAndRevealWorktree } from '@/lib/worktree-activation'
 import { activateTabAndFocusPane } from '@/lib/activate-tab-and-focus-pane'
@@ -54,7 +55,11 @@ function focusAgentTab(paneKey: string | null): void {
   }
   const { activeWorktreeId, tabsByWorktree } = useAppStore.getState()
   const tabs = activeWorktreeId ? (tabsByWorktree[activeWorktreeId] ?? []) : []
-  if (tabs.some((tab) => tab.id === parsed.tabId)) {
-    activateTabAndFocusPane(parsed.tabId, parsed.leafId)
+  // Why the surface id too: a paired host's lead lives here in a web terminal surface tab.
+  const tabId = [parsed.tabId, toWebTerminalSurfaceTabId(parsed.tabId)].find((id) =>
+    tabs.some((tab) => tab.id === id)
+  )
+  if (tabId) {
+    activateTabAndFocusPane(tabId, parsed.leafId)
   }
 }

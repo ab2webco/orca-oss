@@ -68,15 +68,9 @@ describe('teamCardsOf', () => {
   })
 
   // ORCA-1783: the lead's card said Opus 5.5 while its terminal said Sonnet 5.6.
-  it("names the lead's model only from its session, never the project's pick", () => {
+  // The served half is proven on a host-built state in orchestrator-game-state-builder-fleet.test.ts.
+  it("never names the project's pick as the lead's model", () => {
     const config = { autostart: false, cap: 4, agent: 'claude', model: 'Opus 5.5', effort: 'high' }
-    const served = teamCardsOf(
-      state([{ ...lead, launch: { model: 'Sonnet 5.6', effort: 'medium', source: 'session' } }], {
-        lead: config
-      }),
-      new Set()
-    )
-    expect(served?.lead.model).toMatchObject({ label: 'Sonnet 5.6', source: 'session' })
     const unknown = teamCardsOf(state([lead], { lead: config }), new Set())
     expect(unknown?.lead.model).toBeNull()
   })

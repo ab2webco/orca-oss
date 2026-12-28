@@ -34431,6 +34431,18 @@ export class OrcaRuntimeService {
       advisorOf: (paneKey) => this.gameMemberAdvisors.of(paneKey, Date.now()),
       stewardOf: (paneKey) => this.gameMemberStewardFor(paneKey),
       launchOf: (paneKey) => this.gameMemberLaunchFor(paneKey),
+      leadSessionModelOf: (paneKey) => {
+        const entry = this.getAgentStatusSnapshotFn?.().find(
+          (one) => one.paneKey === paneKey && one.model
+        )
+        return entry
+          ? gameMemberLaunchOf({
+              model: entry.model,
+              effort: entry.effort ?? null,
+              source: 'session'
+            })
+          : null
+      },
       reportClaimsOf: (paneKey) => this.gameMemberReportClaimsFor(paneKey),
       subagentsOf: (paneKey) => gameSubagentsOf(this.getAgentStatusSnapshotFn?.() ?? [], paneKey),
       // Why no terminal too: a running pane keeps a 'live' record; the host's remote check is the same (ORCA-915).
