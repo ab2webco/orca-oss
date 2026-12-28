@@ -1,3 +1,4 @@
+import { createHash, randomUUID } from 'node:crypto'
 import {
   linkSync,
   mkdirSync,
@@ -16,7 +17,9 @@ export const MAIN_HANG_CAPTURE_LOCK_MAX_AGE_MS = 90_000
 // Why: a lock file that does not parse (a crash, a full disk) still counts as held for a moment.
 const UNREADABLE_LOCK_GRACE_MS = 5_000
 const LOCK_NAME = /^main-hang-\d+-capture\.lock$/
+// Why aside: builds before the takeover files set a lock aside under that name.
 const SCRATCH_NAME = /^main-hang-\d+-capture\.lock\..+\.(?:new|aside)$/
+const TAKEOVER_NAME = /^(main-hang-\d+-capture\.lock)\.([0-9a-f]{16})-\d+\.takeover$/
 const NO_HARD_LINK_CODES = new Set(['ENOTSUP', 'ENOSYS', 'EPERM'])
 
 export type MainHangCaptureLock = { ownerPid: number; reportPath: string; startedAt: number }
@@ -51,9 +54,9 @@ export function mainHangCaptureLockPath(recordDir: string, pid: number): string 
 }
 
 let scratchSequence = 0
-function scratchPath(lockPath: string, kind: 'new' | 'aside'): string {
+function scratchPath(lockPath: string): string {
   scratchSequence += 1
-  return `${lockPath}.${process.pid}-${scratchSequence}.${kind}`
+  return `${lockPath}.${process.pid}-${scratchSequence}.new`
 }
 
 function errorCode(error: unknown): string | undefined {
@@ -72,13 +75,22 @@ function readLockText(lockPath: string): string | null {
   }
 }
 
+// Why a nonce: no lock text ever comes back once changed, so a takeover file of an old text stays spent.
+function lockText(lock: MainHangCaptureLock): string {
+  return JSON.stringify({ ...lock, nonce: randomUUID() })
+}
+
 function parseLock(text: string | null): MainHangCaptureLock | null {
   try {
-    const value = JSON.parse(text ?? '') as Partial<MainHangCaptureLock>
-    return Number.isInteger(value.ownerPid) &&
-      typeof value.reportPath === 'string' &&
-      Number.isFinite(value.startedAt)
-      ? (value as MainHangCaptureLock)
+    const { ownerPid, reportPath, startedAt } = JSON.parse(
+      text ?? ''
+    ) as Partial<MainHangCaptureLock>
+    return typeof ownerPid === 'number' &&
+      Number.isInteger(ownerPid) &&
+      typeof reportPath === 'string' &&
+      typeof startedAt === 'number' &&
+      Number.isFinite(startedAt)
+      ? { ownerPid, reportPath, startedAt }
       : null
   } catch {
     return null
@@ -91,7 +103,7 @@ function readLock(lockPath: string): MainHangCaptureLock | null {
 
 /** Creates the lock holding text, or returns false when one exists; nobody ever reads it half written. */
 function createLock(lockPath: string, text: string): boolean {
-  const scratch = scratchPath(lockPath, 'new')
+  const scratch = scratchPath(lockPath)
   writeFileSync(scratch, text, { flag: 'wx' })
   try {
     linkSync(scratch, lockPath)
@@ -119,43 +131,12 @@ function createLock(lockPath: string, text: string): boolean {
 }
 
 function replaceLock(lockPath: string, text: string): void {
-  const scratch = scratchPath(lockPath, 'new')
+  const scratch = scratchPath(lockPath)
   writeFileSync(scratch, text, { flag: 'wx' })
   try {
     renameSync(scratch, lockPath)
   } finally {
     rmSync(scratch, { force: true })
-  }
-}
-
-/**
- * Removes the lock only while it still reads `expected`. Why: deleting by path after a read would
- * delete a lock another claimant created in between, and then both would capture (ORCA-1820 C2).
- * The rename is atomic, so only one remover gets the file; a lock that changed is put back.
- */
-function removeLockIfUnchanged(lockPath: string, expected: string): boolean {
-  const aside = scratchPath(lockPath, 'aside')
-  try {
-    renameSync(lockPath, aside)
-  } catch (error) {
-    if (errorCode(error) === 'ENOENT') {
-      return false
-    }
-    throw error
-  }
-  try {
-    const current = readLockText(aside)
-    if (current === expected) {
-      return true
-    }
-    // Why: null means a prune took the scratch file mid-takeover; the path is free again either way.
-    if (current !== null) {
-      // Why createLock: it works without hard links too (ORCA-1820 MF1), and leaves a newer claim standing.
-      createLock(lockPath, current)
-    }
-    return false
-  } finally {
-    rmSync(aside, { force: true })
   }
 }
 
@@ -181,6 +162,72 @@ function isLeftOver(
   )
 }
 
+function versionKey(text: string): string {
+  return createHash('sha256').update(text).digest('hex').slice(0, 16)
+}
+
+function takeoverPath(lockPath: string, key: string, index: number): string {
+  return `${lockPath}.${key}-${index}.takeover`
+}
+
+/**
+ * Wins the one right to change the lock from the text `key` names, or returns null while a live process
+ * has it. Why never delete a dead claimant's file here: a second remover could delete a live one with
+ * it; the next index is free instead, and the files go once that text is gone.
+ */
+function claimTakeover(
+  lockPath: string,
+  key: string,
+  deps: MainHangCaptureLockDeps
+): number | null {
+  const text = lockText({ ownerPid: process.pid, reportPath: '', startedAt: deps.now() })
+  for (let index = 0; ; index += 1) {
+    const path = takeoverPath(lockPath, key, index)
+    if (createLock(path, text)) {
+      return index
+    }
+    const held = readLockText(path)
+    if (held === null || !isLeftOver(path, parseLock(held), deps)) {
+      return null
+    }
+  }
+}
+
+/**
+ * Changes the lock from `expected` to `next` (or removes it when next is null), only if it still reads
+ * `expected`. Why in place: a lock moved off its path even for a moment let a third claimant in
+ * (ORCA-1820 C-a), and a delete after a read deleted a newer claim (C2).
+ */
+function changeLockIfUnchanged(
+  lockPath: string,
+  expected: string,
+  next: string | null,
+  deps: MainHangCaptureLockDeps
+): boolean {
+  const key = versionKey(expected)
+  const index = claimTakeover(lockPath, key, deps)
+  if (index === null) {
+    return false
+  }
+  const unchanged = readLockText(lockPath) === expected
+  try {
+    if (!unchanged) {
+      return false
+    }
+    if (next === null) {
+      rmSync(lockPath, { force: true })
+    } else {
+      replaceLock(lockPath, next)
+    }
+    return true
+  } finally {
+    // Why: once `expected` is replaced every takeover file of it is spent; before that only ours is ours.
+    for (let spent = unchanged ? 0 : index; spent <= index; spent += 1) {
+      rmSync(takeoverPath(lockPath, key, spent), { force: true })
+    }
+  }
+}
+
 /**
  * Claims the capture of one stalled pid. With adopt, a lock naming the same record is taken over:
  * the detached capture a CLI process starts runs under the lock that process claimed for it.
@@ -192,7 +239,7 @@ export function claimMainHangCapture(
   adopt = false
 ): MainHangCaptureClaim {
   mkdirSync(dirname(lockPath), { recursive: true })
-  const text = JSON.stringify(lock)
+  const text = lockText(lock)
   let holder: MainHangCaptureLock | null = null
   for (let attempt = 0; attempt < 2; attempt += 1) {
     if (createLock(lockPath, text)) {
@@ -203,35 +250,51 @@ export function claimMainHangCapture(
       continue
     }
     holder = parseLock(held)
-    if (adopt && holder?.reportPath === lock.reportPath) {
-      replaceLock(lockPath, text)
-      return { claimed: true }
-    }
-    if (!isLeftOver(lockPath, holder, deps)) {
+    const adopting = adopt && holder?.reportPath === lock.reportPath
+    // Why: a capture whose process died must not block the next one.
+    if (!adopting && !isLeftOver(lockPath, holder, deps)) {
       return { claimed: false, holder }
     }
-    // Why: a capture whose process died must not block the next one.
-    removeLockIfUnchanged(lockPath, held)
+    if (changeLockIfUnchanged(lockPath, held, text, deps)) {
+      return { claimed: true }
+    }
   }
   return { claimed: false, holder: readLock(lockPath) ?? holder }
 }
 
-/** Hands the lock to another process (the detached capture), if it still names this record. */
+/**
+ * Hands the lock to another process (the detached capture), if it still names this record. Why no
+ * takeover file: the only other writer of this live lock is that capture adopting it, with the same
+ * owner, and making it wait on this pass could leave it without the lock.
+ */
 export function passMainHangCapture(lockPath: string, reportPath: string, ownerPid: number): void {
   const holder = readLock(lockPath)
   if (holder?.reportPath === reportPath) {
-    replaceLock(lockPath, JSON.stringify({ ...holder, ownerPid }))
+    replaceLock(lockPath, lockText({ ...holder, ownerPid }))
   }
 }
 
-export function releaseMainHangCapture(lockPath: string, reportPath: string): void {
+export function releaseMainHangCapture(
+  lockPath: string,
+  reportPath: string,
+  deps: MainHangCaptureLockDeps = defaultMainHangCaptureLockDeps
+): void {
   const held = readLockText(lockPath)
   if (held !== null && parseLock(held)?.reportPath === reportPath) {
-    removeLockIfUnchanged(lockPath, held)
+    changeLockIfUnchanged(lockPath, held, null, deps)
   }
 }
 
-/** Removes locks a crashed capture left in the record folder, and scratch files older than any capture. */
+/** A takeover file is spent once the lock text it names is gone; an unreadable lock tells nothing. */
+function isSpentTakeover(recordDir: string, match: RegExpExecArray): boolean {
+  const current = readLockText(join(recordDir, match[1]))
+  return current === null || (current !== '' && versionKey(current) !== match[2])
+}
+
+/**
+ * Removes locks a crashed capture left in the record folder, takeover files of lock texts that are
+ * gone, and scratch files older than any capture.
+ */
 export function pruneLeftOverMainHangCaptureLocks(
   recordDir: string,
   deps: MainHangCaptureLockDeps = defaultMainHangCaptureLockDeps
@@ -239,14 +302,19 @@ export function pruneLeftOverMainHangCaptureLocks(
   for (const name of readdirSync(recordDir)) {
     const path = join(recordDir, name)
     try {
-      if (SCRATCH_NAME.test(name)) {
+      const takeover = TAKEOVER_NAME.exec(name)
+      if (takeover) {
+        if (isSpentTakeover(recordDir, takeover)) {
+          rmSync(path, { force: true })
+        }
+      } else if (SCRATCH_NAME.test(name)) {
         if (lockAgeMs(path, deps.now()) > MAIN_HANG_CAPTURE_LOCK_MAX_AGE_MS) {
           rmSync(path, { force: true })
         }
       } else if (LOCK_NAME.test(name)) {
         const held = readLockText(path)
         if (held !== null && isLeftOver(path, parseLock(held), deps)) {
-          removeLockIfUnchanged(path, held)
+          changeLockIfUnchanged(path, held, null, deps)
         }
       }
     } catch {

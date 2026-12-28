@@ -1,4 +1,5 @@
 import { spawn } from 'node:child_process'
+import { createHash } from 'node:crypto'
 import type * as NodeFs from 'node:fs'
 import {
   chmodSync,
@@ -142,20 +143,27 @@ describe('main hang capture lock', () => {
     expect(JSON.parse(readFileSync(lockPath, 'utf8')).reportPath).toBe('b.txt')
   })
 
-  // ORCA-1820 C-c: a rename keeps the stale lock's old mtime, so a prune may take the aside file mid-takeover.
-  it('claims a stale lock without throwing when a prune removes it while it is set aside', () => {
+  // ORCA-1820 C-c: a prune that runs while a claim takes over a stale lock must neither throw nor let a second claim in.
+  it('claims a stale lock without throwing while a prune runs at every step of the takeover', () => {
     const DEAD = 4242
     claimMainHangCapture(lockPath, lock('stale.txt', DEAD), alive)
     const old = new Date(Date.now() - 10 * 60_000)
     utimesSync(lockPath, old, old)
     const deadOwner = { now: () => Date.now(), isAlive: (pid: number) => pid !== DEAD }
-    fsHooks.afterRename = (_from, to) => {
-      if (to.endsWith('.aside')) {
-        fsHooks.afterRename = null
+    let pruning = false
+    const prune = (): void => {
+      if (!pruning) {
+        pruning = true
         pruneLeftOverMainHangCaptureLocks(dirname(lockPath), deadOwner)
+        pruning = false
       }
     }
+    fsHooks.afterRename = prune
+    fsHooks.afterRead = prune
     expect(claimMainHangCapture(lockPath, lock('a.txt'), deadOwner)).toEqual({ claimed: true })
+    fsHooks.afterRename = null
+    fsHooks.afterRead = null
+    expect(JSON.parse(readFileSync(lockPath, 'utf8')).reportPath).toBe('a.txt')
     expect(readdirSync(dirname(lockPath))).toEqual(['main-hang-633-capture.lock'])
   })
 
@@ -208,6 +216,86 @@ describe('main hang capture lock', () => {
       })
       expect(JSON.parse(readFileSync(lockPath, 'utf8')).reportPath).toBe('a.txt')
       expect(readdirSync(join(dir, 'logs'))).toEqual(['main-hang-633-capture.lock'])
+    })
+
+    // A third claimant used to win while a late remover held the fresh lock set aside (C-a).
+    it('never lets a third claimant in while a late taker acts on the lock another just made', () => {
+      staleLock()
+      const winners: string[] = []
+      const claim = (reportPath: string, ownerPid: number): void => {
+        const result = claimMainHangCapture(lockPath, lock(reportPath, ownerPid), {
+          now: () => Date.now(),
+          isAlive: (pid) => pid !== DEAD
+        })
+        if (result.claimed) {
+          winners.push(reportPath)
+        }
+      }
+      let thirdClaiming = false
+      // Why: after every rename and read the late taker makes, a third claimant tries its luck.
+      const third = (): void => {
+        if (!thirdClaiming) {
+          thirdClaiming = true
+          claim('c.txt', 300)
+          thirdClaiming = false
+        }
+      }
+      let taken = false
+      const late = claimMainHangCapture(lockPath, lock('a.txt', 100), {
+        now: () => Date.now(),
+        isAlive: (pid) => {
+          if (pid === DEAD && !taken) {
+            taken = true
+            claim('b.txt', 200)
+            fsHooks.afterRename = third
+            fsHooks.afterRead = third
+          }
+          return pid !== DEAD
+        }
+      })
+      fsHooks.afterRename = null
+      fsHooks.afterRead = null
+      expect(late.claimed).toBe(false)
+      expect(winners).toEqual(['b.txt'])
+      expect(JSON.parse(readFileSync(lockPath, 'utf8')).reportPath).toBe('b.txt')
+      expect(readdirSync(join(dir, 'logs'))).toEqual(['main-hang-633-capture.lock'])
+    })
+
+    it('takes over past a takeover file a crashed claimant left, but never past a live one', () => {
+      staleLock()
+      const staleText = readFileSync(lockPath, 'utf8')
+      const key = createHash('sha256').update(staleText).digest('hex').slice(0, 16)
+      const takeoverFile = (index: number, ownerPid: number): string => {
+        const path = `${lockPath}.${key}-${index}.takeover`
+        writeFileSync(path, JSON.stringify({ ownerPid, reportPath: '', startedAt: Date.now() }))
+        return path
+      }
+      const LIVE = 777
+      takeoverFile(0, LIVE)
+      const deadOwner = { now: () => Date.now(), isAlive: (pid: number) => pid !== DEAD }
+      expect(claimMainHangCapture(lockPath, lock('a.txt', 100), deadOwner).claimed).toBe(false)
+      expect(readFileSync(lockPath, 'utf8')).toBe(staleText)
+      takeoverFile(0, DEAD)
+      takeoverFile(1, DEAD)
+      expect(claimMainHangCapture(lockPath, lock('a.txt', 100), deadOwner)).toEqual({
+        claimed: true
+      })
+      expect(JSON.parse(readFileSync(lockPath, 'utf8')).reportPath).toBe('a.txt')
+      expect(readdirSync(join(dir, 'logs'))).toEqual(['main-hang-633-capture.lock'])
+    })
+
+    it('prunes takeover files only once the lock they name is gone', () => {
+      staleLock()
+      const key = createHash('sha256')
+        .update(readFileSync(lockPath, 'utf8'))
+        .digest('hex')
+        .slice(0, 16)
+      const current = `main-hang-633-capture.lock.${key}-0.takeover`
+      const spent = 'main-hang-633-capture.lock.0123456789abcdef-0.takeover'
+      writeFileSync(join(dir, 'logs', current), JSON.stringify(lock('', DEAD)))
+      writeFileSync(join(dir, 'logs', spent), JSON.stringify(lock('', DEAD)))
+      pruneLeftOverMainHangCaptureLocks(join(dir, 'logs'), alive)
+      expect(readdirSync(join(dir, 'logs')).sort()).toEqual(['main-hang-633-capture.lock', current])
     })
 
     it('one wins when the other already took it over before it looked', () => {
