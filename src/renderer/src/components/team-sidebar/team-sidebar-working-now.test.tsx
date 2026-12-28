@@ -11,8 +11,18 @@ import {
 } from './team-sidebar-working-now'
 
 vi.mock('./team-sidebar-agent-tabs', () => ({
-  TeamSidebarAgentTabs: ({ worktreeId, show }: { worktreeId: string; show: string }) => (
-    <div data-testid="agent-tabs">{`${worktreeId}:${show}`}</div>
+  TeamSidebarAgentTabs: ({
+    worktreeId,
+    show,
+    hide
+  }: {
+    worktreeId: string
+    show: string
+    hide?: ReadonlySet<string>
+  }) => (
+    <div data-testid="agent-tabs" data-hide={[...(hide ?? [])].join(',')}>
+      {`${worktreeId}:${show}`}
+    </div>
   )
 }))
 
@@ -60,7 +70,8 @@ const live = {
     ['w-koombea-ci', { working: 1, waiting: 1 }],
     ['w-lead', { working: 1, waiting: 0 }]
   ]),
-  membersByLeadPane: new Map([['lead:1', { members: 1, working: 1, waiting: 0 }]])
+  membersByLeadPane: new Map([['lead:1', { members: 1, working: 1, waiting: 0 }]]),
+  offlineMembers: new Set<string>()
 }
 
 const NONE: ReadonlySet<string> = new Set()
@@ -147,6 +158,24 @@ describe('TeamSidebarWorkingNow', () => {
     expect(team?.textContent).toBe("2 in Run home's team")
     fireEvent.click(team!)
     expect(onSelectLead).toHaveBeenCalledWith(lead)
+  })
+
+  // Why: an offline host's lead's member read unreachable in its row, yet the list showed it working.
+  it("leaves an offline host's lead's members out of the tabs it opens to", () => {
+    const { container } = render(
+      <TeamSidebarWorkingNow
+        rows={rows}
+        shownBelow={NONE}
+        live={{ ...live, offlineMembers: new Set(['tab-m1:leaf']) }}
+        now={0}
+        onSelectLead={vi.fn()}
+      />
+    )
+    fireEvent.click(container.querySelector('[data-team-sidebar-working-now] button')!)
+
+    const tabs = screen.getAllByTestId('agent-tabs')
+    expect(tabs.length).toBeGreaterThan(0)
+    expect(tabs.map((one) => one.getAttribute('data-hide'))).toEqual(tabs.map(() => 'tab-m1:leaf'))
   })
 
   it('draws nothing while no agent works', () => {

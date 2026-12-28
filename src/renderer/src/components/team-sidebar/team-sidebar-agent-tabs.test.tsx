@@ -48,6 +48,19 @@ describe('TeamSidebarAgentTabs', () => {
     expect(working.getAllByRole('button').map((one) => one.textContent)).toEqual(['a'])
   })
 
+  it("draws none of the tabs it is told to hide, such as an offline host's lead's members", () => {
+    const view = render(
+      <TeamSidebarAgentTabs
+        worktreeId="w"
+        hostId="local"
+        show="live"
+        now={0}
+        hide={new Set(['a'])}
+      />
+    )
+    expect(view.getAllByRole('button').map((one) => one.textContent)).toEqual(['b'])
+  })
+
   it("opens a tab on its workspace's host, and on this computer as before", () => {
     const remote = render(
       <TeamSidebarAgentTabs worktreeId="w" hostId="runtime:m1" show="live" now={0} />

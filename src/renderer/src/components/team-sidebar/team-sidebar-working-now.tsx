@@ -93,6 +93,7 @@ export function TeamSidebarWorkingNow({
                     hostId={one.hostId}
                     show="working"
                     now={now}
+                    hide={live.offlineMembers}
                   />
                 ))}
               {row.leads.map((lead) => {

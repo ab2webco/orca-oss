@@ -39,12 +39,15 @@ function LeadRow({
   row,
   openTeamStatus,
   openLeadName,
+  countsQuestions,
   now,
   onSelect
 }: {
   row: TeamSidebarLeadRow
   openTeamStatus: TeamStatus | null
   openLeadName: string | null
+  /** False when another row already counts its project's owner questions. */
+  countsQuestions: boolean
   now: number
   onSelect: (row: TeamSidebarLeadRow) => void
 }): React.JSX.Element {
@@ -54,8 +57,13 @@ function LeadRow({
   const paneStateStartedAt = useAppStore((s) =>
     row.paneKey ? (s.agentStatusByPaneKey.get(row.paneKey)?.stateStartedAt ?? null) : null
   )
-  const questions = useTeamSidebarProjectQuestions(row.projectName)
-  const { open, toggle } = useTeamSidebarTeamOpen(row.projectName, row.current)
+  const projectQuestions = useTeamSidebarProjectQuestions(row.projectName)
+  const questions = countsQuestions ? projectQuestions : 0
+  // Why its own key: a second lead's chevron would open and close the project's team too (ORCA-1783).
+  const { open, toggle } = useTeamSidebarTeamOpen(
+    row.secondLead ? row.key : row.projectName,
+    row.current
+  )
   const cards = useTeamSidebarLeadMemberCards(row)
   // Why the members shown first: they update live, the host's count every 30 s (ORCA-1783).
   const team = teamSidebarLeadTeamShown(row.team, cards)
@@ -118,6 +126,14 @@ export function TeamSidebarLeads({
   if (rows.length === 0) {
     return null
   }
+  // Why: one owner question counts on one row, the project's team's or its first lead's (ORCA-1783).
+  const questionRows = new Set(
+    rows
+      .filter((row) => !row.secondLead)
+      .filter(
+        (row, index, kept) => kept.findIndex((one) => one.projectName === row.projectName) === index
+      )
+  )
   return (
     <section data-team-sidebar-section="leads">
       {heading ? (
@@ -134,6 +150,7 @@ export function TeamSidebarLeads({
             row={row}
             openTeamStatus={openTeamStatus}
             openLeadName={openLeadName}
+            countsQuestions={questionRows.has(row)}
             now={now}
             onSelect={onSelect}
           />

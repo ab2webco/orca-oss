@@ -55,6 +55,11 @@ export type TeamSidebarLeadRow = {
   team: TeamSidebarLeadTeam | null
   /** Its host did not answer the last read, so its state is unknown (ORCA-1783). */
   offline: boolean
+  /**
+   * Another lead of the open project than the one its team draws: it keeps its own name, status, open
+   * state and highlight, and the team's row counts the project's questions (ORCA-1783).
+   */
+  secondLead?: true
 }
 
 /**
@@ -156,6 +161,16 @@ export function teamSidebarLeadStatus(
   }
 }
 
+/** The open project's other leads, as rows of their own: not the open team's (ORCA-1783). */
+function withSecondLeads(
+  rows: readonly TeamSidebarLeadRow[],
+  drawn: TeamSidebarLeadRow | undefined
+): TeamSidebarLeadRow[] {
+  return rows.map((row) =>
+    row.current && row !== drawn ? { ...row, current: false, secondLead: true } : row
+  )
+}
+
 /**
  * The leads the Team list draws as rows: with the open project's team read, every lead but the one
  * its team block draws, so a second lead of the project on another host stays listed; before that
@@ -166,15 +181,18 @@ export function teamSidebarLeadRowsListed(
   rows: readonly TeamSidebarLeadRow[],
   teamLeadPaneKey: string | null
 ): TeamSidebarLeadRow[] {
+  const current = rows.filter((row) => row.current)
   if (teamLeadPaneKey === null) {
-    return [...rows.filter((row) => row.current), ...rows.filter((row) => !row.current)]
+    return withSecondLeads([...current, ...rows.filter((row) => !row.current)], current[0])
   }
   const key = hostPaneKeyOf(teamLeadPaneKey)
-  const current = rows.filter((row) => row.current)
   // Why a fallback: a row whose pane key this window cannot match is still the one the block draws.
   const drawn =
     current.find((row) => row.paneKey !== null && hostPaneKeyOf(row.paneKey) === key) ?? current[0]
-  return rows.filter((row) => row !== drawn)
+  return withSecondLeads(
+    rows.filter((row) => row !== drawn),
+    drawn
+  )
 }
 
 /** The open project's lead, on this computer or a paired host; null when no host runs one. */
@@ -189,7 +207,12 @@ export function workspacesLeadRows(
   rows: readonly TeamSidebarLeadRow[],
   listedLeadPaneKey: string | null
 ): TeamSidebarLeadRow[] {
-  return listedLeadPaneKey === null
-    ? [...rows]
-    : rows.filter((row) => row.paneKey !== listedLeadPaneKey)
+  if (listedLeadPaneKey === null) {
+    return [...rows]
+  }
+  const drawn = rows.find((row) => row.paneKey === listedLeadPaneKey)
+  return withSecondLeads(
+    rows.filter((row) => row !== drawn),
+    drawn
+  )
 }

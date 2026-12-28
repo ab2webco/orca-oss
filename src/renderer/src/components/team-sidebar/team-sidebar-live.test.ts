@@ -83,7 +83,8 @@ describe('teamSidebarProjectLive', () => {
       ['w-1', { working: 2, waiting: 1 }],
       ['w-other', { working: 5, waiting: 0 }]
     ]),
-    membersByLeadPane: new Map([['lead:1', { members: 1, working: 1, waiting: 0 }]])
+    membersByLeadPane: new Map([['lead:1', { members: 1, working: 1, waiting: 0 }]]),
+    offlineMembers: new Set<string>()
   }
 
   it("adds the members a lead's host counts that no row here shows", () => {
@@ -168,6 +169,24 @@ describe("Working now counts exactly the agents its project's rows show working"
     expect(badge).toBe(2)
     // The lead and the plain agent in w-l, beside the badge's two members.
     expect(count.working).toBe(1 + 1 + badge)
+  })
+
+  // Why: a paired host's lead went offline; its two members read unreachable, yet its project said 2 working.
+  it("counts none of an offline host's lead's members, in its project or any worktree", () => {
+    const offline = new Set([lead])
+    const live = teamSidebarLiveOf(entries, tabs, offline)
+    const count = teamSidebarProjectLive(
+      ['w-l', 'w-m1', 'w-m2'],
+      [{ paneKey: lead, team: { members: 2, working: 2, waiting: 0 }, offline: true }],
+      live
+    )
+
+    // The lead's own pane and the plain agent stay: only the members read unreachable.
+    expect(count.working).toBe(2)
+    expect(live.byWorktree.has('w-m1')).toBe(false)
+    expect(live.byWorktree.has('w-m2')).toBe(false)
+    expect(live.membersByLeadPane.has(lead)).toBe(false)
+    expect([...live.offlineMembers].sort()).toEqual([`tab-m1:${LEAF[1]}`, `tab-m2:${LEAF[1]}`])
   })
 })
 

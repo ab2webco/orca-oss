@@ -15,6 +15,8 @@ export type TeamSidebarLive = {
   byWorktree: ReadonlyMap<string, TeamSidebarLiveCount>
   /** Members shown here, by their lead's pane key as its host writes it. */
   membersByLeadPane: ReadonlyMap<string, TeamSidebarSeenMembers>
+  /** Members of an offline host's lead, by pane key as `hostPaneKeyOf` reads it: they count nowhere. */
+  offlineMembers: ReadonlySet<string>
 }
 
 const NO_MEMBERS: TeamSidebarSeenMembers = { members: 0, working: 0, waiting: 0 }
@@ -23,10 +25,12 @@ const NO_MEMBERS: TeamSidebarSeenMembers = { members: 0, working: 0, waiting: 0 
  * Counts by the status rows, not the tabs: a row carries its worktree even before (or without) a tab
  * here, as an SSH host's replayed agent or a CLI-launched worker does (ORCA-1757). Each row counts
  * as its card reads it, with no cut of its own, so Working now says what the rows say (ORCA-1783).
+ * `offlineLeads`: the pane keys (`hostPaneKeyOf`) of leads whose host did not answer the last read.
  */
 export function teamSidebarLiveOf(
   entries: Iterable<AgentStatusEntry>,
-  tabsByWorktree: Readonly<Record<string, readonly { id: string }[]>>
+  tabsByWorktree: Readonly<Record<string, readonly { id: string }[]>>,
+  offlineLeads: ReadonlySet<string> = new Set()
 ): TeamSidebarLive {
   const worktreeIdByTabId = new Map<string, string>()
   for (const [worktreeId, tabs] of Object.entries(tabsByWorktree)) {
@@ -36,6 +40,7 @@ export function teamSidebarLiveOf(
   }
   const byWorktree = new Map<string, TeamSidebarLiveCount>()
   const membersByLeadPane = new Map<string, TeamSidebarSeenMembers>()
+  const offlineMembers = new Set<string>()
   for (const entry of entries) {
     // Why a worktree first: a member's row is drawn only with one, so it is seen only with one.
     const worktreeId = resolveAgentStatusWorktreeId(entry, worktreeIdByTabId)
@@ -46,6 +51,11 @@ export function teamSidebarLiveOf(
     const parent = entry.orchestration?.parentPaneKey
     const lead = parent ? hostPaneKeyOf(parent) : null
     const member = lead !== null && lead !== hostPaneKeyOf(entry.paneKey)
+    // Why: its row reads unreachable with its lead's host, so it is not working here (ORCA-1783).
+    if (member && offlineLeads.has(lead)) {
+      offlineMembers.add(hostPaneKeyOf(entry.paneKey))
+      continue
+    }
     // Why: a member's restored prompt is not seen here; its lead's host count says if it still waits.
     if (member && card.restoredPrompt) {
       const seen = membersByLeadPane.get(lead) ?? NO_MEMBERS
@@ -76,7 +86,7 @@ export function teamSidebarLiveOf(
       })
     }
   }
-  return { byWorktree, membersByLeadPane }
+  return { byWorktree, membersByLeadPane, offlineMembers }
 }
 
 /**

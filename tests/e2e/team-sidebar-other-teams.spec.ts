@@ -49,8 +49,16 @@ function leadSeed(project: string, worktreeId: string, extra: Partial<TeamSideba
   } satisfies TeamSidebarSeed
 }
 
-/** The lead's own pane and its members, as this window's agent status sees them. */
-async function seedPanes(page: Page, worktreeId: string, members: readonly Member[]) {
+/**
+ * The lead's own pane and its members, as this window's agent status sees them; the members in their
+ * own seeded worktrees unless `memberWorktreeId` puts them in one a project holds.
+ */
+async function seedPanes(
+  page: Page,
+  worktreeId: string,
+  members: readonly Member[],
+  memberWorktreeId?: string
+) {
   await page.evaluate(
     ({ lead, worktreeId, members }) => {
       const store = window.__store!.getState()
@@ -90,7 +98,7 @@ async function seedPanes(page: Page, worktreeId: string, members: readonly Membe
       members: members.map((one) => ({
         ...one,
         paneKey: `seedmember${one.n}:${uuid(one.n)}`,
-        worktreeId: `wt-seed-m${one.n}`
+        worktreeId: memberWorktreeId ?? `wt-seed-m${one.n}`
       }))
     }
   )
@@ -224,7 +232,16 @@ test("another project's members read as the open team's, agree with their lead, 
   await shot(orcaPage, testInfo, 'es-3-4-other-team-open')
   await shot(orcaPage, testInfo, 'es-3-4-other-team-open', 220)
 
-  // Item 5: its host goes offline; its members claim nothing live.
+  // Item 5: its host goes offline; its members claim nothing live, nor in any count.
+  // Why the open worktree: a project's "N working" counts only its own worktrees' rows.
+  await seedPanes(orcaPage, 'wt-seed-7', PAGOS_MEMBERS, open.worktreeId)
+  const workingNow = orcaPage.locator('[data-team-sidebar-working-now]')
+  const busy = async (): Promise<number> =>
+    (await workingNow.count()) === 0
+      ? 0
+      : Number(await workingNow.getAttribute('data-team-sidebar-working-now'))
+  await expect.poll(busy, { message: 'the two members never counted working' }).toBeGreaterThan(1)
+  const online = await busy()
   await setTeamSidebarSeed(electronApp, {
     ...leadSeed(PAGOS, 'wt-seed-7', { leadsFail: true }),
     ...openSeed
@@ -237,5 +254,8 @@ test("another project's members read as the open team's, agree with their lead, 
     await expect(act).not.toHaveText(/Trabajando|Te espera|Ejecutando|Editando/)
   }
   await expect(pagos.locator('[data-team-sidebar-lead-member] [data-asks]')).toHaveCount(0)
+  await expect
+    .poll(busy, { message: "an offline host's members still counted working" })
+    .toBe(online - PAGOS_MEMBERS.length)
   await shot(orcaPage, testInfo, 'es-5-offline-host-members')
 })

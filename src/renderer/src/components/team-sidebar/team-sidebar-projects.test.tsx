@@ -58,7 +58,8 @@ const ROWS = [
 
 const LIVE: TeamSidebarLive = {
   byWorktree: new Map([['w-koombea-ci', { working: 1, waiting: 1 }]]),
-  membersByLeadPane: new Map()
+  membersByLeadPane: new Map(),
+  offlineMembers: new Set<string>()
 }
 
 async function renderSection(onSelect = vi.fn(), rows: TeamSidebarProjectRow[] = ROWS) {

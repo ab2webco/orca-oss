@@ -1,4 +1,5 @@
 import { useMemo } from 'react'
+import { hostPaneKeyOf } from '@/components/team-panel/team-panel-lead-read'
 import { useAppStore } from '@/store'
 import { useGameInboxAppState } from '@/components/game-inbox/game-inbox-app-state'
 import { getRepoExecutionHostId, LOCAL_EXECUTION_HOST_ID } from '../../../../shared/execution-host'
@@ -31,25 +32,38 @@ type LiveInputs = Pick<
  * Why a string: the status map changes on every agent ping; the sidebar redraws only when a count
  * does. Why the cache: the store runs every selector on any change, so counting waits for its inputs.
  */
-function liveSignatureSelector(): (state: LiveInputs) => string {
+function liveSignatureSelector(offlineLeads: ReadonlySet<string>): (state: LiveInputs) => string {
   let last: { statuses: unknown; tabs: unknown; signature: string } | null = null
   return (state) => {
     if (last?.statuses === state.agentStatusByPaneKey && last.tabs === state.tabsByWorktree) {
       return last.signature
     }
-    const live = teamSidebarLiveOf(state.agentStatusByPaneKey.values(), state.tabsByWorktree)
-    const signature = JSON.stringify([[...live.byWorktree], [...live.membersByLeadPane]])
+    const live = teamSidebarLiveOf(
+      state.agentStatusByPaneKey.values(),
+      state.tabsByWorktree,
+      offlineLeads
+    )
+    const signature = JSON.stringify([
+      [...live.byWorktree],
+      [...live.membersByLeadPane],
+      [...live.offlineMembers]
+    ])
     last = { statuses: state.agentStatusByPaneKey, tabs: state.tabsByWorktree, signature }
     return signature
   }
 }
 
 function liveOfSignature(signature: string): TeamSidebarLive {
-  const [byWorktree, membersByLeadPane] = JSON.parse(signature) as [
+  const [byWorktree, membersByLeadPane, offlineMembers] = JSON.parse(signature) as [
     [string, TeamSidebarLiveCount][],
-    [string, TeamSidebarSeenMembers][]
+    [string, TeamSidebarSeenMembers][],
+    string[]
   ]
-  return { byWorktree: new Map(byWorktree), membersByLeadPane: new Map(membersByLeadPane) }
+  return {
+    byWorktree: new Map(byWorktree),
+    membersByLeadPane: new Map(membersByLeadPane),
+    offlineMembers: new Set(offlineMembers)
+  }
 }
 
 /** Open owner questions per project name, from every host's Inbox read. */
@@ -83,7 +97,16 @@ export function useTeamSidebarProjectRows(leads: readonly TeamSidebarLeadRow[]):
   const unlinkedByHost = useAppStore((s) => s.pairedHostUnlinkedRepoIds)
   const hostLabelOf = useTeamSidebarHostLabel()
   // Why no clock: a row counts as its card reads it, with no age cut to re-run (ORCA-1783).
-  const selectSignature = useMemo(() => liveSignatureSelector(), [])
+  // Why a string key: the leads array is new on every read, its offline ones rarely change.
+  const offlineKey = leads
+    .filter((lead) => lead.offline && lead.paneKey)
+    .map((lead) => hostPaneKeyOf(lead.paneKey ?? ''))
+    .sort()
+    .join('\n')
+  const selectSignature = useMemo(
+    () => liveSignatureSelector(new Set(offlineKey ? offlineKey.split('\n') : [])),
+    [offlineKey]
+  )
   const signature = useAppStore(selectSignature)
   const live = useMemo(() => liveOfSignature(signature), [signature])
   const questions = useQuestionsByProject()

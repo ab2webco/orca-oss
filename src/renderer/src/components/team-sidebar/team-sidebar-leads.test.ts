@@ -130,6 +130,14 @@ describe('workspacesLeadRows', () => {
     expect(workspacesLeadRows([open], 'pane-lead')).toEqual([])
   })
 
+  it("lists the open project's other lead as a row of its own, not the open team's", () => {
+    const open = { ...lead('helpdesk', 'pane-lead'), current: true }
+    const second = { ...lead('helpdesk', 'pane-m1'), key: 'm1', current: true }
+    expect(workspacesLeadRows([open, second], 'pane-lead')).toEqual([
+      { ...second, current: false, secondLead: true }
+    ])
+  })
+
   it('keeps every lead while no team row draws one', () => {
     const rows = [lead('helpdesk', 'pane-lead'), lead('orca-oss', null)]
     expect(workspacesLeadRows(rows, null)).toEqual(rows)
@@ -175,8 +183,21 @@ describe('teamSidebarLeadRowsListed', () => {
       paneKey: 'pane-m1'
     }
     const other = lead('cineco', false)
-    expect(teamSidebarLeadRowsListed([here, there, other], here.paneKey)).toEqual([there, other])
-    expect(teamSidebarLeadRowsListed([here, there, other], there.paneKey)).toEqual([here, other])
+    // Why not current: only the lead its team block draws is the open team's (ORCA-1783 review).
+    const second = (row: TeamSidebarLeadRow) => ({ ...row, current: false, secondLead: true })
+    expect(teamSidebarLeadRowsListed([here, there, other], here.paneKey)).toEqual([
+      second(there),
+      other
+    ])
+    expect(teamSidebarLeadRowsListed([here, there, other], there.paneKey)).toEqual([
+      second(here),
+      other
+    ])
+    expect(teamSidebarLeadRowsListed([here, there, other], null)).toEqual([
+      here,
+      second(there),
+      other
+    ])
   })
 })
 
