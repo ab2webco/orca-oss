@@ -336,7 +336,8 @@
   },
   "reactDoctor": {
     "rules": {
-      "react-doctor/js-combine-iterations": "off"
+      "react-doctor/js-combine-iterations": "off",
+      "react-doctor/rerender-state-only-in-handlers": "off"
     }
   }
 }
