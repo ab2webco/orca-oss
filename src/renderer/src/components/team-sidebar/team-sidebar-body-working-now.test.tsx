@@ -80,7 +80,8 @@ const seen = vi.hoisted(() => ({
   labels: [] as { count: number }[],
   members: [] as unknown[],
   questions: [] as unknown[],
-  extraLeads: [] as unknown[]
+  extraLeads: [] as unknown[],
+  teamLeadPaneKey: null as string | null
 }))
 
 vi.mock('@/store', () => ({
@@ -107,7 +108,11 @@ vi.mock('@/components/team-panel/use-team-panel-model', () => ({
         value: {
           kind: 'team',
           projectName: openProject,
-          lead: { paneKey: lead.paneKey, worktreeId: lead.worktreeId, name: 'Lead' },
+          lead: {
+            paneKey: seen.teamLeadPaneKey ?? lead.paneKey,
+            worktreeId: lead.worktreeId,
+            name: 'Lead'
+          },
           members: seen.members,
           stopped: false,
           machines: null
@@ -187,6 +192,7 @@ afterEach(() => {
   seen.members = []
   seen.questions = []
   seen.extraLeads = []
+  seen.teamLeadPaneKey = null
 })
 
 describe('the Working now line over every team', () => {
@@ -255,6 +261,25 @@ describe('a second lead of the open project on another host', () => {
       'local:tab-pagos-lead',
       'runtime:m1:tab-reservas-m1'
     ])
+    expect(seen.labels.at(-1)?.count).toBe(3)
+  })
+
+  // ORCA-1783, fourth review N4: with two and no match, both are listed, so the block adds none.
+  it('counts each lead once when the team read names neither of the open project leads', () => {
+    openProject = 'app-reservas-demo'
+    state.activeWorktreeId = 'w-reservas'
+    seen.teamLeadPaneKey = `tab-unmatched:${LEAF}`
+    seen.extraLeads = [
+      {
+        ...leadRow('app-reservas-demo', 'w-reservas-m1', 'tab-reservas-m1'),
+        key: 'runtime:m1:tab-reservas-m1',
+        hostId: 'runtime:m1'
+      }
+    ]
+
+    render(<TeamSidebarBody />)
+
+    expect(seen.leads.at(-1)?.rows).toHaveLength(3)
     expect(seen.labels.at(-1)?.count).toBe(3)
   })
 })

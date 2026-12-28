@@ -7,8 +7,6 @@ export const TeamSidebarProjectPrefsUpdate = z
     chip: z.enum(TEAM_SIDEBAR_PROJECT_CHIPS),
     hostId: z.string().max(500).nullable(),
     pinned: z.array(z.string().max(500)).max(200),
-    othersOpen: z.boolean(),
-    teamsOpen: z.array(z.string().max(500)).max(200).optional(),
-    teamsClosed: z.array(z.string().max(500)).max(200).optional()
+    othersOpen: z.boolean()
   })
   .strict()

@@ -3,14 +3,10 @@
 import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { create } from 'zustand'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import type { AgentStatusEntry } from '../../../../shared/agent-status-types'
-import {
-  DEFAULT_TEAM_SIDEBAR_PROJECT_PREFS,
-  type TeamSidebarProjectPrefs
-} from '../../../../shared/team-sidebar-project-prefs'
 import { teamSidebarLeadRowsListed, type TeamSidebarLeadRow } from './team-sidebar-leads'
+import { useTeamSidebarTeamChoicesStore } from './team-sidebar-team-open-store'
 
 const NOW = Date.now()
 const HERE_PANE = 'tab-here:00000000-0000-4000-8000-000000000001'
@@ -23,16 +19,6 @@ const hoisted = vi.hoisted(() => ({
   agent: null as unknown
 }))
 
-const prefsStore = create<{ prefs: TeamSidebarProjectPrefs }>(() => ({
-  prefs: DEFAULT_TEAM_SIDEBAR_PROJECT_PREFS
-}))
-
-vi.mock('./team-sidebar-project-prefs-store', () => ({
-  useTeamSidebarProjectPrefs: () => prefsStore((s) => s.prefs),
-  updateTeamSidebarProjectPrefs: (
-    change: (prefs: TeamSidebarProjectPrefs) => TeamSidebarProjectPrefs
-  ) => prefsStore.setState((s) => ({ prefs: change(s.prefs) }))
-}))
 vi.mock('@/store', () => ({
   useAppStore: (pick: (s: unknown) => unknown) =>
     pick({
@@ -105,7 +91,7 @@ afterEach(async () => {
   document.body.innerHTML = ''
 })
 beforeEach(() => {
-  prefsStore.setState({ prefs: DEFAULT_TEAM_SIDEBAR_PROJECT_PREFS })
+  useTeamSidebarTeamChoicesStore.setState({ open: [], closed: [] }, true)
   hoisted.statuses = new Map([status(HERE_PANE, 'waiting'), status(THERE_PANE, 'working')])
   hoisted.leads = []
   hoisted.roster = null
@@ -220,7 +206,7 @@ describe('two leads of one project', () => {
   })
 
   it('keeps a choice saved by project name until the lead has one of its own', async () => {
-    prefsStore.setState({ prefs: { ...DEFAULT_TEAM_SIDEBAR_PROJECT_PREFS, teamsOpen: ['cineco'] } })
+    useTeamSidebarTeamChoicesStore.setState({ open: ['cineco'], closed: [] }, true)
     const away = [here, there].map((row) => ({ ...row, current: false, projectName: 'cineco' }))
     const view = await list(away)
 

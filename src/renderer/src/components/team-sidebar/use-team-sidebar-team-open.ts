@@ -1,27 +1,28 @@
 import { useCallback } from 'react'
 import {
-  updateTeamSidebarProjectPrefs,
-  useTeamSidebarProjectPrefs
-} from './team-sidebar-project-prefs-store'
+  updateTeamSidebarTeamChoices,
+  useTeamSidebarTeamChoicesStore
+} from './team-sidebar-team-open-store'
 import { teamSidebarTeamOpen, withTeamSidebarTeamOpen } from './team-sidebar-teams'
 
 /**
- * Whether a team in the Team list shows its members, and the toggle that saves the choice under `key`.
- * `savedAs`: the project name an earlier choice for it was kept under, read when `key` has none.
+ * Whether a team in the Team list shows its members, and the toggle that keeps the choice under `key`
+ * on this device. `savedAs`: the project name an earlier choice for it was kept under, read when `key`
+ * has none.
  */
 export function useTeamSidebarTeamOpen(
   key: string,
   savedAs: string | null,
   openProject: boolean
 ): { open: boolean; toggle: () => void } {
-  const prefs = useTeamSidebarProjectPrefs()
+  const choices = useTeamSidebarTeamChoicesStore()
   const open = teamSidebarTeamOpen(
-    prefs,
+    choices,
     savedAs === null || savedAs === key ? [key] : [key, savedAs],
     openProject
   )
   const toggle = useCallback(
-    () => updateTeamSidebarProjectPrefs((before) => withTeamSidebarTeamOpen(before, key, !open)),
+    () => updateTeamSidebarTeamChoices((before) => withTeamSidebarTeamOpen(before, key, !open)),
     [key, open]
   )
   return { open, toggle }

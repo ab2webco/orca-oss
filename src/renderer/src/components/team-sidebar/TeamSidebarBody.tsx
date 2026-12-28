@@ -204,6 +204,12 @@ export function TeamSidebarBody(): React.JSX.Element {
     () => teamSidebarLeadRowsListed(leads, teamLeadPaneKey),
     [leads, teamLeadPaneKey]
   )
+  const drawnLead = useMemo(
+    () => teamSidebarDrawnLead(leads, teamLeadPaneKey),
+    [leads, teamLeadPaneKey]
+  )
+  // Why: with the open project's leads listed and none drawn, the block's lead is one of the rows.
+  const blockLeadCount = team && !drawnLead && leads.some((row) => row.current) ? 0 : 1
   // Why: the open team's lead leads its team block, so the Leads list holds the others (ORCA-1783).
   const otherLeads = useMemo(
     () => (teamLeadPaneKey === null ? leads.filter((row) => !row.current) : leadRows),
@@ -234,7 +240,7 @@ export function TeamSidebarBody(): React.JSX.Element {
       <TeamView
         team={team}
         projectName={openRow?.name ?? team.projectName}
-        leadKey={teamSidebarDrawnLead(leads, teamLeadPaneKey)?.key ?? null}
+        leadKey={drawnLead?.key ?? null}
       />
     )
   } else if (section.kind === 'loading') {
@@ -302,7 +308,7 @@ export function TeamSidebarBody(): React.JSX.Element {
         {team && otherLeads.length > 0 ? (
           <TeamSidebarSectionLabel
             title={translate('teamSidebar.leads.title', 'Leads')}
-            count={otherLeads.length + 1}
+            count={otherLeads.length + blockLeadCount}
             shortcuts={goToLead}
           />
         ) : null}

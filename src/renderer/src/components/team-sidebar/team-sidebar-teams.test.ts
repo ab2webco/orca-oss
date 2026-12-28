@@ -1,59 +1,40 @@
 import { describe, expect, it } from 'vitest'
 import {
-  DEFAULT_TEAM_SIDEBAR_PROJECT_PREFS,
-  normalizeTeamSidebarProjectPrefs
-} from '../../../../shared/team-sidebar-project-prefs'
-import {
   teamSidebarOtherLeadState,
   teamSidebarTeamCountsText,
   teamSidebarTeamOpen,
   withTeamSidebarTeamOpen
 } from './team-sidebar-teams'
 
+const NONE = { open: [], closed: [] }
+
 // ORCA-1783: every lead in the Team list is a team that opens and closes on its own.
 describe('teamSidebarTeamOpen', () => {
   it("starts with the open project's team open and the others closed", () => {
-    const prefs = DEFAULT_TEAM_SIDEBAR_PROJECT_PREFS
-    expect(teamSidebarTeamOpen(prefs, ['orca-oss'], true)).toBe(true)
-    expect(teamSidebarTeamOpen(prefs, ['cineco'], false)).toBe(false)
+    expect(teamSidebarTeamOpen(NONE, ['orca-oss'], true)).toBe(true)
+    expect(teamSidebarTeamOpen(NONE, ['cineco'], false)).toBe(false)
   })
 
   it('keeps each choice on its own, several open at once, the open project closed too', () => {
-    let prefs = withTeamSidebarTeamOpen(DEFAULT_TEAM_SIDEBAR_PROJECT_PREFS, 'cineco', true)
-    prefs = withTeamSidebarTeamOpen(prefs, 'tambora', true)
-    prefs = withTeamSidebarTeamOpen(prefs, 'orca-oss', false)
-    expect(teamSidebarTeamOpen(prefs, ['cineco'], false)).toBe(true)
-    expect(teamSidebarTeamOpen(prefs, ['tambora'], false)).toBe(true)
-    expect(teamSidebarTeamOpen(prefs, ['orca-oss'], true)).toBe(false)
-    prefs = withTeamSidebarTeamOpen(prefs, 'cineco', false)
-    expect(teamSidebarTeamOpen(prefs, ['cineco'], false)).toBe(false)
-    expect(teamSidebarTeamOpen(prefs, ['tambora'], false)).toBe(true)
+    let choices = withTeamSidebarTeamOpen(NONE, 'cineco', true)
+    choices = withTeamSidebarTeamOpen(choices, 'tambora', true)
+    choices = withTeamSidebarTeamOpen(choices, 'orca-oss', false)
+    expect(teamSidebarTeamOpen(choices, ['cineco'], false)).toBe(true)
+    expect(teamSidebarTeamOpen(choices, ['tambora'], false)).toBe(true)
+    expect(teamSidebarTeamOpen(choices, ['orca-oss'], true)).toBe(false)
+    choices = withTeamSidebarTeamOpen(choices, 'cineco', false)
+    expect(teamSidebarTeamOpen(choices, ['cineco'], false)).toBe(false)
+    expect(teamSidebarTeamOpen(choices, ['tambora'], false)).toBe(true)
   })
 
-  it('survives a reload: the saved choice reads back as it was written', () => {
-    const prefs = withTeamSidebarTeamOpen(
-      withTeamSidebarTeamOpen(DEFAULT_TEAM_SIDEBAR_PROJECT_PREFS, 'cineco', true),
-      'orca-oss',
+  it("reads a lead's own choice before one kept by project name", () => {
+    const choices = withTeamSidebarTeamOpen(
+      withTeamSidebarTeamOpen(NONE, 'cineco', true),
+      'lead-2',
       false
     )
-    const read = normalizeTeamSidebarProjectPrefs(JSON.parse(JSON.stringify(prefs)))!
-    expect(teamSidebarTeamOpen(read, ['cineco'], false)).toBe(true)
-    expect(teamSidebarTeamOpen(read, ['orca-oss'], true)).toBe(false)
-    expect(normalizeTeamSidebarProjectPrefs({ teamsOpen: [7, '', 'a', 'a'] })?.teamsOpen).toEqual([
-      'a'
-    ])
-  })
-})
-
-// Why: an older host's strict prefs schema drops the whole value for a field it does not know.
-describe('withTeamSidebarTeamOpen', () => {
-  it('writes no empty list of open or closed teams', () => {
-    const opened = withTeamSidebarTeamOpen(DEFAULT_TEAM_SIDEBAR_PROJECT_PREFS, 'cineco', true)
-    expect(opened.teamsOpen).toEqual(['cineco'])
-    expect(opened).not.toHaveProperty('teamsClosed')
-    const closed = withTeamSidebarTeamOpen(opened, 'cineco', false)
-    expect(closed.teamsClosed).toEqual(['cineco'])
-    expect(closed).not.toHaveProperty('teamsOpen')
+    expect(teamSidebarTeamOpen(choices, ['lead-2', 'cineco'], false)).toBe(false)
+    expect(teamSidebarTeamOpen(choices, ['lead-1', 'cineco'], false)).toBe(true)
   })
 })
 

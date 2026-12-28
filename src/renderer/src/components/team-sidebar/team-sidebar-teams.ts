@@ -6,52 +6,43 @@ import type {
   TeamMemberCard,
   TeamStatus
 } from '../../../../shared/team-panel-model-types'
-import type { TeamSidebarProjectPrefs } from '../../../../shared/team-sidebar-project-prefs'
 import type { TeamSidebarLeadRow, TeamSidebarLeadTeam } from './team-sidebar-leads'
 import {
   teamSidebarLeadMemberCounts,
   teamSidebarLeadTeamCountsOf
 } from './team-sidebar-lead-member-card'
-
-// Why a cap: the names are saved in the UI state, which must not grow without bound.
-const MAX_TEAMS = 200
+import type { TeamSidebarTeamChoices } from './team-sidebar-team-open-store'
 
 /**
  * Whether a team shows its members: the person's choice for the first name that has one, so a lead's
  * own choice wins over one saved by project name, else open for the open project (ORCA-1783).
  */
 export function teamSidebarTeamOpen(
-  prefs: Pick<TeamSidebarProjectPrefs, 'teamsOpen' | 'teamsClosed'>,
+  choices: TeamSidebarTeamChoices,
   names: readonly string[],
   openProject: boolean
 ): boolean {
   for (const name of names) {
-    if (prefs.teamsClosed?.includes(name)) {
+    if (choices.closed.includes(name)) {
       return false
     }
-    if (prefs.teamsOpen?.includes(name)) {
+    if (choices.open.includes(name)) {
       return true
     }
   }
   return openProject
 }
 
-/** The prefs with one team opened or closed; every other team keeps its own choice. */
+/** The choices with one team opened or closed; every other team keeps its own choice. */
 export function withTeamSidebarTeamOpen(
-  prefs: TeamSidebarProjectPrefs,
+  choices: TeamSidebarTeamChoices,
   name: string,
   open: boolean
-): TeamSidebarProjectPrefs {
-  const without = (names: readonly string[] | undefined): string[] =>
-    (names ?? []).filter((one) => one !== name)
-  const teamsOpen = open ? [name, ...without(prefs.teamsOpen)] : without(prefs.teamsOpen)
-  const teamsClosed = open ? without(prefs.teamsClosed) : [name, ...without(prefs.teamsClosed)]
-  const { teamsOpen: _open, teamsClosed: _closed, ...rest } = prefs
-  // Why no empty list: an older host's strict prefs schema drops the whole value for a field it lacks.
+): TeamSidebarTeamChoices {
+  const without = (names: readonly string[]): string[] => names.filter((one) => one !== name)
   return {
-    ...rest,
-    ...(teamsOpen.length > 0 ? { teamsOpen: teamsOpen.slice(0, MAX_TEAMS) } : {}),
-    ...(teamsClosed.length > 0 ? { teamsClosed: teamsClosed.slice(0, MAX_TEAMS) } : {})
+    open: open ? [name, ...without(choices.open)] : without(choices.open),
+    closed: open ? without(choices.closed) : [name, ...without(choices.closed)]
   }
 }
 
