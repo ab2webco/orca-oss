@@ -148,8 +148,31 @@ function runtimeWithLeadPane(
     }
   }))
   const leads = runtime.getGameLeads()
+  const mobile = runtime as unknown as {
+    findPtyForMobileTerminalTab: (
+      worktreeId: string,
+      tab: unknown,
+      options: { allowWorktreeOnlyMatch: boolean }
+    ) => { ptyId: string } | null
+  }
   return {
+    runtime,
     userDataDir: userData.dir,
+    /** The PTY a phone's snapshot of the lead's tab resolves to, as the renderer publishes it. */
+    mobileLeadPty: () =>
+      mobile.findPtyForMobileTerminalTab(
+        WORKTREE_ID,
+        {
+          type: 'terminal',
+          id: LEAD.tabId,
+          title: 'Claude',
+          parentTabId: LEAD.tabId,
+          leafId: LEAD.leafId,
+          parentLayout: session.terminalLayoutsByTabId[LEAD.tabId],
+          isActive: true
+        },
+        { allowWorktreeOnlyMatch: true }
+      )?.ptyId ?? null,
     lead: restartedFrom ? null : handleOf(LEAD),
     caller: handleOf(CALLER),
     /** The renderer drops an exited pane's ptyId from its graph, unless it has not seen the exit yet. */
@@ -292,6 +315,21 @@ describe('game lead liveness, through the runtime', () => {
       registered: false,
       live: { handle: (await after.listed())[0] }
     })
+  })
+
+  // Why: binding only its pane key left the phone with no terminal for it and a CLI close retiring nothing.
+  it('keeps a lead restored through its layout PTY reachable from the phone and closed by its own tab', async () => {
+    const before = runtimeWithLeadPane('pty-lead')
+    await before.claimFrom(before.lead!)
+    const after = runtimeWithLeadPane('pty-lead', null, before.userDataDir)
+    expect(after.mobileLeadPty()).toBe('pty-lead')
+
+    const [handle] = await after.listed()
+
+    expect(after.mobileLeadPty()).toBe('pty-lead')
+    const retire = vi.spyOn(after.runtime, 'retireExplicitlyClosedTerminalTab')
+    await expect(after.runtime.closeTerminal(handle)).resolves.toMatchObject({ tabId: LEAD.tabId })
+    expect(retire).toHaveBeenCalledWith(WORKTREE_ID, LEAD.tabId)
   })
 
   // Why each: the saved layout may name a PTY that is not this pane's to take (ORCA-1821 F4).

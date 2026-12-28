@@ -39960,21 +39960,37 @@ describe('OrcaRuntimeService', () => {
       return { row: row!, shown: gameAgentOf(row!, leadKey).state, waiting: team.waiting }
     }
 
-    it('reads idle, and leaves its host count, once the installed daemon no longer lists its local PTY', async () => {
-      const read = await restoredRowOf({
-        connectionId: null,
-        savedPtyId: 'pty-old',
-        daemonLists: false,
-        registered: false
-      })
-      expect(read.row.noLiveTerminal).toBe(true)
-      expect(read).toMatchObject({ shown: 'idle', waiting: 0 })
-    })
+    // Why WSL too: its hooks come through a relay connection, yet its PTY is this host's daemon's.
+    it.each([
+      ['local', null],
+      ['WSL-relayed', 'wsl:ubuntu-1']
+    ])(
+      'reads idle, and leaves its host count, once the installed daemon no longer lists its %s PTY',
+      async (_name, connectionId) => {
+        const read = await restoredRowOf({
+          connectionId,
+          savedPtyId: 'pty-old',
+          daemonLists: false,
+          registered: false
+        })
+        expect(read.row.noLiveTerminal).toBe(true)
+        expect(read).toMatchObject({ shown: 'idle', waiting: 0 })
+      }
+    )
 
     it.each([
       [
         'alive: its tab has not mounted, but the daemon still runs its PTY',
         { connectionId: null, savedPtyId: 'pty-old', daemonLists: true, registered: true }
+      ],
+      [
+        'alive: its WSL hooks come through a relay, and the daemon still runs its PTY',
+        {
+          connectionId: 'wsl:ubuntu-1',
+          savedPtyId: 'pty-old',
+          daemonLists: true,
+          registered: false
+        }
       ],
       [
         'unknown: its SSH relay dropped',

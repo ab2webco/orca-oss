@@ -21495,10 +21495,11 @@ export class OrcaRuntimeService {
 
     // Why (ORCA-1783): only a local PTY the read inventory lacks is gone; an SSH one or an unread inventory is unknown.
     // Why the daemon check: until its provider replaces the in-process one, the local list is empty.
+    // Why WSL as local: its relay only carries hooks, and its PTY is this host's daemon's, as the stale filter reads it.
     const restoredPtyGone = (paneKey: string, connectionId: string | null): boolean => {
       const pane = parsePaneKey(paneKey)
       if (
-        connectionId !== null ||
+        (connectionId !== null && !isWslHookRelayConnectionId(connectionId)) ||
         freshPtyLiveness === null ||
         !this.canRecoverPersistentLocalPtysFn() ||
         !pane
@@ -33002,10 +33003,12 @@ export class OrcaRuntimeService {
     const ownTab = session?.tabsByWorktree?.[pty?.worktreeId ?? '']?.some(
       (tab) => tab.id === parsed?.tabId
     )
-    if (!pty?.connected || !ownTab || this.isSshOwnedPtyId(pty.ptyId) || pty.paneKey) {
+    if (!parsed || !pty?.connected || !ownTab || this.isSshOwnedPtyId(pty.ptyId) || pty.paneKey) {
       return null
     }
-    // Why bind it: its listing and Team row open the pane by this key, as an adopted orphan's does.
+    // Why bind both: its listing and Team row open the pane by this key, and the phone and a close find
+    // its tab by the tab id, as an adopted orphan's are (ORCA-1783).
+    pty.tabId = parsed.tabId
     pty.paneKey = paneKey
     return this.issuePtyHandle(pty)
   }
