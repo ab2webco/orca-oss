@@ -1,5 +1,6 @@
 // Runs under `claude plugin test`: Haiku decides when a member compacts, the ceiling backs it (ORCA-1768).
 import { describe, expect } from 'claude-code/testing'
+import type { On } from 'claude-code'
 import { test } from './test-budget'
 import {
   bash,
@@ -30,6 +31,20 @@ type Row = {
   reason?: string
 }
 const rows = (world: World) => (world.memory.contextSteward ?? []) as Row[]
+type AfterHook = (s: unknown, e: { ms: number }, next: unknown) => unknown
+/** Records the delay of every `$.clock.after` the mod arms, so a test reads it without waiting it out. */
+const recordingAfters = (on: On, afters: number[]): On => {
+  const register = on as unknown as (event: string, ...rest: unknown[]) => unknown
+  return ((event: string, ...rest: unknown[]) => {
+    const hook = rest.at(-1) as AfterHook
+    return event === 'clock.after'
+      ? register(event, ...rest.slice(0, -1), ((s, e, next) => {
+          afters.push(e.ms)
+          return hook(s, e, next)
+        }) satisfies AfterHook)
+      : register(event, ...rest)
+  }) as unknown as On
+}
 const withHaiku = (tokens: number[], ...replies: (string | null)[]): World => ({
   ...worldOf(tokens),
   haiku: replies
@@ -197,6 +212,22 @@ describe('the context steward on a cold cache', () => {
       expect(world.asked).toHaveLength(1)
     }
   )
+
+  // Why the delay and not a wait: an hour of mock time is one hook on the 10 s budget (ORCA-1832).
+  const IDLE_AFTER = { '1h': 60 * MINUTE + 5000, '5m': 5 * MINUTE + 5000 } as const
+  for (const [ttl, other] of [
+    ['1h', '5m'],
+    ['5m', '1h']
+  ] as const) {
+    test(`arms the idle check just past a ${ttl} TTL`, ACTIVE, async ($, on) => {
+      const afters: number[] = []
+      const world = { ...withHaiku([200_000], verdict('wait')), ttl }
+      const clock = await start($, recordingAfters(on, afters), world)
+      await turnEnd($, clock)
+      expect(afters).toContain(IDLE_AFTER[ttl])
+      expect(afters).not.toContain(IDLE_AFTER[other])
+    })
+  }
 })
 
 describe('the safety ceiling', () => {
