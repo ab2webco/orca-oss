@@ -1,7 +1,9 @@
-import { describe, expect, it } from 'vitest'
+import type { EngineInterface } from 'claude-code'
+import { beforeEach, describe, expect, it } from 'vitest'
 
 import { contextCostOf } from '../hooks/steward-context-cost'
-import { fixedPrefixOf } from '../hooks/steward-context-session'
+import { contextSessionOf, contextState, fixedPrefixOf } from '../hooks/steward-context-session'
+import { runtime } from '../hooks/steward-runtime'
 import {
   contextJudgePromptOf,
   contextVerdictOf,
@@ -153,5 +155,40 @@ describe('contextCostOf', () => {
     expect(
       contextCostOf({ model: 'gpt-9', tokens: 1, warm: true, ttl: '1h', summaryTokens: 1 })
     ).toBeNull()
+  })
+})
+
+describe('contextSessionOf', () => {
+  const MINUTE = 60_000
+  const END = 1_000_000
+  // The engine as the idle check reads it: usage, model and the env that picks the TTL.
+  const engineWith = (ttl: '5m' | '1h') =>
+    ({
+      session: {
+        usage: async () => ({ context: { tokens: 200_000, window: 400_000 } }),
+        model: async () => 'claude-opus-5-5'
+      },
+      env: {
+        get: async (name: string) => (name === 'CLAUDE_CODE_PROMPT_CACHE_TTL' ? ttl : undefined)
+      }
+    }) as unknown as EngineInterface
+  const cacheAfter = async (ttl: '5m' | '1h', idle: number) =>
+    (await contextSessionOf(engineWith(ttl), 'member', END + idle))?.cache
+
+  beforeEach(() => {
+    contextState.env = null
+    contextState.lastTurnEndAt = END
+    runtime.cache.last = null
+  })
+
+  // Why here and not under `claude plugin test`: an hour of mock time there is one 10 s hook (ORCA-1832).
+  it('finds a 1h cache cold when the idle check fires at 60 min + 5 s, and warm at 59 min', async () => {
+    expect(await cacheAfter('1h', 60 * MINUTE + 5000)).toMatchObject({ warm: false, ttl: '1h' })
+    expect(await cacheAfter('1h', 59 * MINUTE)).toMatchObject({ warm: true, ttl: '1h' })
+  })
+
+  it('finds a 5m cache cold at 5 min + 5 s, and warm at 4 min', async () => {
+    expect(await cacheAfter('5m', 5 * MINUTE + 5000)).toMatchObject({ warm: false, ttl: '5m' })
+    expect(await cacheAfter('5m', 4 * MINUTE)).toMatchObject({ warm: true, ttl: '5m' })
   })
 })

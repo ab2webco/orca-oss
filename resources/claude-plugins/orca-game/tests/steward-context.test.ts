@@ -1,5 +1,6 @@
 // Runs under `claude plugin test`: Haiku decides when a member compacts, the ceiling backs it (ORCA-1768).
 import { describe, expect } from 'claude-code/testing'
+import type { On } from 'claude-code'
 import { test } from './test-budget'
 import {
   bash,
@@ -30,6 +31,20 @@ type Row = {
   reason?: string
 }
 const rows = (world: World) => (world.memory.contextSteward ?? []) as Row[]
+type AfterHook = (s: unknown, e: { ms: number }, next: unknown) => unknown
+/** Records the delay of every `$.clock.after` the mod arms, so a test reads it without waiting it out. */
+const recordingAfters = (on: On, afters: number[]): On => {
+  const register = on as unknown as (event: string, ...rest: unknown[]) => unknown
+  return ((event: string, ...rest: unknown[]) => {
+    const hook = rest.at(-1) as AfterHook
+    return event === 'clock.after'
+      ? register(event, ...rest.slice(0, -1), ((s, e, next) => {
+          afters.push(e.ms)
+          return hook(s, e, next)
+        }) satisfies AfterHook)
+      : register(event, ...rest)
+  }) as unknown as On
+}
 const withHaiku = (tokens: number[], ...replies: (string | null)[]): World => ({
   ...worldOf(tokens),
   haiku: replies
@@ -170,7 +185,8 @@ describe('the context steward on a cold cache', () => {
     const world = withHaiku([200_000], verdict('compact'))
     const clock = await start($, on, world)
     await turnEnd($, clock)
-    await wait(clock, 30 * MINUTE)
+    // Why 10 minutes: past a 5m TTL, so only the 1h default keeps the cache warm here.
+    await wait(clock, 10 * MINUTE)
     expect(await submit($, 'next')).toEqual({ text: 'next' })
     expect(world.asked).toEqual([])
     expect(world.compacts).toEqual([])
@@ -180,10 +196,15 @@ describe('the context steward on a cold cache', () => {
     'asks once the session sat idle past the TTL, and not again on the next prompt',
     ACTIVE,
     async ($, on) => {
-      const world = withHaiku([200_000], verdict('wait', 'the member waits on CI'))
+      // Why 5m: the idle timer is one hook with 10 s of real time, and an hour of 120 ms scene
+      // ticks took 11.6 s on the Windows queue runner (ORCA-1832).
+      const world = {
+        ...withHaiku([200_000], verdict('wait', 'the member waits on CI')),
+        ttl: '5m' as const
+      }
       const clock = await start($, on, world)
       await turnEnd($, clock)
-      await wait(clock, 61 * MINUTE)
+      await wait(clock, 6 * MINUTE)
       expect(world.asked).toHaveLength(1)
       expect(world.asked[0]).toContain('sat idle until its prompt cache lapsed')
       expect(rows(world).at(-1)).toMatchObject({ why: 'idle', decision: 'wait' })
@@ -191,6 +212,22 @@ describe('the context steward on a cold cache', () => {
       expect(world.asked).toHaveLength(1)
     }
   )
+
+  // Why the delay and not a wait: an hour of mock time is one hook on the 10 s budget (ORCA-1832).
+  const IDLE_AFTER = { '1h': 60 * MINUTE + 5000, '5m': 5 * MINUTE + 5000 } as const
+  for (const [ttl, other] of [
+    ['1h', '5m'],
+    ['5m', '1h']
+  ] as const) {
+    test(`arms the idle check just past a ${ttl} TTL`, ACTIVE, async ($, on) => {
+      const afters: number[] = []
+      const world = { ...withHaiku([200_000], verdict('wait')), ttl }
+      const clock = await start($, recordingAfters(on, afters), world)
+      await turnEnd($, clock)
+      expect(afters).toContain(IDLE_AFTER[ttl])
+      expect(afters).not.toContain(IDLE_AFTER[other])
+    })
+  }
 })
 
 describe('the safety ceiling', () => {
