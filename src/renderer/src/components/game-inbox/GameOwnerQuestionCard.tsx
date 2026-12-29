@@ -123,6 +123,7 @@ export function GameOwnerQuestionCard({
             className="h-auto min-h-8 max-w-full gap-1.5 py-1.5 text-left whitespace-normal"
             disabled={sending}
             data-recommended={choice.recommended ? '' : undefined}
+            data-question-answer=""
             onClick={() => send({ option: index + 1 })}
           >
             {choice.label}
@@ -138,7 +139,13 @@ export function GameOwnerQuestionCard({
         ))}
         {/* Why behind a button (ORCA-1095): V28's card is the question and its options; typing is the exception. */}
         {open ? null : (
-          <Button type="button" variant="ghost" size="xs" onClick={() => setOpen(true)}>
+          <Button
+            type="button"
+            variant="ghost"
+            size="xs"
+            data-question-answer={choices.length > 0 ? undefined : ''}
+            onClick={() => setOpen(true)}
+          >
             {choices.length > 0
               ? translate('auto.components.game-inbox.GameTeamAskAnswer.other', 'Other')
               : translate('teamPanel.inbox.answer', 'Answer')}
@@ -165,6 +172,7 @@ export function GameOwnerQuestionCard({
           <Input
             id={answerId}
             autoFocus
+            data-question-answer={choices.length > 0 ? undefined : ''}
             value={text}
             disabled={sending}
             placeholder={

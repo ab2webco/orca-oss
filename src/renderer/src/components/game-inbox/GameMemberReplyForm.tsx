@@ -83,10 +83,13 @@ export function GameMemberOverride({
   ticket,
   placeholder,
   label,
+  answer = false,
   onReply
 }: {
   id: string
   ticket: string
+  /** Marks the button as the item's answer, for the answer shortcut, when no option comes first. */
+  answer?: boolean
   /** A narrow panel passes a shorter one so it is not cut mid-word. */
   placeholder?: string
   /** The button's word; Override unless the item is not the lead's answer. */
@@ -108,7 +111,13 @@ export function GameMemberOverride({
       onReply={onReply}
     />
   ) : (
-    <Button type="button" variant="ghost" size="xs" onClick={() => setOpen(true)}>
+    <Button
+      type="button"
+      variant="ghost"
+      size="xs"
+      data-question-answer={answer ? '' : undefined}
+      onClick={() => setOpen(true)}
+    >
       {label ?? translate('auto.components.game-inbox.GameMemberReplyForm.override', 'Override')}
     </Button>
   )

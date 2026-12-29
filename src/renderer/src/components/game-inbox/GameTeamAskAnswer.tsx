@@ -51,6 +51,7 @@ export function GameTeamAskAnswer({
             className="h-auto min-h-8 max-w-full gap-1.5 py-1.5 text-left whitespace-normal break-words"
             disabled={sending}
             data-team-inbox-option={choice.label}
+            data-question-answer=""
             data-recommended={choice.recommended ? '' : undefined}
             onClick={() => choose(choice.label)}
           >
@@ -69,6 +70,7 @@ export function GameTeamAskAnswer({
           id={id}
           ticket={ticket}
           placeholder={placeholder}
+          answer={choices.length === 0}
           label={
             choices.length > 0
               ? translate('auto.components.game-inbox.GameTeamAskAnswer.other', 'Other')

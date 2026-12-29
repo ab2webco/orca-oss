@@ -9,6 +9,7 @@ import { keybindingMatchesAction, type KeybindingActionId } from '../../../../sh
 import { nextMemberNeedingYou, teamMemberSelectionOf } from './team-sidebar-model'
 import { selectTeamSidebarRow } from './team-sidebar-follow'
 import { openLeadInbox } from './team-sidebar-lead-home'
+import { focusFirstLeadQuestion } from './team-inbox-question-focus'
 import { useTeamSidebarStore, type TeamSidebarView } from './team-sidebar-store'
 import { goToLeadTarget } from './team-sidebar-go-to-lead'
 import { teamSidebarLeadSelectionOf, teamSidebarLeadStatus } from './team-sidebar-leads'
@@ -23,22 +24,8 @@ function showView(view: TeamSidebarView): void {
   }
 }
 
-// Why several frames: Bandeja mounts its tab and then reads the questions on this same key press.
-const FOCUS_TRIES = 30
-
-function focusFirstQuestion(tries: number): void {
-  requestAnimationFrame(() => {
-    const first = document.querySelector<HTMLElement>(
-      '[data-team-inbox-part="pending"] [data-needs-you="true"] button'
-    )
-    if (first) {
-      first.focus()
-    } else if (tries > 0) {
-      focusFirstQuestion(tries - 1)
-    } else {
-      toast(translate('teamSidebar.shortcut.noQuestion', 'Nothing needs you right now'))
-    }
-  })
+function sayNothingNeedsYou(): void {
+  toast(translate('teamSidebar.shortcut.noQuestion', 'Nothing needs you right now'))
 }
 
 const RUN: Partial<Record<KeybindingActionId, () => void>> = {
@@ -78,12 +65,17 @@ const RUN: Partial<Record<KeybindingActionId, () => void>> = {
     // Why Bandeja: it is the questions' one home, where the first question's first option waits.
     const lead = useSidebarTeamRosterStore.getState().model?.lead
     if (!lead) {
-      toast(translate('teamSidebar.shortcut.noQuestion', 'Nothing needs you right now'))
+      sayNothingNeedsYou()
       return
     }
     showView('team')
     openLeadInbox({ paneKey: lead.paneKey, worktreeId: lead.worktreeId }, 'pending')
-    focusFirstQuestion(FOCUS_TRIES)
+    if (lead.worktreeId) {
+      focusFirstLeadQuestion(lead.worktreeId, sayNothingNeedsYou)
+    } else {
+      // Why: Bandeja reads questions from the lead's worktree; a lead with none yet has none to read.
+      sayNothingNeedsYou()
+    }
   },
   'team.nextNeedsYou': () => {
     showView('team')
