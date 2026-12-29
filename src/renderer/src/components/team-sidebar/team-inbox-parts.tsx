@@ -94,7 +94,12 @@ export function TeamInboxPending({
     otherGroups.length === 0 &&
     (team.dropped?.length ?? 0) === 0
   return (
-    <div data-team-inbox-part="pending" className="flex flex-col gap-2">
+    <div
+      data-team-inbox-part="pending"
+      data-team-inbox-lead={team.lead.worktreeId}
+      data-team-inbox-read={read.loaded ? 'done' : 'reading'}
+      className="flex flex-col gap-2"
+    >
       {empty ? (
         <p data-team-inbox-empty="" className="px-3 py-2 text-xs text-muted-foreground">
           {translate('teamPanel.tabs.inbox.emptyTitle', 'Nothing waits for you')}

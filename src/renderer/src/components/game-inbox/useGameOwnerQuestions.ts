@@ -33,6 +33,8 @@ export function useGameOwnerQuestions(
 ): {
   questions: GameOwnerQuestion[]
   undelivered: GameOwnerQuestion[]
+  /** Whether this scope's questions have been read once; before that, none shown means none known. */
+  loaded: boolean
   answer: (id: string, reply: GameOwnerReply) => Promise<void>
 } {
   const [loaded, setLoaded] = useState<LoadedQuestions | null>(null)
@@ -91,6 +93,7 @@ export function useGameOwnerQuestions(
   return {
     questions: current?.questions ?? NO_QUESTIONS,
     undelivered: current?.undelivered ?? NO_QUESTIONS,
+    loaded: current !== null,
     answer
   }
 }
