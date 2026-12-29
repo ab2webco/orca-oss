@@ -170,7 +170,8 @@ describe('the context steward on a cold cache', () => {
     const world = withHaiku([200_000], verdict('compact'))
     const clock = await start($, on, world)
     await turnEnd($, clock)
-    await wait(clock, 30 * MINUTE)
+    // Why 10 minutes: past a 5m TTL, so only the 1h default keeps the cache warm here.
+    await wait(clock, 10 * MINUTE)
     expect(await submit($, 'next')).toEqual({ text: 'next' })
     expect(world.asked).toEqual([])
     expect(world.compacts).toEqual([])
@@ -180,10 +181,15 @@ describe('the context steward on a cold cache', () => {
     'asks once the session sat idle past the TTL, and not again on the next prompt',
     ACTIVE,
     async ($, on) => {
-      const world = withHaiku([200_000], verdict('wait', 'the member waits on CI'))
+      // Why 5m: the idle timer is one hook with 10 s of real time, and an hour of 120 ms scene
+      // ticks took 11.6 s on the Windows queue runner (ORCA-1832).
+      const world = {
+        ...withHaiku([200_000], verdict('wait', 'the member waits on CI')),
+        ttl: '5m' as const
+      }
       const clock = await start($, on, world)
       await turnEnd($, clock)
-      await wait(clock, 61 * MINUTE)
+      await wait(clock, 6 * MINUTE)
       expect(world.asked).toHaveLength(1)
       expect(world.asked[0]).toContain('sat idle until its prompt cache lapsed')
       expect(rows(world).at(-1)).toMatchObject({ why: 'idle', decision: 'wait' })
