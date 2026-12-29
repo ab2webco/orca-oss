@@ -1,23 +1,31 @@
 let stopWaiting: (() => void) | null = null
 
 /**
- * Focuses the first answer in this lead's Bandeja once its questions are read, however long it takes to
- * mount; calls `onNone` only when that read Bandeja holds no question (ORCA-1828).
+ * Focuses the first answer in this lead's Bandeja, however long it takes to mount; calls `onNone`
+ * only when its questions and threads are read and none waits (ORCA-1828).
  */
 export function focusFirstLeadQuestion(leadWorktreeId: string, onNone: () => void): void {
   stopWaiting?.()
-  const partSelector = `[data-team-inbox-part="pending"][data-team-inbox-lead="${CSS.escape(leadWorktreeId)}"][data-team-inbox-read="done"]`
+  const partSelector = `[data-team-inbox-part="pending"][data-team-inbox-lead="${CSS.escape(leadWorktreeId)}"]`
   const settle = (): void => {
     const part = document.querySelector(partSelector)
     if (!part) {
       return
     }
-    stop()
+    const read = part.getAttribute('data-team-inbox-read') === 'done'
     // Why marked, not the first button: a question's link context renders as a button before its options.
-    const first = part.querySelector<HTMLElement>('[data-needs-you="true"] [data-question-answer]')
+    // Why only cards while reading: agent cards come first and owner cards appear once read, but a
+    // thread's reply row ranks after an owner question that may still be on its way.
+    const first = part.querySelector<HTMLElement>(
+      read
+        ? '[data-needs-you] [data-question-answer]'
+        : '[data-needs-you="true"] [data-question-answer]'
+    )
     if (first) {
+      stop()
       first.focus()
-    } else {
+    } else if (read) {
+      stop()
       onNone()
     }
   }

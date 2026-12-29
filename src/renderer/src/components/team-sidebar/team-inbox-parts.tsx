@@ -97,7 +97,7 @@ export function TeamInboxPending({
     <div
       data-team-inbox-part="pending"
       data-team-inbox-lead={team.lead.worktreeId}
-      data-team-inbox-read={read.loaded ? 'done' : 'reading'}
+      data-team-inbox-read={read.loaded && threads.loaded ? 'done' : 'reading'}
       className="flex flex-col gap-2"
     >
       {empty ? (

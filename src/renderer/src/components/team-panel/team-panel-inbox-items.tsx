@@ -145,7 +145,13 @@ export function TeamInboxWaitingRows({
         const character = ticket ? memberNames.get(ticket) : undefined
         const asker = name ?? (character && character !== ticket ? character : null)
         return (
-          <li key={item.id} data-testid={`team-inbox-waiting-${item.id}`} className={ROW}>
+          // Why "reply", not "true": the answer shortcut reaches it only after the questions are read.
+          <li
+            key={item.id}
+            data-testid={`team-inbox-waiting-${item.id}`}
+            data-needs-you="reply"
+            className={ROW}
+          >
             <RowHead member={ticket} at={item.at} now={now} />
             {asker ? <span className="text-xs font-medium text-foreground">{asker}</span> : null}
             <GameTeamPostText text={item.body} />

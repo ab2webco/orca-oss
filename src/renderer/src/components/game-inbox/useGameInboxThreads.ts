@@ -23,6 +23,8 @@ export function useGameInboxThreads(
   scope: GameInboxScope | null,
   open: boolean
 ): GameInboxThreadsWithTeam & {
+  /** Whether this scope's threads have been read once; before that, none waiting means none known. */
+  loaded: boolean
   reload: () => Promise<void>
   reply: (message: GameMemberReply) => Promise<void>
   dismiss: (settle: { id: string; note: string }) => Promise<void>
@@ -48,7 +50,8 @@ export function useGameInboxThreads(
     }
   }, [])
 
-  const current = loaded && loaded.scope === scope ? loaded.threads : NO_THREADS
+  const threadsRead = loaded && loaded.scope === scope ? loaded : null
+  const current = threadsRead?.threads ?? NO_THREADS
   // Why: closed, it only has to learn the project has a team; open, it follows every message.
   const live = open || current.threads.length === 0
 
@@ -110,5 +113,5 @@ export function useGameInboxThreads(
     [scope, read]
   )
 
-  return { ...current, reload, reply, dismiss, post }
+  return { ...current, loaded: threadsRead !== null, reload, reply, dismiss, post }
 }

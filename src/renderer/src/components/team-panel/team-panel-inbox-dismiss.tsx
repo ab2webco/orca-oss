@@ -104,7 +104,14 @@ export function TeamInboxDismiss({
           ) : null}
         </form>
       ) : (
-        <Button type="button" variant="ghost" size="xs" onClick={() => setOpen(true)}>
+        // Why marked: no reply reaches a stuck wait, so Dismiss is how it is answered.
+        <Button
+          type="button"
+          variant="ghost"
+          size="xs"
+          data-question-answer=""
+          onClick={() => setOpen(true)}
+        >
           {dismissLabel}
         </Button>
       )}
