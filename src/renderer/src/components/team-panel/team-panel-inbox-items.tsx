@@ -69,6 +69,7 @@ export function TeamInboxAgentCard({
                 size="sm"
                 className="h-auto min-h-8 max-w-full whitespace-normal break-words text-left"
                 disabled={sent}
+                data-question-answer=""
                 onClick={() => setSent(onAnswer(index))}
               >
                 {option}
@@ -80,6 +81,8 @@ export function TeamInboxAgentCard({
           variant="outline"
           size="sm"
           disabled={!question.worktreeId && !question.terminalHandle}
+          // Why: with no option to press, the terminal is where this question is answered.
+          data-question-answer={onAnswer && question.options.length > 0 ? undefined : ''}
           onClick={() => onOpen(question)}
         >
           {translate('teamPanel.inbox.openTerminal', 'Open terminal')}

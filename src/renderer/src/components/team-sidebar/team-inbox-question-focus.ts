@@ -1,6 +1,3 @@
-// Why a cap: a Bandeja that never reads its questions must not take the focus long after the press.
-const WAIT_CAP_MS = 15_000
-
 let stopWaiting: (() => void) | null = null
 
 /**
@@ -16,7 +13,8 @@ export function focusFirstLeadQuestion(leadWorktreeId: string, onNone: () => voi
       return
     }
     stop()
-    const first = part.querySelector<HTMLElement>('[data-needs-you="true"] button')
+    // Why marked, not the first button: a question's link context renders as a button before its options.
+    const first = part.querySelector<HTMLElement>('[data-needs-you="true"] [data-question-answer]')
     if (first) {
       first.focus()
     } else {
@@ -24,8 +22,7 @@ export function focusFirstLeadQuestion(leadWorktreeId: string, onNone: () => voi
     }
   }
   const observer = new MutationObserver(settle)
-  const timer = window.setTimeout(() => stop(), WAIT_CAP_MS)
-  // Why: once the person clicks or types elsewhere, a late Bandeja must not pull the focus away.
+  // Why no time cap: once the person clicks or types, a late Bandeja must not pull the focus away, and until then it may.
   const onMove = (event: Event): void => {
     if (!(event instanceof KeyboardEvent && event.repeat)) {
       stop()
@@ -33,7 +30,6 @@ export function focusFirstLeadQuestion(leadWorktreeId: string, onNone: () => voi
   }
   function stop(): void {
     observer.disconnect()
-    window.clearTimeout(timer)
     window.removeEventListener('pointerdown', onMove, true)
     window.removeEventListener('keydown', onMove, true)
     if (stopWaiting === stop) {
