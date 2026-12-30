@@ -41,13 +41,16 @@ const FIGURES_STEP = 56
 export function TeamSceneDiorama({
   model,
   onNoWebgl,
-  members
+  members,
+  localHostName
 }: {
   model: TeamPanelGameModel
   /** Without WebGL (hardware acceleration off) the panel draws the 2D Figures instead. */
   onNoWebgl: () => void
   /** What a click on a member's figure opens, as its Team row does. */
   members?: ReadonlyMap<string, TeamSceneWho>
+  /** What the lead's unnamed island reads as: the machine the team was read from (ORCA-1833). */
+  localHostName?: string
 }): React.JSX.Element {
   const wrap = useRef<HTMLDivElement>(null)
   const canvas = useRef<HTMLCanvasElement>(null)
@@ -149,7 +152,7 @@ export function TeamSceneDiorama({
       steward: stewardVisits,
       covered: DIORAMA_CAMERA_BAND,
       words: {
-        thisMachine: teamLocalHostLabel(),
+        thisMachine: localHostName ?? teamLocalHostLabel(),
         offline: translate('teamPanel.machines.offline', 'Offline')
       }
     })
@@ -231,7 +234,8 @@ export function TeamSceneDiorama({
     camera.view,
     readSteward,
     showSteward,
-    stewardVisits
+    stewardVisits,
+    localHostName
   ])
 
   return (

@@ -58,11 +58,14 @@ const useTeamPanelModelStore = create<{
   source: TeamPanelModelSource
   /** The host the source was read from, for reads that must go to the same one. */
   target: RuntimeClientTarget | null
+  /** The host the published source came from; `target` moves to a new host before its read lands. */
+  sourceTarget: RuntimeClientTarget | null
   /** The scope the panel shows: a held team's while a remote member's worktree is focused. */
   scopeKey: string | null
 }>(() => ({
   source: { section: { kind: 'loading' }, retry: null },
   target: null,
+  sourceTarget: null,
   scopeKey: null
 }))
 
@@ -132,7 +135,11 @@ const poller = createTeamPanelModelPoller(
       if (members !== NO_MEMBERS) {
         lastTeam = { scope, members }
       }
-      useTeamPanelModelStore.setState({ source, scopeKey: scope?.key ?? null })
+      useTeamPanelModelStore.setState({
+        source,
+        sourceTarget: scope?.target ?? null,
+        scopeKey: scope?.key ?? null
+      })
     },
     record: recordRendererCrashBreadcrumb,
     noTeam: createTeamPanelNoTeamNotes({
@@ -268,6 +275,15 @@ export function useTeamPanelModel(options: { background?: boolean } = {}): TeamP
 /** The host the last model was read from; the sidebar reads the lead's history there (ORCA-1216 §6). */
 export function useTeamPanelTarget(): RuntimeClientTarget | null {
   return useTeamPanelModelStore((s) => s.target)
+}
+
+/** The host the shown team was read from; null with no team, whose sessions this window placed itself. */
+export function useTeamReadTarget(): RuntimeClientTarget | null {
+  return useTeamPanelModelStore((s) =>
+    s.source.section.kind === 'ready' && s.source.section.value.kind === 'team'
+      ? s.sourceTarget
+      : null
+  )
 }
 
 /** The lead's pane as the last model read it, for what the panel sends it. */

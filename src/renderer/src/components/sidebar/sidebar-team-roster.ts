@@ -10,6 +10,7 @@ import type {
   TeamPanelGameModel
 } from '../../../../shared/team-panel-model-types'
 import type { DeliveredMember } from './sidebar-delivered-members'
+import type { RuntimeClientTarget } from '@/runtime/runtime-rpc-client'
 import { useSidebarDeliveredStore } from './sidebar-delivered-store'
 
 /** A worktree card that is the game lead's or a member's: it draws V30's agent row instead. */
@@ -19,6 +20,8 @@ export type SidebarTeamRow =
 
 export type SidebarTeamRoster = {
   model: Pick<TeamPanelGameModel, 'lead' | 'members'> | null
+  /** The host `model` was read from; it is kept with it, while a no-team read names none (ORCA-1833). */
+  target: RuntimeClientTarget | null
   /** The lead's hosts with their slots; a remote host header reads its `N of M` here. */
   machines: readonly TeamMachine[] | null
   look: GamePanelLook
@@ -27,6 +30,7 @@ export type SidebarTeamRoster = {
 // Why a sidebar store: the roster is published by SidebarTeamRosterSync from the Team panel's shared poller.
 export const useSidebarTeamRosterStore = create<SidebarTeamRoster>(() => ({
   model: null,
+  target: null,
   machines: null,
   look: 'game'
 }))

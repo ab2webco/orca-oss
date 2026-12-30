@@ -18,7 +18,12 @@ vi.mock('./worktree-card-parent-content', () => ({
 const appState: {
   worktreeCardProperties: string[]
   agentStatusByPaneKey: ReadonlyMap<string, { stateStartedAt: number }>
-} = { worktreeCardProperties: ['pr'], agentStatusByPaneKey: agentStatusesFrom({}) }
+  runtimeEnvironments: { id: string; name: string }[]
+} = {
+  worktreeCardProperties: ['pr'],
+  agentStatusByPaneKey: agentStatusesFrom({}),
+  runtimeEnvironments: [{ id: 'env-m1', name: 'm1 box' }]
+}
 vi.mock('@/store', () => ({
   useAppStore: (selector: (state: typeof appState) => unknown) => selector(appState)
 }))
@@ -36,7 +41,7 @@ afterEach(async () => {
       root.unmount()
     }
   })
-  useSidebarTeamRosterStore.setState({ model: null, look: 'game' })
+  useSidebarTeamRosterStore.setState({ model: null, target: null, look: 'game' })
   appState.agentStatusByPaneKey = agentStatusesFrom({})
 })
 
@@ -174,5 +179,19 @@ describe('WorktreeCardRowContent', () => {
     expect(host.querySelector('[data-sidebar-team-row="member"]')).toBeNull()
     await act(async () => count.click())
     expect(useTeamSidebarStore.getState().view).toBe('team')
+  })
+})
+
+// ORCA-1833 (review C1): the roster is kept while the open project has no team, whose read names no host.
+describe("a kept paired roster's rows", () => {
+  it('name the host the roster was read from, not this machine', async () => {
+    const member = { ...lead, paneKey: 'p-m', worktreeId: 'wt-m', name: 'Squire', ticket: null }
+    useSidebarTeamRosterStore.setState({
+      model: { lead, members: [member] } as never,
+      target: { kind: 'environment', environmentId: 'env-m1' }
+    })
+    const host = await render(cardOf('wt-m'))
+
+    expect(host.querySelector('[data-team-row-part="extra"]')?.textContent).toBe('m1 box')
   })
 })

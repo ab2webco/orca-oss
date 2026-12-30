@@ -1,7 +1,7 @@
 import React from 'react'
 import { useAppStore } from '@/store'
 import { translate } from '@/i18n/i18n'
-import { useTeamSidebarLocalHostName } from './team-sidebar-host-label'
+import { useTeamReadHostName } from '@/components/team-panel/team-read-host-name'
 import { teamHostText } from '@/components/team-panel/team-card-text'
 import { useTeamSidebarAgentCard } from './use-team-sidebar-agent-card'
 
@@ -18,7 +18,7 @@ export function AgentScopeGate({
   children: React.ReactNode
 }): React.JSX.Element {
   const read = useTeamSidebarAgentCard()
-  const localHostName = useTeamSidebarLocalHostName()
+  const localHostName = useTeamReadHostName()
   const facts =
     read.state === 'ready' ? (read.card.role === 'lead' ? read.card.lead : read.card.member) : null
   const known = useAppStore((s) =>

@@ -37,13 +37,16 @@ const OFFICE3D_STEP = 112
 export function TeamSceneOffice3d({
   model,
   onNoWebgl,
-  members
+  members,
+  localHostName
 }: {
   model: TeamPanelGameModel
   /** Without WebGL the panel draws today's 2D Office instead. */
   onNoWebgl: () => void
   /** What a click on a member's figure opens, as its Team row does. */
   members?: ReadonlyMap<string, TeamSceneWho>
+  /** What the lead's unnamed floor reads as: the machine the team was read from (ORCA-1833). */
+  localHostName?: string
 }): React.JSX.Element {
   const wrap = useRef<HTMLDivElement>(null)
   const canvas = useRef<HTMLCanvasElement>(null)
@@ -132,7 +135,7 @@ export function TeamSceneOffice3d({
       traffic: traffic.current,
       covered: DIORAMA_CAMERA_BAND,
       words: {
-        thisMachine: teamLocalHostLabel(),
+        thisMachine: localHostName ?? teamLocalHostLabel(),
         offline: translate('teamPanel.machines.offline', 'Offline'),
         lobby: translate('auto.components.team-scene.TeamSceneOffice3d.lobby', 'Lobby')
       }
@@ -220,7 +223,18 @@ export function TeamSceneOffice3d({
       watch.disconnect()
       stage.dispose()
     }
-  }, [layout, input, status, width, height, onNoWebgl, look, camera.view, showSteward])
+  }, [
+    layout,
+    input,
+    status,
+    width,
+    height,
+    onNoWebgl,
+    look,
+    camera.view,
+    showSteward,
+    localHostName
+  ])
 
   return (
     <div ref={wrap} className="relative w-full" data-team-scene-office3d="">

@@ -100,6 +100,7 @@ vi.mock('./use-team-sidebar-leads', () => ({
     }))
 }))
 vi.mock('@/components/team-panel/use-team-panel-model', () => ({
+  useTeamReadTarget: () => null,
   useTeamPanelModel: () => {
     const lead = LEADS.find((row) => row.projectName === openProject)!
     return {

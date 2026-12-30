@@ -191,3 +191,74 @@ describe('a selected lead that is not the lead of the team read here', () => {
     expect(result.current).toMatchObject({ state: 'gone' })
   })
 })
+
+// ORCA-1833: a lead's row keeps its host's pane key, while this window keys a paired host's pane
+// `web-terminal-<hostTab>:<leaf>`; with another lead's team read here, the card waits for its own.
+describe("a held lead's card while the other lead's team is read here", () => {
+  const LEAF = '7d9f2a52-3c1e-4b8a-9f6d-2e4c8b1a0f35'
+  const OTHER_LEAF = '0b5e8c1d-6a2f-4e7b-8c3d-9f1a2b4c6d8e'
+  const leaf = (leafId: string): unknown => ({ root: { type: 'leaf', leafId } })
+  const MIRRORED_TAB = 'web-terminal-tab-reservas-m1'
+  const leadOn = (
+    tabId: string,
+    executionHostId?: TeamSidebarAgentSelection['executionHostId']
+  ): TeamSidebarAgentSelection => ({
+    kind: 'lead',
+    paneKey: `${tabId}:${LEAF}`,
+    worktreeId: 'w-reservas-m1',
+    ...(executionHostId ? { executionHostId } : {}),
+    name: 'Bruno'
+  })
+
+  beforeEach(() => {
+    knownWorktrees = ['w-reservas', 'w-reservas-m1']
+  })
+
+  it("reads as loading, never gone, while a paired host's lead runs in its mirrored pane", () => {
+    agent = leadOn('tab-reservas-m1', 'runtime:m1')
+    layouts = { [MIRRORED_TAB]: leaf(LEAF) }
+    statuses.set(`${MIRRORED_TAB}:${LEAF}`, liveMember(`${MIRRORED_TAB}:${LEAF}`, 'Bruno'))
+    const { result } = renderHook(() => useTeamSidebarAgentCard())
+    expect(result.current).toEqual({ state: 'loading' })
+  })
+
+  it("reads as loading while a paired lead's mirrored status arrived before its layout", () => {
+    agent = leadOn('tab-reservas-m1', 'runtime:m1')
+    statuses.set(`${MIRRORED_TAB}:${LEAF}`, liveMember(`${MIRRORED_TAB}:${LEAF}`, 'Bruno'))
+    const { result } = renderHook(() => useTeamSidebarAgentCard())
+    expect(result.current).toEqual({ state: 'loading' })
+  })
+
+  it("still reads gone once a paired host's lead pane has ended", () => {
+    agent = leadOn('tab-reservas-m1', 'runtime:m1')
+    layouts = { [MIRRORED_TAB]: leaf(OTHER_LEAF) }
+    const { result } = renderHook(() => useTeamSidebarAgentCard())
+    expect(result.current).toEqual({ state: 'gone', agent })
+  })
+
+  it('reads a local lead as before: loading while its pane runs, gone once it ended', () => {
+    agent = leadOn('tab-reservas-m1')
+    layouts = { 'tab-reservas-m1': leaf(LEAF) }
+    expect(renderHook(() => useTeamSidebarAgentCard()).result.current).toEqual({
+      state: 'loading'
+    })
+    layouts = { 'tab-reservas-m1': leaf(OTHER_LEAF) }
+    expect(renderHook(() => useTeamSidebarAgentCard()).result.current).toEqual({
+      state: 'gone',
+      agent
+    })
+  })
+
+  it('reads an SSH lead as before: loading while its pane runs, gone once it ended', () => {
+    agent = leadOn('tab-reservas-m1', 'ssh:box')
+    layouts = { 'tab-reservas-m1': leaf(LEAF) }
+    expect(renderHook(() => useTeamSidebarAgentCard()).result.current).toEqual({
+      state: 'loading'
+    })
+    layouts = { 'tab-reservas-m1': leaf(OTHER_LEAF) }
+    expect(renderHook(() => useTeamSidebarAgentCard()).result.current).toEqual({
+      state: 'gone',
+      agent
+    })
+  })
+})

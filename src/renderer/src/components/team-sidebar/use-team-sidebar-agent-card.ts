@@ -9,6 +9,11 @@ import type {
   TeamPanelGameModel
 } from '../../../../shared/team-panel-model-types'
 import { LOCAL_EXECUTION_HOST_ID, type ExecutionHostId } from '../../../../shared/execution-host'
+import { parsePaneKey } from '../../../../shared/stable-pane-id'
+import {
+  isWebTerminalSurfaceTabId,
+  toWebTerminalPaneKey
+} from '../../../../shared/terminal-surface-id'
 import { teamSidebarLeadMemberCardOf } from './team-sidebar-lead-member-card'
 import { useTeamSidebarAgent } from './use-team-sidebar-agent'
 import { classifyPaneKeyLiveness } from '@/store/slices/agent-status/live-status/agent-status-capacity-eviction'
@@ -62,6 +67,14 @@ function isTeamLeadOf(team: TeamPanelGameModel | null, agent: TeamSidebarAgentSe
   return hostPaneKeyOf(team.lead.paneKey) === hostPaneKeyOf(agent.paneKey)
 }
 
+/** A lead row's pane key as its host spells it, and as this window mirrors a paired host's pane. */
+function leadPaneKeysHere(paneKey: string): string[] {
+  const pane = parsePaneKey(paneKey)
+  return pane && !isWebTerminalSurfaceTabId(pane.tabId)
+    ? [paneKey, toWebTerminalPaneKey(pane.tabId, pane.leafId)]
+    : [paneKey]
+}
+
 /**
  * Whether a team read for this held lead can still land: it was just started (no pane key yet), or its
  * pane still runs. An ended lead reads gone instead of "Reading the team…" for good (ORCA-1783).
@@ -73,11 +86,14 @@ function leadReadCanLand(
   if (!agent.paneKey) {
     return true
   }
-  const liveness = classifyPaneKeyLiveness(state.terminalLayoutsByTabId)(agent.paneKey)
-  return (
-    liveness === 'live' ||
-    (liveness === 'unprovable' && state.agentStatusByPaneKey.has(agent.paneKey))
-  )
+  const livenessOf = classifyPaneKeyLiveness(state.terminalLayoutsByTabId)
+  // Why the mirrored key too: a live paired lead read gone while its own team was read (ORCA-1833).
+  return leadPaneKeysHere(agent.paneKey).some((paneKey) => {
+    const liveness = livenessOf(paneKey)
+    return (
+      liveness === 'live' || (liveness === 'unprovable' && state.agentStatusByPaneKey.has(paneKey))
+    )
+  })
 }
 
 /** The selected lead or member's live card from the team model, and the project it works in. */
