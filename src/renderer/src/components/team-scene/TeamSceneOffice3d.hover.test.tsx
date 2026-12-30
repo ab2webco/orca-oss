@@ -5,6 +5,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { TeamPanelGameModel } from '../../../../shared/team-panel-model-types'
 import { useTeamSceneHover } from './team-scene-hit'
 import { TeamSceneOffice3d } from './TeamSceneOffice3d'
+import { office3dStage } from './team-office3d-stage'
+import { teamLocalHostLabel } from '@/lib/team-local-host-label'
 
 vi.mock('../../../../shared/team-scene/team-office3d-layout', () => ({
   teamOffice3dLayoutOf: () => ({ floors: [], order: {} })
@@ -102,5 +104,18 @@ describe('the Office 3D wiring', () => {
     stage.draw.mockClear()
     act(() => useTeamSceneHover.getState().set('a'))
     expect(stage.draw).toHaveBeenCalledWith(1.3)
+  })
+})
+
+// ORCA-1833 (review C2): a paired host publishes its own machine as local, as Home names it.
+describe('the Office 3D words', () => {
+  it("names the lead's unnamed floor after the read's host, else this machine", () => {
+    const words = () => vi.mocked(office3dStage).mock.lastCall?.[1].words?.thisMachine
+    const model = {} as TeamPanelGameModel
+    render(<TeamSceneOffice3d model={model} onNoWebgl={() => {}} localHostName="m1 box" />)
+    expect(words()).toBe('m1 box')
+    cleanup()
+    render(<TeamSceneOffice3d model={model} onNoWebgl={() => {}} />)
+    expect(words()).toBe(teamLocalHostLabel())
   })
 })

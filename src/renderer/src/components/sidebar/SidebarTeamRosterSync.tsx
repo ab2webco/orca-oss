@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useAppStore } from '@/store'
 import { useGameLeadHandles } from '@/components/team-panel/game-lead-handles'
-import { useTeamPanelModel } from '@/components/team-panel/use-team-panel-model'
+import { useTeamPanelModel, useTeamReadTarget } from '@/components/team-panel/use-team-panel-model'
 import { useTeamPanelLook } from '@/components/team-panel/use-team-panel-look'
 import { useSidebarTeamRosterStore } from './sidebar-team-roster'
 import { useSidebarDeliveredSync } from './use-sidebar-delivered-sync'
@@ -28,6 +28,7 @@ function RosterSubscriber(): React.JSX.Element | null {
   // Why background: it joins the panel's poller and orca.yaml read, and a panel opening still reads fresh.
   const { section } = useTeamPanelModel({ background: true })
   const look = useTeamPanelLook({ background: true })
+  const target = useTeamReadTarget()
   const team = section.kind === 'ready' && section.value.kind === 'team' ? section.value : null
   const lead = team?.lead ?? null
   const members = team?.members ?? null
@@ -36,9 +37,9 @@ function RosterSubscriber(): React.JSX.Element | null {
   useEffect(() => {
     // Why keep the last roster: a loading or failed read says nothing new about the team.
     if (lead && members) {
-      useSidebarTeamRosterStore.setState({ model: { lead, members } })
+      useSidebarTeamRosterStore.setState({ model: { lead, members }, target })
     }
-  }, [lead, members])
+  }, [lead, members, target])
   useEffect(() => {
     if (machines !== undefined) {
       useSidebarTeamRosterStore.setState({ machines })
@@ -47,7 +48,10 @@ function RosterSubscriber(): React.JSX.Element | null {
   useEffect(() => {
     useSidebarTeamRosterStore.setState({ look })
   }, [look])
-  useEffect(() => () => useSidebarTeamRosterStore.setState({ model: null, machines: null }), [])
+  useEffect(
+    () => () => useSidebarTeamRosterStore.setState({ model: null, target: null, machines: null }),
+    []
+  )
   // Why keep the last team: as with the roster, a loading read must not empty the Delivered group.
   const [kept, setKept] = useState<TeamPanelGameModel | null>(team)
   useEffect(() => {

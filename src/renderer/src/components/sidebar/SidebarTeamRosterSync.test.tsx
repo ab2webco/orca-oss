@@ -10,7 +10,8 @@ import { agentStatusesFrom } from '../../store/slices/agent-statuses-by-pane-key
 const reads = vi.hoisted(() => ({
   leads: 0,
   state: 0,
-  leadHandles: [] as string[]
+  leadHandles: [] as string[],
+  noCaller: false
 }))
 
 vi.mock('@/components/team-panel/team-panel-lead-read', () => ({
@@ -22,17 +23,21 @@ vi.mock('@/components/team-panel/team-panel-lead-read', () => ({
     leads: reads.leadHandles.map((handle) => ({ handle })),
     restoring: []
   }),
-  findTeamLeadCaller: () => ({
-    worktreeId: 'wt-main',
-    terminalHandle: 'term-lead',
-    paneKey: 'p'
-  }),
+  findTeamLeadCaller: () =>
+    reads.noCaller
+      ? null
+      : {
+          worktreeId: 'wt-main',
+          terminalHandle: 'term-lead',
+          paneKey: 'p'
+        },
   readTeamLeadState: async () => {
     reads.state += 1
     return { ok: true }
   },
   readTeamOwnerQuestions: async () => null,
-  readTeamXp: async () => null
+  readTeamXp: async () => null,
+  unplacedLeadCountOf: () => 0
 }))
 
 const lead = {
@@ -86,7 +91,8 @@ vi.mock('@/store', () => ({
   )
 }))
 
-const { useTeamPanelModel } = await import('@/components/team-panel/use-team-panel-model')
+const { useTeamPanelModel, useTeamReadTarget } =
+  await import('@/components/team-panel/use-team-panel-model')
 const { SidebarTeamRosterSync } = await import('./SidebarTeamRosterSync')
 const { useSidebarTeamRosterStore } = await import('./sidebar-team-roster')
 
@@ -108,6 +114,7 @@ afterEach(async () => {
   reads.leads = 0
   reads.state = 0
   reads.leadHandles = []
+  reads.noCaller = false
   appState = baseState()
   Reflect.deleteProperty(window, 'api')
 })
@@ -176,6 +183,37 @@ describe('SidebarTeamRosterSync', () => {
       members
     })
     expect(useSidebarTeamRosterStore.getState().look).toBe('plain')
+  })
+
+  // ORCA-1833 (review C1): a no-team read names no host, while its rows still show the kept roster.
+  it('keeps the host the roster was read from through a read with no team', async () => {
+    withAgent()
+    appState = { ...appState, activeWorkspaceExecutionHostId: 'runtime:env-m1' }
+    reads.leadHandles = ['term-lead']
+    const shown: { target: unknown } = { target: undefined }
+    function ReadTargetProbe(): null {
+      shown.target = useTeamReadTarget()
+      return null
+    }
+    await mount(
+      <>
+        <ReadTargetProbe />
+        <SidebarTeamRosterSync />
+      </>
+    )
+    const paired = { kind: 'environment', environmentId: 'env-m1' }
+    expect(useSidebarTeamRosterStore.getState().target).toEqual(paired)
+
+    reads.noCaller = true
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(20_000)
+    })
+
+    expect(shown.target).toBeNull()
+    expect(useSidebarTeamRosterStore.getState()).toMatchObject({
+      model: { lead, members },
+      target: paired
+    })
   })
 
   it('reads no game.state when no lead is live', async () => {

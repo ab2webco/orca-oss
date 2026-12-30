@@ -42,6 +42,8 @@ type Props = {
   artHeight: number
   leadLine: string | null
   onUnplaced?: (keys: string[]) => void
+  /** What a `local` floor reads as: the machine the team was read from (ORCA-1833). */
+  localHostName?: string
 }
 
 const NO_BOXES: readonly TeamSceneRect[] = []
@@ -132,7 +134,8 @@ function FloorStage({
   onAskers,
   fromAbove,
   floorRef,
-  who
+  who,
+  localHostName
 }: Props & {
   floor: TeamSceneFloor
   level: number
@@ -234,7 +237,7 @@ function FloorStage({
         data-team-floor-plate=""
         className="pointer-events-none absolute left-1.5 top-1.5 rounded-sm bg-scene-bubble/85 px-1.5 py-0.5 font-mono text-[10.5px] text-white"
       >
-        {teamHostText(floor.host)}
+        {teamHostText(floor.host, localHostName)}
       </span>
     </div>
   )
@@ -248,7 +251,11 @@ export function TeamSceneBuilding(props: Props): React.JSX.Element {
   // Why the lead's at the bottom: floor 1 is where the lead stands, the others above it.
   // Why every floor: an owner with five machines saw three and a fold; the building scrolls instead.
   const shown = zoomed ? [zoomed] : floors.toReversed()
-  const who = useMemo(() => teamSceneWhoOf(props.model.members), [props.model.members])
+  const { localHostName } = props
+  const who = useMemo(
+    () => teamSceneWhoOf(props.model.members, localHostName),
+    [props.model.members, localHostName]
+  )
   // Why a handle: past two floors the building scrolls, and the owner could not see it all.
   const row = props.artHeight
   const {
@@ -339,7 +346,7 @@ export function TeamSceneBuilding(props: Props): React.JSX.Element {
             className="max-w-32 truncate"
             onClick={() => setZoom(floor.key)}
           >
-            {teamHostText(floor.host)}
+            {teamHostText(floor.host, localHostName)}
           </Button>
         ))}
       </nav>

@@ -4,7 +4,7 @@ import { Users } from 'lucide-react'
 import { useNow } from '@/components/dashboard/useNow'
 import { translate } from '@/i18n/i18n'
 import { useTeamSidebarStore } from '@/components/team-sidebar/team-sidebar-store'
-import { useTeamReadHostName } from '@/components/team-panel/team-read-host-name'
+import { useSidebarTeamRosterHostName } from './sidebar-team-roster-host-name'
 import { WorktreeCardParentContent } from './worktree-card-parent-content'
 import type { WorktreeCardPresentation } from './worktree-card-presentation'
 import type { WorktreeCardController } from './use-worktree-card-controller'
@@ -77,7 +77,7 @@ function WorktreeCardTeamContent({
   const showPr = properties?.includes('pr') === true
   const leadHomeOpen = useLeadHomeVisible()
   const flat = useAppStore((s) => s.groupBy !== 'repo')
-  const localHostName = useTeamReadHostName()
+  const localHostName = useSidebarTeamRosterHostName()
   const now = useNow(30_000)
   const since = useSidebarTeamRowSince(row)
   const lines = useMemo(

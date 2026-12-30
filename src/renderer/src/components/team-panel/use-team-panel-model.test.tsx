@@ -63,7 +63,7 @@ vi.mock('./use-team-panel-solo-model', () => ({
 
 const { toRemoteRuntimePtyId } = await import('@/runtime/runtime-terminal-stream')
 const { useTeamSceneArtHostStore } = await import('../team-scene/team-scene-art-host')
-const { useTeamMemberOfTab, useTeamPanelKind, useTeamPanelModel } =
+const { useTeamMemberOfTab, useTeamPanelKind, useTeamPanelModel, useTeamReadTarget } =
   await import('./use-team-panel-model')
 
 const roots: ReturnType<typeof createRoot>[] = []
@@ -161,6 +161,30 @@ describe('Team model polling', () => {
 const LEAF = '7f3c1e2a-4b5d-4c6e-8f90-a1b2c3d4e5f6'
 const card = (name: string, host: TeamMemberCard['host']): TeamMemberCard =>
   ({ name, paneKey: `tab-7:${LEAF}`, host }) as TeamMemberCard
+
+// ORCA-1833 (review C3): a paired host publishes its own sessions as local; Home names them after it.
+describe('the host the shown team was read from', () => {
+  it("names a paired host's team read, and none for a loading or no-team read", async () => {
+    const seen: { target: unknown } = { target: undefined }
+    await mount(() => {
+      seen.target = useTeamReadTarget()
+      return null
+    })
+    const paired = { kind: 'environment', environmentId: 'env-m1' }
+    const scope = { key: 'runtime:env-m1|repo-1', target: paired }
+    const value = { kind: 'team', lead: LEAD, members: [] } as unknown as TeamPanelGameModel
+
+    await act(async () => publish({ section: { kind: 'ready', value }, retry: null }, scope))
+    expect(seen.target).toEqual(paired)
+
+    await act(async () => publish({ section: { kind: 'loading' }, retry: null }, scope))
+    expect(seen.target).toBeNull()
+
+    await act(async () => publish({ section: { kind: 'ready', value }, retry: null }, scope))
+    await act(async () => publish({ section: { kind: 'unavailable' }, retry: null }, scope))
+    expect(seen.target).toBeNull()
+  })
+})
 
 describe('useTeamMemberOfTab', () => {
   it("finds the local member whose pane is in the tab, never a paired host's same tab id", async () => {

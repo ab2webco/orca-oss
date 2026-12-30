@@ -17,6 +17,7 @@ import { TeamSceneHomeHeightContext, type TeamSceneHomeHeight } from './team-sce
 import { useAppStore } from '@/store'
 import { useTeamSceneStewardGone } from './team-scene-hit'
 import { teamLeadQuestionOf } from '../team-panel/team-panel-inbox-agents'
+import { useTeamReadHostName } from '../team-panel/team-read-host-name'
 
 type Props = {
   model: TeamPanelGameModel
@@ -50,7 +51,12 @@ export function TeamPanelScene({
     () => ({ ...teamSceneInputOf(model), ...(unconfirmed ? { unconfirmed: true as const } : {}) }),
     [model, unconfirmed]
   )
-  const members = useMemo(() => teamSceneWhoOf(model.members), [model.members])
+  // Why the read's host: a paired host publishes its own machine as local, as Home names it (ORCA-1833).
+  const localHostName = useTeamReadHostName()
+  const members = useMemo(
+    () => teamSceneWhoOf(model.members, localHostName),
+    [model.members, localHostName]
+  )
   useTeamSceneStewardGone(input.steward === true)
   // Why agent status: game.state names the lead's question tool, never its question.
   const question = useAppStore((s) => teamLeadQuestionOf(model, s)?.text ?? null)
@@ -83,9 +89,19 @@ export function TeamPanelScene({
           >
             {/* Why Office and Pixel: a floor per machine; one machine keeps its single stage. */}
             {diorama && drawn === 'figures' && !noWebgl ? (
-              <TeamSceneDiorama model={model} onNoWebgl={onNoWebgl} members={members} />
+              <TeamSceneDiorama
+                model={model}
+                onNoWebgl={onNoWebgl}
+                members={members}
+                localHostName={localHostName}
+              />
             ) : office3d && !noWebgl ? (
-              <TeamSceneOffice3d model={model} onNoWebgl={onNoWebgl} members={members} />
+              <TeamSceneOffice3d
+                model={model}
+                onNoWebgl={onNoWebgl}
+                members={members}
+                localHostName={localHostName}
+              />
             ) : painter &&
               (drawn === 'office' || drawn === 'pixel') &&
               teamSceneHasFloors(model) ? (
@@ -96,6 +112,7 @@ export function TeamPanelScene({
                 artHeight={painter.height}
                 leadLine={leadLine}
                 onUnplaced={onUnplaced}
+                localHostName={localHostName}
               />
             ) : painter ? (
               <TeamSceneCanvas

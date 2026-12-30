@@ -24,6 +24,7 @@ vi.mock('@/components/team-panel/use-team-panel-model', async (importOriginal) =
 
 const { useAppStore } = await import('@/store')
 const { teamLocalHostLabel } = await import('@/lib/team-local-host-label')
+const { hostDisplayLabel } = await import('@/lib/local-host-display-label')
 const { AgentHomeHeader } = await import('./agent-home-parts')
 const { AgentHomeNowRow } = await import('./agent-home-now-row')
 
@@ -99,6 +100,13 @@ describe('Home names the machine an agent of a read team runs on', () => {
     const meta = leadMeta(PAIRED)
     expect(meta).toBe('orca-1833 · m1')
     expect(meta).not.toContain(teamLocalHostLabel())
+  })
+
+  it('names a paired server whose saved name is blank by its host label (review N2)', () => {
+    useAppStore.setState({ runtimeEnvironments: [{ id: 'env-m1', name: '  ' }] as never })
+    const label = hostDisplayLabel('runtime:env-m1')
+    expect(label.trim()).not.toBe('')
+    expect(leadMeta(PAIRED)).toBe(`orca-1833 · ${label}`)
   })
 
   it('still names this computer for a lead of a team read here', () => {

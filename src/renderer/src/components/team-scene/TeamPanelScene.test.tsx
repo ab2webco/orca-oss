@@ -25,6 +25,11 @@ import { hourOf } from '../../../../../resources/claude-plugins/orca-game/hooks/
 import { agentStatusesFrom } from '../../store/slices/agent-statuses-by-pane-key'
 
 vi.mock('./team-scene-art-load', () => ({ loadTeamSceneArt: vi.fn() }))
+const read = vi.hoisted(() => ({ target: null as unknown }))
+vi.mock('../team-panel/use-team-panel-model', async (load) => ({
+  ...(await load<object>()),
+  useTeamReadTarget: () => read.target
+}))
 vi.mock('../../../../../resources/claude-plugins/orca-game/hooks/hd-daylight', async (load) => {
   const real = await load<{ hourOf: typeof hourOf }>()
   return { ...real, hourOf: vi.fn(real.hourOf) }
@@ -389,6 +394,37 @@ describe('TeamPanelScene', () => {
       )
     )
     expect(building()).toBeNull()
+  })
+
+  // ORCA-1833 (review C2): a paired host publishes its own machine as local, as Home names it.
+  it('names the local floor after the paired host the team was read from, as Home does', async () => {
+    useAppStore.setState({ runtimeEnvironments: [{ id: 'env-m1', name: 'm1 box' }] as never })
+    read.target = { kind: 'environment', environmentId: 'env-m1' }
+    const imac = { kind: 'remote' as const, name: 'imac', environmentId: 'e1', reachable: true }
+    const members = [{ kind: 'local' as const }, imac].map((h, i) => ({
+      ...lead,
+      paneKey: `m${i}`,
+      host: h,
+      name: `m${i}`
+    })) as unknown as TeamPanelGameModel['members']
+    try {
+      await act(async () =>
+        root.render(
+          <TeamPanelScene
+            model={{ ...model({ id: 'quest', extensions: [] }), members }}
+            style="office"
+          />
+        )
+      )
+      const plates = [...host.querySelectorAll('[data-team-floor-plate]')].map((p) => p.textContent)
+      expect(plates).toEqual(['imac', 'm1 box'])
+      const zoom = [...host.querySelectorAll('[data-team-building] nav button')].map(
+        (b) => b.textContent
+      )
+      expect(zoom).toContain('m1 box')
+    } finally {
+      read.target = null
+    }
   })
 
   // ORCA-1296: Pixel lays a team on several machines out a floor per machine, not stacked seats.
