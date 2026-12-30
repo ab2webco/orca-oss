@@ -4,7 +4,7 @@ import { useAppStore } from '@/store'
 import { translate } from '@/i18n/i18n'
 import { Button } from '@/components/ui/button'
 import { useNow } from '@/components/dashboard/useNow'
-import { useTeamSidebarLocalHostName } from './team-sidebar-host-label'
+import { useTeamReadHostName } from '@/components/team-panel/team-read-host-name'
 import { useTeamPanelModel } from '@/components/team-panel/use-team-panel-model'
 import { useTeamPanelLook } from '@/components/team-panel/use-team-panel-look'
 import { teamQueueEntriesOf } from '@/components/team-panel/team-panel-queue-section'
@@ -86,7 +86,7 @@ function TeamView({
 }): React.JSX.Element {
   const look = useTeamPanelLook({ background: true })
   const now = useNow(30_000)
-  const localHostName = useTeamSidebarLocalHostName()
+  const localHostName = useTeamReadHostName()
   const selection = useTeamSidebarStore((s) => s.selection)
   const leadWorktreeId = team.lead.worktreeId
   const read = useTeamSidebarQuestions(leadWorktreeId)

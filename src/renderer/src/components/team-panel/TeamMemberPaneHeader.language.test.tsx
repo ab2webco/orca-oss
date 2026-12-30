@@ -39,7 +39,10 @@ const asker = {
   pr: null,
   needsYou: true
 } as unknown as TeamMemberCard
-vi.mock('./use-team-panel-model', () => ({ useTeamMemberOfTab: () => asker }))
+vi.mock('./use-team-panel-model', () => ({
+  useTeamMemberOfTab: () => asker,
+  useTeamReadTarget: () => null
+}))
 vi.mock('@/components/team-sidebar/use-team-model-shown', () => ({ useTeamModelShown: () => true }))
 
 const { TeamMemberPaneHeader } = await import('./TeamMemberPaneHeader')

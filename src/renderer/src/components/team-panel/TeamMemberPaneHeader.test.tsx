@@ -15,7 +15,10 @@ vi.mock('@/store', () => ({
 }))
 const memberHook = vi.hoisted(() => vi.fn())
 const lookHook = vi.hoisted(() => vi.fn(() => 'game'))
-vi.mock('./use-team-panel-model', () => ({ useTeamMemberOfTab: memberHook }))
+vi.mock('./use-team-panel-model', () => ({
+  useTeamMemberOfTab: memberHook,
+  useTeamReadTarget: () => null
+}))
 vi.mock('./use-team-panel-look', () => ({ useTeamPanelLook: lookHook }))
 vi.mock('@/components/team-sidebar/use-team-model-shown', () => ({
   useTeamModelShown: () => sidebar.rightSidebarOpen
