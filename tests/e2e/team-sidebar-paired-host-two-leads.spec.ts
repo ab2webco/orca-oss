@@ -1,8 +1,8 @@
 /**
  * ORCA-1833: a client whose active server is a paired host with two live leads in two projects.
  * Clicking each lead's row opens that lead's workspace and terminal in the center and its own Home
- * on the right; a live lead never reads "This agent is no longer on the team.", and its Home names
- * the paired host, not "This computer".
+ * on the right; a live lead never reads "This agent is no longer on the team.", not even between the
+ * click and the final state, and its Home names the paired host, not "This computer".
  */
 import { execSync } from 'node:child_process'
 import { mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
@@ -63,6 +63,57 @@ function hostTabIdOf(tabId: string | null): string | null {
   const prefix = 'web-terminal-'
   const decoded = tabId.startsWith(prefix) ? decodeURIComponent(tabId.slice(prefix.length)) : tabId
   return decoded.split('::')[0] ?? null
+}
+
+type GoneHomeRecorder = { seen: string[]; observer: MutationObserver }
+
+/**
+ * Records in the page, from now until it is read, each moment a Home reads gone: a flash between a
+ * click and the final state fails the step even when no poll lands on it.
+ */
+async function recordGoneHome(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    const scope = window as unknown as { __goneHome?: GoneHomeRecorder }
+    scope.__goneHome?.observer.disconnect()
+    const seen: string[] = []
+    const note = (root: ParentNode): void => {
+      const homes = [...root.querySelectorAll<HTMLElement>('[data-agent-home]')]
+      if (root instanceof HTMLElement && root.matches('[data-agent-home]')) {
+        homes.push(root)
+      }
+      for (const home of homes) {
+        const text = home.textContent ?? ''
+        const gone =
+          home.dataset.agentHomeState === 'gone' || text.includes('no longer on the team')
+        if (gone && seen.length < 20) {
+          seen.push(`${Math.round(performance.now())}ms ${home.dataset.agentHomeState}: ${text}`)
+        }
+      }
+    }
+    // Why the added nodes too: a card mounted and replaced before this callback ran is gone from the page.
+    const observer = new MutationObserver((records) => {
+      for (const record of records) {
+        record.addedNodes.forEach((node) => node instanceof HTMLElement && note(node))
+      }
+      note(document)
+    })
+    observer.observe(document.body, {
+      subtree: true,
+      childList: true,
+      characterData: true,
+      attributeFilter: ['data-agent-home-state']
+    })
+    scope.__goneHome = { seen, observer }
+    note(document)
+  })
+}
+
+async function readGoneHome(page: Page): Promise<string[]> {
+  return page.evaluate(() => {
+    const recorder = (window as unknown as { __goneHome?: GoneHomeRecorder }).__goneHome
+    recorder?.observer.disconnect()
+    return recorder ? [...recorder.seen] : ['the recorder was never installed']
+  })
 }
 
 async function attachView(page: Page, testInfo: TestInfo, name: string): Promise<void> {
@@ -207,6 +258,7 @@ test('each lead of a paired host opens its own terminal and Home on the client',
           { timeout: 90_000, message: `${lead.label}'s row never reached the client's Leads` }
         )
         .toBe(1)
+      await recordGoneHome(page)
       await leadRow(lead).click()
     }
     const expectLeadOpen = async (lead: Lead, step: string): Promise<void> => {
@@ -243,6 +295,10 @@ test('each lead of a paired host opens its own terminal and Home on the client',
           message: `${step}: ${lead.label}'s Home did not name the paired host`
         })
         .toBe(hostName)
+      expect(
+        await readGoneHome(page),
+        `${step}: a Home read gone between the click and now`
+      ).toEqual([])
       await attachView(page, testInfo, `${step}.json`)
       await page.screenshot({ path: testInfo.outputPath(`${step}.png`) })
     }

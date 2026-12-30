@@ -1,3 +1,5 @@
+import { makePaneKey, type PaneKey, type TerminalLeafId } from './stable-pane-id'
+
 export const WEB_TERMINAL_SURFACE_TAB_PREFIX = 'web-terminal-'
 export const HOST_TERMINAL_SURFACE_SEPARATOR = '::'
 
@@ -6,6 +8,11 @@ export function toWebTerminalSurfaceTabId(hostSurfaceId: string): string {
   // reserve `:` as the tab/leaf delimiter. Keep host identity while making a
   // local tab id that can safely flow through makePaneKey().
   return `${WEB_TERMINAL_SURFACE_TAB_PREFIX}${encodeURIComponent(hostSurfaceId)}`
+}
+
+/** The key a client mirrors a paired host's pane under: its tab as a surface tab, the leaf unchanged. */
+export function toWebTerminalPaneKey(hostTabId: string, leafId: TerminalLeafId): PaneKey {
+  return makePaneKey(toWebTerminalSurfaceTabId(hostTabId), leafId)
 }
 
 export function toHostSessionTabId(tabId: string): string {
