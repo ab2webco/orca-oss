@@ -41,11 +41,13 @@ function buildPorts(overrides: PortOverrides = {}): {
   calls: string[]
   writes: string[]
   prompts: string[]
+  reports: string[]
   states: string[]
 } {
   const calls: string[] = []
   const writes: string[] = []
   const prompts: string[] = []
+  const reports: string[] = []
   const states: string[] = []
   let clock = 5_000
   const ports: AtomicClaudeTerminalAccountSwitchPorts = {
@@ -113,12 +115,17 @@ function buildPorts(overrides: PortOverrides = {}): {
       prompts.push(prompt)
       return true
     },
+    reportOutcome: async ({ message }) => {
+      calls.push('reportOutcome')
+      reports.push(message)
+      return true
+    },
     onState: (event) => {
       states.push(event.state)
     },
     ...overrides
   }
-  return { ports, calls, writes, prompts, states }
+  return { ports, calls, writes, prompts, reports, states }
 }
 
 const REQUEST: ClaudeTerminalAccountSwitchRequest = {
@@ -513,6 +520,137 @@ describe('runAtomicClaudeTerminalAccountSwitch agent self-switch', () => {
     expect(calls).not.toContain('stopSource')
     expect(calls).not.toContain('begin')
     expect(writes).toEqual([])
+  })
+
+  // The caller's CLI exits at acceptance, so only the pane can still hear the outcome (ORCA-1838).
+  it('tells the pane it was not switched, and why, when the agent never reclaims its foreground', async () => {
+    const { ports, reports } = buildPorts({ awaitSourceForeground: async () => false })
+    const result = await runAtomicClaudeTerminalAccountSwitch(SELF_REQUEST, ports)
+    expect(result.failure?.reason).toBe('source-busy')
+    expect(reports).toHaveLength(1)
+    expect(reports[0]).toContain('not switched')
+    expect(reports[0]).toContain('account-target')
+    expect(reports[0]).toContain(result.failure!.message)
+    expect(reports[0]).toContain(result.operationId)
+  })
+
+  it('tells the pane it was not switched when its agent never stops', async () => {
+    const { ports, calls, reports } = buildPorts({ stopSource: async () => false })
+    const result = await runAtomicClaudeTerminalAccountSwitch(SELF_REQUEST, ports)
+    expect(result.state).toBe('stopping-source')
+    expect(result.failure?.reason).toBe('source-stop-failed')
+    expect(calls).not.toContain('begin')
+    expect(reports).toHaveLength(1)
+    expect(reports[0]).toContain('not switched')
+    expect(reports[0]).toContain(result.failure!.message)
+    // Orca did press Ctrl+C here, so the pane must not read that it left the terminal untouched.
+    expect(reports[0]).toContain('did not exit after Orca asked it to quit')
+    expect(reports[0]).not.toContain('untouched')
+  })
+
+  it('tells the restored agent it was rolled back to its own account', async () => {
+    const { ports, reports } = buildPorts({
+      awaitExactSession: vi
+        .fn()
+        .mockResolvedValueOnce({ ok: false, reason: 'foreground-timeout' })
+        .mockResolvedValue({ ok: true })
+    })
+    const result = await runAtomicClaudeTerminalAccountSwitch(SELF_REQUEST, ports)
+    expect(result.state).toBe('rolled-back')
+    expect(reports).toHaveLength(1)
+    expect(reports[0]).toContain('not switched')
+    expect(reports[0]).toContain(result.failure!.message)
+  })
+
+  // A destination the rollback cannot quit is Claude on the TARGET account, alive in the pane.
+  it('tells a live destination after a failed rollback which account the pane now runs on', async () => {
+    const { ports, reports } = buildPorts({
+      awaitExactSession: async () => ({ ok: false, reason: 'foreground-timeout' }),
+      stopDestination: async () => false
+    })
+    const result = await runAtomicClaudeTerminalAccountSwitch(SELF_REQUEST, ports)
+    expect(result.state).toBe('rollback-failed')
+    expect(reports).toHaveLength(1)
+    expect(reports[0]).toContain('could not be rolled back')
+    expect(reports[0]).toContain('now runs on target@example.com (account-target)')
+    expect(reports[0]).toContain('not on account-source')
+    expect(reports[0]).toContain(result.failure!.message)
+    expect(reports[0]).toContain(`resume session ${SESSION_ID}`)
+    expect(reports[0]).not.toContain('stays on its current account')
+  })
+
+  it.each([
+    [
+      'begin failed and the restore did not verify',
+      {
+        begin: async () => ({ ok: false, reason: 'prepare-failed' }) as const,
+        awaitExactSession: async () => ({ ok: false, reason: 'session-mismatch' }) as const
+      }
+    ],
+    [
+      'abort succeeded and the restore did not verify',
+      { awaitExactSession: async () => ({ ok: false, reason: 'session-mismatch' }) as const }
+    ]
+  ])('reports a rollback-failed where %s, without naming an account', async (_label, overrides) => {
+    const { ports, reports } = buildPorts(overrides)
+    const result = await runAtomicClaudeTerminalAccountSwitch(SELF_REQUEST, ports)
+    expect(result.state).toBe('rollback-failed')
+    expect(reports).toHaveLength(1)
+    expect(reports[0]).toContain('did not complete')
+    expect(reports[0]).toContain('could not confirm which session or account this pane resumed')
+    expect(reports[0]).toContain(`resume session ${SESSION_ID}`)
+    expect(reports[0]).not.toContain('now runs on')
+  })
+
+  it('does not call a verified destination resume unconfirmed when only its commit failed', async () => {
+    const { ports, reports } = buildPorts({
+      commit: async () => false,
+      stopDestination: async () => false
+    })
+    const result = await runAtomicClaudeTerminalAccountSwitch(SELF_REQUEST, ports)
+    expect(result.state).toBe('rollback-failed')
+    expect(result.failure?.reason).toBe('commit-failed')
+    expect(reports).toHaveLength(1)
+    expect(reports[0]).toContain('now runs on target@example.com (account-target)')
+    expect(reports[0]).toContain('resumed this conversation there')
+    expect(reports[0]).not.toContain('did not confirm')
+  })
+
+  it.each([
+    [
+      'before the stop',
+      { awaitSourceForeground: () => Promise.reject(new Error('inspect died')) },
+      'stays on its current account'
+    ],
+    [
+      'after the swap',
+      { awaitExactSession: () => Promise.reject(new Error('inspect died')) },
+      'could not confirm which account'
+    ]
+  ] as const)('tells the pane when a port throws %s', async (_label, overrides, where) => {
+    const { ports, reports } = buildPorts(overrides)
+    await expect(runAtomicClaudeTerminalAccountSwitch(SELF_REQUEST, ports)).rejects.toThrow(
+      'inspect died'
+    )
+    expect(reports).toHaveLength(1)
+    expect(reports[0]).toContain('stopped on an error')
+    expect(reports[0]).toContain('inspect died')
+    expect(reports[0]).toContain(where)
+    expect(reports[0]).toContain('op-1')
+  })
+
+  it('sends no failure report when the switch commits', async () => {
+    const { ports, calls } = buildPorts()
+    const result = await runAtomicClaudeTerminalAccountSwitch(SELF_REQUEST, ports)
+    expect(result.state).toBe('committed')
+    expect(calls).not.toContain('reportOutcome')
+  })
+
+  it('leaves reporting to the polling caller when the pane did not ask for its own switch', async () => {
+    const { ports, calls } = buildPorts({ stopSource: async () => false })
+    const result = await runAtomicClaudeTerminalAccountSwitch(REQUEST, ports)
+    expect(result.failure?.reason).toBe('source-stop-failed')
+    expect(calls).not.toContain('reportOutcome')
   })
 
   it('does not wait on the foreground when the caller is not the switched terminal', async () => {
