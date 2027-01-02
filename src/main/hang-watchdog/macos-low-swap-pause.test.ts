@@ -2,9 +2,11 @@ import { describe, expect, it, vi } from 'vitest'
 import { LOW_SWAP_LOG_TIMEOUT_MS, macosLowSwapPauseSection } from './macos-low-swap-pause'
 
 const HEADER = 'Timestamp                       (process)[PID]    '
-// Why built from XNU's format string: no real pause line has been seen on a live Mac (ORCA-1820).
-const pauseLine = (pid: number, verb = 'suspending'): string =>
-  `2026-12-23 16:22:01.123456-0500  localhost kernel[0]: memorystatus: ${verb} Orca Lab [${pid}] due to swap exhaustion`
+// Why built from format strings: no real pause line has been seen on a live Mac (ORCA-1820). The macOS
+// 27.2 kernel binary doubles the prefix; the published XNU source has it once.
+const DOUBLE_PREFIX = 'memorystatus: memorystatus:'
+const pauseLine = (pid: number, verb = 'suspending', prefix = DOUBLE_PREFIX): string =>
+  `2026-12-23 16:22:01.123456-0500  localhost kernel[0]: ${prefix} ${verb} Orca Lab [${pid}] due to swap exhaustion`
 
 const section = (run: () => string, selfPid = 1): string =>
   macosLowSwapPauseSection(633, { run, selfPid })
@@ -30,11 +32,15 @@ describe('macosLowSwapPauseSection', () => {
     ])
   })
 
-  it('quotes the line macOS logged and names what lifts the pause', () => {
-    const text = section(() => `${HEADER}\n${pauseLine(633)}\n`)
+  it.each([
+    ['the macOS 27.2 kernel', DOUBLE_PREFIX],
+    ['the published XNU source', 'memorystatus:']
+  ])('quotes the line as %s writes it and names what lifts the pause', (_source, prefix) => {
+    const line = pauseLine(633, 'suspending', prefix)
+    const text = section(() => `${HEADER}\n${line}\n`)
     expect(text).toMatch(/^Found: macOS paused process 633 because swap ran out/)
     expect(text).toContain('kill -CONT 633')
-    expect(text).toContain(pauseLine(633))
+    expect(text).toContain(line)
   })
 
   it('does not take a pause of another process, or a throttle or kill, for a pause of this one', () => {

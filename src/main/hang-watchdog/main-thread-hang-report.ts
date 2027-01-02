@@ -31,7 +31,7 @@ const MAX_PROCESS_ROWS = 200
 const MAX_COMMAND_CHARS = 500
 const SAMPLE_SECONDS = '3'
 const CAPTURE_TIMEOUT_MS = 30_000
-// Why: ps -A takes well under 1 s; with top's 10 s and 5 s each for sysctl and ps -o stat=, sample keeps its full 30 s of the budget and log its 5 s after it.
+// Why: ps -A takes well under 1 s; with top's 10 s and 5 s each for sysctl and ps -o stat=, sample keeps its full 30 s of the budget and log at least 5 s after it.
 const PROCESS_LIST_TIMEOUT_MS = 5_000
 // Why: every command of one record shares it, so the record ends before its lock reads as left over.
 export const MAIN_HANG_RECORD_BUDGET_MS = 60_000

@@ -174,8 +174,10 @@ describe('main-thread hang record verdict on a real process', () => {
       expect(waiting.verdict).toBe('no-progress')
       expect(waiting.state).toMatch(/^S/)
       if (process.platform === 'darwin') {
-        // Why both: an account that is not an admin cannot read the log, and must not read as no line.
-        expect(waiting.pause).toMatch(/^(No line found in|Not readable: )/)
+        // Why by group 80 (admin): log show needs it, and a broken query must not pass as not readable.
+        // No macOS CI job runs this file, so this holds on any admin's Mac rather than only under CI.
+        const isAdmin = process.getgroups?.().includes(80) ?? false
+        expect(waiting.pause).toMatch(isAdmin ? /^No line found in/ : /^Not readable: /)
         expect(waiting.machine).toMatch(/\d+ MB of disk free for swap$/)
       } else {
         expect(waiting.pause).toBe('missing')

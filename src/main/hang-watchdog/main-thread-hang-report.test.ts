@@ -524,6 +524,29 @@ describe('writeMainThreadHangReport', () => {
     expect(readFileSync(reportPath, 'utf8')).toContain('(could not capture: spawnSync ETIMEDOUT)')
   })
 
+  // ORCA-1820: on a loaded Mac the log read is slow, and macOS drops the pause line before a later try.
+  it('gives the log read all that is left of the 60 s budget, not a shorter cap', () => {
+    let clock = Date.UTC(2026, 11, 23, 21, 22, 30)
+    const base = darwinRun(topSamples('00:12.40 4567', '00:12.40 4567'))
+    const logTimeouts: (number | undefined)[] = []
+    write(
+      fakeDeps({
+        platform: 'darwin',
+        now: () => clock,
+        readText: (path) => readFileSync(path, 'utf8'),
+        run: (file, args, timeoutMs) => {
+          if (file === '/usr/bin/log') {
+            logTimeouts.push(timeoutMs)
+          }
+          clock += 2_000
+          return base(file, args)
+        }
+      })
+    )
+    // top, sysctl, both ps runs and sample took 2 s each.
+    expect(logTimeouts).toEqual([50_000])
+  })
+
   // ORCA-1820 C-d: a command that ignores its timeout, or a machine that slept, uses up the budget.
   it('skips every command left once its 60 s budget has run out, and says so', () => {
     let clock = Date.UTC(2026, 11, 23, 21, 22, 30)

@@ -1,11 +1,12 @@
 import type { MainProcessProgressDeps } from './main-process-progress'
 
-// Why 5 s: the query took about 0.8 s on macOS 27.2, and the record's 60 s budget leaves 5 s after sample.
-export const LOW_SWAP_LOG_TIMEOUT_MS = 5_000
+// Why as long as the record's whole budget: this read is the last one, the caller cuts it to what is left,
+// and macOS drops the line later, so giving up early loses it (3.25 s at load 20; the freezes were at 35 to 118).
+export const LOW_SWAP_LOG_TIMEOUT_MS = 60_000
 const WINDOW_MINUTES = 10
 const MAX_LINES = 5
-// The kernel's text, from proc_dopcontrol in XNU's bsd/kern/kern_proc.c (xnu-12377.121.6):
-// "memorystatus: suspending %s [%d] due to swap exhaustion\n"
+// The kernel's text: "memorystatus: suspending %s [%d] due to swap exhaustion", from proc_dopcontrol in
+// XNU's bsd/kern/kern_proc.c (xnu-12377.121.6). The macOS 27.2 kernel binary has "memorystatus: " twice.
 const PAUSE_START = 'memorystatus: suspending '
 const pauseEnd = (pid: number): string => ` [${pid}] due to swap exhaustion`
 

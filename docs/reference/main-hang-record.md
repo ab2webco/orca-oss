@@ -61,8 +61,10 @@ cannot judge its own process, and a pause would stop it too.
 
 One record has 60 s for all its commands, below the 90 s after which its lock reads as left over.
 `top` gets at most 10 s, and `sysctl`, `ps -o stat=` and the `ps` listing 5 s each, so `sample`
-keeps its full 30 s even when every earlier command hangs, and `log show` gets the last 5 s.
-PowerShell's listing on Windows gets up to 30 s. A command that would start after the 60 s is skipped and the record says so.
+keeps its full 30 s even when every earlier command hangs, and `log show`, which
+runs last, gets all that is left: 5 s in that worst case, about 50 s in a normal one. PowerShell's
+listing on Windows gets up to 30 s. A command that would start after the 60 s is skipped and the
+record says so.
 
 The recorder only reads. It never signals the process it measures.
 
@@ -95,9 +97,10 @@ leave a target suspended in 358 tries.
 ## The macOS pause for low swap
 
 When swap runs out, macOS can suspend the app that uses the most compressed memory. The kernel then
-logs `memorystatus: suspending %s [%d] due to swap exhaustion` (`proc_dopcontrol` in XNU's
-`bsd/kern/kern_proc.c`, xnu-12377.121.6). That text comes from the source: nobody has seen the line on
-a live Mac yet, and the pause is not proven to be what stopped Orca on 2026-12-23.
+logs `memorystatus: memorystatus: suspending %s [%d] due to swap exhaustion`. That is the string in the
+macOS 27.2 kernel binary (`strings -a /System/Library/Kernels/kernel`); the published source has the
+prefix once (`proc_dopcontrol` in XNU's `bsd/kern/kern_proc.c`, xnu-12377.121.6), and the recorder
+matches both. Nobody has seen the line on a live Mac yet, and the pause is not proven to be what stopped Orca on 2026-12-23.
 
 | the record says | what it means                                                                                                                    |
 | --------------- | -------------------------------------------------------------------------------------------------------------------------------- |
