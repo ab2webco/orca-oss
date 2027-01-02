@@ -41,11 +41,13 @@ function buildPorts(overrides: PortOverrides = {}): {
   calls: string[]
   writes: string[]
   prompts: string[]
+  reports: string[]
   states: string[]
 } {
   const calls: string[] = []
   const writes: string[] = []
   const prompts: string[] = []
+  const reports: string[] = []
   const states: string[] = []
   let clock = 5_000
   const ports: AtomicClaudeTerminalAccountSwitchPorts = {
@@ -113,12 +115,17 @@ function buildPorts(overrides: PortOverrides = {}): {
       prompts.push(prompt)
       return true
     },
+    reportOutcome: async ({ message }) => {
+      calls.push('reportOutcome')
+      reports.push(message)
+      return true
+    },
     onState: (event) => {
       states.push(event.state)
     },
     ...overrides
   }
-  return { ports, calls, writes, prompts, states }
+  return { ports, calls, writes, prompts, reports, states }
 }
 
 const REQUEST: ClaudeTerminalAccountSwitchRequest = {
@@ -513,6 +520,57 @@ describe('runAtomicClaudeTerminalAccountSwitch agent self-switch', () => {
     expect(calls).not.toContain('stopSource')
     expect(calls).not.toContain('begin')
     expect(writes).toEqual([])
+  })
+
+  // The caller's CLI exits at acceptance, so only the pane can still hear the outcome (ORCA-1838).
+  it('tells the pane it was not switched, and why, when the agent never reclaims its foreground', async () => {
+    const { ports, reports } = buildPorts({ awaitSourceForeground: async () => false })
+    const result = await runAtomicClaudeTerminalAccountSwitch(SELF_REQUEST, ports)
+    expect(result.failure?.reason).toBe('source-busy')
+    expect(reports).toHaveLength(1)
+    expect(reports[0]).toContain('not switched')
+    expect(reports[0]).toContain('account-target')
+    expect(reports[0]).toContain(result.failure!.message)
+    expect(reports[0]).toContain(result.operationId)
+  })
+
+  it('tells the pane it was not switched when its agent never stops', async () => {
+    const { ports, calls, reports } = buildPorts({ stopSource: async () => false })
+    const result = await runAtomicClaudeTerminalAccountSwitch(SELF_REQUEST, ports)
+    expect(result.state).toBe('stopping-source')
+    expect(result.failure?.reason).toBe('source-stop-failed')
+    expect(calls).not.toContain('begin')
+    expect(reports).toHaveLength(1)
+    expect(reports[0]).toContain('not switched')
+    expect(reports[0]).toContain(result.failure!.message)
+  })
+
+  it('tells the restored agent it was rolled back to its own account', async () => {
+    const { ports, reports } = buildPorts({
+      awaitExactSession: vi
+        .fn()
+        .mockResolvedValueOnce({ ok: false, reason: 'foreground-timeout' })
+        .mockResolvedValue({ ok: true })
+    })
+    const result = await runAtomicClaudeTerminalAccountSwitch(SELF_REQUEST, ports)
+    expect(result.state).toBe('rolled-back')
+    expect(reports).toHaveLength(1)
+    expect(reports[0]).toContain('not switched')
+    expect(reports[0]).toContain(result.failure!.message)
+  })
+
+  it('sends no failure report when the switch commits', async () => {
+    const { ports, calls } = buildPorts()
+    const result = await runAtomicClaudeTerminalAccountSwitch(SELF_REQUEST, ports)
+    expect(result.state).toBe('committed')
+    expect(calls).not.toContain('reportOutcome')
+  })
+
+  it('leaves reporting to the polling caller when the pane did not ask for its own switch', async () => {
+    const { ports, calls } = buildPorts({ stopSource: async () => false })
+    const result = await runAtomicClaudeTerminalAccountSwitch(REQUEST, ports)
+    expect(result.failure?.reason).toBe('source-stop-failed')
+    expect(calls).not.toContain('reportOutcome')
   })
 
   it('does not wait on the foreground when the caller is not the switched terminal', async () => {
