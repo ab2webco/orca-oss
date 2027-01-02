@@ -111,8 +111,8 @@ jobs:
           set -euo pipefail
           app=$(ls -d "$RUNNER_TEMP"/dd/Build/Products/Release-iphonesimulator/OrcaLab.app)
           status=0
-          for pick in first last; do
-            entry=$(jq -c ".$pick" "$RUNNER_TEMP/runtimes.json")
+          for pick in 0 -1; do
+            entry=$(jq -c ".[$pick]" "$RUNNER_TEMP/runtimes.json")
             version=$(jq -r .version <<<"$entry")
             if bash scripts/ios-simulator-launch-check.sh "$app" "$(jq -r .id <<<"$entry")" \
               "$(jq -r .device <<<"$entry")" "ios-$version" "$RUNNER_TEMP/launch"; then
