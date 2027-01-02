@@ -33,7 +33,7 @@ const NATIVE_CLAUDE_BINARY = /^\d+\.\d+\.\d+$/
  * lead runs under `orca claude-teams`, which stays in front of the Claude it starts, so
  * the pane never names `claude` and a self-switch waited out its deadline (ORCA-1838).
  */
-function isClaudeAgentForeground(foregroundProcess: string | null): boolean {
+export function isClaudeAgentForeground(foregroundProcess: string | null): boolean {
   const agent = recognizeAgentProcess(foregroundProcess)?.agent
   return (
     agent === 'claude' ||
@@ -156,4 +156,24 @@ export async function stopClaudeTerminalForegroundAgent(
     }
   }
   return false
+}
+
+/**
+ * Types a switch report only while a Claude agent holds the pane. Why the check: a pane
+ * back at its shell would run the line as a command (in fish its parentheses too).
+ */
+export async function reportToClaudeTerminalAgent(
+  runtime: Pick<OrcaRuntimeService, 'inspectTerminalProcess' | 'sendTerminalAgentPrompt'>,
+  capture: ClaudeTerminalSwitchCapture,
+  message: string
+): Promise<boolean> {
+  try {
+    const inspection = await runtime.inspectTerminalProcess(capture.terminal)
+    if (inspection.unavailable || !isClaudeAgentForeground(inspection.foregroundProcess)) {
+      return false
+    }
+    return (await runtime.sendTerminalAgentPrompt(capture.terminal, message)).accepted
+  } catch {
+    return false
+  }
 }

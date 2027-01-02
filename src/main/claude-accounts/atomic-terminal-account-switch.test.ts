@@ -562,6 +562,56 @@ describe('runAtomicClaudeTerminalAccountSwitch agent self-switch', () => {
     expect(reports[0]).toContain(result.failure!.message)
   })
 
+  // A destination the rollback cannot quit is Claude on the TARGET account, alive in the pane.
+  it('tells a live destination after a failed rollback which account the pane now runs on', async () => {
+    const { ports, reports } = buildPorts({
+      awaitExactSession: async () => ({ ok: false, reason: 'foreground-timeout' }),
+      stopDestination: async () => false
+    })
+    const result = await runAtomicClaudeTerminalAccountSwitch(SELF_REQUEST, ports)
+    expect(result.state).toBe('rollback-failed')
+    expect(reports).toHaveLength(1)
+    expect(reports[0]).toContain('could not be rolled back')
+    expect(reports[0]).toContain('now runs on target@example.com (account-target)')
+    expect(reports[0]).toContain('not on account-source')
+    expect(reports[0]).toContain(result.failure!.message)
+    expect(reports[0]).toContain(`resume session ${SESSION_ID}`)
+    expect(reports[0]).not.toContain('stays on its current account')
+  })
+
+  it('types nothing after a failed rollback that left the pane on its shell', async () => {
+    const { ports, calls } = buildPorts({
+      awaitExactSession: async () => ({ ok: false, reason: 'session-mismatch' }),
+      abort: async () => ({ ok: false })
+    })
+    const result = await runAtomicClaudeTerminalAccountSwitch(SELF_REQUEST, ports)
+    expect(result.state).toBe('rollback-failed')
+    expect(calls).not.toContain('reportOutcome')
+  })
+
+  it.each([
+    [
+      'before the stop',
+      { awaitSourceForeground: () => Promise.reject(new Error('inspect died')) },
+      'stays on its current account'
+    ],
+    [
+      'after the swap',
+      { awaitExactSession: () => Promise.reject(new Error('inspect died')) },
+      'could not confirm which account'
+    ]
+  ] as const)('tells the pane when a port throws %s', async (_label, overrides, where) => {
+    const { ports, reports } = buildPorts(overrides)
+    await expect(runAtomicClaudeTerminalAccountSwitch(SELF_REQUEST, ports)).rejects.toThrow(
+      'inspect died'
+    )
+    expect(reports).toHaveLength(1)
+    expect(reports[0]).toContain('stopped on an error')
+    expect(reports[0]).toContain('inspect died')
+    expect(reports[0]).toContain(where)
+    expect(reports[0]).toContain('op-1')
+  })
+
   it('sends no failure report when the switch commits', async () => {
     const { ports, calls } = buildPorts()
     const result = await runAtomicClaudeTerminalAccountSwitch(SELF_REQUEST, ports)

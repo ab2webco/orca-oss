@@ -126,8 +126,9 @@ export type AtomicClaudeTerminalAccountSwitchPorts = {
     prompt: string
   }): Promise<boolean>
   /**
-   * Self-switch only: tells the still-running source agent its switch did not happen.
-   * Its CLI exited at acceptance, so the pane is the only place left to hear it.
+   * Self-switch only: tells the agent holding the pane that its switch did not complete.
+   * Its CLI exited at acceptance, so the pane is the only place left to hear it. Types
+   * nothing, and returns false, unless a Claude agent holds the pane.
    */
   reportOutcome(args: { capture: ClaudeTerminalSwitchCapture; message: string }): Promise<boolean>
   onState?(event: {

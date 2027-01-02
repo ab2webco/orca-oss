@@ -37,6 +37,7 @@ import { getSharedClaudeTranscriptsRoot } from '../claude-accounts/shared-transc
 import type { ClaudeRuntimeAuthPreparation } from '../claude-accounts/runtime-auth-service'
 import {
   awaitClaudeTerminalSourceForeground,
+  reportToClaudeTerminalAgent,
   stopClaudeTerminalForegroundAgent
 } from './claude-terminal-foreground-control'
 import type { OrcaRuntimeService } from './orca-runtime'
@@ -301,14 +302,7 @@ export function buildClaudeTerminalAccountSwitchPorts(
         return false
       }
     },
-    reportOutcome: async ({ message }) => {
-      try {
-        const sent = await runtime.sendTerminalAgentPrompt(capture.terminal, message)
-        return sent.accepted
-      } catch {
-        return false
-      }
-    },
+    reportOutcome: ({ message }) => reportToClaudeTerminalAgent(runtime, capture, message),
     onState: ({ state }) => {
       onState(state)
     }

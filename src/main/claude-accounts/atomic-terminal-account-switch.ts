@@ -11,7 +11,10 @@ import {
   buildClaudeAccountSwitchContinuationPrompt,
   claudeTerminalAccountSwitchFailureMessage
 } from '../../shared/claude-terminal-account-switch'
-import { buildFailedSelfSwitchReport } from './claude-terminal-self-switch-report'
+import {
+  buildFailedSelfSwitchReport,
+  buildThrownSelfSwitchReport
+} from './claude-terminal-self-switch-report'
 import type {
   AtomicClaudeTerminalAccountSwitchPorts,
   ClaudeTerminalSwitchCapture
@@ -56,19 +59,43 @@ export async function runAtomicClaudeTerminalAccountSwitch(
   request: ClaudeTerminalAccountSwitchRequest,
   ports: AtomicClaudeTerminalAccountSwitchPorts
 ): Promise<ClaudeTerminalAccountSwitchResult> {
-  const seen: SwitchTransactionProgress = { capture: null, targetLabel: null }
-  const result = await runSwitchTransaction(request, ports, seen)
-  const report =
-    request.selfSwitch && seen.capture
-      ? buildFailedSelfSwitchReport({
-          result,
-          targetAccountId: seen.capture.targetAccountId,
-          targetLabel: seen.targetLabel
-        })
-      : null
-  if (report && seen.capture) {
-    await ports.reportOutcome({ capture: seen.capture, message: report }).catch(() => false)
+  const seen: SwitchTransactionProgress = {
+    capture: null,
+    targetLabel: null,
+    state: 'preflighting',
+    destinationLive: false
   }
+  const report = async (
+    build: (capture: ClaudeTerminalSwitchCapture) => string | null
+  ): Promise<void> => {
+    const message = request.selfSwitch && seen.capture ? build(seen.capture) : null
+    if (message && seen.capture) {
+      await ports.reportOutcome({ capture: seen.capture, message }).catch(() => false)
+    }
+  }
+  let result: ClaudeTerminalAccountSwitchResult
+  try {
+    result = await runSwitchTransaction(request, ports, seen)
+  } catch (error) {
+    await report((capture) =>
+      buildThrownSelfSwitchReport({
+        error,
+        state: seen.state,
+        operationId: capture.operationId,
+        targetAccountId: capture.targetAccountId,
+        targetLabel: seen.targetLabel
+      })
+    )
+    throw error
+  }
+  await report((capture) =>
+    buildFailedSelfSwitchReport({
+      result,
+      targetAccountId: capture.targetAccountId,
+      targetLabel: seen.targetLabel,
+      destinationLive: seen.destinationLive
+    })
+  )
   return result
 }
 
@@ -76,6 +103,9 @@ export async function runAtomicClaudeTerminalAccountSwitch(
 type SwitchTransactionProgress = {
   capture: ClaudeTerminalSwitchCapture | null
   targetLabel: string | null
+  state: ClaudeTerminalAccountSwitchState
+  /** A rollback could not quit the destination, so Claude on the target account holds the pane. */
+  destinationLive: boolean
 }
 
 async function runSwitchTransaction(
@@ -87,6 +117,7 @@ async function runSwitchTransaction(
   let capture: ClaudeTerminalSwitchCapture | null = null
   const transition = (next: ClaudeTerminalAccountSwitchState): void => {
     state = next
+    seen.state = next
     ports.onState?.({
       operationId: capture?.operationId ?? '',
       state: next,
@@ -247,6 +278,7 @@ async function runSwitchTransaction(
     // from the recovery payload; losing its binding to a fresh session is not. The live
     // destination stays claimed on the target, or Orca could rotate that chain under it.
     if (!destinationStopped) {
+      seen.destinationLive = true
       await ports.commit({ capture: capture!, reservationId: begun.reservationId })
       return rollbackFailed(cause)
     }
