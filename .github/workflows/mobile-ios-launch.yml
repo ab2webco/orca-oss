@@ -125,6 +125,24 @@ jobs:
           done
           exit $status
 
+      - name: Negative control (the check must fail when the app is gone)
+        env:
+          LAUNCH_CHECK_KILL_AFTER_LAUNCH: '1'
+          LAUNCH_CHECK_WAIT_SECONDS: '5'
+        run: |
+          set -euo pipefail
+          app=$(ls -d "$RUNNER_TEMP"/dd/Build/Products/Release-iphonesimulator/OrcaLab.app)
+          entry=$(jq -c '.[-1]' "$RUNNER_TEMP/runtimes.json")
+          bash scripts/ios-simulator-launch-check.sh "$app" "$(jq -r .id <<<"$entry")" \
+            "$(jq -r .device <<<"$entry")" "control-killed" "$RUNNER_TEMP/control" 2>&1 |
+            tee "$RUNNER_TEMP/control.log" || true
+          if grep -q '::error::control-killed: OrcaLab closed' "$RUNNER_TEMP/control.log"; then
+            echo "- Negative control: a killed app is reported as gone" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "::error::The launch check did not report a killed app as gone, so a pass means nothing."
+            exit 1
+          fi
+
       - name: Upload screenshots and crash logs
         if: always()
         uses: actions/upload-artifact@v7

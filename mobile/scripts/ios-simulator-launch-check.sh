@@ -2,6 +2,7 @@
 # Installs a built OrcaLab.app on a new simulator of one iOS runtime, launches it and fails
 # when the process is gone after the wait. Used by .github/workflows/mobile-ios-launch.yml.
 #
+# LAUNCH_CHECK_KILL_AFTER_LAUNCH=1 terminates the app right after launch, for the negative control.
 # Usage: ios-simulator-launch-check.sh <app path> <runtime id> <device type id> <label> <out dir>
 set -euo pipefail
 
@@ -29,7 +30,9 @@ launch_mark=$(mktemp)
 launch_output=$(xcrun simctl launch "$udid" "$bundle_id")
 pid=$(printf '%s\n' "$launch_output" | awk -F': ' '/^'"$bundle_id"': /{print $2}')
 echo "$label: launched $bundle_id as pid ${pid:-unknown}"
-xcrun simctl terminate "$udid" "$bundle_id" # temporary: shows that the check fails when the app is gone
+if [ "${LAUNCH_CHECK_KILL_AFTER_LAUNCH:-}" = 1 ]; then
+  xcrun simctl terminate "$udid" "$bundle_id"
+fi
 
 for _ in $(seq 1 "$wait_seconds"); do
   sleep 1
