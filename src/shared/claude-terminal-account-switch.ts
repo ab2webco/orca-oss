@@ -213,7 +213,7 @@ const FAILURE_MESSAGES: Record<ClaudeTerminalAccountSwitchFailureReason, string>
   'prepare-failed': 'Could not prepare the selected account for this terminal.',
   'source-busy':
     'The tool call that asked for the switch is still holding this terminal, so Orca did not interrupt the agent.',
-  'source-stop-failed': 'The running agent did not exit, so Orca left the terminal untouched.',
+  'source-stop-failed': 'The running agent did not exit after Orca asked it to quit.',
   'launch-command-unbuildable': 'Could not build a resume command for the switched session.',
   'launch-write-failed': 'The terminal did not accept the resume command after switching accounts.',
   'foreground-timeout': 'The resumed agent did not take over the terminal in time.',
