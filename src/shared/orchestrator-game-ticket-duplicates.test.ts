@@ -76,7 +76,7 @@ describe('a ticket held by two members', () => {
         })
       ]).rows
 
-    it('says so on both working members and tells neither to stop', () => {
+    it('names the newer working member on the older one and tells neither to stop', () => {
       const rows = pair({}, { hookAt: NOW - 1000 })
 
       expect(rows.map((row) => row.sameTicketAs)).toEqual(['ORCA-900 checkout', null])
