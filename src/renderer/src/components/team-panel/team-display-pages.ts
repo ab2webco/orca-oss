@@ -65,7 +65,7 @@ function machineOf(one: TeamMachine): TeamDisplayMachine {
         ? percent(reading.loadAverage1m, reading.cpuCoreCount)
         : null,
     memoryPercent:
-      reading && reading.totalMemory > 0
+      reading && reading.totalMemory > 0 && !reading.availableMemoryUnknown
         ? percent(reading.totalMemory - reading.availableMemory, reading.totalMemory)
         : null,
     running: one.running,

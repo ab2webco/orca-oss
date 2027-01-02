@@ -124,10 +124,14 @@ function MachineDetail({
           label={words.memory}
           percent={gauges.memory}
           warn={warnings.includes('lowMemory')}
-          caption={words.memoryFree(
-            gbText(reading.availableMemory, locale),
-            gbText(reading.totalMemory, locale)
-          )}
+          caption={
+            reading.availableMemoryUnknown
+              ? null
+              : words.memoryFree(
+                  gbText(reading.availableMemory, locale),
+                  gbText(reading.totalMemory, locale)
+                )
+          }
           words={words}
         />
         <Readout

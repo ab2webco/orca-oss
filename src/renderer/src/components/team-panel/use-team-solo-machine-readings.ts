@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { callRuntimeRpc, type RuntimeClientTarget } from '@/runtime/runtime-rpc-client'
 import {
-  gameHostMachineOf,
+  gameHostMachineOfSnapshot,
   type GameHostReading
 } from '../../../../shared/orchestrator-game-host-capacity'
 import {
@@ -14,13 +14,10 @@ const READ_TIMEOUT_MS = 15_000
 
 // Why diagnostics.memory: every paired host already answers it, so no wire change, as for a team.
 async function readingOf(target: RuntimeClientTarget): Promise<GameHostReading> {
-  const snapshot = await callRuntimeRpc<{ host?: unknown }>(
-    target,
-    'diagnostics.memory',
-    undefined,
-    { timeoutMs: READ_TIMEOUT_MS }
-  ).catch(() => null)
-  const machine = gameHostMachineOf(snapshot?.host)
+  const snapshot = await callRuntimeRpc<unknown>(target, 'diagnostics.memory', undefined, {
+    timeoutMs: READ_TIMEOUT_MS
+  }).catch(() => null)
+  const machine = gameHostMachineOfSnapshot(snapshot)
   return machine ? { kind: 'ok', machine } : { kind: 'unreachable' }
 }
 

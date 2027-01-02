@@ -11,6 +11,11 @@ export type GameHostMachine = {
   cpuCoreCount: number
   totalMemory: number
   availableMemory: number
+  /**
+   * The host sent only free pages, which is no measure of what is available outside Windows
+   * (ORCA-1836): show memory unknown and never low. Absent from a reading that is good or an older Orca.
+   */
+  availableMemoryUnknown?: true
   /** Null where the host reports none. */
   loadAverage1m: number | null
   /** Absent from a host older than ORCA-1252 or one that cannot read it: unknown, never zero. */
@@ -63,7 +68,14 @@ export function gameHostCpuAndDiskOf(
   }
 }
 
-export function gameHostMachineOf(raw: unknown): GameHostMachine | null {
+/**
+ * `processMemoryMetric` from the same `diagnostics.memory` snapshot: `working-set` is Windows, whose
+ * free memory is the available one; absent, a free-pages figure cannot be told apart and stays read.
+ */
+export function gameHostMachineOf(
+  raw: unknown,
+  processMemoryMetric?: unknown
+): GameHostMachine | null {
   const fields = (raw ?? {}) as Record<string, unknown>
   const { cpuCoreCount, totalMemory, availableMemory, loadAverage1m } = fields
   if (!isPositive(cpuCoreCount) || !isPositive(totalMemory)) {
@@ -74,11 +86,20 @@ export function gameHostMachineOf(raw: unknown): GameHostMachine | null {
     cpuCoreCount,
     totalMemory,
     availableMemory: isPositive(availableMemory) ? Math.min(availableMemory, totalMemory) : 0,
+    ...(fields.availableMemorySource === 'free-memory' && processMemoryMetric === 'rss'
+      ? { availableMemoryUnknown: true as const }
+      : {}),
     // Why a zero is none: Windows' os.loadavg() is always zero, and a live Orca host never idles at 0.00.
     loadAverage1m: isPositive(loadAverage1m) ? loadAverage1m : null,
     ...gameHostCpuAndDiskOf(fields),
     ...(advisor ? { advisor } : {})
   }
+}
+
+/** A whole `diagnostics.memory` snapshot, which says the host's process metric beside its machine. */
+export function gameHostMachineOfSnapshot(raw: unknown): GameHostMachine | null {
+  const { host, processMemoryMetric } = (raw ?? {}) as Record<string, unknown>
+  return gameHostMachineOf(host, processMemoryMetric)
 }
 
 type Readings = readonly { host: string; reading: GameHostReading }[]
@@ -142,7 +163,13 @@ const gbOf = (bytes: number): string =>
   bytes < 10 * GB ? (bytes / GB).toFixed(1) : String(Math.round(bytes / GB))
 
 export const gameHostMemoryIsLow = (one: GameHostMachine): boolean =>
-  one.availableMemory < LOW_MEMORY_BYTES || one.availableMemory < one.totalMemory * 0.1
+  !one.availableMemoryUnknown &&
+  (one.availableMemory < LOW_MEMORY_BYTES || one.availableMemory < one.totalMemory * 0.1)
+
+const memoryFiguresOf = (one: GameHostMachine): string =>
+  one.availableMemoryUnknown
+    ? `memory unknown of ${gbOf(one.totalMemory)} GB`
+    : `${gbOf(one.availableMemory)} of ${gbOf(one.totalMemory)} GB free`
 
 /** Low on the volume that holds its workspaces; never for a host that sends no disk (an older Orca). */
 export function gameHostDiskIsLow(one: GameHostMachine): boolean {
@@ -203,7 +230,7 @@ export function gameHostBusyRefusalOf(
       ? `${one.cpuCoreCount} cores`
       : `load ${load.toFixed(1)} on ${one.cpuCoreCount} cores`
   const cpu = one.cpuUsagePercent === undefined ? '' : `cpu ${one.cpuUsagePercent}%, `
-  const reading = `${cpu}${cores}, ${gbOf(one.availableMemory)} of ${gbOf(one.totalMemory)} GB free${headroom}`
+  const reading = `${cpu}${cores}, ${memoryFiguresOf(one)}${headroom}`
   return `${host} is ${what} (${reading}): launch ${ticket} later, on another host, or with --past-busy "<why>".`
 }
 
@@ -236,7 +263,7 @@ export function formatGameHostCapacity(hosts: readonly GameHostCapacity[]): stri
         one.status === 'ok'
           ? [
               `${one.cpuCoreCount} cores`,
-              `${gbOf(one.availableMemory)} of ${gbOf(one.totalMemory)} GB free`,
+              memoryFiguresOf(one),
               ...diskFiguresOf(one),
               ...(one.loadAverage1m === null ? [] : [`load ${one.loadAverage1m.toFixed(1)}`]),
               ...(one.cpuUsagePercent === undefined ? [] : [`cpu ${one.cpuUsagePercent}%`]),

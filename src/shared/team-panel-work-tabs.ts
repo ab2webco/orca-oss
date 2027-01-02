@@ -279,6 +279,7 @@ function machineOf(one: GameHostCapacity, members: readonly TeamMemberCard[]): T
       cpuCoreCount: one.cpuCoreCount,
       totalMemory: one.totalMemory,
       availableMemory: one.availableMemory,
+      ...(one.availableMemoryUnknown ? { availableMemoryUnknown: true as const } : {}),
       loadAverage1m: one.loadAverage1m,
       ...gameHostCpuAndDiskOf(one),
       ...(one.advisor ? { advisor: one.advisor } : {})
