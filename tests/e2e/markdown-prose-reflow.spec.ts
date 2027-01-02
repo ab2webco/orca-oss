@@ -41,13 +41,16 @@ type HardWrappedFixture = {
 type PageRichMarkdownEditorElement = Element & {
   editor?: {
     commands?: {
-      focus?: () => boolean
       setTextSelection?: (position: number) => boolean
     }
     state?: {
       doc?: {
         descendants?: (callback: (node: PageEditorDocNode, pos: number) => boolean) => void
       }
+    }
+    view?: {
+      focus?: () => void
+      hasFocus?: () => boolean
     }
   }
 }
@@ -163,7 +166,11 @@ async function placeCaretAtGoalParagraphEnd(
     }
 
     editorElement.editor.commands.setTextSelection?.(selectionPosition)
-    editorElement.editor.commands.focus?.()
+    // Why: commands.focus() waits a frame, which a never-shown CI window runs after the next key (ORCA-1772).
+    editorElement.editor.view?.focus?.()
+    if (!editorElement.editor.view?.hasFocus?.()) {
+      throw new Error('The rich markdown editor did not take focus for the caret')
+    }
   }, sentinel)
 }
 
@@ -190,7 +197,10 @@ async function placeCaretAtHeadingStart(
     }
 
     editor.commands.setTextSelection?.(selectionPosition)
-    editor.commands.focus?.()
+    editor.view?.focus?.()
+    if (!editor.view?.hasFocus?.()) {
+      throw new Error('The rich markdown editor did not take focus for the caret')
+    }
   }, sentinel)
 }
 
@@ -300,6 +310,34 @@ test.describe('Markdown prose reflow', () => {
       expect(await releaseHeldFrames(orcaPage), 'the mount queued a frame').toBeGreaterThan(0)
       expect(await isCaretAtGoalParagraphEnd(orcaPage, fixture.sentinel)).toBe(true)
       await orcaPage.keyboard.press('Enter')
+      await orcaPage.keyboard.type('/')
+      await orcaPage.keyboard.press('Backspace')
+      await orcaPage.keyboard.press('Backspace')
+
+      const metrics = await getGoalParagraphMetrics(orcaPage, fixture.sentinel)
+
+      expect(metrics.hardBreakCount).toBe(0)
+      expect(metrics.modelHardBreakCount).toBe(0)
+      expect(metrics.paragraphCount).toBe(1)
+      expect(metrics.sourceLineCount).toBe(4)
+    } finally {
+      await cleanupMarkdownFixture(filePath)
+    }
+  })
+
+  // ORCA-1772: the never-shown CI window can run the editor's focus frame after the first key,
+  // which then went to the page while the later keys edited the sentinel at the paragraph end.
+  test('a focus frame that lands after the first key keeps the slash delete in the editor', async ({
+    orcaPage
+  }, testInfo) => {
+    let filePath: string | null = null
+
+    try {
+      const fixture = await openHardWrappedFixture(orcaPage, testInfo, { holdFrames: true })
+      filePath = fixture.filePath
+      await placeCaretAtGoalParagraphEnd(orcaPage, fixture.sentinel)
+      await orcaPage.keyboard.press('Enter')
+      await releaseHeldFrames(orcaPage)
       await orcaPage.keyboard.type('/')
       await orcaPage.keyboard.press('Backspace')
       await orcaPage.keyboard.press('Backspace')
