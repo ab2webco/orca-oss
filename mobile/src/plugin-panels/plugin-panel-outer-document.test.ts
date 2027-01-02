@@ -1,7 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
 import {
-  PANEL_CONTENT_HEIGHT_MAX_PX,
-  PANEL_CONTENT_HEIGHT_MIN_PX,
   PANEL_CONTENT_HEIGHT_TYPE,
   PANEL_PONG_TYPE
 } from '../../../src/shared/plugins/plugin-panel-bridge'
@@ -71,6 +69,12 @@ describe('buildPluginPanelOuterDocument', () => {
     expect(html).toContain('<html class="dark">')
     expect(html).toContain('background:#0a0a0a')
   })
+
+  it("fills the screen with the panel frame, which scrolls itself, as the desktop's sidebar does", () => {
+    expect(html).toMatch(/html,body\{[^}]*height:100%;overflow:hidden/)
+    expect(html).toMatch(/iframe\{position:fixed;top:0;left:0;[^}]*height:100%/)
+    expect(html).not.toMatch(/min-height:100vh/)
+  })
 })
 
 describe('outer relay script', () => {
@@ -100,17 +104,13 @@ describe('outer relay script', () => {
     expect(bridge.postMessage).not.toHaveBeenCalled()
   })
 
-  it('applies a clamped content height locally instead of forwarding it', () => {
+  // Why (ORCA-1840): grown to its content, a panel's full-screen sheet ended below the screen.
+  it('keeps the frame at the screen height when the panel reports its content height', () => {
     const { fromFrame, frame, bridge } = runRelay()
 
-    fromFrame({ type: PANEL_CONTENT_HEIGHT_TYPE, height: 900.2 })
-    expect(frame.style.height).toBe('901px')
-    fromFrame({ type: PANEL_CONTENT_HEIGHT_TYPE, height: 2_000_000 })
-    expect(frame.style.height).toBe(`${PANEL_CONTENT_HEIGHT_MAX_PX}px`)
-    fromFrame({ type: PANEL_CONTENT_HEIGHT_TYPE, height: 1 })
-    expect(frame.style.height).toBe(`${PANEL_CONTENT_HEIGHT_MIN_PX}px`)
-    fromFrame({ type: PANEL_CONTENT_HEIGHT_TYPE, height: Number.NaN })
-    expect(frame.style.height).toBe(`${PANEL_CONTENT_HEIGHT_MIN_PX}px`)
+    fromFrame({ type: PANEL_CONTENT_HEIGHT_TYPE, height: 2400 })
+
+    expect(frame.style.height).toBe('')
     expect(bridge.postMessage).not.toHaveBeenCalled()
   })
 

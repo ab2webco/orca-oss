@@ -142,6 +142,20 @@ describe('useFollowHostTerminalOpen', () => {
     expect(selectTab).toHaveBeenCalledWith(memberTab)
   })
 
+  // Why: a paired computer's member arrives by its handle alone; its host sends no tab id.
+  it("selects a paired computer's member by its handle when the route names no tab", () => {
+    const leadTab = { ...memberTab, id: 'tab-lead', parentTabId: undefined, terminal: 'term_lead' }
+    render({ worktreeId: 'wt-member', routeTerminal: 'term_member', sessionTabs: [leadTab] })
+    expect(selectTab).not.toHaveBeenCalled()
+    render({
+      worktreeId: 'wt-member',
+      routeTerminal: 'term_member',
+      sessionTabs: [leadTab, memberTab]
+    })
+    expect(selectTab).toHaveBeenCalledTimes(1)
+    expect(selectTab).toHaveBeenCalledWith(memberTab)
+  })
+
   // Why: a Team card opens a member the way the host's View does, back returning to the lead.
   it("opens a Team card's member the same way, by its tab when it has no handle", () => {
     render({ worktreeId: 'wt-lead', sessionTabs: [memberTab] })

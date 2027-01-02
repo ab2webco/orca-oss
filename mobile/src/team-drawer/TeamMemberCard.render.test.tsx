@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { teamCardWordsOf } from './team-card-words'
 import type { TeamMemberRow } from './team-drawer-model'
 import { TeamMemberCard } from './TeamMemberCard'
+import { memberTerminalActionOf } from '../host-team/member-terminal-action'
 
 const row = (over: Partial<TeamMemberRow>): TeamMemberRow => ({
   key: 'k',
@@ -58,7 +59,7 @@ describe('TeamMemberCard', () => {
           onToggle={vi.fn()}
           onAnswer={vi.fn()}
           onOpenLink={vi.fn()}
-          onOpenTerminal={vi.fn()}
+          terminalAction={null}
         />
       )
     )
@@ -124,7 +125,12 @@ describe('TeamMemberCard and what it waits on', () => {
           onToggle={vi.fn()}
           onAnswer={onAnswer}
           onOpenLink={vi.fn()}
-          onOpenTerminal={onOpenTerminal}
+          terminalAction={memberTerminalActionOf(member, {
+            onOpenTerminal,
+            pairedHosts: new Map(),
+            onOpenPaired: vi.fn(),
+            onPair: vi.fn()
+          })}
         />
       )
     )

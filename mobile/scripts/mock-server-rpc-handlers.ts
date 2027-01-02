@@ -17,6 +17,7 @@ import { handleMockLeadSessionRequest } from './mock-server-lead-sessions'
 import { handleMockTeamSceneRequest } from './mock-server-team-scene'
 import { handleMockNativeChatRequest } from './mock-server-native-chat-scenario'
 import { handleMockNotificationRequest } from './mock-server-notifications'
+import { handleMockPluginPanelRequest, mockPluginCapabilities } from './mock-server-plugin-panels'
 import { handleMockSessionTabsRequest } from './mock-server-session-tabs-fixture'
 import {
   createShowcaseWorktrees,
@@ -152,6 +153,7 @@ export function handleRequest(
     handleMockSessionTabsRequest(request, respond, success, terminalListWorktreeId) ||
     handleMockNotificationRequest(request, respond, success, ws) ||
     handleMockSettingsRequest(request, respond, success) ||
+    handleMockPluginPanelRequest(request, respond, success) ||
     handleMockLeadSessionRequest(request, respond, success, () =>
       terminalListWorktreeId(undefined)
     ) ||
@@ -169,7 +171,11 @@ export function handleRequest(
           runtimeId: 'mock-runtime',
           protocolVersion: DESKTOP_PROTOCOL_VERSION,
           minCompatibleMobileVersion: MIN_COMPATIBLE_MOBILE_VERSION,
-          capabilities: ['accounts.codex-reset-credit.v1', ...mobileTeamCapabilities()],
+          capabilities: [
+            'accounts.codex-reset-credit.v1',
+            ...mobileTeamCapabilities(),
+            ...mockPluginCapabilities()
+          ],
           graphStatus: 'ready',
           windowCount: 1,
           tabCount: 2,

@@ -19,6 +19,7 @@ type Words = QuestionCardWords & {
   memberWaits: (name: string) => string
   openTerminal: string
   terminalOn: (host: string) => string
+  pair: string
   noQuestions: string
   reading: string
   updateOrca: string
@@ -58,6 +59,7 @@ const WORDS: Record<SupportedUiLocale, Words> = {
     memberWaits: (name) => `${name} is waiting on you in its terminal`,
     openTerminal: 'Open terminal',
     terminalOn: (host) => `Its terminal is on ${host}`,
+    pair: 'Pair',
     noQuestions: 'No questions are waiting for you.',
     reading: "Reading the lead's Inbox…",
     updateOrca: "Update Orca on this computer to read the lead's Inbox here.",
@@ -92,6 +94,7 @@ const WORDS: Record<SupportedUiLocale, Words> = {
     memberWaits: (name) => `${name} te espera en su terminal`,
     openTerminal: 'Abrir terminal',
     terminalOn: (host) => `Su terminal está en ${host}`,
+    pair: 'Emparejar',
     noQuestions: 'No hay preguntas esperándote.',
     reading: 'Leyendo la Bandeja del lead…',
     updateOrca: 'Actualiza Orca en esta computadora para leer aquí la Bandeja del lead.',

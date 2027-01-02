@@ -17,6 +17,11 @@ const PARENT_TAB_ID = 'tab-1'
 // The host only ever publishes terminal-layout UUIDs here; pane-key parsing
 // rejects any other shape, so a placeholder would mask pane-attribution bugs.
 const LEAF_ID = 'f47ac10b-58cc-4372-a567-0e02b2c3d479'
+// MOCK_MEMBER_TAB=1 adds Ivo's own terminal as a second, inactive tab (ORCA-1840).
+export const MOCK_MEMBER_TAB_TERMINAL = 'term-2'
+const memberTabShown = (): boolean => process.env.MOCK_MEMBER_TAB === '1'
+const MEMBER_TAB_ID = 'tab-2'
+const MEMBER_LEAF_ID = '9b2d4c1e-7a3f-4e6b-8c5d-2f1a0e9b7c64'
 // The host publishes terminal surfaces as `${parentTabId}::${leafId}`.
 const SURFACE_TAB_ID = `${PARENT_TAB_ID}::${LEAF_ID}`
 
@@ -37,7 +42,7 @@ function createMockSessionTabs(worktreeId: string): RuntimeMobileSessionTabsResu
       {
         id: GROUP_ID,
         activeTabId: PARENT_TAB_ID,
-        tabOrder: [PARENT_TAB_ID],
+        tabOrder: memberTabShown() ? [PARENT_TAB_ID, MEMBER_TAB_ID] : [PARENT_TAB_ID],
         recentTabIds: [PARENT_TAB_ID]
       }
     ],
@@ -51,7 +56,21 @@ function createMockSessionTabs(worktreeId: string): RuntimeMobileSessionTabsResu
         status: 'ready',
         terminal,
         isActive: true
-      }
+      },
+      ...(memberTabShown()
+        ? [
+            {
+              type: 'terminal' as const,
+              id: `${MEMBER_TAB_ID}::${MEMBER_LEAF_ID}`,
+              title: 'Ivo',
+              parentTabId: MEMBER_TAB_ID,
+              leafId: MEMBER_LEAF_ID,
+              status: 'ready' as const,
+              terminal: MOCK_MEMBER_TAB_TERMINAL,
+              isActive: false
+            }
+          ]
+        : [])
     ]
   }
 }

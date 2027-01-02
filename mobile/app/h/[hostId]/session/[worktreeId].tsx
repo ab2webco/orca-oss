@@ -289,6 +289,8 @@ import {
 } from '../../../../src/team-drawer/team-drawer-rpc'
 import { MOBILE_TEAM_SCENE_CAPABILITY } from '../../../../src/team-drawer/team-scene-art-rpc'
 import { TEAM_PEEK_HEIGHT, TeamSheet } from '../../../../src/team-drawer/TeamSheet'
+import { usePairedHostsByFingerprint } from '../../../../src/host-team/use-paired-hosts'
+import { pairedHostTerminalPath } from '../../../../src/host-team/host-team-routes'
 import { useNewTabTeam } from '../../../../src/new-tab-team/use-new-tab-team'
 import { useAddMember } from '../../../../src/new-tab-team/use-add-member'
 import { useNewTabAccount } from '../../../../src/new-tab-account/use-new-tab-account'
@@ -2924,6 +2926,7 @@ export default function SessionScreen() {
     sessionTabs,
     selectTab: switchSessionTab
   })
+  const pairedHosts = usePairedHostsByFingerprint()
   const newTabTeam = useNewTabTeam({
     client,
     connected: connState === 'connected',
@@ -4952,6 +4955,11 @@ export default function SessionScreen() {
               hostName={hostName || null}
               onOpenLink={openMobilePrUrl}
               onOpenTerminal={openTeamTerminal}
+              pairedHosts={pairedHosts}
+              onOpenPaired={(otherHostId, remote) =>
+                router.push(pairedHostTerminalPath(otherHostId, remote))
+              }
+              onPair={() => router.push('/pair-scan')}
             />
           </View>
           {canDockPanel && activePanel !== null && (

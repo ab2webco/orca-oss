@@ -77,6 +77,15 @@ describe('TeamSheet', () => {
   })
 
   const onOpenTerminal = vi.fn()
+  const onOpenPaired = vi.fn()
+  const onPair = vi.fn()
+  let pairedHosts = new Map<string, { id: string; name: string }>()
+  beforeEach(() => {
+    pairedHosts = new Map()
+    for (const one of [onOpenTerminal, onOpenPaired, onPair]) {
+      one.mockClear()
+    }
+  })
   const render = (team: TeamDrawerData, open: boolean, onOpenChange = vi.fn()) => {
     act(() =>
       root.render(
@@ -89,6 +98,9 @@ describe('TeamSheet', () => {
             hostName="m1"
             onOpenLink={() => {}}
             onOpenTerminal={onOpenTerminal}
+            pairedHosts={pairedHosts}
+            onOpenPaired={onOpenPaired}
+            onPair={onPair}
           />
         </SafeAreaProvider>
       )
@@ -157,6 +169,51 @@ describe('TeamSheet', () => {
     act(() => button('Rho, Logged out').click())
     expect(texts()).toContain('Its terminal is on iMac')
     expect(document.body.querySelector('[aria-label="Open terminal"]')).toBeNull()
+    // Why: an older desktop names no host key, so the phone cannot say pairing would help.
+    expect(document.body.querySelector('[aria-label="Pair, iMac"]')).toBeNull()
+  })
+
+  // Why Rho gets a remote pane: a desktop that names the host's key lets the phone reach it (ORCA-1840).
+  const withRhoPane = (team: TeamDrawerData): TeamDrawerData => ({
+    ...team,
+    view: team.view && {
+      ...team.view,
+      members: team.view.members.map((one) =>
+        one.name === 'Rho'
+          ? {
+              ...one,
+              remoteTerminal: {
+                peerFingerprint: 'fp-imac',
+                handle: 'term-rho',
+                worktreeId: 'w::/i'
+              }
+            }
+          : one
+      )
+    }
+  })
+
+  it("opens a paired host's member terminal through that host, as the host screen does", () => {
+    pairedHosts = new Map([['fp-imac', { id: 'host-imac', name: 'iMac' }]])
+    const onOpenChange = show(withRhoPane(teamWith({ questions: [] })))
+    act(() => button('Rho, Logged out').click())
+    act(() => button('Open terminal').click())
+    expect(onOpenPaired).toHaveBeenCalledWith('host-imac', {
+      handle: 'term-rho',
+      worktreeId: 'w::/i'
+    })
+    expect(onOpenTerminal).not.toHaveBeenCalled()
+    expect(onOpenChange).toHaveBeenCalledWith(false)
+  })
+
+  it('offers to pair with the host of a member whose host the phone is not paired with', () => {
+    const onOpenChange = show(withRhoPane(teamWith({ questions: [] })))
+    act(() => button('Rho, Logged out').click())
+    expect(texts()).toContain('Its terminal is on iMac')
+    expect(document.body.querySelector('[aria-label="Open terminal"]')).toBeNull()
+    act(() => button('Pair, iMac').click())
+    expect(onPair).toHaveBeenCalledWith('iMac')
+    expect(onOpenChange).toHaveBeenCalledWith(false)
   })
 
   it("names the desktop for a member on the lead's own host, never 'local'", () => {

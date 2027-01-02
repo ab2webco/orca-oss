@@ -29,8 +29,11 @@ describe("TeamSheet's Inbox", () => {
   let container: HTMLDivElement
   let root: Root
   const onOpenTerminal = vi.fn()
+  const onOpenPaired = vi.fn()
+  const onPair = vi.fn()
 
   beforeEach(() => {
+    vi.clearAllMocks()
     container = document.createElement('div')
     document.body.appendChild(container)
     root = createRoot(container)
@@ -57,6 +60,9 @@ describe("TeamSheet's Inbox", () => {
             hostName="m1"
             onOpenLink={() => {}}
             onOpenTerminal={onOpenTerminal}
+            pairedHosts={new Map()}
+            onOpenPaired={onOpenPaired}
+            onPair={onPair}
           />
         </SafeAreaProvider>
       )
@@ -69,5 +75,52 @@ describe("TeamSheet's Inbox", () => {
     expect(shown).toContain('Nova is waiting on you in its terminal')
     act(() => button('Open terminal, Nova').click())
     expect(onOpenTerminal).toHaveBeenCalledWith(expect.objectContaining({ tabId: 'tab-4' }))
+  })
+
+  // Why a raw remote agent: the sheet must read the host key game.state sends, as the Team tab does (ORCA-1840).
+  const kaiOnImac = member('tab-9:k', 'Kai', 'waiting', {
+    remote: { host: 'iMac', peerFingerprint: 'fp-imac' },
+    terminalHandle: 'term-kai',
+    worktree: { id: 'w::/kai' }
+  })
+
+  function showInbox(pairedHosts: Map<string, { id: string; name: string }>): void {
+    act(() =>
+      root.render(
+        <SafeAreaProvider initialMetrics={safeArea}>
+          <TeamSheet
+            open
+            onOpenChange={vi.fn()}
+            team={teamWith({}, null, { agents: [kaiOnImac] })}
+            now={NOW}
+            hostName="m1"
+            onOpenLink={() => {}}
+            onOpenTerminal={onOpenTerminal}
+            pairedHosts={pairedHosts}
+            onOpenPaired={onOpenPaired}
+            onPair={onPair}
+          />
+        </SafeAreaProvider>
+      )
+    )
+  }
+
+  it("opens a waiting member's terminal on a paired computer through that computer", () => {
+    showInbox(new Map([['fp-imac', { id: 'host-imac', name: 'iMac' }]]))
+    expect(texts()).toContain('Kai is waiting on you in its terminal')
+    act(() => button('Open terminal, Kai').click())
+    expect(onOpenPaired).toHaveBeenCalledWith('host-imac', {
+      handle: 'term-kai',
+      worktreeId: 'w::/kai'
+    })
+    expect(onOpenTerminal).not.toHaveBeenCalled()
+  })
+
+  it('offers to pair with the computer of a waiting member the phone is not paired with', () => {
+    showInbox(new Map())
+    expect(texts()).toContain('Its terminal is on iMac')
+    expect(document.body.querySelector('[aria-label="Open terminal, Kai"]')).toBeNull()
+    act(() => button('Pair, iMac').click())
+    expect(onPair).toHaveBeenCalledWith('iMac')
   })
 })

@@ -33,6 +33,10 @@ import { useTeamSceneBandShown } from './use-team-scene-band-shown'
 import { TeamActionDock, TeamStoppedBanner } from './TeamActionDock'
 import { teamControlWordsOf } from './team-control-words'
 import { TeamTonesProvider } from './team-status-tone'
+import {
+  memberTerminalActionOf,
+  type MemberTerminalOpeners
+} from '../host-team/member-terminal-action'
 
 export { TEAM_PEEK_HEIGHT }
 
@@ -45,7 +49,7 @@ type Props = {
   hostName: string | null
   onOpenLink: (url: string) => void
   onOpenTerminal: (terminal: NonNullable<TeamMemberRow['terminal']>) => void
-}
+} & Omit<MemberTerminalOpeners, 'onOpenTerminal'>
 
 /** The lead's Team as a bottom sheet over its terminal: a 60 pt peek that drags or taps open to 84%. */
 export function TeamSheet({
@@ -55,7 +59,10 @@ export function TeamSheet({
   now,
   hostName,
   onOpenLink,
-  onOpenTerminal
+  onOpenTerminal,
+  pairedHosts,
+  onOpenPaired,
+  onPair
 }: Props) {
   const { view, questions } = team
   const insets = useSafeAreaInsets()
@@ -115,6 +122,22 @@ export function TeamSheet({
   // Why: the Inbox tab counts and lists every ask the peek counts, so the two never disagree.
   const waiting = teamWaitingUnaskedOf(view.members, tickets)
   const close = (): void => setOpen(false)
+  // Why each closes the sheet first: the terminal it opens sits under it.
+  const openers: MemberTerminalOpeners = {
+    onOpenTerminal: (terminal) => {
+      close()
+      onOpenTerminal(terminal)
+    },
+    pairedHosts,
+    onOpenPaired: (hostId, remote) => {
+      close()
+      onOpenPaired(hostId, remote)
+    },
+    onPair: (host) => {
+      close()
+      onPair(host)
+    }
+  }
   return (
     <TeamTonesProvider value={team.tones}>
       {/* Why: holds the peek's place in the column so the command dock stays above it. */}
@@ -227,10 +250,7 @@ export function TeamSheet({
                     <TeamInboxTab
                       team={team}
                       waiting={waiting}
-                      onOpenTerminal={(terminal) => {
-                        close()
-                        onOpenTerminal(terminal)
-                      }}
+                      terminalActionOf={(member) => memberTerminalActionOf(member, openers)}
                       now={now}
                       words={teamInboxWordsOf(view.locale)}
                       onOpenLink={onOpenLink}
@@ -255,10 +275,7 @@ export function TeamSheet({
                               }
                               onAnswer={() => setPicked('inbox')}
                               onOpenLink={onOpenLink}
-                              onOpenTerminal={(terminal) => {
-                                close()
-                                onOpenTerminal(terminal)
-                              }}
+                              terminalAction={memberTerminalActionOf(member, openers)}
                             />
                           ))
                         ) : (

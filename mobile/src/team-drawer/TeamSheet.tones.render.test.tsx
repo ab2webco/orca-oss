@@ -55,6 +55,9 @@ describe("TeamSheet in the person's status colours from Settings > Agent Teams",
             hostName="m1"
             onOpenLink={() => {}}
             onOpenTerminal={vi.fn()}
+            pairedHosts={new Map()}
+            onOpenPaired={vi.fn()}
+            onPair={vi.fn()}
           />
         </SafeAreaProvider>
       )

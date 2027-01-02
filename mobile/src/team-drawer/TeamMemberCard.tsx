@@ -8,6 +8,7 @@ import { teamAgeText, type TeamMemberRow } from './team-drawer-model'
 import type { TeamCardWords } from './team-card-words'
 import { useTeamTones } from './team-status-tone'
 import { CI_TONE, ciText, teamMemberStatusOf, teamUsageText } from './team-member-status'
+import type { MemberTerminalAction } from '../host-team/member-terminal-action'
 
 const PR_HIT_SLOP = { top: 12, bottom: 12 }
 
@@ -21,7 +22,8 @@ type Props = {
   onToggle: () => void
   onAnswer: () => void
   onOpenLink: (url: string) => void
-  onOpenTerminal: (terminal: NonNullable<TeamMemberRow['terminal']>) => void
+  /** Opens the member's terminal here or on a paired host, or offers pairing; null when none applies. */
+  terminalAction: MemberTerminalAction | null
 }
 
 export function TeamMemberCard({
@@ -33,7 +35,7 @@ export function TeamMemberCard({
   onToggle,
   onAnswer,
   onOpenLink,
-  onOpenTerminal
+  terminalAction
 }: Props) {
   const tones = useTeamTones()
   const status = teamMemberStatusOf(member, now, words, tones)
@@ -52,7 +54,7 @@ export function TeamMemberCard({
   const ci = pr ? (pr.state === 'merged' ? words.merged : ciText(pr.ci, words)) : null
   const ciTone = CI_TONE[pr?.ci as CheckStatus] ?? colors.textMuted
   const gate = pr?.gate ? words.reviewGate[pr.gate] : null
-  const terminal = member.terminal
+  const open = terminalAction?.kind === 'open' ? terminalAction.run : null
   const inPane = member.needsYou && member.ask?.kind === 'permission'
   return (
     <View style={styles.card}>
@@ -96,10 +98,10 @@ export function TeamMemberCard({
           </Text>
         ) : null}
       </Pressable>
-      {inPane && terminal ? (
+      {inPane && open ? (
         <Pressable
           style={[styles.action, styles.answer]}
-          onPress={() => onOpenTerminal(terminal)}
+          onPress={open}
           accessibilityRole="button"
           accessibilityLabel={words.answerInTerminal}
         >
@@ -154,17 +156,29 @@ export function TeamMemberCard({
         </Pressable>
       ) : null}
       {expanded ? (
-        terminal ? (
+        open ? (
           <Pressable
             style={[styles.action, styles.outline]}
-            onPress={() => onOpenTerminal(terminal)}
+            onPress={open}
             accessibilityRole="button"
             accessibilityLabel={words.openTerminal}
           >
             <Text style={styles.outlineText}>{words.openTerminal}</Text>
           </Pressable>
         ) : member.host ? (
-          <Text style={styles.meta}>{words.terminalOnHost(member.host)}</Text>
+          <>
+            <Text style={styles.meta}>{words.terminalOnHost(member.host)}</Text>
+            {terminalAction ? (
+              <Pressable
+                style={[styles.action, styles.outline]}
+                onPress={terminalAction.run}
+                accessibilityRole="button"
+                accessibilityLabel={`${words.pair}, ${member.host}`}
+              >
+                <Text style={styles.outlineText}>{words.pair}</Text>
+              </Pressable>
+            ) : null}
+          </>
         ) : null
       ) : null}
     </View>

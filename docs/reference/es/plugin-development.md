@@ -483,7 +483,7 @@ panel no recibe aviso ni hook de desmontaje. Todo lo que deba sobrevivir a eso
 pertenece a `storage.*`, y por eso esta página lo repite tanto.
 
 ### Una superficie, varios flujos
-<!-- sourceHash: 6e65271f94b07b29 -->
+<!-- sourceHash: de4449128e7dcbbf -->
 
 Un panel que escribe su línea de estado y su lista desde más de un lugar tiene que
 decidir qué escritura gana. Los flujos no terminan en el orden en que empezaron: un
@@ -512,6 +512,9 @@ Dos límites más del panel: una altura de contenido informada se acota a
 ([`plugin-panel-bridge.ts:54-56`](../../../src/shared/plugins/plugin-panel-bridge.ts)),
 y un panel que no cumple el plazo del pong de **5 000 ms** pasa a una
 insignia de error y queda suspendido ([`:37`](../../../src/shared/plugins/plugin-panel-bridge.ts)).
+En el teléfono, el marco del panel ocupa toda la pantalla e ignora la altura de
+contenido informada, así que un panel abierto allí se desplaza por dentro
+([`plugin-panel-outer-document.ts:68,105`](../../../mobile/src/plugin-panels/plugin-panel-outer-document.ts)).
 
 ## Storage, secrets y settings
 <!-- sourceHash: 632df81d88c51d36 -->

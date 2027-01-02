@@ -497,6 +497,9 @@ Two more panel bounds: a reported content height is clamped to
 ([`plugin-panel-bridge.ts:54-56`](../../src/shared/plugins/plugin-panel-bridge.ts)),
 and a panel that misses the pong deadline of **5 000 ms** is demoted to an
 errored badge and suspended ([`:37`](../../src/shared/plugins/plugin-panel-bridge.ts)).
+On the phone the panel frame fills the screen and ignores the reported content
+height, so a panel opened there scrolls inside itself
+([`plugin-panel-outer-document.ts:68,105`](../../mobile/src/plugin-panels/plugin-panel-outer-document.ts)).
 
 ## Storage, secrets and settings
 

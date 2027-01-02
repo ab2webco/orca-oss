@@ -129,6 +129,9 @@ describe("TeamSheet's keyboard (ORCA-1765)", () => {
             hostName="m1"
             onOpenLink={() => {}}
             onOpenTerminal={vi.fn()}
+            pairedHosts={new Map()}
+            onOpenPaired={vi.fn()}
+            onPair={vi.fn()}
           />
         </SafeAreaProvider>
       )
