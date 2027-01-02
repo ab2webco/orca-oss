@@ -9,7 +9,7 @@ const HOUR = 60 * 60_000
 
 const member = (overrides: Partial<GameAgent>): GameAgent => ({
   paneKey: 'tab-1:leaf-1',
-  displayName: 'ORCA-900 cartelera',
+  displayName: 'ORCA-900 checkout',
   agentType: 'claude',
   state: 'working',
   toolName: null,
@@ -38,9 +38,9 @@ describe('a ticket held by two members', () => {
     const old = rows.find((row) => row.phase === 'asleep')
     const live = rows.find((row) => row.phase === 'working')
 
-    expect(old?.sameTicketAs).toBe('ORCA-900 cartelera on second host')
+    expect(old?.sameTicketAs).toBe('ORCA-900 checkout on second host')
     expect(old?.next).toBe(
-      'ORCA-900 has 2 members; ORCA-900 cartelera on second host is the live one: free this one with orca game stop tab-1:leaf-1'
+      'ORCA-900 has 2 members; ORCA-900 checkout on second host is the live one: free this one with orca game stop tab-1:leaf-1'
     )
     expect(live?.sameTicketAs).toBeNull()
     expect(live?.next).toBe('wait')
