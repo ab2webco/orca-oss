@@ -24,7 +24,7 @@ const moved = (): GameAgent[] => [
   member({ state: 'done', asleepHandle: 'term_old', hookAt: NOW - 261 * HOUR }),
   member({
     paneKey: 'remote:ctx_live',
-    terminalHandle: null,
+    terminalHandle: undefined,
     hookAt: NOW - 2 * 60_000,
     remote: { host: 'second host', environmentId: 'env-2', stateKnown: true }
   })

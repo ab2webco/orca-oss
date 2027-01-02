@@ -4,11 +4,7 @@ import {
   remoteNextOf,
   ticketOfMember
 } from './orchestrator-game-member-next'
-import {
-  DEFAULT_GAME_LEAD,
-  DEFAULT_GAME_PUSH_PROMPT,
-  renderGameLaunchPrompt
-} from './orchestrator-game-lead'
+import { DEFAULT_GAME_LEAD } from './orchestrator-game-lead'
 import type { GameWaitingMessage } from './orchestrator-game-inbox'
 import type { GameReviewGate } from './orchestrator-game-review-gate'
 import { gameReviewGateShownOf } from './orchestrator-game-review-gate-shown'
@@ -34,6 +30,7 @@ import {
 
 import { byPhase, memberPhaseOf, type GameMemberPhase } from './orchestrator-game-member-phase'
 import { backgroundWaitSinceOf } from './orchestrator-game-background-wait'
+import { withDuplicateTickets } from './orchestrator-game-ticket-duplicates'
 
 export { ticketInText, ticketOfMember, isFinishedMember, localGameFreeOf, memberPhaseOf }
 export type { GameMemberPhase }
@@ -90,6 +87,8 @@ export type GameFleetRow = {
   found: boolean
   /** Found, its agent neither working nor waiting: it loads no host; adopt or close it (ORCA-1424). */
   leftover: boolean
+  /** The live member that holds the same ticket, `name on host`; null when no other holds it (ORCA-1839). */
+  sameTicketAs: string | null
 }
 
 export type GameFleet = {
@@ -167,7 +166,8 @@ export function gameFleetRowOf(
     hostAnswered: agent.remote?.hostAnswered === true,
     earlierLead: agent.remote?.earlierLead === true,
     found: agent.found === true,
-    leftover
+    leftover,
+    sameTicketAs: null
   }
 }
 
@@ -179,13 +179,16 @@ export function gameFleetReportOf(state: GameFleetInput, now = Date.now()): Game
   const waiting = state.inboxes?.find((inbox) => inbox.key === 'lead')?.waiting ?? []
   const mergeQueued = mergeQueuedOf(state)
   const rows = byPhase(
-    gameFleetMembersOf(state).map((agent) =>
-      gameFleetRowOf(
+    withDuplicateTickets(
+      gameFleetMembersOf(state).map((agent) => ({
         agent,
-        waiting.find((question) => question.from === ticketOfMember(agent)),
-        mergeQueued,
-        now
-      )
+        row: gameFleetRowOf(
+          agent,
+          waiting.find((question) => question.from === ticketOfMember(agent)),
+          mergeQueued,
+          now
+        )
+      }))
     ),
     (row) => row.phase
   )
@@ -292,62 +295,4 @@ export function gameWavePlanOf(
     }
   }
   return plan
-}
-
-export type GamePushEntry = {
-  row: GameFleetRow
-  action: 'push' | 'leave' | 'needs-you'
-  reason: string
-  /** What is sent, only for `push`. */
-  prompt?: string
-}
-
-/**
- * Every member not finished, or only the named ones: idle ones get the project's continue prompt,
- * the rest are left alone.
- */
-export function gamePushPlanOf(
-  state: GameFleetInput,
-  only?: ReadonlySet<GameAgent>
-): GamePushEntry[] {
-  const template = state.lead?.pushPrompt ?? DEFAULT_GAME_PUSH_PROMPT
-  const entries = gameFleetMembersOf(state)
-    .filter((agent) => (only ? only.has(agent) : !isFinishedMember(agent)))
-    .map((agent): GamePushEntry => {
-      const row = gameFleetRowOf(agent)
-      const base = { row }
-      if (isFinishedMember(agent)) {
-        return { ...base, action: 'leave', reason: 'finished' }
-      }
-      if (row.phase === 'needs-you') {
-        return {
-          ...base,
-          action: 'needs-you',
-          reason: 'waiting on a question or dialog: the person or the lead answers it'
-        }
-      }
-      if (row.found) {
-        return { ...base, action: 'leave', reason: 'found: not launched by this lead' }
-      }
-      if (row.phase === 'working') {
-        return { ...base, action: 'leave', reason: row.backgroundWaitSince ? row.next : 'working' }
-      }
-      if (row.phase === 'limited') {
-        return { ...base, action: 'leave', reason: `limited by its account: ${row.next}` }
-      }
-      if (row.phase === 'unknown' || row.phase === 'asleep') {
-        return { ...base, action: 'leave', reason: `${row.phase}: ${row.next}` }
-      }
-      if (!row.terminalHandle) {
-        return { ...base, action: 'leave', reason: 'no terminal to send to' }
-      }
-      const prompt = renderGameLaunchPrompt(template, {
-        id: row.ticket ?? '',
-        title: agent.workItem?.title ?? '',
-        url: agent.workItem?.url ?? '',
-        status: agent.workItem?.status
-      })
-      return { ...base, action: 'push', reason: 'idle', prompt }
-    })
-  return byPhase(entries, (entry) => entry.row.phase)
 }

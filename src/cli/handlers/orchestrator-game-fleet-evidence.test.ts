@@ -1,10 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
-import {
-  gameFleetReportOf,
-  gamePushPlanOf,
-  memberPhaseOf
-} from '../../shared/orchestrator-game-fleet-verbs'
+import { gameFleetReportOf, memberPhaseOf } from '../../shared/orchestrator-game-fleet-verbs'
+import { gamePushPlanOf } from '../../shared/orchestrator-game-push-plan'
 import {
   emptyGameLeadAlertMemory,
   gameLeadAlertsOf
