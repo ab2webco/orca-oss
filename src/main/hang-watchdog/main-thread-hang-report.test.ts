@@ -42,6 +42,7 @@ const fakeDeps = (overrides: Partial<HangReportDeps>): HangReportDeps => ({
   now: () => Date.UTC(2026, 11, 23, 21, 22, 30),
   loadAverage: () => 2,
   cpuCount: () => 10,
+  freeDiskBytes: () => 2_048 * 1024 * 1024,
   selfPid: 1,
   isAlive: () => true,
   ...overrides
@@ -78,6 +79,9 @@ const darwinRun =
     }
     if (file === '/usr/sbin/sysctl') {
       return swap
+    }
+    if (file === '/usr/bin/log') {
+      return 'Timestamp                       (process)[PID]    \n'
     }
     writeFileSync(String(args.at(-1)), 'Call graph:\n  Thread_1 com.apple.main-thread\n')
     return ''
@@ -138,6 +142,63 @@ describe('writeMainThreadHangReport', () => {
     expect(text).toContain('com.apple.main-thread')
     expect(readdirSync(join(dir, 'logs'))).toEqual(['main-hang-633-a.txt'])
   })
+
+  it('on macOS reads the log last, so a failed read loses nothing of the record', () => {
+    const base = darwinRun(topSamples('00:12.40 4567', '00:12.40 4567'))
+    const reportPath = join(dir, 'logs', 'main-hang-633-a.txt')
+    let before = ''
+    const files: string[] = []
+    write(
+      fakeDeps({
+        platform: 'darwin',
+        readText: (path) => readFileSync(path, 'utf8'),
+        run: (file, args) => {
+          files.push(file)
+          if (file === '/usr/bin/log') {
+            before = readFileSync(reportPath, 'utf8')
+            throw new Error('spawnSync /usr/bin/log ETIMEDOUT')
+          }
+          return base(file, args)
+        }
+      })
+    )
+    expect(files.at(-1)).toBe('/usr/bin/log')
+    expect(before).toContain('Verdict: no-progress')
+    expect(before).toContain('git -C /repo status')
+    expect(before).toContain('com.apple.main-thread')
+    const text = readFileSync(reportPath, 'utf8')
+    expect(text.startsWith(before)).toBe(true)
+    expect(text).toContain(
+      '== macOS pause for low swap ==\nNot readable: spawnSync /usr/bin/log ETIMEDOUT'
+    )
+  })
+
+  it('says the free disk space was not read when it cannot be', () => {
+    const reportPath = write(
+      fakeDeps({
+        platform: 'darwin',
+        run: darwinRun(topSamples('00:12.40 4567', '00:12.40 4567')),
+        readText: (path) => readFileSync(path, 'utf8'),
+        freeDiskBytes: () => {
+          throw new Error('ENOENT')
+        }
+      })
+    )
+    expect(readFileSync(reportPath, 'utf8')).toContain('MB in use, free disk space not read\n')
+  })
+
+  it.each(['linux', 'win32'] as const)(
+    'on %s reads neither the macOS log nor the disk',
+    (platform) => {
+      const run = vi.fn(() => PS_LISTING)
+      const freeDiskBytes = vi.fn(() => 0)
+      const text = readFileSync(write(fakeDeps({ platform, run, freeDiskBytes })), 'utf8')
+      expect(run.mock.calls.flat()).not.toContain('/usr/bin/log')
+      expect(freeDiskBytes).not.toHaveBeenCalled()
+      expect(text).not.toContain('low swap')
+      expect(text).not.toContain('disk')
+    }
+  )
 
   it('on Linux records each thread state, wait channel and syscall', () => {
     const files: Record<string, string> = {
@@ -256,7 +317,7 @@ describe('writeMainThreadHangReport', () => {
         /^Verdict: no-progress: its CPU time and context switches did not move at all in \d+ ms, so it is suspended or every thread is blocked/
       )
       expect(section).toContain(
-        'Process state: S: sleeping, which blocked threads show; whether a Mach task suspension shows the same is not measured'
+        'Process state: S: sleeping, which blocked threads show; with no progress it can also be a pause, such as the one macOS puts on an app when swap runs out, and kill -CONT lifts that'
       )
       expect(section).toContain('First reading: CPU time 12400 ms, 4567 context switches')
       expect(section).toContain('swap 17600 of 18432 MB in use')
@@ -274,10 +335,10 @@ describe('writeMainThreadHangReport', () => {
       expect(section).toBe(
         [
           'Verdict: starved: its CPU time moved 1000 ms and its context switches 6, while the 1-minute load average (118.00) was at least the CPU count (10), which cannot tell a busy main thread from one that waits.',
-          'Process state: S: sleeping, which blocked threads show; whether a Mach task suspension shows the same is not measured',
+          'Process state: S: sleeping, which blocked threads show',
           'First reading: CPU time 3723000 ms, 9000 context switches',
           "Second reading, after top's 2000 ms interval: CPU time 3724000 ms, 9006 context switches",
-          'Machine: load average 118.00 over 1 minute on 10 CPUs, swap 17600 of 18432 MB in use'
+          'Machine: load average 118.00 over 1 minute on 10 CPUs, swap 17600 of 18432 MB in use, 2048 MB of disk free for swap'
         ].join('\n')
       )
       expect(section).toContain('load average 118.00 over 1 minute on 10 CPUs')
@@ -459,8 +520,31 @@ describe('writeMainThreadHangReport', () => {
     expect(MAIN_HANG_RECORD_BUDGET_MS).toBeLessThan(MAIN_HANG_CAPTURE_LOCK_MAX_AGE_MS)
     expect(clock - startedAt).toBeLessThanOrEqual(MAIN_HANG_RECORD_BUDGET_MS)
     // ORCA-1820 C-e: top, sysctl and both ps runs get short caps, so sample keeps its full 30 s.
-    expect(timeouts).toEqual([10_000, 5_000, 5_000, 5_000, 30_000])
+    expect(timeouts).toEqual([10_000, 5_000, 5_000, 5_000, 30_000, 5_000])
     expect(readFileSync(reportPath, 'utf8')).toContain('(could not capture: spawnSync ETIMEDOUT)')
+  })
+
+  // ORCA-1820: on a loaded Mac the log read is slow, and macOS drops the pause line before a later try.
+  it('gives the log read all that is left of the 60 s budget, not a shorter cap', () => {
+    let clock = Date.UTC(2026, 11, 23, 21, 22, 30)
+    const base = darwinRun(topSamples('00:12.40 4567', '00:12.40 4567'))
+    const logTimeouts: (number | undefined)[] = []
+    write(
+      fakeDeps({
+        platform: 'darwin',
+        now: () => clock,
+        readText: (path) => readFileSync(path, 'utf8'),
+        run: (file, args, timeoutMs) => {
+          if (file === '/usr/bin/log') {
+            logTimeouts.push(timeoutMs)
+          }
+          clock += 2_000
+          return base(file, args)
+        }
+      })
+    )
+    // top, sysctl, both ps runs and sample took 2 s each.
+    expect(logTimeouts).toEqual([50_000])
   })
 
   // ORCA-1820 C-d: a command that ignores its timeout, or a machine that slept, uses up the budget.
@@ -483,9 +567,10 @@ describe('writeMainThreadHangReport', () => {
     expect(text).toContain(
       "(could not capture: skipped: the record's 60 s budget ran out)\n\n== Threads"
     )
-    expect(
-      text.trimEnd().endsWith("(could not capture: skipped: the record's 60 s budget ran out)")
-    ).toBe(true)
+    expect(text).toContain(
+      "== Threads of the main process ==\n(could not capture: skipped: the record's 60 s budget ran out)\n"
+    )
+    expect(text).toContain("Not readable: skipped: the record's 60 s budget ran out")
   })
 
   describe('runs one capture of a process at a time', () => {
@@ -576,12 +661,17 @@ describe('describeProcessState', () => {
     expect(describeProcessState('X', 'linux')).toBe('X: not described here; see man 5 proc')
   })
 
+  it('names a pause for S without progress on macOS only', () => {
+    expect(describeProcessState('S', 'darwin', true)).toContain('kill -CONT lifts that')
+    expect(describeProcessState('S', 'linux', true)).toBe(describeProcessState('S', 'linux'))
+  })
+
   it('names macOS U as an uninterruptible wait, not a sleep', () => {
     expect(describeProcessState('U', 'darwin')).toBe(
       'U: in an uninterruptible wait, usually on disk or network I/O; kill -CONT does not help'
     )
     expect(describeProcessState('Ss', 'darwin')).toMatch(
-      /^Ss: sleeping, which blocked threads show/
+      /^Ss: sleeping, which blocked threads show$/
     )
   })
 })

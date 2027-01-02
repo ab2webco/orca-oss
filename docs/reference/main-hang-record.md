@@ -44,7 +44,8 @@ error with the same message and request id, and says it could not start recordin
 ## What it reads, in order
 
 1. **Progress of the main process**: two readings of its CPU time and context switches, 2 s apart,
-   with the machine's 1-minute load average and swap use. On macOS they come from
+   with the machine's 1-minute load average and swap use, and on macOS the free disk space of the
+   volume that holds the swap files. On macOS they come from
    `top -l 2 -s 2 -pid N -stats pid,time,csw`, and swap from `sysctl vm.swapusage`. On Linux they
    come from `/proc/N/stat` and every thread's `/proc/N/task/*/status`, and swap from
    `/proc/meminfo`. Windows has neither reading.
@@ -52,25 +53,29 @@ error with the same message and request id, and says it could not start recordin
    in `spawnSync` shows the child it waits on here.
 3. **Threads**: on macOS, a 3 s `sample` of every thread; on Linux, each thread's state, wait
    channel and syscall from `/proc`, read before `ps` runs (ORCA-1303).
+4. **macOS pause for low swap**, macOS only: whether the kernel logged, in the last 10 minutes, that it
+   paused this process because swap ran out. See [below](#the-macos-pause-for-low-swap).
 
-The in-process watchdog skips step 1 except the load average: it cannot judge its own process, so
-it goes straight to the child processes and `sample`.
+The in-process watchdog skips step 1 except the load average and free disk space, and step 4: it
+cannot judge its own process, and a pause would stop it too.
 
 One record has 60 s for all its commands, below the 90 s after which its lock reads as left over.
 `top` gets at most 10 s, and `sysctl`, `ps -o stat=` and the `ps` listing 5 s each, so `sample`
-keeps its full 30 s even when every earlier command hangs. PowerShell's listing on Windows gets up
-to 30 s. A command that would start after the 60 s is skipped and the record says so.
+keeps its full 30 s even when every earlier command hangs, and `log show`, which
+runs last, gets all that is left: 5 s in that worst case, about 50 s in a normal one. PowerShell's
+listing on Windows gets up to 30 s. A command that would start after the 60 s is skipped and the
+record says so.
 
 The recorder only reads. It never signals the process it measures.
 
 ## The verdict
 
-| verdict       | measured as                                                                | what helps                                                                                                                                 |
-| ------------- | -------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
-| `no-progress` | CPU time and context switches did not move at all between the two readings | read the process state below it: `T` is a signal stop, and `kill -CONT <pid>` resumes it; `S` is what blocked threads show                 |
-| `starved`     | they moved, and the load average was at least the CPU count                | if the machine was overloaded, freeing CPU and memory; on 2026-12-23 at 16:54 a web typecheck took load to 118 and swap to 17.6 of 18.4 GB |
-| `running`     | they moved, and the load average was below the CPU count                   | read the child processes and threads                                                                                                       |
-| `unknown`     | a reading failed, Windows, or the in-process watchdog wrote it             | a process cannot judge itself: its own recorder's work moves the counters, and a suspended process could not run it at all                 |
+| verdict       | measured as                                                                | what helps                                                                                                                                                                          |
+| ------------- | -------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `no-progress` | CPU time and context switches did not move at all between the two readings | read the process state below it: `T` is a signal stop, and `kill -CONT <pid>` resumes it; `S` is what blocked threads show, and on macOS also a pause that `kill -CONT <pid>` lifts |
+| `starved`     | they moved, and the load average was at least the CPU count                | if the machine was overloaded, freeing CPU and memory; on 2026-12-23 at 16:54 a web typecheck took load to 118 and swap to 17.6 of 18.4 GB                                          |
+| `running`     | they moved, and the load average was below the CPU count                   | read the child processes and threads                                                                                                                                                |
+| `unknown`     | a reading failed, Windows, or the in-process watchdog wrote it             | a process cannot judge itself: its own recorder's work moves the counters, and a suspended process could not run it at all                                                          |
 
 The verdict never goes past what was read. `unknown` is a valid answer. The counters cover every
 thread, so `starved` and `running` cannot tell a busy main thread from one that waits; the record
@@ -83,7 +88,22 @@ The process state line names `T` (signal stop; `kill -CONT` resumes it), `R` (ru
 `no-progress` is not called `suspended` because a process whose threads all block reads the same. On
 macOS 27.2 on 2026-12-24, `sleep`, a `cat` waiting on a fifo, and a node process blocked in
 `Atomics.wait` all moved 0 CPU time and 0 context switches in 2 s, exactly like a SIGSTOPped one. `ps`
-showed `S` for the blocked ones and `T` for the stopped one. Whether a Mach task suspension shows `S` or
-`T` is not measured. On 2026-12-23 at 16:22, `kill -CONT` revived the main process, which a blocked wait
-would not explain. What stopped it is still open (ORCA-1820): killing `sample` mid-capture did not
+showed `S` for the blocked ones and `T` for the stopped one. A process held by a Mach `task_suspend`
+also shows `S` with no progress, and one SIGCONT releases one such hold (measured on macOS 27.2 on
+2027-01-02 with throwaway processes). On 2026-12-23 at 16:22, `kill -CONT` revived the main process,
+which a blocked wait would not explain. What stopped it is still open (ORCA-1820): killing `sample` mid-capture did not
 leave a target suspended in 358 tries.
+
+## The macOS pause for low swap
+
+When swap runs out, macOS can suspend the app that uses the most compressed memory. The kernel then
+logs `memorystatus: memorystatus: suspending %s [%d] due to swap exhaustion`. That is the string in the
+macOS 27.2 kernel binary (`strings -a /System/Library/Kernels/kernel`); the published source has the
+prefix once (`proc_dopcontrol` in XNU's `bsd/kern/kern_proc.c`, xnu-12377.121.6), and the recorder
+matches both. Nobody has seen the line on a live Mac yet, and the pause is not proven to be what stopped Orca on 2026-12-23.
+
+| the record says | what it means                                                                                                                    |
+| --------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| `Found`         | macOS paused this process at the times quoted. It may have been resumed since; the verdict above says whether it moved           |
+| `No line found` | the log was read and holds no such line. It does not show that there was no pause: macOS drops lines, and the pause may be older |
+| `Not readable`  | the log was not read: `log show` needs an administrator account, or it ran out of time. It says nothing about a pause            |

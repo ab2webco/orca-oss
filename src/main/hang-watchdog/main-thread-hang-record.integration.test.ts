@@ -129,7 +129,10 @@ describe('main-thread hang record verdict on a real process', () => {
     rmSync(root, { recursive: true, force: true })
   })
 
-  const progressOf = (pid: number, name: string): { verdict: string; state: string } => {
+  const progressOf = (
+    pid: number,
+    name: string
+  ): { verdict: string; state: string; pause: string; machine: string } => {
     const reportPath = join(root, 'logs', `main-hang-${pid}-${name}.txt`)
     writeMainThreadHangReport({
       reportPath,
@@ -140,7 +143,9 @@ describe('main-thread hang record verdict on a real process', () => {
     const text = readFileSync(reportPath, 'utf8')
     return {
       verdict: /^Verdict: ([\w-]+)/m.exec(text)?.[1] ?? 'missing',
-      state: /^Process state: (.*)$/m.exec(text)?.[1] ?? 'missing'
+      state: /^Process state: (.*)$/m.exec(text)?.[1] ?? 'missing',
+      pause: /^== macOS pause for low swap ==\n(.*)$/m.exec(text)?.[1] ?? 'missing',
+      machine: /^Machine: (.*)$/m.exec(text)?.[1] ?? 'missing'
     }
   }
 
@@ -168,6 +173,15 @@ describe('main-thread hang record verdict on a real process', () => {
       const waiting = progressOf(blocked.pid as number, 'blocked')
       expect(waiting.verdict).toBe('no-progress')
       expect(waiting.state).toMatch(/^S/)
+      if (process.platform === 'darwin') {
+        // Why by group 80 (admin): log show needs it, and a broken query must not pass as not readable.
+        // No macOS CI job runs this file, so this holds on any admin's Mac rather than only under CI.
+        const isAdmin = process.getgroups?.().includes(80) ?? false
+        expect(waiting.pause).toMatch(isAdmin ? /^No line found in/ : /^Not readable: /)
+        expect(waiting.machine).toMatch(/\d+ MB of disk free for swap$/)
+      } else {
+        expect(waiting.pause).toBe('missing')
+      }
       target.kill('SIGSTOP')
       await new Promise((resolve) => setTimeout(resolve, 300))
       const stopped = progressOf(pid, 'stopped')
