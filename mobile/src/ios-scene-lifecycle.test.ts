@@ -102,7 +102,42 @@ describe('iOS scene life cycle config plugin', () => {
   })
 })
 
+// The body of scene(_:willConnectTo:options:), up to the next delegate method.
+const connectBody = /willConnectTo session[\s\S]*?\n  func sceneDidDisconnect/.exec(
+  SCENE_DELEGATE_SOURCE
+)?.[0]
+
 describe('generated SceneDelegate', () => {
+  it('starts React Native once per process and hands its root view to a reconnected scene', () => {
+    expect(connectBody).toBeDefined()
+    const body = connectBody ?? ''
+    expect(body.split('startReactNative').length - 1).toBe(1)
+    expect(body).toMatch(
+      /if let reactRootViewController = Self\.reactRootViewController \{\s*window\.rootViewController = reactRootViewController\s*window\.makeKeyAndVisible\(\)\s*\} else \{/
+    )
+    const start = body.indexOf('factory.startReactNative(')
+    expect(start).toBeGreaterThan(body.indexOf('} else {'))
+    expect(
+      body.indexOf('Self.reactRootViewController = window.rootViewController')
+    ).toBeGreaterThan(start)
+    // The disconnected window lets go of the root view controller the next window takes.
+    expect(SCENE_DELEGATE_SOURCE).toMatch(
+      /func sceneDidDisconnect[^}]*window\?\.rootViewController = nil/
+    )
+  })
+
+  it('forwards the links and activities a scene connects with, on first start and on reconnect', () => {
+    const body = connectBody ?? ''
+    const afterStart = body.slice(
+      body.indexOf('Self.reactRootViewController = window.rootViewController')
+    )
+    const branchesEnd = afterStart.indexOf('\n    }\n')
+    const forwards = afterStart.slice(branchesEnd)
+    expect(branchesEnd).toBeGreaterThan(0)
+    expect(forwards).toContain('connectionOptions.urlContexts.forEach { open($0) }')
+    expect(forwards).toContain('connectionOptions.userActivities.forEach { continueActivity($0) }')
+  })
+
   it('starts React Native into a window of the connecting scene', () => {
     expect(SCENE_DELEGATE_SOURCE).toContain(
       'class SceneDelegate: UIResponder, UIWindowSceneDelegate'

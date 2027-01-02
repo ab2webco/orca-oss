@@ -53,6 +53,9 @@ import UIKit
 class ${SCENE_DELEGATE_CLASS}: UIResponder, UIWindowSceneDelegate {
   var window: UIWindow?
 
+  // iOS can disconnect the scene in the background and connect a new one in the same process, where React Native still runs.
+  private static var reactRootViewController: UIViewController?
+
   func scene(
     _ scene: UIScene,
     willConnectTo session: UISceneSession,
@@ -69,23 +72,33 @@ class ${SCENE_DELEGATE_CLASS}: UIResponder, UIWindowSceneDelegate {
     self.window = window
     appDelegate.window = window
 
-    let browsingWebActivity = connectionOptions.userActivities.first {
-      $0.activityType == NSUserActivityTypeBrowsingWeb
-    }
-    factory.startReactNative(
-      withModuleName: "main",
-      in: window,
-      launchOptions: Self.launchOptions(
-        url: connectionOptions.urlContexts.first?.url,
-        userActivity: browsingWebActivity
+    if let reactRootViewController = Self.reactRootViewController {
+      window.rootViewController = reactRootViewController
+      window.makeKeyAndVisible()
+    } else {
+      let browsingWebActivity = connectionOptions.userActivities.first {
+        $0.activityType == NSUserActivityTypeBrowsingWeb
+      }
+      factory.startReactNative(
+        withModuleName: "main",
+        in: window,
+        launchOptions: Self.launchOptions(
+          url: connectionOptions.urlContexts.first?.url,
+          userActivity: browsingWebActivity
+        )
       )
-    )
+      Self.reactRootViewController = window.rootViewController
+    }
 
     connectionOptions.urlContexts.forEach { open($0) }
     connectionOptions.userActivities.forEach { continueActivity($0) }
   }
 
   func sceneDidDisconnect(_ scene: UIScene) {
+    window?.rootViewController = nil
+    if let appDelegate = UIApplication.shared.delegate as? AppDelegate, appDelegate.window === window {
+      appDelegate.window = nil
+    }
     window = nil
   }
 
