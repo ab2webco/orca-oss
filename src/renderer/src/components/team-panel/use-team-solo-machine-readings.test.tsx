@@ -67,6 +67,20 @@ describe('useTeamSoloMachineReadings', () => {
     expect(seen?.get('env-1')).toEqual(machine)
   })
 
+  it('reads a host that sent only free pages as memory unknown (ORCA-1836)', async () => {
+    call.mockResolvedValue({
+      host: { ...host, availableMemorySource: 'free-memory' },
+      processMemoryMetric: 'rss'
+    })
+
+    await mount('env-1', true)
+
+    expect(seen?.get('env-1')).toMatchObject({
+      kind: 'ok',
+      machine: { availableMemoryUnknown: true }
+    })
+  })
+
   it('reads a host that fails or answers nonsense as unreachable, keeping the others', async () => {
     call.mockImplementation(async (target: { kind: string; environmentId?: string }) => {
       if (target.environmentId === 'env-1') {

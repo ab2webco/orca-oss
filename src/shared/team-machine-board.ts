@@ -7,8 +7,8 @@ import type { TeamHost, TeamMachine, TeamMemberCard } from './team-panel-model-t
 
 export type TeamMachineWarning = 'busy' | 'lowMemory' | 'lowDisk'
 
-/** Percent in use; null is a figure the host did not send (an older Orca), never 0. */
-export type TeamMachineGauges = { cpu: number | null; memory: number; disk: number | null }
+/** Percent in use; null is a figure the host did not send or could not read, never 0. */
+export type TeamMachineGauges = { cpu: number | null; memory: number | null; disk: number | null }
 
 const percentOf = (used: number, total: number): number =>
   Math.min(100, Math.max(0, Math.round((used / total) * 100)))
@@ -21,7 +21,9 @@ export function teamMachineGaugesOf(machine: TeamMachine): TeamMachineGauges | n
   const { workspaceDiskTotal: total, workspaceDiskFree: free } = reading
   return {
     cpu: reading.cpuUsagePercent ?? null,
-    memory: percentOf(reading.totalMemory - reading.availableMemory, reading.totalMemory),
+    memory: reading.availableMemoryUnknown
+      ? null
+      : percentOf(reading.totalMemory - reading.availableMemory, reading.totalMemory),
     disk: total === undefined || free === undefined ? null : percentOf(total - free, total)
   }
 }

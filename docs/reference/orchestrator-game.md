@@ -1077,13 +1077,20 @@ The lead's verbs, run from the lead's terminal
 - `orca game lead` — the standing rules that make this session the lead (none for a member). A
   local Claude pane started without the game mod (no `ORCA_GAME_MODE`) is refused with `Not the lead:`
   and told to run `/orca-game:lead` in a Claude Agent Teams tab, since it would lead with no Advisor
-  row and no `/orca-game` commands. Where the mod can never load (SSH, WSL, the game off, a Claude
+  row and no `/orca-game` commands. The refusal offers the `orca terminal create` command that opens
+  that tab in the same workspace on the pane's Claude account (`openTab` in `--json`). It names the
+  account for a pinned pane, and for a pane on the shared login only when a new tab there would get
+  another; then it adds the command without an account (`openTabFallback`), for when Orca refuses
+  that account while the pane holds its login. Where the mod can never load (SSH, WSL, the game off, a Claude
   older than 2.1.287) the pane still leads, and a first line says what it lacks. A lead that is not
   Claude is unchanged. The rules name `ORCA_GAME_CLI`, else WSL's `ORCA_CLI_COMMAND`, before a bare
   `orca` ([`orchestrator-game-lead-pane.ts`](../../src/cli/handlers/orchestrator-game-lead-pane.ts)).
 - `orca game lead --fresh` — rotates the lead: with the outgoing lead's pane closed, Orca retires the
   project's stored lead conversation and this session becomes the new lead instead of reopening it.
   A live lead still wins, and an older host that drops the flag reopens the old one and says so.
+  When the reopen fails, the output names the account it ran on and why that one (the account the
+  lead last ran on, the one whose store holds its conversation, or what a new tab gets there when
+  its record names no account, or one Orca no longer has), with Claude's exit code when its shell reported one and its last words.
   The new lead takes over the Run the outgoing lead's pane coordinated (ORCA-1338), so its members'
   reports (`Run home`) reach the new pane, and the output names that Run
   ([`orchestrator-game-lead-run-takeover.ts`](../../src/main/runtime/orchestrator-game-lead-run-takeover.ts)).
@@ -1492,7 +1499,13 @@ matches …` (ORCA-866).
 - `orca game rotate-lead` — run from the live lead's pane, hands the lead over in one step: Orca
   opens a Claude Agent Teams tab in the lead's worktree that runs `/orca-game:lead fresh`, so the
   new lead takes over the Run as with `game lead --fresh`, and closes the old pane only after the new
-  lead registered. It never closes a pane with text typed in its input box, and refuses before it
+  lead registered. The tab opens on the outgoing lead's Claude account (ORCA-1837), for this command
+  and for the rotation at the compaction limit: a pinned lead's account is named for the launch, and
+  a lead on the shared login's only when a new tab would get another. When it cannot (the account
+  was removed, Orca refuses it while the old lead holds its login, or the old lead ran on the
+  machine's own login while a managed account is pinned or the default), it opens on the account a
+  new tab gets, and the lead's line and an OK notice in the Inbox name both accounts and why. A
+  launch that fails for any other cause fails the rotation and keeps the old lead. It never closes a pane with text typed in its input box, and refuses before it
   opens anything when the box is not empty or Orca cannot read the pane. When the new tab never takes
   its prompt or does not become the lead within 150 s of opening, Orca closes it, the old lead keeps
   leading, and both the lead's line and an OK notice in the person's Inbox say why. A second

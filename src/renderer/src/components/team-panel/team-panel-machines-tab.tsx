@@ -159,7 +159,11 @@ function MachineCard({
           label={translate('teamPanel.machines.memory', 'Memory')}
           percent={gauges.memory}
           warn={warnings.includes('lowMemory')}
-          caption={free(reading.availableMemory, reading.totalMemory)}
+          caption={
+            reading.availableMemoryUnknown
+              ? null
+              : free(reading.availableMemory, reading.totalMemory)
+          }
         />
         <Readout
           name="disk"

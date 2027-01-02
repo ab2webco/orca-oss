@@ -65,10 +65,13 @@ describe('host memory', () => {
     expect(execFileMock.mock.calls[0][1]).toEqual(['-Q'])
   })
 
-  it('falls back once when macOS availability cannot be read', async () => {
+  it('stops asking macOS once its memory_pressure command is missing', async () => {
     vi.spyOn(os, 'platform').mockReturnValue('darwin')
     execFileMock.mockImplementation((_file, _args, _options, callback) =>
-      callback(new Error('unsupported'), '')
+      callback(
+        Object.assign(new Error('spawn /usr/bin/memory_pressure ENOENT'), { code: 'ENOENT' }),
+        ''
+      )
     )
     const { collectHostMemory } = await loadHostMemory()
 
@@ -83,6 +86,78 @@ describe('host memory', () => {
     })
     expect(second.availableMemorySource).toBe('free-memory')
     expect(execFileMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('asks macOS again after a timed-out reading and uses the next one (ORCA-1836)', async () => {
+    vi.spyOn(os, 'platform').mockReturnValue('darwin')
+    const timedOut = Object.assign(new Error('Command failed: /usr/bin/memory_pressure -Q'), {
+      killed: true,
+      signal: 'SIGTERM',
+      code: null
+    })
+    execFileMock
+      .mockImplementationOnce((_file, _args, _options, callback) => callback(timedOut, ''))
+      .mockImplementation((_file, _args, _options, callback) =>
+        callback(null, 'System-wide memory free percentage: 46%')
+      )
+    const { collectHostMemory } = await loadHostMemory()
+
+    const first = await collectHostMemory()
+    const second = await collectHostMemory()
+
+    expect(first.availableMemorySource).toBe('free-memory')
+    expect(second).toMatchObject({ availableMemory: 460, availableMemorySource: 'memory-pressure' })
+    expect(execFileMock).toHaveBeenCalledTimes(2)
+  })
+
+  it('asks macOS again after output it cannot parse', async () => {
+    vi.spyOn(os, 'platform').mockReturnValue('darwin')
+    execFileMock
+      .mockImplementationOnce((_file, _args, _options, callback) => callback(null, ''))
+      .mockImplementation((_file, _args, _options, callback) =>
+        callback(null, 'System-wide memory free percentage: 46%')
+      )
+    const { collectHostMemory } = await loadHostMemory()
+
+    await collectHostMemory()
+    const second = await collectHostMemory()
+
+    expect(second.availableMemorySource).toBe('memory-pressure')
+  })
+
+  it('reads Linux MemAvailable again after a failed read and uses the next one (ORCA-1836)', async () => {
+    vi.spyOn(os, 'platform').mockReturnValue('linux')
+    vi.spyOn(os, 'totalmem').mockReturnValue(4 * 1024 * 1024)
+    readFileMock
+      .mockRejectedValueOnce(
+        Object.assign(new Error('EMFILE: too many open files'), { code: 'EMFILE' })
+      )
+      .mockResolvedValue('MemTotal: 4096 kB\nMemAvailable: 2048 kB\n')
+    const { collectHostMemory } = await loadHostMemory()
+
+    const first = await collectHostMemory()
+    const second = await collectHostMemory()
+
+    expect(first.availableMemorySource).toBe('free-memory')
+    expect(second).toMatchObject({
+      availableMemory: 2 * 1024 * 1024,
+      availableMemorySource: 'proc-meminfo'
+    })
+    expect(readFileMock).toHaveBeenCalledTimes(2)
+  })
+
+  it('stops reading Linux MemAvailable once /proc/meminfo is missing', async () => {
+    vi.spyOn(os, 'platform').mockReturnValue('linux')
+    readFileMock.mockRejectedValue(
+      Object.assign(new Error('ENOENT: no such file or directory'), { code: 'ENOENT' })
+    )
+    const { collectHostMemory } = await loadHostMemory()
+
+    await collectHostMemory()
+    const second = await collectHostMemory()
+
+    expect(second.availableMemorySource).toBe('free-memory')
+    expect(readFileMock).toHaveBeenCalledTimes(1)
   })
 
   it('uses Linux MemAvailable and keeps the value within physical RAM', async () => {
