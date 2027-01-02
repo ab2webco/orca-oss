@@ -53,7 +53,7 @@ import UIKit
 class ${SCENE_DELEGATE_CLASS}: UIResponder, UIWindowSceneDelegate {
   var window: UIWindow?
 
-  // iOS can disconnect the scene in the background and connect a new one in the same process, where React Native still runs.
+  // Kept when iOS disconnects the scene, so the next one shows the same app state; only the window is let go, not the surface's memory.
   private static var reactRootViewController: UIViewController?
 
   func scene(

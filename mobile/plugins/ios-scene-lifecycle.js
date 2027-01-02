@@ -14,7 +14,7 @@ const {
   moveReactNativeStartToScene
 } = require('./ios-scene-lifecycle-sources')
 
-// Why a plugin: Expo 55 has no scene support (it arrives in SDK 57/58) and prebuild regenerates ios/.
+// Why a plugin: Expo 55 has no scene support (SDK 58 adds it, 57.0.23 as an opt-in: expo.fyi/ios-scene-lifecycle) and prebuild regenerates ios/.
 module.exports = function withIosSceneLifecycle(config) {
   config = withInfoPlist(config, (cfg) => {
     cfg.modResults = addSceneManifest(cfg.modResults)
