@@ -1,3 +1,4 @@
+import { claudeAccountToNameOf } from '../../shared/claude-lead-account-choice'
 import { markClaudeUnsentInput } from '../../shared/claude-unsent-input'
 import { stripTerminalControl } from '../../shared/terminal-control-stripping'
 import {
@@ -22,6 +23,10 @@ export type GameLeadRotationDeps = {
   launch: (accountId?: string) => Promise<string>
   /** The Claude account a pane runs on; null when Orca cannot tell, as over SSH. */
   accountOf: (handle: string) => Promise<GameLeadAccount | null>
+  /** The account a new tab beside that pane gets with none named (null: the own login); undefined when Orca cannot tell. */
+  newTabAccountOf: (handle: string) => Promise<string | null | undefined>
+  /** Whether `accountId` itself made the launch fail (removed, or held by a shared terminal), so another may start. */
+  isAccountRefusal: (accountId: string, error: unknown) => boolean
   /** Submits FRESH_LEAD_PROMPT in the new tab once its agent takes input; throws when it never does. */
   submit: (handle: string) => Promise<void>
   liveLead: () => Promise<string | null>
@@ -109,7 +114,15 @@ export async function rotateGameLead(
   }
   const deadline = deps.now() + ROTATION_BUDGET_MS
   const from = await deps.accountOf(outgoing).catch(() => null)
-  const { handle: next, refused } = await launchOnLeadAccount(from, deps.launch)
+  const newTab =
+    from?.id && !from.pinned
+      ? await deps.newTabAccountOf(outgoing).catch(() => undefined)
+      : undefined
+  const named = claudeAccountToNameOf({
+    pane: from && { accountId: from.id, pinned: from.pinned },
+    newTab
+  })
+  const { handle: next, refused } = await launchOnLeadAccount(named, deps)
   const failure = await takeoverFailureOf(next, deps, deadline)
   if (failure) {
     // Why: a tab that never became the lead would otherwise stay open, empty, after every try.

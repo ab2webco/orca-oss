@@ -22,6 +22,8 @@ import {
   type GameInherited
 } from './orchestrator-game-inherited'
 import { leadCompactionsLineOf } from '../../shared/orchestrator-game-lead-compactions'
+import { claudeAccountToNameOf } from '../../shared/claude-lead-account-choice'
+import { readTerminalClaudeAccount } from '../terminal-claude-account'
 import {
   gameLeadPlaceText,
   readGameLeadPlace,
@@ -45,6 +47,8 @@ type GameLeadResult = {
   outcome?: 'live' | 'resumed' | 'plain'
   /** For `plain`: the command that opens an Agent Teams tab on this pane's account (ORCA-1837). */
   openTab?: string
+  /** For `plain`, when `openTab` names a shared pane's account: the command to run if the host refuses it. */
+  openTabFallback?: string
   /** Why this lead's pane has no game mod, when it never can. */
   noGameMod?: Exclude<GameLeadPaneGap, 'missing'>
   handle?: string
@@ -63,7 +67,7 @@ const NOT_LEAD = 'Not the lead:'
 
 function leadOutcomeText(result: GameLeadResult, project: string): string | null {
   if (result.outcome === 'plain' && result.openTab !== undefined) {
-    return `${NOT_LEAD} ${gameLeadPlainPaneTextOf(result.openTab)}`
+    return `${NOT_LEAD} ${gameLeadPlainPaneTextOf(result.openTab, result.openTabFallback)}`
   }
   const where = gameLeadPlaceText(result.place, result.handle ?? '')
   if (result.outcome === 'live') {
@@ -81,26 +85,26 @@ function leadOutcomeText(result: GameLeadResult, project: string): string | null
 }
 
 // Why quiet: an older host, or a pane Orca cannot read, still gets the command, on the account a new tab gets.
-async function readGameLeadOpenTab(client: RuntimeClient): Promise<string> {
-  const handle = process.env.ORCA_TERMINAL_HANDLE
-  const report = handle
-    ? await client
-        .call<{ ownership?: { state?: string; accountId?: string } }>(
-          'accounts.terminalClaudeAccount',
-          { terminal: handle }
-        )
-        .then((one) => one.result)
-        .catch(() => null)
-    : null
-  const ownership = report?.ownership
-  return gameLeadOpenTabCommandOf({
-    cli: gameLeadCliOf(process.env),
-    worktreeId: process.env.ORCA_WORKTREE_ID,
-    claudeAccountId:
-      ownership?.state === 'account' && typeof ownership.accountId === 'string'
-        ? ownership.accountId
-        : null
-  })
+async function readGameLeadOpenTab(
+  client: RuntimeClient
+): Promise<{ openTab: string; openTabFallback?: string }> {
+  const report = await readTerminalClaudeAccount({ flags: new Map(), client })
+  const { ownership } = report
+  const pane =
+    ownership.state === 'account'
+      ? { accountId: ownership.accountId, pinned: ownership.pinned === true }
+      : null
+  const command = (claudeAccountId: string | null) =>
+    gameLeadOpenTabCommandOf({
+      cli: gameLeadCliOf(process.env),
+      worktreeId: process.env.ORCA_WORKTREE_ID,
+      claudeAccountId
+    })
+  const named = claudeAccountToNameOf({ pane, newTab: report.newTabAccountId }) ?? null
+  // Why a fallback only for a shared pane: the host refuses its account while this pane holds its login.
+  return named !== null && pane?.pinned === false
+    ? { openTab: command(named), openTabFallback: command(null) }
+    : { openTab: command(named) }
 }
 
 // Why the folder: a primary worktree's display name is its branch, and an SSH path may use either separator.
@@ -253,7 +257,7 @@ export const ORCHESTRATOR_GAME_HANDLERS: Record<string, CommandHandler> = {
       lead,
       brief,
       ...(inherited ? { inherited } : {}),
-      ...(openTab !== null ? { outcome: 'plain', openTab } : {}),
+      ...(openTab !== null ? { outcome: 'plain', ...openTab } : {}),
       ...(elsewhere
         ? { outcome: registration.live ? 'live' : 'resumed', handle: elsewhere.handle }
         : {}),

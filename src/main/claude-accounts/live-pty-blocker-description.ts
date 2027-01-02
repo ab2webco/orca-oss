@@ -142,6 +142,15 @@ export function buildAssignedWorktreeLaunchBlockMessage(worktreeNames: readonly 
   return `This Claude account is in use by an assigned worktree (${quoteNames(worktreeNames)}). ${close} before launching it globally, or launch this terminal with an assigned Claude account.`
 }
 
+const GLOBAL_TERMINAL_LAUNCH_BLOCK_HEAD =
+  'This Claude account is already in use by a global terminal'
+
+/** Whether a launch was refused because a shared terminal holds that account's login. */
+export const isGlobalTerminalLaunchBlockError = (error: unknown): boolean =>
+  (error instanceof Error ? error.message : String(error)).includes(
+    GLOBAL_TERMINAL_LAUNCH_BLOCK_HEAD
+  )
+
 export function buildGlobalTerminalLaunchBlockMessage(
   blockers: readonly string[],
   // Why named separately: an unknown-ownership blocker is not "this account is
@@ -150,7 +159,7 @@ export function buildGlobalTerminalLaunchBlockMessage(
   // the unfindable terminal ORCA-190 reports.
   unknownOwnerBlockers: readonly string[] = []
 ): string {
-  const head = 'This Claude account is already in use by a global terminal'
+  const head = GLOBAL_TERMINAL_LAUNCH_BLOCK_HEAD
   if (blockers.length === 0 && unknownOwnerBlockers.length === 0) {
     return `${head}. Close it before launching the assigned account.`
   }

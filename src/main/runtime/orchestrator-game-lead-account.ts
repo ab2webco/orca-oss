@@ -1,7 +1,10 @@
 /** Which Claude account a lead runs on, so a fresh lead keeps it (ORCA-1837). */
 
-/** A managed account (`id`), or the machine's own Claude login (`id: null`); `label` names it to the person. */
-export type GameLeadAccount = { id: string | null; label: string }
+/**
+ * A managed account (`id`), or the machine's own Claude login (`id: null`); `label` names it to the
+ * person. `pinned`: the pane runs on the account's own vault, not on the shared ~/.claude home.
+ */
+export type GameLeadAccount = { id: string | null; label: string; pinned: boolean }
 
 export const OWN_CLAUDE_LOGIN_LABEL = "this machine's own Claude login"
 
@@ -9,20 +12,27 @@ const messageOf = (error: unknown): string =>
   (error instanceof Error ? error.message : String(error)).replace(/\s+/g, ' ').trim()
 
 /**
- * Opens the fresh lead on the outgoing lead's managed account. Why the default after a refusal: the
- * project needs a lead even when that account was removed, and the note then says so.
+ * Opens the fresh lead on `named`, or with no account when none is named. Why the default after a
+ * refusal the account caused: the project needs a lead even when that account was removed, and the
+ * note then says so. Any other failure is thrown, so the rotation fails and the outgoing lead stays.
  */
 export async function launchOnLeadAccount(
-  from: GameLeadAccount | null,
-  launch: (accountId?: string) => Promise<string>
+  named: string | undefined,
+  deps: {
+    launch: (accountId?: string) => Promise<string>
+    isAccountRefusal: (accountId: string, error: unknown) => boolean
+  }
 ): Promise<{ handle: string; refused?: string }> {
-  if (!from?.id) {
-    return { handle: await launch() }
+  if (!named) {
+    return { handle: await deps.launch() }
   }
   try {
-    return { handle: await launch(from.id) }
+    return { handle: await deps.launch(named) }
   } catch (error) {
-    return { handle: await launch(), refused: messageOf(error) }
+    if (!deps.isAccountRefusal(named, error)) {
+      throw error
+    }
+    return { handle: await deps.launch(), refused: messageOf(error) }
   }
 }
 

@@ -19,12 +19,13 @@ export type GameLeadResumeFailure = {
 /**
  * - `recorded`: the account the record names, the one it last ran on.
  * - `transcript`: the account whose store holds the conversation, as the record names none.
- * - `default`: no usable account was recorded, so the reopen took what a new tab gets there.
+ * - `unrecorded`: the record names no account, so the reopen took what a new tab gets there.
+ * - `removed`: the account the record names is no longer in Orca, so the same.
  */
-export type GameLeadReopenAccountWhy = 'recorded' | 'transcript' | 'default'
+export type GameLeadReopenAccountWhy = 'recorded' | 'transcript' | 'unrecorded' | 'removed'
 
 const KINDS: readonly string[] = ['not-started', 'exited', 'missing']
-const ACCOUNT_WHYS: readonly string[] = ['recorded', 'transcript', 'default']
+const ACCOUNT_WHYS: readonly string[] = ['recorded', 'transcript', 'unrecorded', 'removed']
 
 const textOrNull = (value: unknown): string | null =>
   typeof value === 'string' && value.trim() !== '' ? value : null

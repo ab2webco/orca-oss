@@ -362,6 +362,7 @@ import {
   resolveClaudeTerminalAccountReport,
   type ClaudePtyAccountBindingReader
 } from '../claude-accounts/claude-pty-account-ownership'
+import { isGlobalTerminalLaunchBlockError } from '../claude-accounts/live-pty-blocker-description'
 import { resolveClaudeTranscriptUniverse } from '../../shared/claude-transcript-universe'
 import { describeVaultSettingsInheritance } from '../claude-accounts/vault-settings-inheritance'
 import {
@@ -15441,9 +15442,31 @@ export class OrcaRuntimeService {
         : null,
       reader: this.claudePtyAccountReader(claudeAccounts)
     })
+    const newTab = pty ? this.claudeAccountIdForNewTabBeside(pty) : undefined
     return {
       ...report,
-      settingsInheritance: this.resolveVaultSettingsInheritance(report.ownership)
+      settingsInheritance: this.resolveVaultSettingsInheritance(report.ownership),
+      ...(newTab !== undefined ? { newTabAccountId: newTab } : {})
+    }
+  }
+
+  /**
+   * The managed account a new Claude tab in that pane's workspace gets with none named: the workspace
+   * pin, else the default (null: the machine's own login). Undefined for a WSL or SSH pane, whose new
+   * tab takes an account this host's default does not name.
+   */
+  private claudeAccountIdForNewTabBeside(pty: RuntimePtyWorktreeRecord): string | null | undefined {
+    if (pty.connectionId || pty.isWsl === true) {
+      return undefined
+    }
+    const pin = this.store?.getWorktreeMeta(pty.worktreeId)?.claudeAccountId
+    if (pin) {
+      return pin
+    }
+    try {
+      return this.accountServices?.claudeAccounts.listAccounts().activeAccountId
+    } catch {
+      return undefined
     }
   }
 
@@ -15476,9 +15499,15 @@ export class OrcaRuntimeService {
       reader: this.claudePtyAccountReader()
     })
     if (ownership.state === 'account') {
-      return { id: ownership.accountId, label: ownership.email ?? ownership.accountId }
+      return {
+        id: ownership.accountId,
+        label: ownership.email ?? ownership.accountId,
+        pinned: ownership.pinned
+      }
     }
-    return ownership.state === 'none' ? { id: null, label: OWN_CLAUDE_LOGIN_LABEL } : null
+    return ownership.state === 'none'
+      ? { id: null, label: OWN_CLAUDE_LOGIN_LABEL, pinned: false }
+      : null
   }
 
   /** Which worktrees and live terminals hold a Claude account. Reads this host's
@@ -32993,6 +33022,12 @@ export class OrcaRuntimeService {
             })
           ).handle,
         accountOf: async (handle) => this.claudeAccountOfGameLeadPane(handle),
+        newTabAccountOf: async (handle) => {
+          const pty = this.resolveClaudeAccountPtyRecordForHandle(handle)
+          return pty ? this.claudeAccountIdForNewTabBeside(pty) : undefined
+        },
+        isAccountRefusal: (accountId, error) =>
+          !this.hasClaudeAccount(accountId) || isGlobalTerminalLaunchBlockError(error),
         submit: (handle) => submitAgentStartupPrompt(this, handle, FRESH_LEAD_PROMPT),
         liveLead: () => this.gameLeads.liveLeadOf(projectKey),
         close: async (handle) => {
@@ -33606,7 +33641,7 @@ export class OrcaRuntimeService {
             : ran.label
           : this.claudeAccountLabelOf(args.accountId),
         ...(known
-          ? { accountWhy: args.accountWhy ?? (args.accountId ? 'recorded' : 'default') }
+          ? { accountWhy: args.accountWhy ?? (args.accountId ? 'recorded' : 'unrecorded') }
           : {}),
         ...(typeof exitCode === 'number' ? { exitCode } : {})
       })
@@ -33661,7 +33696,7 @@ export class OrcaRuntimeService {
     return (
       candidates.find(({ accountId }) => accountId && this.hasClaudeAccount(accountId)) ?? {
         accountId: null,
-        accountWhy: 'default'
+        accountWhy: candidates.some(({ accountId }) => accountId) ? 'removed' : 'unrecorded'
       }
     )
   }

@@ -162,7 +162,8 @@ export const resumeFailureOf = (args: {
 const ACCOUNT_WHY_TEXT: Record<GameLeadReopenAccountWhy, string> = {
   recorded: 'the account it last ran on',
   transcript: 'the account whose store holds its conversation',
-  default: 'what a new tab gets here, as its record names no account Orca still has'
+  unrecorded: 'what a new tab gets here, as its record names no account',
+  removed: 'what a new tab gets here, as the account on its record is no longer in Orca'
 }
 
 // Why the own login by name once the host says why: a bare null used to hide which account ran.

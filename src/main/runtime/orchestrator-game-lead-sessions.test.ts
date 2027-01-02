@@ -282,7 +282,7 @@ describe('resumeFailureMessageOf with the account it ran on', () => {
       outcome: 'not-started',
       output: [],
       account: null,
-      accountWhy: 'default',
+      accountWhy: 'unrecorded',
       exitCode: 1
     })
 
@@ -290,10 +290,10 @@ describe('resumeFailureMessageOf with the account it ran on', () => {
       kind: 'not-started',
       account: null,
       said: null,
-      accountWhy: 'default'
+      accountWhy: 'unrecorded'
     })
     expect(resumeFailureMessageOf(failure)).toBe(
-      "Claude did not start in the reopened pane on this machine's own Claude login (what a new tab gets here, as its record names no account Orca still has) before Orca stopped waiting"
+      "Claude did not start in the reopened pane on this machine's own Claude login (what a new tab gets here, as its record names no account) before Orca stopped waiting"
     )
   })
 
@@ -303,10 +303,10 @@ describe('resumeFailureMessageOf with the account it ran on', () => {
         kind: 'exited',
         account: null,
         said: null,
-        accountWhy: 'default',
+        accountWhy: 'removed',
         exitCode: 2
       })
-    ).toEqual({ kind: 'exited', account: null, said: null, accountWhy: 'default', exitCode: 2 })
+    ).toEqual({ kind: 'exited', account: null, said: null, accountWhy: 'removed', exitCode: 2 })
     expect(
       gameLeadResumeFailureOf({ kind: 'exited', account: null, accountWhy: 'later', exitCode: '2' })
     ).toEqual({ kind: 'exited', account: null, said: null })

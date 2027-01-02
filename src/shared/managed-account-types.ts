@@ -205,6 +205,10 @@ export type ClaudeTerminalAccountReport = {
   /** Which of the user's home settings this pane's vault actually resolved.
    *  Absent from runtimes older than ORCA-189, which could not answer. */
   settingsInheritance?: ClaudeVaultSettingsInheritanceReport
+  /** The managed account a new Claude tab in this pane's workspace gets with none named (null: the
+   *  machine's own login). Absent when Orca cannot tell, as for a WSL or SSH pane, and from runtimes
+   *  older than ORCA-1837. */
+  newTabAccountId?: string | null
 }
 
 export type ManagedPtyAccountOwner = {

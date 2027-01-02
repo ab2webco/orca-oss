@@ -45,8 +45,8 @@ export const gameLeadCliOf = (env: Env): string =>
   env.ORCA_GAME_CLI || env.ORCA_CLI_COMMAND || 'orca'
 
 /**
- * The command that opens the right tab: an Agent Teams tab in this workspace, on this pane's managed
- * Claude account when it has one, so the lead keeps the account the person chose (ORCA-1837).
+ * The command that opens the right tab: an Agent Teams tab in this workspace, on `claudeAccountId` when
+ * given, so the lead keeps the account the person chose (ORCA-1837).
  */
 export function gameLeadOpenTabCommandOf(args: {
   cli: string
@@ -58,15 +58,18 @@ export function gameLeadOpenTabCommandOf(args: {
   return `${args.cli} terminal create${worktree} --agent claude-agent-teams${account} --focus`
 }
 
-export const gameLeadPlainPaneTextOf = (openTab: string): string => {
+export const gameLeadPlainPaneTextOf = (openTab: string, fallback?: string): string => {
   const where = openTab.includes(' --claude-account ')
     ? "on this pane's Claude account"
     : 'in this workspace'
+  const refused = fallback
+    ? ` If Orca refuses that account because this pane holds its login, run \`${fallback}\` instead and tell the person the new tab runs on the account a new tab gets here, not this pane's.`
+    : ''
   return (
     "this Claude pane was started without Orca's game mod, so as lead it would have no Advisor row in the Team panel" +
     ' and no /orca-game commands. It needs a new tab in this project with the Claude Agent Teams agent.' +
     ` Offer to open it for the person: on a yes, run \`${openTab}\`, which opens it ${where},` +
-    ' and ask them to run /orca-game:lead there. Keep working here as a plain session.'
+    ` and ask them to run /orca-game:lead there.${refused} Keep working here as a plain session.`
   )
 }
 

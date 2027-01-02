@@ -40,6 +40,8 @@ function host(opts: {
       return 'term_new'
     },
     accountOf: async () => null,
+    newTabAccountOf: async () => undefined,
+    isAccountRefusal: () => false,
     submit: async (handle) => {
       clock.now += opts.submitMs ?? 0
       if (opts.submitFails) {
@@ -215,10 +217,24 @@ describe('orca game rotate-lead on the host (ORCA-1338)', () => {
 
 // ORCA-1837: a rotation opened the fresh lead on the default account and only said "Rotated".
 describe('orca game rotate-lead and the Claude account', () => {
-  const lead = { id: 'acct-lead', label: 'lead@example.com' }
-  const fallback = { id: 'acct-default', label: 'default@example.com' }
+  const lead = { id: 'acct-lead', label: 'lead@example.com', pinned: true }
+  const sharedLead = { ...lead, pinned: false }
+  const fallback = { id: 'acct-default', label: 'default@example.com', pinned: false }
+  const BLOCK = 'This Claude account is already in use by a global terminal (term_old).'
 
-  it("launches the fresh lead on the outgoing lead's account and says nothing more", async () => {
+  /** A launch that refuses a shared lead's account as the host does while the outgoing pane holds its login. */
+  function refusingShared(deps: GameLeadRotationDeps, events: string[], error = BLOCK): void {
+    const launch = deps.launch
+    deps.launch = async (accountId) => {
+      if (accountId) {
+        events.push(`refused ${accountId}`)
+        throw new Error(error)
+      }
+      return launch()
+    }
+  }
+
+  it("launches the fresh lead on the outgoing lead's pinned account and says nothing more", async () => {
     const { deps, events } = host({ screens: [claudeScreen('')] })
     deps.accountOf = async () => lead
 
@@ -230,19 +246,27 @@ describe('orca game rotate-lead and the Claude account', () => {
     expect(events).toEqual(['launch on acct-lead', 'submit term_new', 'registered', 'answer'])
   })
 
-  it('falls back to a default launch when the account is refused, and tells the person which one ran', async () => {
+  it('names no account for a shared lead when a new tab here gets its account anyway', async () => {
     const { deps, events } = host({ screens: [claudeScreen('')] })
-    const launch = deps.launch
-    deps.launch = async (accountId) => {
-      if (accountId) {
-        events.push(`refused ${accountId}`)
-        throw new Error('That Claude account no longer exists.')
-      }
-      return launch()
-    }
-    deps.accountOf = async (handle) => (handle === 'term_old' ? lead : fallback)
-    const note =
-      'The fresh lead runs on default@example.com, not on lead@example.com like the outgoing lead: Orca could not open a tab on lead@example.com (That Claude account no longer exists.).'
+    refusingShared(deps, events)
+    deps.accountOf = async () => sharedLead
+    deps.newTabAccountOf = async () => 'acct-lead'
+
+    await expect(rotateGameLead('term_old', deps)).resolves.toEqual({
+      rotated: true,
+      lead: 'term_new',
+      closed: 'term_old'
+    })
+    expect(events).toEqual(['launch', 'submit term_new', 'registered', 'answer'])
+  })
+
+  it('names a shared lead account when a new tab here gets another, and falls back with the note when refused', async () => {
+    const { deps, events } = host({ screens: [claudeScreen('')] })
+    refusingShared(deps, events)
+    deps.accountOf = async (handle) => (handle === 'term_old' ? sharedLead : fallback)
+    deps.newTabAccountOf = async () => 'acct-default'
+    deps.isAccountRefusal = (_accountId, error) => String(error).includes(BLOCK)
+    const note = `The fresh lead runs on default@example.com, not on lead@example.com like the outgoing lead: Orca could not open a tab on lead@example.com (${BLOCK}).`
 
     await expect(rotateGameLead('term_old', deps)).resolves.toMatchObject({
       rotated: true,
@@ -255,6 +279,32 @@ describe('orca game rotate-lead and the Claude account', () => {
       'registered'
     ])
     expect(events).toContain(`owner: Orca started a fresh lead term_new. ${note}`)
+  })
+
+  it('falls back to a default launch when the account is gone, and tells the person which one ran', async () => {
+    const { deps, events } = host({ screens: [claudeScreen('')] })
+    refusingShared(deps, events, 'That Claude account no longer exists.')
+    deps.accountOf = async (handle) => (handle === 'term_old' ? lead : fallback)
+    deps.isAccountRefusal = () => true
+    const note =
+      'The fresh lead runs on default@example.com, not on lead@example.com like the outgoing lead: Orca could not open a tab on lead@example.com (That Claude account no longer exists.).'
+
+    await expect(rotateGameLead('term_old', deps)).resolves.toMatchObject({
+      rotated: true,
+      accountNote: note
+    })
+    expect(events.slice(0, 2)).toEqual(['refused acct-lead', 'launch'])
+    expect(events).toContain(`owner: Orca started a fresh lead term_new. ${note}`)
+  })
+
+  it('fails the rotation and keeps the outgoing lead when the launch fails for another cause', async () => {
+    const { deps, events } = host({ screens: [claudeScreen('')] })
+    refusingShared(deps, events, 'worktree_not_found')
+    deps.accountOf = async () => lead
+    deps.isAccountRefusal = (_accountId, error) => String(error).includes(BLOCK)
+
+    await expect(rotateGameLead('term_old', deps)).rejects.toThrow('worktree_not_found')
+    expect(events).toEqual(['refused acct-lead'])
   })
 
   it('keeps the note when text typed in the old pane keeps it open', async () => {

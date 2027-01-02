@@ -257,7 +257,43 @@ describe('a failed lead reopen says which account it ran on', () => {
     markClaudePtySpawned('pty-reopened', 'acct-lead')
 
     await expect(leadDepsOf(runtime).resume({ ...STORED, accountId: null })).rejects.toThrow(
-      'Claude exited with code 1 instead of reopening the conversation on account lead@example.com (what a new tab gets here, as its record names no account Orca still has): it closed without printing why'
+      'Claude exited with code 1 instead of reopening the conversation on account lead@example.com (what a new tab gets here, as its record names no account): it closed without printing why'
+    )
+  })
+
+  it('says the account on its record is gone when Orca no longer has it', async () => {
+    const runtime = runtimeWithAccounts()
+    reopenThatExits(runtime, [])
+    markClaudePtySpawned('pty-reopened', 'acct-lead')
+
+    await expect(
+      leadDepsOf(runtime).resume({ ...STORED, accountId: 'acct-removed' })
+    ).rejects.toThrow(
+      'on account lead@example.com (what a new tab gets here, as the account on its record is no longer in Orca)'
+    )
+  })
+
+  it('says a member whose record names no account has none on record, not a removed one', async () => {
+    const runtime = runtimeWithAccounts()
+    reopenThatExits(runtime, [])
+    markClaudePtySpawned('pty-reopened', 'acct-lead')
+    // Why the cast: a member's reopen is private, reached in the product from its Run's wake.
+    const member = runtime as unknown as {
+      resumeGameMemberSession: (member: {
+        worktreeId: string
+        sessionId: string
+        accountId: string | null
+      }) => Promise<string | null>
+    }
+
+    await expect(
+      member.resumeGameMemberSession({
+        worktreeId: 'wt-lead',
+        sessionId: 'sess-lead',
+        accountId: null
+      })
+    ).rejects.toThrow(
+      'on account lead@example.com (what a new tab gets here, as its record names no account)'
     )
   })
 
