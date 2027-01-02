@@ -681,6 +681,7 @@ export class AgentHookServer {
   })
   readonly claudeBackgroundWorkSweep = new ClaudeBackgroundWorkSweep({
     backgroundOnlyPanes: () => this.claudeBackgroundOnlyPanes(),
+    livePaneTranscripts: () => this.claudePaneTranscripts(),
     endBackgroundWork: (pane) => this.endClaudeBackgroundWork(pane)
   })
   private promptSentDedupeByPaneKey = new Map<string, AgentPromptSentDedupeEntry>()
@@ -990,6 +991,17 @@ export class AgentHookServer {
   }
 
   // Why local only: the transcript and the task's shell live on the host that runs the agent (ORCA-1839).
+  private claudePaneTranscripts(): Set<string> {
+    const paths = new Set<string>()
+    for (const entry of this.state.lastStatusByPaneKey.values()) {
+      const path = (entry as EnrichedAgentHookEventPayload).providerSession?.transcriptPath
+      if (path) {
+        paths.add(path)
+      }
+    }
+    return paths
+  }
+
   private claudeBackgroundOnlyPanes(): ClaudeBackgroundOnlyPane[] {
     const panes: ClaudeBackgroundOnlyPane[] = []
     for (const [paneKey, entry] of this.state.lastStatusByPaneKey) {

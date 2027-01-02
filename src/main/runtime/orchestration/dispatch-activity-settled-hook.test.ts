@@ -134,7 +134,7 @@ describe('a wrong later activity recorded before the settled hook was seen', () 
 
     record('term_restart', {
       hook: null,
-      lastHook: { status: 'done', updatedAt: minutesAgo(3 * 60) },
+      lastHook: { status: 'idle', updatedAt: minutesAgo(3 * 60) },
       lastOutputAt: minutesAgo(1)
     })
 

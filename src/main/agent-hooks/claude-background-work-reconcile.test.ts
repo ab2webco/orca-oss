@@ -2,7 +2,10 @@ import { appendFileSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { ClaudeTranscriptTaskLedgers } from './claude-background-work-reconcile'
+import {
+  ClaudeBackgroundWorkSweep,
+  ClaudeTranscriptTaskLedgers
+} from './claude-background-work-reconcile'
 
 let dir: string
 let transcript: string
@@ -61,5 +64,55 @@ describe('ClaudeTranscriptTaskLedgers', () => {
     await expect(new ClaudeTranscriptTaskLedgers().read(join(dir, 'missing.jsonl'))).resolves.toBe(
       null
     )
+  })
+})
+
+describe('a transcript read in 1 MB chunks', () => {
+  it('keeps a multi-byte character that a chunk boundary splits', async () => {
+    const id = 'bé7'
+    const prefix = '{"type":"user","pad":"'
+    const middle = '","toolUseResult":{"backgroundTaskId":"b'
+    // Why the arithmetic: the é's first byte is the last byte of the first 1 MB chunk.
+    const pad = 'x'.repeat(1024 * 1024 - 1 - Buffer.byteLength(prefix + middle))
+    writeFileSync(
+      transcript,
+      `${prefix}${pad}${middle}é7","backgroundOutputPath":"/tmp/tasks/${id}.output"}}\n`
+    )
+
+    const ledger = await new ClaudeTranscriptTaskLedgers().read(transcript)
+
+    expect([...(ledger?.outputPathById.keys() ?? [])]).toEqual([id])
+  })
+})
+
+describe('the sweep and a pane that started its next turn', () => {
+  it('keeps the transcript cursor while the pane lives, so the transcript is not read again', async () => {
+    writeFileSync(transcript, `${started('a')}\n${stopped('a')}\n`)
+    const pane = {
+      paneKey: 'p',
+      transcriptPath: transcript,
+      runningTaskIds: new Set(['a']),
+      observed: 1
+    }
+    let waiting = true
+    const ended: string[] = []
+    const sweep = new ClaudeBackgroundWorkSweep(
+      {
+        backgroundOnlyPanes: () => (waiting ? [pane] : []),
+        livePaneTranscripts: () => new Set([transcript]),
+        endBackgroundWork: (one) => (ended.push(one.paneKey), false)
+      },
+      async () => null
+    )
+
+    await sweep.sweep()
+    // Same size, end notice gone: only a re-read from the start would notice.
+    writeFileSync(transcript, `${started('a')}\n${stopped('a').replace('task_id', 'task_xx')}\n`)
+    waiting = false
+    await sweep.sweep()
+    waiting = true
+    await sweep.sweep()
+
+    expect(ended).toEqual(['p', 'p'])
   })
 })

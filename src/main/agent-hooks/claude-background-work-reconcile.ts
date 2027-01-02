@@ -1,6 +1,7 @@
 import { execFile } from 'node:child_process'
 import { open, readdir, readlink, realpath, stat } from 'node:fs/promises'
 import { join } from 'node:path'
+import { StringDecoder } from 'node:string_decoder'
 import { claudeFinishedTaskIdsOfPrompt } from '../../shared/claude-background-task-inventory'
 
 /** What a Claude session's transcript records of its background tasks. */
@@ -58,7 +59,13 @@ export function foldClaudeTranscriptTaskLine(
 
 const READ_CHUNK_BYTES = 1024 * 1024
 
-type LedgerCursor = { offset: number; partial: string; ledger: ClaudeTranscriptTaskLedger }
+type LedgerCursor = {
+  offset: number
+  partial: string
+  // Why: a 1 MB chunk can end inside a multi-byte character; the decoder carries its bytes over.
+  decoder: StringDecoder
+  ledger: ClaudeTranscriptTaskLedger
+}
 
 /** Reads each transcript once, then only the bytes appended since the last read. */
 export class ClaudeTranscriptTaskLedgers {
@@ -74,7 +81,12 @@ export class ClaudeTranscriptTaskLedgers {
     }
     let cursor = this.cursors.get(transcriptPath)
     if (!cursor || size < cursor.offset) {
-      cursor = { offset: 0, partial: '', ledger: emptyClaudeTranscriptTaskLedger() }
+      cursor = {
+        offset: 0,
+        partial: '',
+        decoder: new StringDecoder('utf8'),
+        ledger: emptyClaudeTranscriptTaskLedger()
+      }
       this.cursors.set(transcriptPath, cursor)
     }
     if (size === cursor.offset) {
@@ -90,7 +102,9 @@ export class ClaudeTranscriptTaskLedgers {
             break
           }
           cursor.offset += bytesRead
-          const lines = (cursor.partial + buffer.toString('utf8', 0, bytesRead)).split('\n')
+          const lines = (
+            cursor.partial + cursor.decoder.write(buffer.subarray(0, bytesRead))
+          ).split('\n')
           cursor.partial = lines.pop() ?? ''
           for (const line of lines) {
             foldClaudeTranscriptTaskLine(cursor.ledger, line)
@@ -222,6 +236,8 @@ export type ClaudeBackgroundOnlyPane = {
 
 export type ClaudeBackgroundWorkSweepHost = {
   backgroundOnlyPanes: () => ClaudeBackgroundOnlyPane[]
+  /** Transcripts of every pane still alive here; a cursor lives as long as its pane, not its wait. */
+  livePaneTranscripts: () => ReadonlySet<string>
   endBackgroundWork: (pane: ClaudeBackgroundOnlyPane) => boolean
 }
 
@@ -264,7 +280,8 @@ export class ClaudeBackgroundWorkSweep {
 
   private async sweepOnce(isShellAlive: ClaudeTaskShellLiveness): Promise<number> {
     const panes = this.host.backgroundOnlyPanes()
-    this.ledgers.retain(new Set(panes.map((pane) => pane.transcriptPath)))
+    // Why not only the waiting panes: a pane's next turn dropped its cursor, and a 63 MB transcript was read again.
+    this.ledgers.retain(this.host.livePaneTranscripts())
     let ended = 0
     for (const pane of panes) {
       try {
