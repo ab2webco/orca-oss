@@ -264,6 +264,19 @@ describe('the lead watch at the compaction limit (ORCA-1338)', () => {
     expect(lines[0]).toContain('Rotated: the fresh lead term_new')
   })
 
+  // ORCA-1837: the automatic rotation said only "Rotated" when the fresh lead got another account.
+  it("says which account the fresh lead runs on when it is not the outgoing lead's", async () => {
+    const accountNote =
+      'The fresh lead runs on default@example.com, not on lead@example.com like the outgoing lead.'
+    const { lines } = await watch(
+      [leadState({ sessionId: 's-1', count: 2 }, { compactionLimit: 2, freshLeadAtLimit: 'auto' })],
+      new Map(),
+      { rotation: { rotated: true, lead: 'term_new', closed: 'term_lead', accountNote } }
+    )
+
+    expect(lines[0]).toContain(`in a few seconds. ${accountNote}`)
+  })
+
   it('rotates under auto on a host with no decision trail', async () => {
     const { rotations, asked } = await watch([
       leadState({ sessionId: 's-1', count: 2 }, { compactionLimit: 2, freshLeadAtLimit: 'auto' })

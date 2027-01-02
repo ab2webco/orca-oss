@@ -8,10 +8,19 @@ describe('orca game lead from a pane without the game mod', () => {
   let output: string[] = []
   let calls: [string, unknown][] = []
 
-  const host = (config: Record<string, unknown> = { mode: 'on' }) =>
+  const host = (
+    config: Record<string, unknown> = { mode: 'on' },
+    ownership: Record<string, unknown> | Error = { state: 'none' }
+  ) =>
     ({
       call: async (method: string, params: unknown) => {
         calls.push([method, params])
+        if (method === 'accounts.terminalClaudeAccount') {
+          if (ownership instanceof Error) {
+            throw ownership
+          }
+          return { ok: true, result: { terminal: 'h1', ptyId: 'p1', ownership } }
+        }
         return method === 'game.leadRegister'
           ? { ok: true, result: { registered: true } }
           : {
@@ -74,12 +83,44 @@ describe('orca game lead from a pane without the game mod', () => {
     await lead(host())
 
     const text = output.join('\n')
-    expect(calls.map(([method]) => method)).toEqual(['game.state'])
+    expect(calls.map(([method]) => method)).toEqual([
+      'game.state',
+      'accounts.terminalClaudeAccount'
+    ])
     expect(text).toMatch(/^Not the lead: this Claude pane was started without Orca's game mod/)
     expect(text).toContain('no Advisor row')
     expect(text).toContain('Claude Agent Teams')
     expect(text).toContain('/orca-game:lead')
     expect(text).not.toContain('You are the lead of')
+  })
+
+  // ORCA-1837: the refusal told the person to open the tab by hand, on whatever account it got.
+  it("offers to open the Agent Teams tab on this pane's account", async () => {
+    process.env.ORCA_GAME_CLI = 'orca-dev'
+    await lead(host({ mode: 'on' }, { state: 'account', accountId: 'acct-lead', pinned: true }))
+
+    expect(calls).toContainEqual(['accounts.terminalClaudeAccount', { terminal: 'h1' }])
+    expect(output.join('\n')).toContain(
+      "Offer to open it for the person: on a yes, run `orca-dev terminal create --worktree id:wt1 --agent claude-agent-teams --claude-account acct-lead --focus`, which opens it on this pane's Claude account, and ask them to run /orca-game:lead there."
+    )
+  })
+
+  it('still offers the tab, with no account, on a host that cannot say which account the pane has', async () => {
+    await lead(host({ mode: 'on' }, new Error('method_not_found')))
+
+    expect(output.join('\n')).toContain(
+      'run `orca terminal create --worktree id:wt1 --agent claude-agent-teams --focus`, which opens it in this workspace,'
+    )
+
+    output = []
+    await lead(host({ mode: 'on' }, new Error('method_not_found')), true)
+
+    expect(JSON.parse(output.join(''))).toMatchObject({
+      result: {
+        outcome: 'plain',
+        openTab: 'orca terminal create --worktree id:wt1 --agent claude-agent-teams --focus'
+      }
+    })
   })
 
   it('names the refusal in JSON with no brief', async () => {
@@ -151,7 +192,10 @@ describe('orca game lead from a pane without the game mod', () => {
 
     await lead(host())
 
-    expect(calls.map(([method]) => method)).toEqual(['game.state'])
+    expect(calls.map(([method]) => method)).toEqual([
+      'game.state',
+      'accounts.terminalClaudeAccount'
+    ])
     expect(output.join('\n')).toMatch(/^Not the lead: this Claude pane/)
   })
 

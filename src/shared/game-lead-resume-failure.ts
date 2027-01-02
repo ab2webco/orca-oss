@@ -10,9 +10,21 @@ export type GameLeadResumeFailure = {
   /** The account's email, else its id; null for the machine's own Claude login. */
   account: string | null
   said: string | null
+  /** From a host with ORCA-1837: why the reopen ran on `account`. */
+  accountWhy?: GameLeadReopenAccountWhy
+  /** From a host with ORCA-1837: Claude's exit code, when its shell reported one. */
+  exitCode?: number
 }
 
+/**
+ * - `recorded`: the account the record names, the one it last ran on.
+ * - `transcript`: the account whose store holds the conversation, as the record names none.
+ * - `default`: no usable account was recorded, so the reopen took what a new tab gets there.
+ */
+export type GameLeadReopenAccountWhy = 'recorded' | 'transcript' | 'default'
+
 const KINDS: readonly string[] = ['not-started', 'exited', 'missing']
+const ACCOUNT_WHYS: readonly string[] = ['recorded', 'transcript', 'default']
 
 const textOrNull = (value: unknown): string | null =>
   typeof value === 'string' && value.trim() !== '' ? value : null
@@ -22,13 +34,17 @@ export function gameLeadResumeFailureOf(value: unknown): GameLeadResumeFailure |
   if (typeof value !== 'object' || value === null) {
     return null
   }
-  const { kind, account, said } = value as Record<string, unknown>
+  const { kind, account, said, accountWhy, exitCode } = value as Record<string, unknown>
   if (typeof kind !== 'string' || !KINDS.includes(kind)) {
     return null
   }
   return {
     kind: kind as GameLeadResumeFailure['kind'],
     account: textOrNull(account),
-    said: textOrNull(said)
+    said: textOrNull(said),
+    ...(typeof accountWhy === 'string' && ACCOUNT_WHYS.includes(accountWhy)
+      ? { accountWhy: accountWhy as GameLeadReopenAccountWhy }
+      : {}),
+    ...(typeof exitCode === 'number' && Number.isInteger(exitCode) ? { exitCode } : {})
   }
 }

@@ -211,9 +211,83 @@ describe('a game lead reopened on claim', () => {
     const close = vi.spyOn(runtime, 'closeTerminal').mockResolvedValue({} as never)
 
     await expect(leadDepsOf(runtime).resume(STORED)).rejects.toThrow(
-      'Claude exited instead of reopening the conversation on account lead@example.com: No conversation found with session ID: sess-lead'
+      'Claude exited instead of reopening the conversation on account lead@example.com (the account it last ran on): No conversation found with session ID: sess-lead'
     )
     expect(read.mock.invocationCallOrder[0]).toBeLessThan(close.mock.invocationCallOrder[0] ?? 0)
+  })
+})
+
+// ORCA-1837: a reopen with no recorded account ran on another one and said only "closed without printing why".
+describe('a failed lead reopen says which account it ran on', () => {
+  afterEach(() => markClaudePtyExited('pty-reopened'))
+
+  function reopenThatExits(
+    runtime: OrcaRuntimeService,
+    tail: string[],
+    connectionId: string | null = null
+  ): void {
+    vi.spyOn(runtime, 'ensureAgentSession').mockResolvedValue({
+      terminal: { handle: 'term_new' },
+      disposition: 'created'
+    } as never)
+    vi.spyOn(runtime, 'getExactWorkerProviderSessionIdentity').mockReturnValue(null)
+    vi.spyOn(
+      runtime as unknown as { resolveClaudeAccountPtyRecordForHandle: () => unknown },
+      'resolveClaudeAccountPtyRecordForHandle'
+    ).mockReturnValue({ ptyId: 'pty-reopened', connected: true, connectionId })
+    const foreground = ['claude', 'zsh']
+    vi.spyOn(runtime, 'inspectTerminalProcess').mockImplementation(async () => {
+      const next = foreground.shift() ?? 'zsh'
+      if (next === 'zsh') {
+        // Why the daemon's fact: the shell's OSC 133;D carries Claude's exit code to the host.
+        runtime.emitDaemonPtyTransientFact('pty-reopened', {
+          kind: 'command-finished',
+          exitCode: 1
+        })
+      }
+      return { foregroundProcess: next } as never
+    })
+    vi.spyOn(runtime, 'readTerminal').mockResolvedValue({ tail } as never)
+    vi.spyOn(runtime, 'closeTerminal').mockResolvedValue({} as never)
+  }
+
+  it('names the account the spawn gave it, why that one, and the exit code', async () => {
+    const runtime = runtimeWithAccounts()
+    reopenThatExits(runtime, [])
+    markClaudePtySpawned('pty-reopened', 'acct-lead')
+
+    await expect(leadDepsOf(runtime).resume({ ...STORED, accountId: null })).rejects.toThrow(
+      'Claude exited with code 1 instead of reopening the conversation on account lead@example.com (what a new tab gets here, as its record names no account Orca still has): it closed without printing why'
+    )
+  })
+
+  it("names the machine's own login rather than nothing", async () => {
+    const runtime = runtimeWithAccounts()
+    reopenThatExits(runtime, [])
+    markClaudePtySpawned('pty-reopened', null)
+
+    await expect(leadDepsOf(runtime).resume({ ...STORED, accountId: null })).rejects.toThrow(
+      "Claude exited with code 1 instead of reopening the conversation on this machine's own Claude login (what a new tab gets here"
+    )
+  })
+
+  it('names no account for an SSH pane, whose Claude logs in on the remote host', async () => {
+    const runtime = runtimeWithAccounts()
+    reopenThatExits(runtime, [], 'ssh-1')
+
+    await expect(leadDepsOf(runtime).resume({ ...STORED, accountId: null })).rejects.toThrow(
+      /^Claude exited with code 1 instead of reopening the conversation: it closed without printing why$/
+    )
+  })
+
+  it('says the account is the one the lead last ran on when its record names it', async () => {
+    const runtime = runtimeWithAccounts()
+    reopenThatExits(runtime, ['No conversation found with session ID: sess-lead'])
+    markInjectedClaudePtySpawned('pty-reopened', 'acct-lead')
+
+    await expect(leadDepsOf(runtime).resume(STORED)).rejects.toThrow(
+      'Claude exited with code 1 instead of reopening the conversation on account lead@example.com (the account it last ran on): No conversation found with session ID: sess-lead'
+    )
   })
 })
 

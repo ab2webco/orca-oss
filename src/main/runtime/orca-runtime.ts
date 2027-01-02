@@ -358,7 +358,10 @@ import {
   isLiveSharedClaudePty,
   isUnknownOwnerLiveSharedClaudePty
 } from '../claude-accounts/live-pty-gate'
-import { resolveClaudeTerminalAccountReport } from '../claude-accounts/claude-pty-account-ownership'
+import {
+  resolveClaudeTerminalAccountReport,
+  type ClaudePtyAccountBindingReader
+} from '../claude-accounts/claude-pty-account-ownership'
 import { resolveClaudeTranscriptUniverse } from '../../shared/claude-transcript-universe'
 import { describeVaultSettingsInheritance } from '../claude-accounts/vault-settings-inheritance'
 import {
@@ -1036,6 +1039,8 @@ import {
   rotateGameLead,
   type GameLeadRotation
 } from './orchestrator-game-lead-rotation'
+import { OWN_CLAUDE_LOGIN_LABEL, type GameLeadAccount } from './orchestrator-game-lead-account'
+import type { GameLeadReopenAccountWhy } from '../../shared/game-lead-resume-failure'
 import { submitAgentStartupPrompt } from './agent-startup-prompt'
 import { GameLeadCompactionLog } from './orchestrator-game-lead-compactions'
 import type { ClaudeCompaction } from '../agent-hooks/claude-compaction-tap'
@@ -3801,6 +3806,8 @@ export class OrcaRuntimeService {
   // Why a set, not a pty-record field: it must survive the pty record being
   // rebuilt on reveal/adopt, and both summary shapes read the same fact.
   private startupCommandWithheldPtyIds = new Set<string>()
+  // Why: a reopened lead's Claude exits to its shell, whose OSC 133;D is the only record of its exit code (ORCA-1837).
+  private lastCommandExitCodeByPtyId = new Map<string, number | null>()
   private providerSequenceInitializedPtys = new Set<string>()
   private providerSequenceOffsetByPtyId = new Map<string, number>()
   private providerSnapshotPreferredPtys = new Set<string>()
@@ -4382,7 +4389,7 @@ export class OrcaRuntimeService {
         sessionId: session.sessionId,
         ...(session.agentArgs === null ? {} : { agentArgs: session.agentArgs }),
         ...(session.transcriptPath ? { transcriptPath: session.transcriptPath } : {}),
-        accountId: this.leadReopenAccountOf(session),
+        ...this.leadReopenChoiceOf(session),
         presentation: 'focused'
       }),
     reopenAccountOf: (session) => this.leadReopenAccountOf(session),
@@ -11941,6 +11948,7 @@ export class OrcaRuntimeService {
         this.recordTerminalSideEffectFact(ptyId, { kind: 'bell' })
         return
       case 'command-finished':
+        this.lastCommandExitCodeByPtyId.set(ptyId, fact.exitCode)
         this.escalateAgentExitInLiveShell(ptyId, fact.exitCode)
         this.retirePtyAgentLaunchAuthority(ptyId, 'agent-exited')
         this.recordTerminalSideEffectFact(ptyId, {
@@ -12288,6 +12296,7 @@ export class OrcaRuntimeService {
           this.confirmPtyAgentExit(ptyId)
         },
         onCommandFinished: (exitCode: number | null) => {
+          this.lastCommandExitCodeByPtyId.set(ptyId, exitCode)
           this.escalateAgentExitInLiveShell(ptyId, exitCode)
           this.retirePtyAgentLaunchAuthority(ptyId, 'agent-exited')
           this.recordTerminalSideEffectFact(ptyId, { kind: 'command-finished', exitCode })
@@ -15430,20 +15439,46 @@ export class OrcaRuntimeService {
             remote: Boolean(pty.connectionId) || pty.isWsl === true
           }
         : null,
-      reader: {
-        getInjectedAccountId: getLiveInjectedClaudePtyAccountId,
-        isSharedPty: isLiveSharedClaudePty,
-        isUnknownOwnerSharedPty: isUnknownOwnerLiveSharedClaudePty,
-        getSharedAccountId: getLiveSharedClaudePtyAccountId,
-        findAccountEmail: (accountId) =>
-          claudeAccounts?.listAccounts().accounts.find((candidate) => candidate.id === accountId)
-            ?.email ?? null
-      }
+      reader: this.claudePtyAccountReader(claudeAccounts)
     })
     return {
       ...report,
       settingsInheritance: this.resolveVaultSettingsInheritance(report.ownership)
     }
+  }
+
+  private claudePtyAccountReader(
+    claudeAccounts = this.accountServices?.claudeAccounts
+  ): ClaudePtyAccountBindingReader {
+    return {
+      getInjectedAccountId: getLiveInjectedClaudePtyAccountId,
+      isSharedPty: isLiveSharedClaudePty,
+      isUnknownOwnerSharedPty: isUnknownOwnerLiveSharedClaudePty,
+      getSharedAccountId: getLiveSharedClaudePtyAccountId,
+      findAccountEmail: (accountId) =>
+        claudeAccounts?.listAccounts().accounts.find((candidate) => candidate.id === accountId)
+          ?.email ?? null
+    }
+  }
+
+  /** The account a game lead's pane runs on, by the same binding as getTerminalClaudeAccount; null when unknown. */
+  private claudeAccountOfGameLeadPane(handle: string): GameLeadAccount | null {
+    const pty = this.resolveClaudeAccountPtyRecordForHandle(handle)
+    const { ownership } = resolveClaudeTerminalAccountReport({
+      terminal: handle,
+      pane: pty
+        ? {
+            ptyId: pty.ptyId,
+            connected: pty.connected,
+            remote: Boolean(pty.connectionId) || pty.isWsl === true
+          }
+        : null,
+      reader: this.claudePtyAccountReader()
+    })
+    if (ownership.state === 'account') {
+      return { id: ownership.accountId, label: ownership.email ?? ownership.accountId }
+    }
+    return ownership.state === 'none' ? { id: null, label: OWN_CLAUDE_LOGIN_LABEL } : null
   }
 
   /** Which worktrees and live terminals hold a Claude account. Reads this host's
@@ -16153,6 +16188,7 @@ export class OrcaRuntimeService {
     }
     this.handedOutMessageIdsByPtyId.delete(ptyId)
     this.startupCommandWithheldPtyIds.delete(ptyId)
+    this.lastCommandExitCodeByPtyId.delete(ptyId)
     const preservesAbnormalSshSurface =
       this.isSshOwnedPtyId(ptyId) && pty?.connectionId != null && exitCode < 0
     if (preservesAbnormalSshSurface) {
@@ -32947,13 +32983,16 @@ export class OrcaRuntimeService {
       }
       return rotateGameLead(outgoing, {
         tailOf: async (handle) => (await this.readTerminal(handle, { limit: 40 })).tail,
-        launch: async () =>
+        // Why the account: with none the fresh lead took the default, which may lack the project's tools (ORCA-1837).
+        launch: async (claudeAccountId) =>
           (
             await this.launchAgentTerminal(`id:${worktreeId}`, {
               agent: 'claude-agent-teams',
-              prompt: ''
+              prompt: '',
+              ...(claudeAccountId ? { claudeAccountId } : {})
             })
           ).handle,
+        accountOf: async (handle) => this.claudeAccountOfGameLeadPane(handle),
         submit: (handle) => submitAgentStartupPrompt(this, handle, FRESH_LEAD_PROMPT),
         liveLead: () => this.gameLeads.liveLeadOf(projectKey),
         close: async (handle) => {
@@ -33499,6 +33538,8 @@ export class OrcaRuntimeService {
     agentArgs?: string
     transcriptPath?: string
     accountId: string | null
+    /** Why the reopen asked for `accountId`, for the failure to say (ORCA-1837). */
+    accountWhy?: GameLeadReopenAccountWhy
     presentation: 'focused' | 'background'
     gameMember?: boolean
     mcpGrant?: string[]
@@ -33545,15 +33586,29 @@ export class OrcaRuntimeService {
       intervalMs: 500
     })
     if (outcome !== 'resumed') {
-      // Why read before closing: the pane's output is the only record of why Claude refused.
+      // Why read before closing: the pane's output, account and exit code are the only record of why Claude refused.
       const output = await this.readTerminal(handle, { limit: 40 })
         .then((read) => read.tail)
         .catch(() => [])
+      // Why the pane's own account: with none asked for, the spawn takes the pin or the default (ORCA-1837).
+      const ran = this.claudeAccountOfGameLeadPane(handle)
+      const ptyId = this.resolveClaudeAccountPtyRecordForHandle(handle)?.ptyId
+      const exitCode = ptyId ? this.lastCommandExitCodeByPtyId.get(ptyId) : undefined
       await this.closeTerminal(handle).catch(() => undefined)
+      // Why no reason for an unread pane with none asked: over SSH the login is the remote host's.
+      const known = ran !== null || args.accountId !== null
       const failure = resumeFailureOf({
         outcome,
         output,
-        account: this.claudeAccountLabelOf(args.accountId)
+        account: ran
+          ? ran.id === null
+            ? null
+            : ran.label
+          : this.claudeAccountLabelOf(args.accountId),
+        ...(known
+          ? { accountWhy: args.accountWhy ?? (args.accountId ? 'recorded' : 'default') }
+          : {}),
+        ...(typeof exitCode === 'number' ? { exitCode } : {})
       })
       // Why logged: the next report of a failed reopen needs the route, not only the toast.
       console.warn(
@@ -33586,14 +33641,29 @@ export class OrcaRuntimeService {
    * would get; the shared transcript store lets any account resume it (ORCA-718).
    */
   private leadReopenAccountOf(session: GameLeadSession): string | null {
+    return this.leadReopenChoiceOf(session).accountId
+  }
+
+  private leadReopenChoiceOf(session: GameLeadSession): {
+    accountId: string | null
+    accountWhy: GameLeadReopenAccountWhy
+  } {
     const universe = session.transcriptPath
       ? resolveClaudeTranscriptUniverse(session.transcriptPath)
       : null
     const candidates = [
-      session.accountId,
-      universe?.kind === 'managed-account' ? universe.accountId : null
+      { accountId: session.accountId, accountWhy: 'recorded' as const },
+      {
+        accountId: universe?.kind === 'managed-account' ? universe.accountId : null,
+        accountWhy: 'transcript' as const
+      }
     ]
-    return candidates.find((accountId) => accountId && this.hasClaudeAccount(accountId)) ?? null
+    return (
+      candidates.find(({ accountId }) => accountId && this.hasClaudeAccount(accountId)) ?? {
+        accountId: null,
+        accountWhy: 'default'
+      }
+    )
   }
 
   private hasClaudeAccount(accountId: string): boolean {

@@ -4,7 +4,7 @@ import { gameBoardCaller } from './orchestrator-game-board-call'
 
 /** `orca game rotate-lead` (ORCA-1338): a fresh lead in a new tab takes over, then this pane closes. */
 
-export type GameLeadRotation =
+export type GameLeadRotation = (
   | { rotated: true; lead: string; closed: string }
   | {
       rotated: false
@@ -14,10 +14,19 @@ export type GameLeadRotation =
       detail?: string
       ownerTold?: boolean
     }
+) & {
+  /** From a host with ORCA-1837: the account the fresh lead runs on, when not the outgoing lead's. */
+  accountNote?: string
+}
 
 const BY_HAND = 'close this pane and run orca game lead --fresh in a new Claude Agent Teams tab'
 
 export function leadRotationLineOf(rotation: GameLeadRotation | null): string {
+  const line = rotationOutcomeLineOf(rotation)
+  return rotation?.accountNote ? `${line} ${rotation.accountNote}` : line
+}
+
+function rotationOutcomeLineOf(rotation: GameLeadRotation | null): string {
   if (rotation === null) {
     return `This Orca host cannot rotate the lead in one step: ${BY_HAND}.`
   }

@@ -1,6 +1,6 @@
 import type { CommandHandler } from '../dispatch'
 import { printResult } from '../format'
-import { RuntimeClientError } from '../runtime-client'
+import { RuntimeClientError, type RuntimeClient } from '../runtime-client'
 import { gameCallerRole } from './orchestrator-game-board-call'
 import { DEFAULT_GAME_LEAD, type OrchestratorGameLead } from '../../shared/orchestrator-game-lead'
 import { gameLeadBriefOf } from '../../shared/orchestrator-game-lead-brief'
@@ -9,10 +9,11 @@ import { gameStopLabel } from '../../shared/orchestrator-game-stop-state'
 import { withGameMemberIdentity } from '../../shared/orchestrator-game-member-identity'
 import { formatGameHostCapacity } from '../../shared/orchestrator-game-host-capacity'
 import {
-  GAME_LEAD_PLAIN_PANE_TEXT,
   gameLeadCliOf,
   gameLeadNoModNoteOf,
+  gameLeadOpenTabCommandOf,
   gameLeadPaneGapOf,
+  gameLeadPlainPaneTextOf,
   type GameLeadPaneGap
 } from './orchestrator-game-lead-pane'
 import {
@@ -42,6 +43,8 @@ type GameLeadResult = {
   brief: string | null
   /** `plain`: a Claude pane without the game mod, which cannot lead (ORCA-1110). */
   outcome?: 'live' | 'resumed' | 'plain'
+  /** For `plain`: the command that opens an Agent Teams tab on this pane's account (ORCA-1837). */
+  openTab?: string
   /** Why this lead's pane has no game mod, when it never can. */
   noGameMod?: Exclude<GameLeadPaneGap, 'missing'>
   handle?: string
@@ -59,8 +62,8 @@ type GameLeadResult = {
 const NOT_LEAD = 'Not the lead:'
 
 function leadOutcomeText(result: GameLeadResult, project: string): string | null {
-  if (result.outcome === 'plain') {
-    return `${NOT_LEAD} ${GAME_LEAD_PLAIN_PANE_TEXT}`
+  if (result.outcome === 'plain' && result.openTab !== undefined) {
+    return `${NOT_LEAD} ${gameLeadPlainPaneTextOf(result.openTab)}`
   }
   const where = gameLeadPlaceText(result.place, result.handle ?? '')
   if (result.outcome === 'live') {
@@ -75,6 +78,29 @@ function leadOutcomeText(result: GameLeadResult, project: string): string | null
     return `${NOT_LEAD} Orca reopened ${project}'s lead conversation in a new tab (${where}), with its context${old}. Use that tab; this one is a plain session.`
   }
   return null
+}
+
+// Why quiet: an older host, or a pane Orca cannot read, still gets the command, on the account a new tab gets.
+async function readGameLeadOpenTab(client: RuntimeClient): Promise<string> {
+  const handle = process.env.ORCA_TERMINAL_HANDLE
+  const report = handle
+    ? await client
+        .call<{ ownership?: { state?: string; accountId?: string } }>(
+          'accounts.terminalClaudeAccount',
+          { terminal: handle }
+        )
+        .then((one) => one.result)
+        .catch(() => null)
+    : null
+  const ownership = report?.ownership
+  return gameLeadOpenTabCommandOf({
+    cli: gameLeadCliOf(process.env),
+    worktreeId: process.env.ORCA_WORKTREE_ID,
+    claudeAccountId:
+      ownership?.state === 'account' && typeof ownership.accountId === 'string'
+        ? ownership.accountId
+        : null
+  })
 }
 
 // Why the folder: a primary worktree's display name is its branch, and an SSH path may use either separator.
@@ -221,12 +247,13 @@ export const ORCHESTRATOR_GAME_HANDLERS: Record<string, CommandHandler> = {
           .catch(() => state)
       : state
     const inherited = brief === null ? null : await readGameInherited(client, leads)
+    const openTab = gap === 'missing' ? await readGameLeadOpenTab(client) : null
     const result: GameLeadResult = {
       role,
       lead,
       brief,
       ...(inherited ? { inherited } : {}),
-      ...(gap === 'missing' ? { outcome: 'plain' } : {}),
+      ...(openTab !== null ? { outcome: 'plain', openTab } : {}),
       ...(elsewhere
         ? { outcome: registration.live ? 'live' : 'resumed', handle: elsewhere.handle }
         : {}),

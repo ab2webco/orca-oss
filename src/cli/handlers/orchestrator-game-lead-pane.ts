@@ -44,10 +44,31 @@ function claudeVersionOf(agent: string | undefined): string | null {
 export const gameLeadCliOf = (env: Env): string =>
   env.ORCA_GAME_CLI || env.ORCA_CLI_COMMAND || 'orca'
 
-export const GAME_LEAD_PLAIN_PANE_TEXT =
-  "this Claude pane was started without Orca's game mod, so as lead it would have no Advisor row in the Team panel" +
-  ' and no /orca-game commands. Open a new tab in this project with the Claude Agent Teams agent and run' +
-  ' /orca-game:lead there. Keep working here as a plain session.'
+/**
+ * The command that opens the right tab: an Agent Teams tab in this workspace, on this pane's managed
+ * Claude account when it has one, so the lead keeps the account the person chose (ORCA-1837).
+ */
+export function gameLeadOpenTabCommandOf(args: {
+  cli: string
+  worktreeId: string | undefined
+  claudeAccountId: string | null
+}): string {
+  const worktree = args.worktreeId ? ` --worktree id:${args.worktreeId}` : ''
+  const account = args.claudeAccountId ? ` --claude-account ${args.claudeAccountId}` : ''
+  return `${args.cli} terminal create${worktree} --agent claude-agent-teams${account} --focus`
+}
+
+export const gameLeadPlainPaneTextOf = (openTab: string): string => {
+  const where = openTab.includes(' --claude-account ')
+    ? "on this pane's Claude account"
+    : 'in this workspace'
+  return (
+    "this Claude pane was started without Orca's game mod, so as lead it would have no Advisor row in the Team panel" +
+    ' and no /orca-game commands. It needs a new tab in this project with the Claude Agent Teams agent.' +
+    ` Offer to open it for the person: on a yes, run \`${openTab}\`, which opens it ${where},` +
+    ' and ask them to run /orca-game:lead there. Keep working here as a plain session.'
+  )
+}
 
 const WHERE: Record<Exclude<GameLeadPaneGap, 'missing'>, string> = {
   remote: 'which never loads over SSH',

@@ -889,7 +889,7 @@ orchestratorGame:
   `icon` y `pin`.
 
 ## El líder del proyecto: `orchestratorGame.orchestrator`
-<!-- sourceHash: a3d26745e333f734 -->
+<!-- sourceHash: 8a1caa766b360306 -->
 
 Un líder es una sesión que coordina y nunca trabaja un ticket: cada ticket va a un miembro en su
 propio worktree y pestaña, que reporta de vuelta mediante la orquestación de Orca. Las claves se
@@ -1149,7 +1149,9 @@ Los verbos del líder, ejecutados desde la terminal del líder
 - `orca game lead` — las reglas permanentes que convierten esta sesión en el líder (ninguna para un
   miembro). Un pane local de Claude abierto sin el mod del juego (sin `ORCA_GAME_MODE`) se rechaza
   con `Not the lead:` y se le indica correr `/orca-game:lead` en una pestaña Claude Agent Teams, porque
-  lideraría sin fila de Advisor ni comandos `/orca-game`. Donde el mod nunca carga (SSH, WSL, el juego
+  lideraría sin fila de Advisor ni comandos `/orca-game`. El rechazo ofrece el comando
+  `orca terminal create` que abre esa pestaña en el mismo workspace, en la propia cuenta de Claude del
+  pane cuando tiene una administrada (`openTab` en `--json`). Donde el mod nunca carga (SSH, WSL, el juego
   apagado, un Claude anterior a 2.1.287) el pane sigue liderando y una primera línea dice qué le
   falta. Un líder que no es Claude no cambia. Las reglas nombran `ORCA_GAME_CLI`, si no el
   `ORCA_CLI_COMMAND` de WSL, antes que un `orca` pelado
@@ -1157,7 +1159,10 @@ Los verbos del líder, ejecutados desde la terminal del líder
 - `orca game lead --fresh` — rota el líder: con el pane del líder saliente cerrado, Orca retira la
   conversación de líder guardada del proyecto y esta sesión pasa a ser el nuevo líder en lugar de
   reabrirla. Un líder vivo sigue ganando, y un host más antiguo que descarta el flag reabre el
-  anterior y lo dice. El líder nuevo toma el Run que coordinaba el pane del líder saliente
+  anterior y lo dice. Si la reapertura falla, la salida nombra la cuenta en que corrió y por qué esa
+  (la cuenta en que corrió el líder por última vez, la que guarda su conversación, o la que recibe
+  una pestaña nueva ahí cuando no hay ninguna registrada), con el código de salida de Claude cuando
+  su shell lo reportó y sus últimas palabras. El líder nuevo toma el Run que coordinaba el pane del líder saliente
   (ORCA-1338), así que los reportes de sus miembros (`Run home`) llegan al pane nuevo, y la salida
   nombra ese Run
   ([`orchestrator-game-lead-run-takeover.ts`](../../../src/main/runtime/orchestrator-game-lead-run-takeover.ts)).
@@ -1607,7 +1612,11 @@ matches …` (ORCA-866).
 - `orca game rotate-lead` — desde el pane del líder vivo, pasa el liderazgo en un paso: Orca abre una
   pestaña de Claude Agent Teams en el worktree del líder que corre `/orca-game:lead fresh`, así el
   líder nuevo toma el Run como con `game lead --fresh`, y cierra el pane viejo solo después de que el
-  nuevo se registró. Nunca cierra un pane con texto escrito en su caja de entrada, y se niega antes
+  nuevo se registró. La pestaña abre en la cuenta de Claude del líder saliente (ORCA-1837), con este
+  comando y con la rotación al límite de compactaciones. Cuando no puede (la cuenta se eliminó, o el
+  líder viejo corría en el login propio de la máquina mientras una cuenta administrada está fijada o
+  es la predeterminada), abre en la cuenta que recibe una pestaña nueva, y la línea del líder y un
+  aviso OK en el Inbox nombran ambas cuentas y por qué. Nunca cierra un pane con texto escrito en su caja de entrada, y se niega antes
   de abrir nada cuando la caja no está vacía o Orca no puede leer el pane. Si la pestaña nueva nunca
   toma su prompt o no se vuelve el líder en 150 s desde que abrió, Orca la cierra, el líder viejo
   sigue liderando, y tanto la línea del líder como un aviso OK en el Inbox de la persona dicen por

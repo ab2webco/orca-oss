@@ -35,10 +35,11 @@ function host(opts: {
       }
       return screen
     },
-    launch: async () => {
-      events.push('launch')
+    launch: async (accountId) => {
+      events.push(accountId ? `launch on ${accountId}` : 'launch')
       return 'term_new'
     },
+    accountOf: async () => null,
     submit: async (handle) => {
       clock.now += opts.submitMs ?? 0
       if (opts.submitFails) {
@@ -209,5 +210,71 @@ describe('orca game rotate-lead on the host (ORCA-1338)', () => {
     })
     expect(sleeps).toBe(3)
     expect(events.slice(0, 3)).toEqual(['launch', 'submit term_new', 'close term_new'])
+  })
+})
+
+// ORCA-1837: a rotation opened the fresh lead on the default account and only said "Rotated".
+describe('orca game rotate-lead and the Claude account', () => {
+  const lead = { id: 'acct-lead', label: 'lead@example.com' }
+  const fallback = { id: 'acct-default', label: 'default@example.com' }
+
+  it("launches the fresh lead on the outgoing lead's account and says nothing more", async () => {
+    const { deps, events } = host({ screens: [claudeScreen('')] })
+    deps.accountOf = async () => lead
+
+    await expect(rotateGameLead('term_old', deps)).resolves.toEqual({
+      rotated: true,
+      lead: 'term_new',
+      closed: 'term_old'
+    })
+    expect(events).toEqual(['launch on acct-lead', 'submit term_new', 'registered', 'answer'])
+  })
+
+  it('falls back to a default launch when the account is refused, and tells the person which one ran', async () => {
+    const { deps, events } = host({ screens: [claudeScreen('')] })
+    const launch = deps.launch
+    deps.launch = async (accountId) => {
+      if (accountId) {
+        events.push(`refused ${accountId}`)
+        throw new Error('That Claude account no longer exists.')
+      }
+      return launch()
+    }
+    deps.accountOf = async (handle) => (handle === 'term_old' ? lead : fallback)
+    const note =
+      'The fresh lead runs on default@example.com, not on lead@example.com like the outgoing lead: Orca could not open a tab on lead@example.com (That Claude account no longer exists.).'
+
+    await expect(rotateGameLead('term_old', deps)).resolves.toMatchObject({
+      rotated: true,
+      accountNote: note
+    })
+    expect(events.slice(0, 4)).toEqual([
+      'refused acct-lead',
+      'launch',
+      'submit term_new',
+      'registered'
+    ])
+    expect(events).toContain(`owner: Orca started a fresh lead term_new. ${note}`)
+  })
+
+  it('keeps the note when text typed in the old pane keeps it open', async () => {
+    const { deps } = host({ screens: [claudeScreen(''), claudeScreen('wait')] })
+    deps.accountOf = async (handle) => (handle === 'term_old' ? lead : fallback)
+
+    await expect(rotateGameLead('term_old', deps)).resolves.toEqual({
+      rotated: false,
+      reason: 'unsent',
+      lead: 'term_new',
+      accountNote:
+        'The fresh lead runs on default@example.com, not on lead@example.com like the outgoing lead.'
+    })
+  })
+
+  it("names no account when Orca cannot tell the outgoing lead's", async () => {
+    const { deps, events } = host({ screens: [claudeScreen('')] })
+    deps.accountOf = async (handle) => (handle === 'term_old' ? null : fallback)
+
+    await expect(rotateGameLead('term_old', deps)).resolves.not.toHaveProperty('accountNote')
+    expect(events[0]).toBe('launch')
   })
 })
