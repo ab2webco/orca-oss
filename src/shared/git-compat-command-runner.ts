@@ -15,6 +15,8 @@ export type CompatCommandOptions = {
 }
 
 const MAX_BUFFER = 2 * 1024 * 1024
+// Why a head as well: a Go dump starts with the main goroutine, which names the pending request (ORCA-1589).
+const OUTPUT_HEAD_CHARS = 12000
 const OUTPUT_TAIL_CHARS = 6000
 
 /**
@@ -94,9 +96,9 @@ export function runCompatCommand(
         `${file} ${args.join(' ')} did not finish within ${options.deadlineMs} ms (elapsed ${elapsedMs} ms).`,
         `pid ${child.pid}: ${processState}.`,
         ...(extraState ? [`state: ${extraState}`] : []),
-        `stdout before the deadline (${stdout.length} chars): ${tail(stdout) || '<empty>'}`,
-        `stderr before the deadline: ${tail(stderr.slice(0, stderrBeforeQuit)) || '<empty>'}`,
-        `stderr after SIGQUIT: ${tail(stderr.slice(stderrBeforeQuit)) || '<empty>'}`,
+        `stdout before the deadline (${stdout.length} chars): ${excerpt(stdout) || '<empty>'}`,
+        `stderr before the deadline: ${excerpt(stderr.slice(0, stderrBeforeQuit)) || '<empty>'}`,
+        `stderr after SIGQUIT: ${excerpt(stderr.slice(stderrBeforeQuit)) || '<empty>'}`,
         `after kill: ${exit ? `exited (code ${exit.code}, signal ${exit.signal})` : 'still alive'}`
       ]
       return new Error(lines.join('\n'))
@@ -131,6 +133,10 @@ async function readProcState(pid: number | undefined): Promise<string> {
   }
 }
 
-function tail(text: string): string {
-  return text.length > OUTPUT_TAIL_CHARS ? `…${text.slice(-OUTPUT_TAIL_CHARS)}` : text
+function excerpt(text: string): string {
+  if (text.length <= OUTPUT_HEAD_CHARS + OUTPUT_TAIL_CHARS) {
+    return text
+  }
+  const omitted = text.length - OUTPUT_HEAD_CHARS - OUTPUT_TAIL_CHARS
+  return `${text.slice(0, OUTPUT_HEAD_CHARS)}\n… ${omitted} chars omitted …\n${text.slice(-OUTPUT_TAIL_CHARS)}`
 }

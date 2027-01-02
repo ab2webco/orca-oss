@@ -204,10 +204,9 @@ jobs:
 
       - name: Verify Git binary compatibility matrix
         run: |
-          pids=()
+          archive="$RUNNER_TEMP/git-2.25.5.tar.gz"
+          source="$RUNNER_TEMP/git-2.25.5"
           (
-            archive="$RUNNER_TEMP/git-2.25.5.tar.gz"
-            source="$RUNNER_TEMP/git-2.25.5"
             curl -fsSL https://www.kernel.org/pub/software/scm/git/git-2.25.5.tar.gz -o "$archive"
             echo "41662c52fc16fec4963bfc41075e71f8ead6b5e386797eb6f9a1111ff95a8ddf  $archive" \
               | sha256sum --check
@@ -217,27 +216,37 @@ jobs:
             # `struct thread_local` no longer parses (ORCA-1285).
             make -C "$source" -j"$(nproc)" CFLAGS="-g -O2 -Wall -std=gnu17" \
               NO_GETTEXT=YesPlease NO_TCLTK=YesPlease NO_PYTHON=YesPlease git
-            ORCA_GIT_COMPAT_BINARY="$source/git" ORCA_GIT_COMPAT_VERSION="2.25.5" \
-              pnpm exec vitest run --config config/vitest.config.ts \
-              src/shared/git-binary-compatibility.test.ts
           ) &
-          pids+=("$!")
+          build_pid="$!"
 
           # alpine/git:edge-2.38.1 and alpine/git:v2.49.1, pinned by digest so a mirror serves
           # the same bytes; the suite still checks `git --version` against the version.
+          pulled=()
           for spec in \
             "sha256:37088a64dbc2b87bd6df18dd10949b3391f63dd04c215bfef4f61c5e2015fc50|2.38.1" \
             "sha256:c0280cf9572316299b08544065d3bf35db65043d5e3963982ec50647d2746e26|2.49.1"; do
-            (
-              digest="${spec%%|*}"
-              version="${spec#*|}"
-              # Why pull first: the suite's 10 s per-command deadline must time the run, not a
-              # registry pull (ORCA-1589).
-              image="$(bash config/scripts/pull-git-compat-image.sh alpine/git "$digest")" || exit 1
-              ORCA_GIT_COMPAT_IMAGE="$image" ORCA_GIT_COMPAT_VERSION="$version" \
-                pnpm exec vitest run --config config/vitest.config.ts \
-                src/shared/git-binary-compatibility.test.ts
-            ) &
+            digest="${spec%%|*}"
+            # Why pull first: the suite's 10 s per-command deadline must time the run, not a
+            # registry pull (ORCA-1589).
+            image="$(bash config/scripts/pull-git-compat-image.sh alpine/git "$digest")" || exit 1
+            pulled+=("$image|${spec#*|}")
+          done
+
+          # Why after the build: both image suites' first docker run stalled at the 10 s deadline
+          # while make held the runner; the build starving the Docker daemon is the likely cause,
+          # not proven (ORCA-1589).
+          wait "$build_pid" || exit 1
+
+          pids=()
+          ORCA_GIT_COMPAT_BINARY="$source/git" ORCA_GIT_COMPAT_VERSION="2.25.5" \
+            pnpm exec vitest run --config config/vitest.config.ts \
+            src/shared/git-binary-compatibility.test.ts &
+          pids+=("$!")
+          for entry in "${pulled[@]}"; do
+            image="${entry%%|*}"
+            ORCA_GIT_COMPAT_IMAGE="$image" ORCA_GIT_COMPAT_VERSION="${entry#*|}" \
+              pnpm exec vitest run --config config/vitest.config.ts \
+              src/shared/git-binary-compatibility.test.ts &
             pids+=("$!")
           done
 
