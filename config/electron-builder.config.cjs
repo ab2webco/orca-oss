@@ -459,8 +459,8 @@ module.exports = {
     background: 'resources/build/dmg-background.png',
     iconSize: 100,
     contents: [
-      { x: 180, y: 200, type: 'file' },
-      { x: 480, y: 200, type: 'link', path: '/Applications' }
+      { x: 180, y: 206, type: 'file' },
+      { x: 480, y: 206, type: 'link', path: '/Applications' }
     ]
   },
   linux: {
