@@ -32,4 +32,20 @@ describe('Git binary compatibility PR gate', () => {
     expect(step?.run).toContain('pids+=("$!")')
     expect(step?.run).toContain('wait "$pid" || status=1')
   })
+
+  it('starts no container suite until the Git 2.25.5 build has finished', () => {
+    const workflow = parse(readFileSync('.github/workflows/pr.yml', 'utf8'))
+    const run = workflow.jobs.git_compatibility.steps.find(
+      (candidate) => candidate.name === 'Verify Git binary compatibility matrix'
+    ).run
+
+    // Why (ORCA-1589): both image suites' first docker run stalled while make held the runner.
+    const buildEnd = run.indexOf('wait "$build_pid" || exit 1')
+    expect(run.indexOf('make -C "$source"')).toBeGreaterThanOrEqual(0)
+    expect(run.indexOf('make -C "$source"')).toBeLessThan(buildEnd)
+    expect(run.indexOf('ORCA_GIT_COMPAT_IMAGE="$image"')).toBeGreaterThan(buildEnd)
+    expect(run.indexOf('ORCA_GIT_COMPAT_BINARY="$source/git"')).toBeGreaterThan(buildEnd)
+    // The pulls are not container starts, so they still overlap the build.
+    expect(run.indexOf('pull-git-compat-image.sh')).toBeLessThan(buildEnd)
+  })
 })

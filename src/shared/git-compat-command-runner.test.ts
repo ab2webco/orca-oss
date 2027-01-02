@@ -53,6 +53,33 @@ describe('runCompatCommand', () => {
     expect(isAlive(pid)).toBe(false)
   })
 
+  // Why not Windows: there SIGQUIT terminates the child without running its handler.
+  it.skipIf(process.platform === 'win32')(
+    'keeps both the start and the end of a long dump printed on SIGQUIT',
+    async () => {
+      // Like a Go goroutine dump: the main goroutine with the pending request comes first.
+      const script = [
+        'process.on("SIGQUIT", () => {',
+        '  const dump = "goroutine 1 [select]: pending request\\n" + "x".repeat(50000) + "\\nlast goroutine"',
+        '  process.stderr.write(dump, () => process.exit(2))',
+        '})',
+        'process.stdout.write("ready")',
+        'setInterval(() => {}, 1000)'
+      ].join('\n')
+      const error = await runCompatCommand(node, ['-e', script], {
+        deadlineMs: 1000,
+        quitGraceMs: 2000
+      }).catch((caught: unknown) => caught)
+
+      const message = (error as Error).message
+      const afterQuit = message.slice(message.indexOf('stderr after SIGQUIT: '))
+      expect(afterQuit).toContain('goroutine 1 [select]: pending request')
+      expect(afterQuit).toContain('last goroutine')
+      expect(afterQuit).toMatch(/chars omitted/)
+      expect(message.length).toBeLessThan(25_000)
+    }
+  )
+
   it('names a child that exited while something else holds its output pipes', async () => {
     // The child starts a grandchild that inherits stdout, reports its pid, and exits at once.
     const script = [
