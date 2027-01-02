@@ -155,6 +155,7 @@ import {
   DispatchActivityMonitor,
   type DispatchActivityObservation
 } from './orchestration/dispatch-activity-monitor'
+import { datesActivityWhenRestored } from './orchestration/dispatch-activity-restored-hook'
 import {
   isOrphanedSilenceFailure,
   settledDispatchSeenAtMs
@@ -6393,7 +6394,7 @@ export class OrcaRuntimeService {
     }
     return {
       hook: this.getFreshExplicitAgentStatusForHandle(handle),
-      lastHook: this.getFreshExplicitAgentStatusForHandle(handle, Infinity),
+      lastHook: this.getFreshExplicitAgentStatusForHandle(handle, Infinity, true),
       lastOutputAt: this.getPtyLastOutputAt(ptyId)
     }
   }
@@ -20507,7 +20508,8 @@ export class OrcaRuntimeService {
 
   private getFreshExplicitAgentStatusForHandle(
     handle: string,
-    maxAgeMs = AGENT_STATUS_STALE_AFTER_MS
+    maxAgeMs = AGENT_STATUS_STALE_AFTER_MS,
+    restoredSettled = false
   ): {
     status: NonNullable<RuntimeTerminalAgentStatus['status']>
     updatedAt: number
@@ -20522,7 +20524,10 @@ export class OrcaRuntimeService {
       updatedAt: number | null | undefined,
       restoredUnconfirmed = false
     ): void => {
-      if (!state || restoredUnconfirmed) {
+      if (
+        !state ||
+        (restoredUnconfirmed && !(restoredSettled && datesActivityWhenRestored(state)))
+      ) {
         return
       }
       if (typeof updatedAt !== 'number' || now - updatedAt > maxAgeMs) {

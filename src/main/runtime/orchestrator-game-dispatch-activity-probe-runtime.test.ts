@@ -44,14 +44,14 @@ describe('the activity probe a dispatch is judged by', () => {
     vi.useRealTimers()
   })
 
-  it('falls back to output with no hook, or one restored and not yet confirmed', () => {
+  it('falls back to output with no hook, or a restored working one not yet confirmed', () => {
     const none = probeOf([], NOW - 1000)
     expect(activityAt(none(), NOW)).toBe(NOW - 1000)
     const restored = probeOf(
       [
         {
           paneKey: 'tab-1:member',
-          state: 'done',
+          state: 'working',
           receivedAt: NOW - 2 * HOUR,
           restoredUnconfirmed: true
         }
@@ -61,4 +61,19 @@ describe('the activity probe a dispatch is judged by', () => {
     expect(activityAt(restored(), NOW)).toBe(NOW - 1000)
     vi.useRealTimers()
   })
+
+  it.each(['done', 'waiting'])(
+    'dates activity by a restored %s hook after a restart, while the fresh hook still skips it',
+    (state) => {
+      const settledAt = NOW - 2 * HOUR
+      const observe = probeOf(
+        [{ paneKey: 'tab-1:member', state, receivedAt: settledAt, restoredUnconfirmed: true }],
+        NOW - 1000
+      )
+      const observation = observe()
+      expect(observation.hook).toBeNull()
+      expect(activityAt(observation, NOW)).toBe(settledAt)
+      vi.useRealTimers()
+    }
+  )
 })

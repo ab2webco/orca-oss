@@ -1,6 +1,7 @@
 import type { OrchestrationDb } from './db'
 import {
   activityAt,
+  isSettledActivity,
   type DispatchActivityObservation,
   type DispatchActivityProbe
 } from './dispatch-activity-observation'
@@ -16,9 +17,14 @@ export function recordDispatchActivities(
   now: Date = new Date()
 ): void {
   for (const dispatch of db.listActivityWatchedDispatches()) {
-    const at = activityAt(probe(dispatch.assignee_handle), now.getTime())
+    const observation = probe(dispatch.assignee_handle)
+    const at = activityAt(observation, now.getTime())
     if (at !== null) {
-      db.recordDispatchActivity(dispatch.id, new Date(at).toISOString())
+      db.recordDispatchActivity(
+        dispatch.id,
+        new Date(at).toISOString(),
+        isSettledActivity(observation)
+      )
     }
   }
 }

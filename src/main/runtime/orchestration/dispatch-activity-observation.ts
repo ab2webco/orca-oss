@@ -25,3 +25,9 @@ export function activityAt(observation: DispatchActivityObservation, now: number
   }
   return observation.lastOutputAt
 }
+
+/** The activity comes from a hook that reports the turn over, so it dates the turn's end exactly (ORCA-1839). */
+export function isSettledActivity(observation: DispatchActivityObservation): boolean {
+  const basis = observation.hook ?? observation.lastHook
+  return basis !== null && basis !== undefined && basis.status !== 'working'
+}

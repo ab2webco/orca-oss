@@ -124,3 +124,34 @@ describe('a member failed for silence whose last hook left the fresh window', ()
     ).toEqual([])
   })
 })
+
+// Why: after an Orca restart the restored hook was skipped, a redraw was recorded, and the column only moved forward (ORCA-1839).
+describe('a wrong later activity recorded before the settled hook was seen', () => {
+  it('heals to the settled hook time', () => {
+    const member = dispatchFor('term_restart')
+    record('term_restart', { hook: null, lastHook: null, lastOutputAt: minutesAgo(5) })
+    expect(activityOf(member)).toBe(iso(minutesAgo(5)))
+
+    record('term_restart', {
+      hook: null,
+      lastHook: { status: 'done', updatedAt: minutesAgo(3 * 60) },
+      lastOutputAt: minutesAgo(1)
+    })
+
+    expect(activityOf(member)).toBe(iso(minutesAgo(3 * 60)))
+  })
+
+  it('never moves back for output or a working hook', () => {
+    const member = dispatchFor('term_busy')
+    record('term_busy', { hook: null, lastHook: null, lastOutputAt: minutesAgo(5) })
+
+    record('term_busy', { hook: null, lastHook: null, lastOutputAt: minutesAgo(9) })
+    record('term_busy', {
+      hook: null,
+      lastHook: { status: 'working', updatedAt: minutesAgo(50) },
+      lastOutputAt: minutesAgo(8)
+    })
+
+    expect(activityOf(member)).toBe(iso(minutesAgo(5)))
+  })
+})
