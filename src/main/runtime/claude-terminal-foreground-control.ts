@@ -25,6 +25,23 @@ const SOURCE_FOREGROUND_TIMEOUT_MS = 15_000
  * out one bounded grace instead of polling for the child to disappear.
  */
 const CALLER_EXIT_GRACE_MS = 1_000
+/** Native Claude launched by its resolved path: the kernel names the process after the version file. */
+const NATIVE_CLAUDE_BINARY = /^\d+\.\d+\.\d+$/
+
+/**
+ * Whether the pane's foreground is the Claude agent itself. Why the wrapper counts: a
+ * lead runs under `orca claude-teams`, which stays in front of the Claude it starts, so
+ * the pane never names `claude` and a self-switch waited out its deadline (ORCA-1838).
+ */
+export function isClaudeAgentForeground(foregroundProcess: string | null): boolean {
+  const agent = recognizeAgentProcess(foregroundProcess)?.agent
+  return (
+    agent === 'claude' ||
+    agent === 'claude-agent-teams' ||
+    // Why the basename: Linux reports the foreground as argv[0], often a full path.
+    NATIVE_CLAUDE_BINARY.test(foregroundProcess?.trim().split(/[\\/]/).pop() ?? '')
+  )
+}
 
 /** The only runtime surface the stop needs, so a live PTY can stand in for it. */
 export type ClaudeTerminalForegroundRuntime = Pick<
@@ -78,10 +95,7 @@ export async function awaitClaudeTerminalSourceForeground(
   for (;;) {
     try {
       const inspection = await runtime.inspectTerminalProcess(capture.terminal)
-      if (
-        !inspection.unavailable &&
-        recognizeAgentProcess(inspection.foregroundProcess)?.agent === 'claude'
-      ) {
+      if (!inspection.unavailable && isClaudeAgentForeground(inspection.foregroundProcess)) {
         return true
       }
     } catch {
@@ -142,4 +156,24 @@ export async function stopClaudeTerminalForegroundAgent(
     }
   }
   return false
+}
+
+/**
+ * Types a switch report only while a Claude agent holds the pane. Why the check: a pane
+ * back at its shell would run the line as a command (in fish its parentheses too).
+ */
+export async function reportToClaudeTerminalAgent(
+  runtime: Pick<OrcaRuntimeService, 'inspectTerminalProcess' | 'sendTerminalAgentPrompt'>,
+  capture: ClaudeTerminalSwitchCapture,
+  message: string
+): Promise<boolean> {
+  try {
+    const inspection = await runtime.inspectTerminalProcess(capture.terminal)
+    if (inspection.unavailable || !isClaudeAgentForeground(inspection.foregroundProcess)) {
+      return false
+    }
+    return (await runtime.sendTerminalAgentPrompt(capture.terminal, message)).accepted
+  } catch {
+    return false
+  }
 }

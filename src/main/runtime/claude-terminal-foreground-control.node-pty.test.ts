@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process'
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { constants, copyFileSync, linkSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import * as pty from 'node-pty'
@@ -7,6 +7,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import type { RuntimeTerminalSend } from '../../shared/runtime-types'
 import type { ClaudeTerminalSwitchCapture } from '../claude-accounts/atomic-terminal-account-switch'
 import {
+  awaitClaudeTerminalSourceForeground,
   stopClaudeTerminalForegroundAgent,
   type ClaudeTerminalForegroundRuntime
 } from './claude-terminal-foreground-control'
@@ -92,14 +93,36 @@ async function waitFor(predicate: () => boolean, timeoutMs = 15_000): Promise<vo
   }
 }
 
+/**
+ * `orca claude-teams` execs the Orca binary as Node and keeps it in front of the
+ * Claude it spawns, so a lead's pane names the wrapper, never `claude` (ORCA-1838).
+ */
+const AGENT_TEAMS_WRAPPER = `const { spawnSync } = require('node:child_process')
+const run = spawnSync(process.execPath, process.argv.slice(2), { stdio: 'inherit' })
+process.exit(run.status ?? 1)
+`
+
+/** A Node the kernel names `orca`, as the Agent Teams wrapper's process is named. */
+function orcaNamedNode(dir: string): string {
+  const target = join(dir, 'orca')
+  try {
+    linkSync(process.execPath, target)
+  } catch {
+    copyFileSync(process.execPath, target, constants.COPYFILE_FICLONE)
+  }
+  return target
+}
+
 /** Starts a real PTY whose foreground job is the fake Claude TUI. */
 async function startPaneRunningFakeClaude(
-  options: { dirtyInput?: boolean } = {}
+  options: { dirtyInput?: boolean; behindAgentTeamsWrapper?: boolean } = {}
 ): Promise<LivePane> {
   const dir = mkdtempSync(join(tmpdir(), 'orca-claude-stop-'))
   tempDirs.push(dir)
   const scriptPath = join(dir, 'fake-claude-tui.cjs')
   writeFileSync(scriptPath, FAKE_CLAUDE_TUI)
+  const wrapperPath = join(dir, 'agent-teams-wrapper.cjs')
+  writeFileSync(wrapperPath, AGENT_TEAMS_WRAPPER)
 
   const shell = 'bash'
   const proc = pty.spawn(shell, ['--noprofile', '--norc', '-i'], {
@@ -146,7 +169,12 @@ async function startPaneRunningFakeClaude(
 
   // Job control gives the foreground job its own process group, which is what
   // makes the pane's foreground observable the way a real Orca pane's is.
-  proc.write(`"${process.execPath}" "${scriptPath}" ${options.dirtyInput ? 'dirty' : 'idle'}\n`)
+  const tuiArgs = `"${scriptPath}" ${options.dirtyInput ? 'dirty' : 'idle'}`
+  proc.write(
+    options.behindAgentTeamsWrapper
+      ? `"${orcaNamedNode(dir)}" "${wrapperPath}" ${tuiArgs}\n`
+      : `"${process.execPath}" ${tuiArgs}\n`
+  )
   await waitFor(() => transcript.includes(READY_MARKER))
   await waitFor(() => proc.process !== shell)
   return pane
@@ -214,4 +242,28 @@ describePosix('stopClaudeTerminalForegroundAgent against a live PTY', () => {
     expect(pane.transcript()).not.toContain(QUIT_MARKER)
     expect(pane.foreground()).toBe(foregroundBefore)
   })
+})
+
+describePosix('a self-switch on a lead pane against a live PTY', () => {
+  itWithBash(
+    'sees the Agent Teams wrapper as the agent, then quits it back to the shell',
+    async () => {
+      const pane = await startPaneRunningFakeClaude({ behindAgentTeamsWrapper: true })
+      // Why the basename: Linux names the foreground by argv[0], here the wrapper's full path.
+      const foreground = pane.foreground()
+      expect(foreground.split('/').pop(), `pane foreground was ${foreground}`).toBe('orca')
+
+      const reclaimed = await awaitClaudeTerminalSourceForeground(
+        pane.runtime,
+        captureFor('term_lead')
+      )
+      expect(reclaimed).toBe(true)
+
+      const stopped = await stopClaudeTerminalForegroundAgent(pane.runtime, captureFor('term_lead'))
+      expect(stopped).toBe(true)
+      await waitForQuitMarker(pane)
+      expect(pane.foreground()).toBe('bash')
+    },
+    40_000
+  )
 })
