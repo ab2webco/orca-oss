@@ -3238,6 +3238,33 @@ function buildClaudeStatusPayload(
   })
 }
 
+/** The named background tasks that alone hold a Claude pane `working`; null when anything else could (ORCA-1839). */
+export function claudeBackgroundOnlyTaskIdsOf(
+  state: HookListenerState,
+  paneKey: string
+): ReadonlySet<string> | null {
+  if (
+    !isClaudeLeadDoneOnBackgroundWork(state, paneKey) ||
+    state.claudeActiveSessionCronPaneKeys.has(paneKey)
+  ) {
+    return null
+  }
+  return state.claudeRunningNonAgentTaskIdsByPaneKey.get(paneKey) ?? null
+}
+
+/** Retire background tasks found ended with no hook; an inventory that still lists them no longer counts them. */
+export function retireClaudeEndedBackgroundTasks(
+  state: HookListenerState,
+  paneKey: string,
+  taskIds: ReadonlySet<string>
+): void {
+  state.claudeStoppedTaskIdsByPaneKey.set(
+    paneKey,
+    new Set([...(state.claudeStoppedTaskIdsByPaneKey.get(paneKey) ?? []), ...taskIds])
+  )
+  retireClaudeFinishedTasks(state, paneKey, [...taskIds])
+}
+
 // Why: the lead turn ended and no child works, so only a background shell or cron holds `working` (ORCA-1618).
 function isClaudeLeadDoneOnBackgroundWork(state: HookListenerState, paneKey: string): boolean {
   const lead = state.claudeLeadStateByPaneKey.get(paneKey)

@@ -12,6 +12,7 @@ import { getCohortAtEmit } from '../telemetry/cohort-classifier'
 import { AGENT_KIND_VALUES, type AgentKind } from '../../shared/telemetry-events'
 import { ORCA_HOOK_PROTOCOL_VERSION } from '../../shared/agent-hook-types'
 import {
+  claudeBackgroundOnlyTaskIdsOf,
   clearAllListenerCaches,
   clearPaneCacheState,
   clearClaudeAnsweredQuestionWait,
@@ -32,6 +33,7 @@ import {
   reapRestoredClaudeSubagentsForDeadPane,
   reconcileRemoteCodexState,
   resolveCachedClaudeCompactOwnership,
+  retireClaudeEndedBackgroundTasks,
   resolveHookSource,
   preparePendingGrokResultDiscovery,
   seedClaudeSubagentRosterFromSnapshots,
@@ -87,6 +89,10 @@ import {
 } from '../../shared/agent-session-resume'
 import { isCommandCodeNewTurnWhileWorking } from '../../shared/command-code-turn-boundary'
 import { ClaudeTurnEndPoller } from '../../shared/claude-turn-end-transcript'
+import {
+  ClaudeBackgroundWorkSweep,
+  type ClaudeBackgroundOnlyPane
+} from './claude-background-work-reconcile'
 import {
   GameMcpCallLog,
   mcpToolCallOfHookBody,
@@ -673,6 +679,10 @@ export class AgentHookServer {
     isListening: () => this.server !== null,
     ingestStop: (stopBody) => this.ingestLocalHookBody('claude', stopBody)
   })
+  readonly claudeBackgroundWorkSweep = new ClaudeBackgroundWorkSweep({
+    backgroundOnlyPanes: () => this.claudeBackgroundOnlyPanes(),
+    endBackgroundWork: (pane) => this.endClaudeBackgroundWork(pane)
+  })
   private promptSentDedupeByPaneKey = new Map<string, AgentPromptSentDedupeEntry>()
   private promptSentHashSalt = randomBytes(16).toString('hex')
   private closedAgentStatusTabIds = new Set<string>()
@@ -975,6 +985,59 @@ export class AgentHookServer {
       paneKey: inferred.paneKey,
       agentType,
       intent: request.intent
+    })
+    return true
+  }
+
+  // Why local only: the transcript and the task's shell live on the host that runs the agent (ORCA-1839).
+  private claudeBackgroundOnlyPanes(): ClaudeBackgroundOnlyPane[] {
+    const panes: ClaudeBackgroundOnlyPane[] = []
+    for (const [paneKey, entry] of this.state.lastStatusByPaneKey) {
+      const enriched = entry as EnrichedAgentHookEventPayload
+      const transcriptPath = enriched.providerSession?.transcriptPath
+      const runningTaskIds = claudeBackgroundOnlyTaskIdsOf(this.state, paneKey)
+      if (
+        enriched.payload.agentType === 'claude' &&
+        enriched.payload.state === 'working' &&
+        enriched.payload.backgroundOnly === true &&
+        !enriched.connectionId &&
+        !enriched.restoredUnconfirmed &&
+        !enriched.providerSessionOnly &&
+        transcriptPath &&
+        runningTaskIds
+      ) {
+        panes.push({ paneKey, transcriptPath, runningTaskIds, observed: entry })
+      }
+    }
+    return panes
+  }
+
+  private endClaudeBackgroundWork(pane: ClaudeBackgroundOnlyPane): boolean {
+    const existing = this.state.lastStatusByPaneKey.get(pane.paneKey) as
+      | EnrichedAgentHookEventPayload
+      | undefined
+    if (!existing || existing !== pane.observed) {
+      return false
+    }
+    retireClaudeEndedBackgroundTasks(this.state, pane.paneKey, pane.runningTaskIds)
+    const { payload } = existing
+    this.applyNormalizedStatus({
+      paneKey: existing.paneKey,
+      tabId: existing.tabId,
+      worktreeId: existing.worktreeId,
+      connectionId: existing.connectionId,
+      providerSession: existing.providerSession,
+      payload: {
+        state: 'done',
+        prompt: payload.prompt,
+        agentType: payload.agentType,
+        ...(payload.model ? { model: payload.model } : {}),
+        ...(payload.effort ? { effort: payload.effort } : {}),
+        ...(payload.lastAssistantMessage
+          ? { lastAssistantMessage: payload.lastAssistantMessage }
+          : {}),
+        ...(payload.subagents ? { subagents: payload.subagents } : {})
+      }
     })
     return true
   }
@@ -2362,6 +2425,7 @@ export class AgentHookServer {
           this.port = address.port
         }
         this.maybeWriteEndpointFile()
+        this.claudeBackgroundWorkSweep.start()
         resolve()
       }
       this.server!.once('error', onStartupError)
@@ -2389,6 +2453,7 @@ export class AgentHookServer {
     }
     this.codexSubagentPollTimers.clear()
     this.claudeTurnEndPoller.clearAll()
+    this.claudeBackgroundWorkSweep.stop()
     // Why: don't unlink the endpoint file — a stale file matches fail-open and avoids a TOCTOU race with a concurrent Orca.
     this.endpointDir = null
     this.endpointFilePathCache = null
