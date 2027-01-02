@@ -33,8 +33,11 @@ export function macosLowSwapPauseSection(
       LOW_SWAP_LOG_TIMEOUT_MS
     )
   } catch (error) {
-    const reason = error instanceof Error ? error.message : String(error)
-    return `Not readable: ${reason.trim().replace(/\s*\n\s*/g, ' | ')}`
+    const [first, ...logSaid] = (error instanceof Error ? error.message : String(error))
+      .trim()
+      .split(/\s*\n\s*/)
+    // Why: Node's first line echoes the command, whose predicate reads like a pause that was found.
+    return `Not readable: ${logSaid.join(' | ') || first.replace(/^Command failed: .*/, 'log failed without saying why')}`
   }
   const lines = output.split(/\r?\n/)
   // Why: log prints its header even when nothing matches, so without it the read itself failed.

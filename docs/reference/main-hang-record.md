@@ -61,8 +61,8 @@ cannot judge its own process, and a pause would stop it too.
 
 One record has 60 s for all its commands, below the 90 s after which its lock reads as left over.
 `top` gets at most 10 s, and `sysctl`, `ps -o stat=` and the `ps` listing 5 s each, so `sample`
-keeps its full 30 s even when every earlier command hangs, and `log show` gets the last 5 s. PowerShell's listing on Windows gets up
-to 30 s. A command that would start after the 60 s is skipped and the record says so.
+keeps its full 30 s even when every earlier command hangs, and `log show` gets the last 5 s.
+PowerShell's listing on Windows gets up to 30 s. A command that would start after the 60 s is skipped and the record says so.
 
 The recorder only reads. It never signals the process it measures.
 
@@ -88,8 +88,8 @@ macOS 27.2 on 2026-12-24, `sleep`, a `cat` waiting on a fifo, and a node process
 `Atomics.wait` all moved 0 CPU time and 0 context switches in 2 s, exactly like a SIGSTOPped one. `ps`
 showed `S` for the blocked ones and `T` for the stopped one. A process held by a Mach `task_suspend`
 also shows `S` with no progress, and one SIGCONT releases one such hold (measured on macOS 27.2 on
-2027-01-02 with throwaway processes). On 2026-12-23 at 16:22, `kill -CONT` revived the main process, which a blocked wait
-would not explain. What stopped it is still open (ORCA-1820): killing `sample` mid-capture did not
+2027-01-02 with throwaway processes). On 2026-12-23 at 16:22, `kill -CONT` revived the main process,
+which a blocked wait would not explain. What stopped it is still open (ORCA-1820): killing `sample` mid-capture did not
 leave a target suspended in 358 tries.
 
 ## The macOS pause for low swap

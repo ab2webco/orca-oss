@@ -48,15 +48,28 @@ describe('macosLowSwapPauseSection', () => {
     expect(text).toContain('does not show that it was not paused')
   })
 
-  it('reports a log it cannot read as not readable, never as no line found', () => {
+  it('reports a log it cannot read as not readable, in the words of log alone', () => {
     const text = section(() => {
       throw new Error(
-        "Command failed: /usr/bin/log show\nlog: Must be admin to run 'show' command\n"
+        `Command failed: /usr/bin/log show --predicate "memorystatus: suspending " " [633] due to swap exhaustion"\nlog: Must be admin to run 'show' command\n`
       )
     })
-    expect(text).toMatch(/^Not readable: .*Must be admin to run 'show' command/)
-    expect(text).not.toContain('\n')
-    expect(text).not.toContain('No line found')
+    // Why exact: Node echoes the command, whose predicate reads like a pause that was found.
+    expect(text).toBe("Not readable: log: Must be admin to run 'show' command")
+  })
+
+  it('reports a log that fails without a word as not readable, without the predicate', () => {
+    const text = section(() => {
+      throw new Error('Command failed: /usr/bin/log show " [633] due to swap exhaustion"')
+    })
+    expect(text).toBe('Not readable: log failed without saying why')
+  })
+
+  it('names a log read that ran out of time', () => {
+    const text = section(() => {
+      throw new Error('spawnSync /usr/bin/log ETIMEDOUT')
+    })
+    expect(text).toBe('Not readable: spawnSync /usr/bin/log ETIMEDOUT')
   })
 
   it('reports output without the log header as not readable', () => {
