@@ -1,5 +1,11 @@
+import { claudeAccountToNameOf } from '../../shared/claude-lead-account-choice'
 import { markClaudeUnsentInput } from '../../shared/claude-unsent-input'
 import { stripTerminalControl } from '../../shared/terminal-control-stripping'
+import {
+  freshLeadAccountNoteOf,
+  launchOnLeadAccount,
+  type GameLeadAccount
+} from './orchestrator-game-lead-account'
 
 /** `orca game rotate-lead` (ORCA-1338): a fresh lead in a new tab takes over, then the old pane closes. */
 
@@ -13,8 +19,14 @@ export const ROTATION_BUDGET_MS = 150_000
 export type GameLeadRotationDeps = {
   /** The outgoing pane's screen tail; a failed read throws, which refuses the rotation. */
   tailOf: (handle: string) => Promise<string[]>
-  /** Opens the new lead's tab and returns its handle. */
-  launch: () => Promise<string>
+  /** Opens the new lead's tab, on `accountId` when given (else the account a new tab gets), and returns its handle. */
+  launch: (accountId?: string) => Promise<string>
+  /** The Claude account a pane runs on; null when Orca cannot tell, as over SSH. */
+  accountOf: (handle: string) => Promise<GameLeadAccount | null>
+  /** The account a new tab beside that pane gets with none named (null: the own login); undefined when Orca cannot tell. */
+  newTabAccountOf: (handle: string) => Promise<string | null | undefined>
+  /** Whether `accountId` itself made the launch fail (removed, or held by a shared terminal), so another may start. */
+  isAccountRefusal: (accountId: string, error: unknown) => boolean
   /** Submits FRESH_LEAD_PROMPT in the new tab once its agent takes input; throws when it never does. */
   submit: (handle: string) => Promise<void>
   liveLead: () => Promise<string | null>
@@ -33,8 +45,9 @@ export type GameLeadRotationDeps = {
 type GameLeadTakeoverFailure = { cause: 'not-ready' | 'not-registered'; detail: string }
 
 // Why `reason` stays not-registered for both causes: a CLI older than ORCA-1607 prints a line for that one.
+// Why `accountNote` optional: an older CLI ignores it, and the person's Inbox has it either way (ORCA-1837).
 export type GameLeadRotation =
-  | { rotated: true; lead: string; closed: string }
+  | { rotated: true; lead: string; closed: string; accountNote?: string }
   | {
       rotated: false
       reason: 'unsent' | 'unreadable' | 'not-registered'
@@ -43,6 +56,8 @@ export type GameLeadRotation =
       detail?: string
       /** Set once a tab was opened and closed again: whether the person's Inbox has the notice. */
       ownerTold?: boolean
+      /** Which account the fresh lead that took over runs on, when not the outgoing lead's. */
+      accountNote?: string
     }
 
 /** Text typed (or a suggestion) in Claude's input box; null when the box is empty. */
@@ -98,7 +113,16 @@ export async function rotateGameLead(
     return { rotated: false, reason: before, lead: null }
   }
   const deadline = deps.now() + ROTATION_BUDGET_MS
-  const next = await deps.launch()
+  const from = await deps.accountOf(outgoing).catch(() => null)
+  const newTab =
+    from?.id && !from.pinned
+      ? await deps.newTabAccountOf(outgoing).catch(() => undefined)
+      : undefined
+  const named = claudeAccountToNameOf({
+    pane: from && { accountId: from.id, pinned: from.pinned },
+    newTab
+  })
+  const { handle: next, refused } = await launchOnLeadAccount(named, deps)
   const failure = await takeoverFailureOf(next, deps, deadline)
   if (failure) {
     // Why: a tab that never became the lead would otherwise stay open, empty, after every try.
@@ -111,11 +135,18 @@ export async function rotateGameLead(
       .catch(() => false)
     return { rotated: false, reason: 'not-registered', lead: next, ...failure, ownerTold }
   }
+  const to = await deps.accountOf(next).catch(() => null)
+  const accountNote = freshLeadAccountNoteOf({ from, to, ...(refused ? { refused } : {}) })
+  if (accountNote) {
+    // Why the Inbox: a lead on an account without the project's tools leaves messages unread (ORCA-1837).
+    await deps.tellOwner(`Orca started a fresh lead ${next}. ${accountNote}`).catch(() => false)
+  }
+  const note = accountNote ? { accountNote } : {}
   const after = await unsentIn(outgoing, deps)
   if (after) {
-    return { rotated: false, reason: after, lead: next }
+    return { rotated: false, reason: after, lead: next, ...note }
   }
   // Why after the answer: closing first killed the CLI before it printed the result (ORCA-1580).
   deps.afterAnswer(() => deps.close(outgoing))
-  return { rotated: true, lead: next, closed: outgoing }
+  return { rotated: true, lead: next, closed: outgoing, ...note }
 }

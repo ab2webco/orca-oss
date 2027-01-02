@@ -3,8 +3,12 @@ import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { recognizeAgentProcess } from '../../shared/agent-process-recognition'
 import { isShellProcess } from '../../shared/shell-process-detection'
-import type { GameLeadResumeFailure } from '../../shared/game-lead-resume-failure'
+import type {
+  GameLeadReopenAccountWhy,
+  GameLeadResumeFailure
+} from '../../shared/game-lead-resume-failure'
 import { CLAUDE_RESUME_SESSION_MISSING_MESSAGE } from '../claude-accounts/claude-resume-launch-account'
+import { OWN_CLAUDE_LOGIN_LABEL } from './orchestrator-game-lead-account'
 import type { GameLeadSession } from './orchestrator-game-leads'
 import type { GameStoreNaming } from './orchestrator-game-store-names'
 
@@ -133,17 +137,43 @@ export const resumeFailureOf = (args: {
   outcome: 'exited' | 'not-started'
   output: readonly string[]
   account: string | null
+  accountWhy?: GameLeadReopenAccountWhy
+  exitCode?: number
 }): GameLeadResumeFailure => {
+  const why = args.accountWhy ? { accountWhy: args.accountWhy } : {}
   // Why nothing quoted when Claude never started: the pane holds only the shell's own lines.
   if (args.outcome === 'not-started') {
-    return { kind: 'not-started', account: args.account, said: null }
+    return { kind: 'not-started', account: args.account, said: null, ...why }
   }
   const lines = args.output
     .map((line) => line.trim())
     .filter((line) => line !== '' && !SHELL_NOISE.test(line))
   const said =
     lines.find((line) => MISSING_CONVERSATION.test(line)) ?? (lines.slice(-2).join(' | ') || null)
-  return { kind: 'exited', account: args.account, said }
+  return {
+    kind: 'exited',
+    account: args.account,
+    said,
+    ...why,
+    ...(args.exitCode === undefined ? {} : { exitCode: args.exitCode })
+  }
+}
+
+const ACCOUNT_WHY_TEXT: Record<GameLeadReopenAccountWhy, string> = {
+  recorded: 'the account it last ran on',
+  transcript: 'the account whose store holds its conversation',
+  unrecorded: 'what a new tab gets here, as its record names no account',
+  removed: 'what a new tab gets here, as the account on its record is no longer in Orca'
+}
+
+// Why the own login by name once the host says why: a bare null used to hide which account ran.
+const accountTextOf = (failure: GameLeadResumeFailure): string => {
+  if (!failure.accountWhy) {
+    return failure.account === null ? '' : ` on account ${failure.account}`
+  }
+  const on =
+    failure.account === null ? ` on ${OWN_CLAUDE_LOGIN_LABEL}` : ` on account ${failure.account}`
+  return `${on} (${ACCOUNT_WHY_TEXT[failure.accountWhy]})`
 }
 
 /** The host's English sentence, which older clients show as is. */
@@ -151,11 +181,12 @@ export const resumeFailureMessageOf = (failure: GameLeadResumeFailure): string =
   if (failure.kind === 'missing') {
     return CLAUDE_RESUME_SESSION_MISSING_MESSAGE
   }
-  const on = failure.account === null ? '' : ` on account ${failure.account}`
+  const on = accountTextOf(failure)
   if (failure.kind === 'not-started') {
     return `Claude did not start in the reopened pane${on} before Orca stopped waiting`
   }
-  return `Claude exited instead of reopening the conversation${on}: ${
+  const code = failure.exitCode === undefined ? '' : ` with code ${failure.exitCode}`
+  return `Claude exited${code} instead of reopening the conversation${on}: ${
     failure.said ?? 'it closed without printing why'
   }`
 }

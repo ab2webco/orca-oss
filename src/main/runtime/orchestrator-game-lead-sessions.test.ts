@@ -13,6 +13,7 @@ import {
   ClaudeResumeFailedError,
   resumedPaneStateOf
 } from './orchestrator-game-lead-sessions'
+import { gameLeadResumeFailureOf } from '../../shared/game-lead-resume-failure'
 
 const dirs: string[] = []
 afterEach(() => {
@@ -250,6 +251,65 @@ describe('resumeFailureOf', () => {
     expect(resumeFailureMessageOf(failure)).toBe(
       'Claude did not start in the reopened pane on account lead@example.com before Orca stopped waiting'
     )
+  })
+})
+
+// ORCA-1837: a reopen on an account nobody named said nothing of which one ran, or why.
+describe('resumeFailureMessageOf with the account it ran on', () => {
+  it('names the account whose store holds the conversation, and why that one', () => {
+    const failure = resumeFailureOf({
+      outcome: 'exited',
+      output: [],
+      account: 'lead@example.com',
+      accountWhy: 'transcript',
+      exitCode: 137
+    })
+
+    expect(failure).toEqual({
+      kind: 'exited',
+      account: 'lead@example.com',
+      said: null,
+      accountWhy: 'transcript',
+      exitCode: 137
+    })
+    expect(resumeFailureMessageOf(failure)).toBe(
+      'Claude exited with code 137 instead of reopening the conversation on account lead@example.com (the account whose store holds its conversation): it closed without printing why'
+    )
+  })
+
+  it("names the machine's own login when Claude never started on it", () => {
+    const failure = resumeFailureOf({
+      outcome: 'not-started',
+      output: [],
+      account: null,
+      accountWhy: 'unrecorded',
+      exitCode: 1
+    })
+
+    expect(failure).toEqual({
+      kind: 'not-started',
+      account: null,
+      said: null,
+      accountWhy: 'unrecorded'
+    })
+    expect(resumeFailureMessageOf(failure)).toBe(
+      "Claude did not start in the reopened pane on this machine's own Claude login (what a new tab gets here, as its record names no account) before Orca stopped waiting"
+    )
+  })
+
+  it('reads the new fields from a newer host and drops what it cannot word', () => {
+    expect(
+      gameLeadResumeFailureOf({
+        kind: 'exited',
+        account: null,
+        said: null,
+        accountWhy: 'removed',
+        exitCode: 2
+      })
+    ).toEqual({ kind: 'exited', account: null, said: null, accountWhy: 'removed', exitCode: 2 })
+    expect(
+      gameLeadResumeFailureOf({ kind: 'exited', account: null, accountWhy: 'later', exitCode: '2' })
+    ).toEqual({ kind: 'exited', account: null, said: null })
   })
 })
 
