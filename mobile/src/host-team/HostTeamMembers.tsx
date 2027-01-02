@@ -12,6 +12,7 @@ import type { SupportedUiLocale } from '../../../src/shared/ui-locale'
 import type { HostMemberGroup } from './host-member-groups'
 import type { PairedHost } from './host-peer-fingerprint'
 import { HostMemberRow } from './HostMemberRow'
+import { memberTerminalActionOf } from './member-terminal-action'
 import type { SceneDefinition } from '../../../resources/claude-plugins/orca-game/hooks/scenes/scene-definition'
 
 type Props = {
@@ -33,23 +34,11 @@ type Props = {
   portraitScene: SceneDefinition | null
 }
 
-/** Opens a paired-host member through the phone's pairing with that host; null when it cannot. */
-function pairedOpenOf(
-  member: TeamMemberRow,
-  pairedHosts: ReadonlyMap<string, PairedHost>,
-  open: Props['onOpenPaired']
-): (() => void) | null {
-  const remote = member.remoteTerminal
-  const host = remote ? pairedHosts.get(remote.peerFingerprint) : undefined
-  const worktreeId = remote?.worktreeId
-  return remote && host && worktreeId
-    ? () => open(host.id, { handle: remote.handle, worktreeId })
-    : null
-}
-
 /** Every lead's members by the machine they run on, as compact rows with one open at a time. */
 export function HostTeamMembers(allProps: Props) {
-  const { groups, hostName, now, locale, pairedHosts, onOpenPaired, onPair, ...props } = allProps
+  const { groups, hostName, now, locale, onOpenTerminal, pairedHosts, onOpenPaired, onPair } =
+    allProps
+  const openers = { onOpenTerminal, pairedHosts, onOpenPaired, onPair }
   const [expanded, setExpanded] = useState<string | null>(null)
   const words = teamCardWordsOf(locale)
   return (
@@ -77,9 +66,10 @@ export function HostTeamMembers(allProps: Props) {
                   words={words}
                   expanded={expanded === member.key}
                   onToggle={() => setExpanded(expanded === member.key ? null : member.key)}
-                  onOpenRemote={pairedOpenOf(member, pairedHosts, onOpenPaired)}
-                  onPair={member.host ? () => onPair(member.host as string) : null}
-                  {...props}
+                  terminalAction={memberTerminalActionOf(member, openers)}
+                  onAnswer={allProps.onAnswer}
+                  onOpenLink={allProps.onOpenLink}
+                  portraitScene={allProps.portraitScene}
                 />
               ))}
             </View>

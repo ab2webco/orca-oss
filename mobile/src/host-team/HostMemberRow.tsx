@@ -13,6 +13,7 @@ import {
 } from '../team-drawer/team-member-status'
 import type { SceneDefinition } from '../../../resources/claude-plugins/orca-game/hooks/scenes/scene-definition'
 import { HOST_AVATAR_SIZE, HostTeamAvatar } from './HostTeamAvatar'
+import type { MemberTerminalAction } from './member-terminal-action'
 
 const CHIP_HIT_SLOP = { top: 10, bottom: 10, left: 6, right: 6 }
 
@@ -25,11 +26,8 @@ type Props = {
   /** Opens the Inbox, where the member's question is answered. */
   onAnswer: () => void
   onOpenLink: (url: string) => void
-  onOpenTerminal: (terminal: NonNullable<TeamMemberRow['terminal']>) => void
-  /** Opens a paired-host member's terminal through the phone's own pairing with that host; null when unpaired. */
-  onOpenRemote: (() => void) | null
-  /** Pairs the phone with the member's host, offered when its desktop names that host and the phone is not paired. */
-  onPair: (() => void) | null
+  /** Opens the member's terminal here or on a paired host, or offers pairing; null when none applies. */
+  terminalAction: MemberTerminalAction | null
   /** The host's Pixel scene the faces come from; null draws initials. */
   portraitScene: SceneDefinition | null
 }
@@ -117,19 +115,12 @@ function HostMemberDetails({
         .join(' · ')
     : null
   const asksInbox = member.needsYou && member.ask !== null && member.ask?.kind !== 'permission'
-  const terminal = member.terminal
-  // Why one: an unpaired host offers pairing instead of a dead Terminal.
-  const hostAction = terminal
-    ? {
-        run: () => props.onOpenTerminal(terminal),
-        short: words.terminal,
-        label: words.openTerminal
-      }
-    : props.onOpenRemote
-      ? { run: props.onOpenRemote, short: words.terminal, label: words.openTerminal }
-      : member.remoteTerminal && props.onPair
-        ? { run: props.onPair, short: words.pair, label: words.pair }
-        : null
+  const action = props.terminalAction
+  const hostAction = action
+    ? action.kind === 'open'
+      ? { run: action.run, short: words.terminal, label: words.openTerminal }
+      : { run: action.run, short: words.pair, label: words.pair }
+    : null
   return (
     <View style={styles.details}>
       {status.text !== status.short ? <Text style={styles.detail}>{status.text}</Text> : null}

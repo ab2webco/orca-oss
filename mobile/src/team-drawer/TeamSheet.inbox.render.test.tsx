@@ -57,6 +57,9 @@ describe("TeamSheet's Inbox", () => {
             hostName="m1"
             onOpenLink={() => {}}
             onOpenTerminal={onOpenTerminal}
+            pairedHosts={new Map()}
+            onOpenPaired={vi.fn()}
+            onPair={vi.fn()}
           />
         </SafeAreaProvider>
       )
