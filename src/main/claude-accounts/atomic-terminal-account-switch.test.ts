@@ -543,6 +543,9 @@ describe('runAtomicClaudeTerminalAccountSwitch agent self-switch', () => {
     expect(reports).toHaveLength(1)
     expect(reports[0]).toContain('not switched')
     expect(reports[0]).toContain(result.failure!.message)
+    // Orca did press Ctrl+C here, so the pane must not read that it left the terminal untouched.
+    expect(reports[0]).toContain('did not exit after Orca asked it to quit')
+    expect(reports[0]).not.toContain('untouched')
   })
 
   it('tells the restored agent it was rolled back to its own account', async () => {
