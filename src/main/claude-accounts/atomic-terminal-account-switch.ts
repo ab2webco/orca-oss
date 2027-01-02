@@ -1,4 +1,3 @@
-import type { SleepingAgentLaunchConfig } from '../../shared/agent-session-resume'
 import type { AgentStartupShell } from '../../shared/tui-agent-startup-shell'
 import { buildClaudeTerminalSwitchLaunchCommand } from './claude-terminal-switch-resume-command'
 import type {
@@ -12,132 +11,19 @@ import {
   buildClaudeAccountSwitchContinuationPrompt,
   claudeTerminalAccountSwitchFailureMessage
 } from '../../shared/claude-terminal-account-switch'
+import { buildFailedSelfSwitchReport } from './claude-terminal-self-switch-report'
+import type {
+  AtomicClaudeTerminalAccountSwitchPorts,
+  ClaudeTerminalSwitchCapture
+} from './atomic-terminal-account-switch-ports'
 
-/**
- * Immutable snapshot taken before anything is mutated. Every later step —
- * including rollback — reads argv, session id and ownership from here, never
- * from live process inspection or current settings defaults.
- */
-export type ClaudeTerminalSwitchCapture = {
-  operationId: string
-  terminal: string
-  ptyId: string
-  paneKey: string | null
-  sourceAccountId: string
-  targetAccountId: string
-  runtime: 'host' | 'wsl'
-  wslDistro: string | null
-  /** Worktree/folder cwd the transcript is filed under. */
-  cwd: string
-  /** Exact Claude provider session id that must come back after the relaunch. */
-  sessionId: string
-  launchConfig: SleepingAgentLaunchConfig
-  platform: NodeJS.Platform
-  /** Best known shell family before the source stops; `begin` supersedes it with proof. */
-  shell: AgentStartupShell
-  capturedAt: number
-}
-
-export type ClaudeTerminalSwitchCaptureOutcome =
-  | { ok: true; capture: ClaudeTerminalSwitchCapture }
-  | { ok: false; reason: ClaudeTerminalAccountSwitchFailureReason; message?: string }
-
-export type ClaudeTerminalSwitchBeginOutcome =
-  | { ok: true; configDir: string; reservationId: string; shell: AgentStartupShell }
-  | {
-      ok: false
-      reason: ClaudeTerminalAccountSwitchFailureReason
-      blockingTerminal?: string
-    }
-
-export type ClaudeTerminalSwitchSessionOutcome =
-  | { ok: true }
-  | {
-      ok: false
-      reason: 'foreground-timeout' | 'session-mismatch'
-      observedSessionId?: string
-    }
-
-/**
- * I/O primitives. The state machine owns ordering and compensation; each port is
- * one effect, so the transaction is testable without a PTY, a vault or a hook.
- */
-export type AtomicClaudeTerminalAccountSwitchPorts = {
-  now(): number
-  /** Reads runtime/PTY state; must not mutate bindings, reservations or the terminal. */
-  capture(request: ClaudeTerminalAccountSwitchRequest): Promise<ClaudeTerminalSwitchCaptureOutcome>
-  /**
-   * Proves the target vault exists and is authenticated without the legacy
-   * machine keychain. `label` is the proven account name the continuation
-   * prompt uses, so no adapter has to pass one in.
-   */
-  validateTarget(
-    capture: ClaudeTerminalSwitchCapture
-  ): Promise<
-    { ok: true; label?: string } | { ok: false; reason: ClaudeTerminalAccountSwitchFailureReason }
-  >
-  /** A linked shared transcript store is success with zero copies. */
-  prepareTranscript(
-    capture: ClaudeTerminalSwitchCapture
-  ): Promise<
-    { ok: true; copiedFileCount: number } | { ok: false; reason: 'transcript-unavailable' }
-  >
-  /**
-   * True when a Claude launched against `configDir` (null = the source universe)
-   * would report its session id on resume. Without it `awaitExactSession` can
-   * only time out, so the switch must refuse rather than stop the agent.
-   */
-  verifyResumeObservability(args: {
-    capture: ClaudeTerminalSwitchCapture
-    configDir: string | null
-  }): Promise<boolean>
-  /**
-   * Accepts Claude's folder trust for the pane's cwd in `configDir`'s config.
-   * False means a launch there would stop on the trust dialog, which fires no
-   * SessionStart hook, so verification could only time out (ORCA-1347).
-   */
-  trustTargetFolder(args: {
-    capture: ClaudeTerminalSwitchCapture
-    configDir: string
-  }): Promise<boolean>
-  /**
-   * Self-switch only: waits until the agent — not the tool subprocess it spawned
-   * to ask for the switch — owns the terminal's foreground again.
-   */
-  awaitSourceForeground(capture: ClaudeTerminalSwitchCapture): Promise<boolean>
-  /** Ctrl+C the source Claude and wait for the shell to own the foreground again. */
-  stopSource(capture: ClaudeTerminalSwitchCapture): Promise<boolean>
-  /** Serializes this PTY, reserves the target account and releases the source binding. */
-  begin(capture: ClaudeTerminalSwitchCapture): Promise<ClaudeTerminalSwitchBeginOutcome>
-  writeLaunchCommand(args: {
-    capture: ClaudeTerminalSwitchCapture
-    command: string
-  }): Promise<boolean>
-  /** Fresh pane-scoped hook observation whose provider session id equals the captured one. */
-  awaitExactSession(args: {
-    capture: ClaudeTerminalSwitchCapture
-    observedAfter: number
-  }): Promise<ClaudeTerminalSwitchSessionOutcome>
-  commit(args: { capture: ClaudeTerminalSwitchCapture; reservationId: string }): Promise<boolean>
-  /**
-   * Tears down a destination Claude that must not keep the pane. False means the pane's
-   * foreground is unproven, so no launch line may be written into it.
-   */
-  stopDestination(capture: ClaudeTerminalSwitchCapture): Promise<boolean>
-  abort(args: {
-    capture: ClaudeTerminalSwitchCapture
-    reservationId: string
-  }): Promise<{ ok: true; configDir: string } | { ok: false }>
-  deliverContinuation(args: {
-    capture: ClaudeTerminalSwitchCapture
-    prompt: string
-  }): Promise<boolean>
-  onState?(event: {
-    operationId: string
-    state: ClaudeTerminalAccountSwitchState
-    capture?: ClaudeTerminalSwitchCapture
-  }): void
-}
+export type {
+  AtomicClaudeTerminalAccountSwitchPorts,
+  ClaudeTerminalSwitchBeginOutcome,
+  ClaudeTerminalSwitchCapture,
+  ClaudeTerminalSwitchCaptureOutcome,
+  ClaudeTerminalSwitchSessionOutcome
+} from './atomic-terminal-account-switch-ports'
 
 function failure(
   reason: ClaudeTerminalAccountSwitchFailureReason,
@@ -170,6 +56,33 @@ export async function runAtomicClaudeTerminalAccountSwitch(
   request: ClaudeTerminalAccountSwitchRequest,
   ports: AtomicClaudeTerminalAccountSwitchPorts
 ): Promise<ClaudeTerminalAccountSwitchResult> {
+  const seen: SwitchTransactionProgress = { capture: null, targetLabel: null }
+  const result = await runSwitchTransaction(request, ports, seen)
+  const report =
+    request.selfSwitch && seen.capture
+      ? buildFailedSelfSwitchReport({
+          result,
+          targetAccountId: seen.capture.targetAccountId,
+          targetLabel: seen.targetLabel
+        })
+      : null
+  if (report && seen.capture) {
+    await ports.reportOutcome({ capture: seen.capture, message: report }).catch(() => false)
+  }
+  return result
+}
+
+/** What the transaction learned before it ended, for the report its caller can no longer read. */
+type SwitchTransactionProgress = {
+  capture: ClaudeTerminalSwitchCapture | null
+  targetLabel: string | null
+}
+
+async function runSwitchTransaction(
+  request: ClaudeTerminalAccountSwitchRequest,
+  ports: AtomicClaudeTerminalAccountSwitchPorts,
+  seen: SwitchTransactionProgress
+): Promise<ClaudeTerminalAccountSwitchResult> {
   let state: ClaudeTerminalAccountSwitchState = 'preflighting'
   let capture: ClaudeTerminalSwitchCapture | null = null
   const transition = (next: ClaudeTerminalAccountSwitchState): void => {
@@ -195,6 +108,7 @@ export async function runAtomicClaudeTerminalAccountSwitch(
     }
   }
   capture = captured.capture
+  seen.capture = capture
 
   const base = (
     nextState: ClaudeTerminalAccountSwitchState,
@@ -221,6 +135,7 @@ export async function runAtomicClaudeTerminalAccountSwitch(
     return refuse(target.reason)
   }
   const targetLabel = target.label?.trim() || capture.targetAccountId
+  seen.targetLabel = targetLabel
   // Why here: refusing an untrusted launch configuration must happen before the
   // Ctrl+C, not after — otherwise the agent is dead and argv has to be guessed.
   if (!capture.launchConfig.agentCommand?.trim()) {

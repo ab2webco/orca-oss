@@ -301,6 +301,14 @@ export function buildClaudeTerminalAccountSwitchPorts(
         return false
       }
     },
+    reportOutcome: async ({ message }) => {
+      try {
+        const sent = await runtime.sendTerminalAgentPrompt(capture.terminal, message)
+        return sent.accepted
+      } catch {
+        return false
+      }
+    },
     onState: ({ state }) => {
       onState(state)
     }
