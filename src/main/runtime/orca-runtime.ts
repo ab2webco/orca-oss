@@ -6393,6 +6393,7 @@ export class OrcaRuntimeService {
     }
     return {
       hook: this.getFreshExplicitAgentStatusForHandle(handle),
+      lastHook: this.getFreshExplicitAgentStatusForHandle(handle, Infinity),
       lastOutputAt: this.getPtyLastOutputAt(ptyId)
     }
   }
@@ -20504,7 +20505,10 @@ export class OrcaRuntimeService {
     return true
   }
 
-  private getFreshExplicitAgentStatusForHandle(handle: string): {
+  private getFreshExplicitAgentStatusForHandle(
+    handle: string,
+    maxAgeMs = AGENT_STATUS_STALE_AFTER_MS
+  ): {
     status: NonNullable<RuntimeTerminalAgentStatus['status']>
     updatedAt: number
   } | null {
@@ -20521,7 +20525,7 @@ export class OrcaRuntimeService {
       if (!state || restoredUnconfirmed) {
         return
       }
-      if (typeof updatedAt !== 'number' || now - updatedAt > AGENT_STATUS_STALE_AFTER_MS) {
+      if (typeof updatedAt !== 'number' || now - updatedAt > maxAgeMs) {
         return
       }
       const status = mapExplicitAgentStateToRuntimeTerminalStatus(state)
