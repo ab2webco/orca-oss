@@ -140,6 +140,9 @@ module.exports = {
     // Why: bundled plugins ship via extraResources to resources/plugins/launch;
     // packing the source tree into app.asar would duplicate those exact bytes.
     '!resources/plugins/launch/**',
+    // Why: the install window's art is read by the DMG build, never by the app.
+    '!resources/dmg-source{,/**/*}',
+    '!resources/build/dmg-background{,@2x}.png',
     // Why: the Windows CLI shim ships via extraResources to resources/bin/orca.cmd
     // (beside the native resources/bin/orca.exe). Packing the source tree into
     // app.asar too lets asarUnpack:['resources/**'] extract a second copy at
@@ -448,7 +451,17 @@ module.exports = {
   // silently downgrading to ad-hoc artifacts that look shippable in CI logs.
   forceCodeSigning: isMacRelease,
   dmg: {
-    artifactName: 'orca-macos-${arch}.${ext}'
+    artifactName: 'orca-macos-${arch}.${ext}',
+    title: '${productName}',
+    // Why: the @2x file beside it is folded in as the Retina frame. The art, its source
+    // (resources/dmg-source/background.svg) and these positions move together; rebuild
+    // the PNGs with `pnpm build:dmg-background`.
+    background: 'resources/build/dmg-background.png',
+    iconSize: 100,
+    contents: [
+      { x: 180, y: 206, type: 'file' },
+      { x: 480, y: 206, type: 'link', path: '/Applications' }
+    ]
   },
   linux: {
     // Why: Ubuntu desktop ships GNOME Orca as the `orca` package and /usr/bin/orca.

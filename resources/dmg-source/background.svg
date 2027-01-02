@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="660" height="452" viewBox="0 0 660 452">
+  <!-- Orca's install window. Finder places Orca.app at (180, 206) and Applications at (480, 206)
+       (config/electron-builder.config.cjs, dmg.contents) and draws their labels in black, so the
+       plate stays light. The window's title bar covers the bottom ~32 pt: keep art above y = 420.
+       Regenerate the PNGs with `pnpm build:dmg-background`. -->
+  <defs>
+    <!-- Chevrons cut out of the floor, so the line itself says which way to go. -->
+    <mask id="flow" maskUnits="userSpaceOnUse" x="0" y="0" width="660" height="452">
+      <rect width="660" height="452" fill="#ffffff"/>
+      <g fill="none" stroke="#000000" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M 298 323 L 306 330 L 298 337"/>
+        <path d="M 326 323 L 334 330 L 326 337"/>
+        <path d="M 354 323 L 362 330 L 354 337"/>
+      </g>
+    </mask>
+  </defs>
+  <rect width="660" height="452" fill="#fafafa"/>
+  <!-- The logo's single line at window size: the big loop around Orca, the floor, the small loop
+       around Applications. Both loops share the floor at y = 330. -->
+  <path mask="url(#flow)" d="M 271.7 153.8 A 112 112 0 1 0 180 330 L 480 330 A 100 100 0 1 0 393.4 180"
+        fill="none" stroke="#FF8300" stroke-width="12" stroke-linecap="round"/>
+  <!-- The logo's leaf, over the gap between the loops as in the logo. -->
+  <path transform="translate(298 76) scale(0.82)" fill="#FF8300"
+        d="M28.05 6.03L50.56 0L56.59 22.5C62.26 43.67 49.7 65.42 28.54 71.09L6.03 77.12L0 54.62C-5.67 33.45 6.89 11.7 28.05 6.03Z"/>
+  <text x="330" y="394" text-anchor="middle" font-family="Geist" font-weight="500" font-size="15" fill="#525252">Drag Orca into Applications</text>
+</svg>
