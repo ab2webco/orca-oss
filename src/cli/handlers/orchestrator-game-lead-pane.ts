@@ -53,7 +53,10 @@ export function gameLeadOpenTabCommandOf(args: {
   worktreeId: string | undefined
   claudeAccountId: string | null
 }): string {
-  const worktree = args.worktreeId ? ` --worktree id:${args.worktreeId}` : ''
+  // Why quoted: the id holds the workspace path, which may carry spaces, backslashes or quotes, and an agent runs this in a shell.
+  const worktree = args.worktreeId
+    ? ` --worktree '${`id:${args.worktreeId}`.replaceAll("'", "'\\''")}'`
+    : ''
   const account = args.claudeAccountId ? ` --claude-account ${args.claudeAccountId}` : ''
   return `${args.cli} terminal create${worktree} --agent claude-agent-teams${account} --focus`
 }

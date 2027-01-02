@@ -113,7 +113,7 @@ describe('orca game lead from a pane without the game mod', () => {
     expect(calls).toContainEqual(['accounts.terminalClaudeAccount', { terminal: 'h1' }])
     const text = output.join('\n')
     expect(text).toContain(
-      "Offer to open it for the person: on a yes, run `orca-dev terminal create --worktree id:wt1 --agent claude-agent-teams --claude-account acct-lead --focus`, which opens it on this pane's Claude account, and ask them to run /orca-game:lead there. Keep working"
+      "Offer to open it for the person: on a yes, run `orca-dev terminal create --worktree 'id:wt1' --agent claude-agent-teams --claude-account acct-lead --focus`, which opens it on this pane's Claude account, and ask them to run /orca-game:lead there. Keep working"
     )
   })
 
@@ -122,7 +122,7 @@ describe('orca game lead from a pane without the game mod', () => {
 
     const text = output.join('\n')
     expect(text).toContain(
-      'run `orca terminal create --worktree id:wt1 --agent claude-agent-teams --focus`, which opens it in this workspace, and ask them to run /orca-game:lead there. Keep working'
+      "run `orca terminal create --worktree 'id:wt1' --agent claude-agent-teams --focus`, which opens it in this workspace, and ask them to run /orca-game:lead there. Keep working"
     )
   })
 
@@ -130,7 +130,7 @@ describe('orca game lead from a pane without the game mod', () => {
     await lead(host({ mode: 'on' }, { ownership: shared, newTabAccountId: 'acct-default' }))
 
     expect(output.join('\n')).toContain(
-      "run `orca terminal create --worktree id:wt1 --agent claude-agent-teams --claude-account acct-lead --focus`, which opens it on this pane's Claude account, and ask them to run /orca-game:lead there. If Orca refuses that account because this pane holds its login, run `orca terminal create --worktree id:wt1 --agent claude-agent-teams --focus` instead and tell the person the new tab runs on the account a new tab gets here, not this pane's. Keep working"
+      "run `orca terminal create --worktree 'id:wt1' --agent claude-agent-teams --claude-account acct-lead --focus`, which opens it on this pane's Claude account, and ask them to run /orca-game:lead there. If Orca refuses that account because this pane holds its login, run `orca terminal create --worktree 'id:wt1' --agent claude-agent-teams --focus` instead and tell the person the new tab runs on the account a new tab gets here, not this pane's. Keep working"
     )
 
     output = []
@@ -140,17 +140,31 @@ describe('orca game lead from a pane without the game mod', () => {
       result: {
         outcome: 'plain',
         openTab:
-          'orca terminal create --worktree id:wt1 --agent claude-agent-teams --claude-account acct-lead --focus',
-        openTabFallback: 'orca terminal create --worktree id:wt1 --agent claude-agent-teams --focus'
+          "orca terminal create --worktree 'id:wt1' --agent claude-agent-teams --claude-account acct-lead --focus",
+        openTabFallback:
+          "orca terminal create --worktree 'id:wt1' --agent claude-agent-teams --focus"
       }
     })
+  })
+
+  it.each([
+    ['a space', '/Users/me/My Projects/app', "'id:/Users/me/My Projects/app'"],
+    ['a Windows path', 'C:\\Users\\me\\app', "'id:C:\\Users\\me\\app'"],
+    ['a single quote', "/Users/me/o'brien", "'id:/Users/me/o'\\''brien'"]
+  ])('quotes a workspace whose path has %s as one shell argument', async (_name, id, quoted) => {
+    process.env.ORCA_WORKTREE_ID = id
+    await lead(host(), true)
+
+    expect(JSON.parse(output.join('')).result.openTab).toBe(
+      `orca terminal create --worktree ${quoted} --agent claude-agent-teams --focus`
+    )
   })
 
   it('names no account for a shared pane on a host that cannot say what a new tab gets', async () => {
     await lead(host({ mode: 'on' }, { ownership: shared }))
 
     expect(output.join('\n')).toContain(
-      'run `orca terminal create --worktree id:wt1 --agent claude-agent-teams --focus`, which opens it in this workspace,'
+      "run `orca terminal create --worktree 'id:wt1' --agent claude-agent-teams --focus`, which opens it in this workspace,"
     )
   })
 
@@ -158,7 +172,7 @@ describe('orca game lead from a pane without the game mod', () => {
     await lead(host({ mode: 'on' }, new Error('method_not_found')))
 
     expect(output.join('\n')).toContain(
-      'run `orca terminal create --worktree id:wt1 --agent claude-agent-teams --focus`, which opens it in this workspace,'
+      "run `orca terminal create --worktree 'id:wt1' --agent claude-agent-teams --focus`, which opens it in this workspace,"
     )
 
     output = []
@@ -167,7 +181,7 @@ describe('orca game lead from a pane without the game mod', () => {
     expect(JSON.parse(output.join(''))).toMatchObject({
       result: {
         outcome: 'plain',
-        openTab: 'orca terminal create --worktree id:wt1 --agent claude-agent-teams --focus'
+        openTab: "orca terminal create --worktree 'id:wt1' --agent claude-agent-teams --focus"
       }
     })
   })
