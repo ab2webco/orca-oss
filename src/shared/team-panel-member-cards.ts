@@ -37,6 +37,7 @@ import type {
 } from './team-panel-model-types'
 import { ticketOf } from './team-panel-member-ticket'
 import { teamHostOf } from './team-panel-host'
+import { withSameTicketCards } from './team-panel-same-ticket'
 
 export type TeamCards = { lead: TeamLeadCard; members: TeamMemberCard[] }
 
@@ -274,9 +275,10 @@ export function teamCardsOf(
   const pausedCount = state.pausedMembers?.length ?? 0
   const members = [
     // Why not the host's order: it lists worktrees by their last output, which moves every read.
-    ...live
-      .map((one, at) => memberCardOf(one, state, questionTickets, roster, names[at] ?? null))
-      .sort(teamMemberOrder),
+    ...withSameTicketCards(
+      live.map((one, at) => memberCardOf(one, state, questionTickets, roster, names[at] ?? null)),
+      live
+    ).sort(teamMemberOrder),
     // Why last, as recorded: neither runs a turn, and the queue keeps its own positions.
     ...(state.pausedMembers ?? []).map((one, at) =>
       offlineCardOf(one, 'paused', roster, offlineNames[at] ?? null)

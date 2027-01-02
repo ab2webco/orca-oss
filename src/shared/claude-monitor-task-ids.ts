@@ -1,4 +1,4 @@
-import { isClaudeTerminalBackgroundTaskStatus } from './claude-background-task-inventory'
+import { retainListedRunningTaskIds } from './claude-stopped-task-ids'
 
 /** Claude lists a Monitor tool's watcher in `background_tasks` as a plain `shell` task;
  *  only the Monitor PostToolUse ties that task id to a watcher instead of real work. */
@@ -17,22 +17,6 @@ function readClaudeMonitorTaskId(
   return typeof taskId === 'string' && taskId.trim().length > 0 ? taskId.trim() : undefined
 }
 
-function retainListedTaskIds(taskIds: Set<string>, backgroundTasks: unknown[]): Set<string> {
-  const listed = new Set<string>()
-  for (const item of backgroundTasks) {
-    if (typeof item !== 'object' || item === null) {
-      continue
-    }
-    const obj = item as Record<string, unknown>
-    const id = typeof obj.id === 'string' ? obj.id.trim() : ''
-    const status = typeof obj.status === 'string' ? obj.status.trim().toLowerCase() : ''
-    if (taskIds.has(id) && !isClaudeTerminalBackgroundTaskStatus(status)) {
-      listed.add(id)
-    }
-  }
-  return listed
-}
-
 /** Record a pane's Monitor task ids and return the ones still armed; a lead inventory that no longer lists one as running retires it. */
 export function trackClaudeMonitorTaskIds(
   taskIdsByPaneKey: Map<string, Set<string>>,
@@ -49,7 +33,7 @@ export function trackClaudeMonitorTaskIds(
   }
   const backgroundTasks = hookPayload['background_tasks']
   if (taskIds && isLeadEvent && Array.isArray(backgroundTasks)) {
-    taskIds = retainListedTaskIds(taskIds, backgroundTasks)
+    taskIds = retainListedRunningTaskIds(taskIds, backgroundTasks)
   }
   if (taskIds && taskIds.size > 0) {
     taskIdsByPaneKey.set(paneKey, taskIds)

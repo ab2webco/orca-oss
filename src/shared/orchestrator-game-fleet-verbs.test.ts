@@ -3,11 +3,11 @@ import { describe, expect, it, vi } from 'vitest'
 import {
   gameFleetReportOf,
   gameFleetRowOf,
-  gamePushPlanOf,
   gameWavePlanOf,
   memberPhaseOf,
   ticketInText
 } from './orchestrator-game-fleet-verbs'
+import { gamePushPlanOf } from './orchestrator-game-push-plan'
 import { gameSweepOf } from './orchestrator-game-sweep'
 import { gameStopTargetsOf } from './orchestrator-game-stop-targets'
 import { DEFAULT_GAME_LEAD } from './orchestrator-game-lead'

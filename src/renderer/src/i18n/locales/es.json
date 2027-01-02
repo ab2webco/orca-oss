@@ -21078,7 +21078,9 @@
       "reading": "Leyendo archivos",
       "readingFile": "Leyendo {{file}}",
       "searching": "Buscando en el código",
-      "web": "Leyendo la web"
+      "web": "Leyendo la web",
+      "sameTicket": "Ticket también en manos de {{name}}",
+      "sameTicketFree": "Ticket también en manos de {{name}}, el activo: Detener y quitar libera este"
     },
     "steer": {
       "message": "Mensaje para {{name}}",

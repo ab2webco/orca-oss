@@ -18,9 +18,9 @@ import {
 import type {
   GameFleet,
   GameFleetRow,
-  GamePushEntry,
   GameWavePlan
 } from '../../shared/orchestrator-game-fleet-verbs'
+import type { GamePushEntry } from '../../shared/orchestrator-game-push-plan'
 import type { GameSweepEntry, GameSweepReadyEntry } from '../../shared/orchestrator-game-sweep'
 import {
   gameHostLoadLineOf,

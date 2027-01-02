@@ -21091,7 +21091,9 @@
       "reading": "Reading files",
       "readingFile": "Reading {{file}}",
       "searching": "Searching the code",
-      "web": "Reading the web"
+      "web": "Reading the web",
+      "sameTicketFree": "Ticket also held by {{name}}, the live one: Stop and remove frees this one",
+      "sameTicket": "Ticket also held by {{name}}"
     },
     "steer": {
       "message": "Message {{name}}",

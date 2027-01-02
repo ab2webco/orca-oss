@@ -22,10 +22,10 @@ import { gamePushMembersOf } from './orchestrator-game-push-targets'
 import { agentOfRow, recordFreedMember } from './orchestrator-game-history-record'
 import {
   gameFleetReportOf,
-  gamePushPlanOf,
   gameWavePlanOf,
   localGameFreeOf
 } from '../../shared/orchestrator-game-fleet-verbs'
+import { gamePushPlanOf } from '../../shared/orchestrator-game-push-plan'
 import { gameSweepOf, gameSweepReadyOf } from '../../shared/orchestrator-game-sweep'
 import { openPrWarningOf } from '../../shared/orchestrator-game-open-prs'
 import { sendFollowingRemoteMember, sendOnHost } from './remote-member-terminal-send'

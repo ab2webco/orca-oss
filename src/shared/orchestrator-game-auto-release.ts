@@ -1,4 +1,4 @@
-import { ticketOfMember } from './orchestrator-game-fleet-verbs'
+import { ticketOfMember } from './orchestrator-game-member-next'
 import type { GameAgent } from './orchestrator-game-state'
 
 /** A member Orca releases on its own: it reported worker_done and its work landed (ORCA-864). */

@@ -8,7 +8,8 @@ import {
   type RemoteGameMemberSource
 } from './orchestrator-game-remote-members'
 import { parseRemoteMemberAgent } from '../../shared/orchestrator-game-remote-agent'
-import { gameFleetRowOf, gamePushPlanOf } from '../../shared/orchestrator-game-fleet-verbs'
+import { gameFleetRowOf } from '../../shared/orchestrator-game-fleet-verbs'
+import { gamePushPlanOf } from '../../shared/orchestrator-game-push-plan'
 import { DEFAULT_GAME_LEAD } from '../../shared/orchestrator-game-lead'
 
 vi.mock('../telemetry/client', () => ({ track: vi.fn() }))

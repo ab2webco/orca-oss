@@ -8077,14 +8077,15 @@ export class OrchestrationDb {
   }
 
   // Why: monotonic, and only while dispatched — a late observation must not revive a finished attempt.
-  recordDispatchActivity(dispatchId: string, at: string): void {
+  // A settled hook's time may move it back: a redraw recorded after the turn ended was never activity (ORCA-1839).
+  recordDispatchActivity(dispatchId: string, at: string, settled = false): void {
     this.db
       .prepare(
         `UPDATE dispatch_contexts SET last_activity_at = ?
          WHERE id = ? AND status = 'dispatched'
-           AND (last_activity_at IS NULL OR julianday(last_activity_at) < julianday(?))`
+           AND (? OR last_activity_at IS NULL OR julianday(last_activity_at) < julianday(?))`
       )
-      .run(at, dispatchId, at)
+      .run(at, dispatchId, settled ? 1 : 0, at)
   }
 
   /**
