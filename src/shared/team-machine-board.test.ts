@@ -55,6 +55,13 @@ describe('teamMachineGaugesOf', () => {
     })
   })
 
+  it('leaves memory unknown, never near full, when the host sent only free pages (ORCA-1836)', () => {
+    const pages = reading({ availableMemory: 0.1 * GB, availableMemoryUnknown: true })
+
+    expect(teamMachineGaugesOf(machine('studio', { reading: pages }))?.memory).toBeNull()
+    expect(teamMachineWarningsOf(machine('studio', { reading: pages }))).not.toContain('lowMemory')
+  })
+
   it('has no gauges for a host with no reading', () => {
     expect(teamMachineGaugesOf(offline('studio'))).toBeNull()
     expect(teamMachineGaugesOf(machine('studio', { reading: { kind: 'unread' } }))).toBeNull()

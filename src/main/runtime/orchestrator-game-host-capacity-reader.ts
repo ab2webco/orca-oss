@@ -1,11 +1,13 @@
 import {
-  gameHostMachineOf,
+  gameHostMachineOfSnapshot,
   type GameHostReading
 } from '../../shared/orchestrator-game-host-capacity'
 import { LOCAL_GAME_HOST } from '../../shared/orchestrator-game-host-load'
+import { getProcessMemoryMetric } from '../memory/process-memory-metric'
 
 type Deps = {
   list: () => readonly { id: string; name: string }[]
+  /** This Orca's host memory, as `collectHostMemory` reads it. */
   readLocal: () => Promise<unknown>
   /** The host's `diagnostics.memory` snapshot; rejects when it does not answer. */
   readRemote: (environmentId: string) => Promise<unknown>
@@ -32,11 +34,14 @@ export class GameHostCapacityReader {
         this.cache.delete(key)
       }
     }
-    const remoteOf = (id: string) => async () =>
-      ((await this.deps.readRemote(id)) as { host?: unknown } | null)?.host
+    const remoteOf = (id: string) => () => this.deps.readRemote(id)
+    const local = async () => ({
+      host: await this.deps.readLocal(),
+      processMemoryMetric: getProcessMemoryMetric()
+    })
     return await Promise.all(
       [
-        { key: LOCAL_GAME_HOST, host: LOCAL_GAME_HOST, read: this.deps.readLocal },
+        { key: LOCAL_GAME_HOST, host: LOCAL_GAME_HOST, read: local },
         ...environments.map(({ id, name }) => ({ key: id, host: name, read: remoteOf(id) }))
       ].map(async ({ key, host, read }) => ({ host, reading: await this.readingOf(key, read) }))
     )
@@ -56,7 +61,7 @@ export class GameHostCapacityReader {
   }
 
   private async reread(key: string, read: () => Promise<unknown>): Promise<void> {
-    const machine = await read().then(gameHostMachineOf, () => null)
+    const machine = await read().then(gameHostMachineOfSnapshot, () => null)
     const held = this.cache.get(key)
     const lastSeenAt = held?.reading.kind === 'ok' ? held.at : held?.reading.lastSeenAt
     const reading: GameHostReading = machine

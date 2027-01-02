@@ -417,6 +417,13 @@ describe('teamMachinesSectionOf', () => {
     expect(rows[0].status).toBe('risk')
   })
 
+  it('reads a host whose memory is unknown as idle, not at risk, and carries why (ORCA-1836)', () => {
+    const rows = machines([ok({ availableMemory: 0.1 * GB, availableMemoryUnknown: true })])
+
+    expect(rows[0].status).toBe('idle')
+    expect(rows[0].reading).toMatchObject({ kind: 'ok', availableMemoryUnknown: true })
+  })
+
   it('carries the CPU use and workspaces disk a newer host reports', () => {
     const rows = machines([
       ok({ cpuUsagePercent: 37, workspaceDiskTotal: 900 * GB, workspaceDiskFree: 400 * GB })

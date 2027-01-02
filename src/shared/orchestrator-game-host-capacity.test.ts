@@ -5,6 +5,8 @@ import {
   gameHostCapacitiesOf,
   gameHostLowDiskWarningOf,
   gameHostMachineOf,
+  gameHostMachineOfSnapshot,
+  gameHostMemoryIsLow,
   withGameHostCapacity,
   type GameHostMachine
 } from './orchestrator-game-host-capacity'
@@ -92,6 +94,51 @@ describe('gameHostMachineOf', () => {
     expect(
       gameHostMachineOf({ ...imac, workspaceDiskTotal: 5 * GB, workspaceDiskFree: 9 * GB })
     ).toEqual({ ...imac, workspaceDiskTotal: 5 * GB, workspaceDiskFree: 5 * GB })
+  })
+})
+
+// Why: macOS counts only free pages in its fallback, 0.1 GB on a Mac with 7 GB to spare (ORCA-1836).
+describe('a free-pages memory figure', () => {
+  const pages = { ...imac, availableMemory: 0.1 * GB, availableMemorySource: 'free-memory' }
+
+  it('reads as unknown, never low, from a macOS or Linux host that fell back to it', () => {
+    const machine = gameHostMachineOfSnapshot({ host: pages, processMemoryMetric: 'rss' })
+
+    expect(machine?.availableMemoryUnknown).toBe(true)
+    expect(gameHostMemoryIsLow(machine!)).toBe(false)
+  })
+
+  it('stays a reading on Windows, where Node reports the available memory', () => {
+    const machine = gameHostMachineOfSnapshot({ host: pages, processMemoryMetric: 'working-set' })
+
+    expect(machine).not.toHaveProperty('availableMemoryUnknown')
+    expect(gameHostMemoryIsLow(machine!)).toBe(true)
+  })
+
+  it('stays a reading when the host read its available memory, or an older one does not say', () => {
+    const read = { ...pages, availableMemorySource: 'memory-pressure' }
+    const older = { ...imac, availableMemory: 0.1 * GB }
+
+    expect(
+      gameHostMachineOfSnapshot({ host: read, processMemoryMetric: 'rss' })
+    ).not.toHaveProperty('availableMemoryUnknown')
+    expect(
+      gameHostMachineOfSnapshot({ host: older, processMemoryMetric: 'rss' })
+    ).not.toHaveProperty('availableMemoryUnknown')
+  })
+
+  it('is said as memory unknown in `game fleet`, and never refuses a launch', () => {
+    const machine = gameHostMachineOfSnapshot({ host: pages, processMemoryMetric: 'rss' })!
+    const row = { host: 'paired', running: 0, cap: 2, status: 'ok' as const, ...machine }
+
+    const [, line] = formatGameHostCapacity([row])
+    expect(line).toContain('memory unknown')
+    expect(line).not.toContain('low memory')
+    expect(line).not.toContain('GB free')
+    expect(gameHostBusyRefusalOf([row], 'paired', 'ORCA-1')).toBeNull()
+    expect(gameHostBusyRefusalOf([{ ...row, cpuUsagePercent: 99 }], 'paired', 'ORCA-1')).toContain(
+      'memory unknown'
+    )
   })
 })
 

@@ -115,6 +115,24 @@ describe('TeamHostsTab board (ORCA-1252)', () => {
     expect(shown).not.toContain('0%')
   })
 
+  // Why: a host that could only read free pages has memory to spare as often as not (ORCA-1836).
+  it('shows memory unknown, never low, for a host that sent only free pages', () => {
+    show([
+      machine('pages', {
+        reading: reading({
+          availableMemory: 0.1 * GB,
+          availableMemoryUnknown: true,
+          cpuUsagePercent: 96
+        })
+      })
+    ])
+    const shown = texts()
+
+    expect(shown).toContain('Busy')
+    expect(shown.join(' ')).not.toContain('Low memory')
+    expect(shown.join(' ')).not.toContain('0.1 of 32 GB free')
+  })
+
   it('opens a busy host at first, with its readouts, load, cores and tickets', () => {
     show([machine('studio'), BUSY])
     const shown = texts()

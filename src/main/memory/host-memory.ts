@@ -97,32 +97,32 @@ async function readAvailableMemory(
   return null
 }
 
+// Why only a missing command or file is remembered: a timeout under load is one reading, and
+// the free-pages fallback would otherwise stand in until Orca restarts (ORCA-1836).
+const isMissing = (error: unknown): boolean => (error as { code?: unknown })?.code === 'ENOENT'
+
 async function readDarwinAvailableMemory(total: number): Promise<number | null> {
   try {
     const stdout = await execFileText('/usr/bin/memory_pressure', ['-Q'])
-    const available = parseDarwinAvailableMemory(stdout, total)
-    if (available !== null) {
-      return available
+    return parseDarwinAvailableMemory(stdout, total)
+  } catch (error) {
+    if (isMissing(error)) {
+      darwinAvailabilitySupported = false
     }
-  } catch {
-    // The built-in command is unavailable on older or restricted hosts.
+    return null
   }
-  darwinAvailabilitySupported = false
-  return null
 }
 
 async function readLinuxAvailableMemory(): Promise<number | null> {
   try {
     const meminfo = await readFile(path.join(path.sep, 'proc', 'meminfo'), 'utf8')
-    const available = parseLinuxAvailableMemory(meminfo)
-    if (available !== null) {
-      return available
+    return parseLinuxAvailableMemory(meminfo)
+  } catch (error) {
+    if (isMissing(error)) {
+      linuxAvailabilitySupported = false
     }
-  } catch {
-    // Non-procfs Linux environments fall back to Node's host value.
+    return null
   }
-  linuxAvailabilitySupported = false
-  return null
 }
 
 function execFileText(file: string, args: string[]): Promise<string> {

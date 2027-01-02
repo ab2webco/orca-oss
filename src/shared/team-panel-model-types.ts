@@ -268,6 +268,8 @@ export type TeamMachine = {
         cpuCoreCount: number
         totalMemory: number
         availableMemory: number
+        /** Only free pages, so memory shows unknown and never low (ORCA-1836). */
+        availableMemoryUnknown?: true
         loadAverage1m: number | null
         /** Absent from a host older than ORCA-1252: shown unknown, never zero. */
         cpuUsagePercent?: number

@@ -109,6 +109,24 @@ describe('Machines board rows (ORCA-1252)', () => {
     expect(row.querySelector('[data-team-machine-gauge="cpu"] [role="img"]')).toBeNull()
   })
 
+  // Why: a host that could only read free pages has memory to spare as often as not (ORCA-1836).
+  it('shows memory unknown, never low, for a host that sent only free pages', () => {
+    const pages = reading({ availableMemory: 0.1 * GB, availableMemoryUnknown: true })
+    const calm = rowOf(mount([machine('pages', { reading: pages })]), 'pages')
+
+    expect(gauge(calm, 'memory')).toBe('Memory—')
+    expect(calm.textContent).not.toContain('Low memory')
+    expect(calm.getAttribute('data-state')).toBe('closed')
+
+    const busy = reading({ ...pages, cpuUsagePercent: 96 })
+    const open = rowOf(remount([machine('pages', { reading: busy })]), 'pages')
+    const memory = open.querySelector('[data-team-machine-readout="memory"]')?.textContent
+
+    expect(open.getAttribute('data-state')).toBe('open')
+    expect(memory).toBe('MemoryUnknown')
+    expect(open.textContent).not.toContain('0.1 of 32 GB free')
+  })
+
   it('opens a busy host at first, with its readouts, load, cores and tickets', () => {
     const row = rowOf(mount([machine('studio'), BUSY]), 'busybox')
 
