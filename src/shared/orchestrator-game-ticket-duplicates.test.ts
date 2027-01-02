@@ -63,4 +63,38 @@ describe('a ticket held by two members', () => {
     expect(rows.map((row) => row.sameTicketAs)).toEqual([null, null])
     expect(rows.find((row) => row.phase === 'asleep')?.next).toMatch(/orca terminal wake/)
   })
+
+  describe('when neither holder is less live than the other', () => {
+    const pair = (a: Partial<GameAgent>, b: Partial<GameAgent>) =>
+      fleetOf([
+        member({ hookAt: NOW - 60_000, ...a }),
+        member({
+          paneKey: 'tab-2:leaf-2',
+          terminalHandle: 'term_second',
+          hookAt: NOW - 60_000,
+          ...b
+        })
+      ]).rows
+
+    it('says so on both working members and tells neither to stop', () => {
+      const rows = pair({}, { hookAt: NOW - 1000 })
+
+      expect(rows.map((row) => row.sameTicketAs)).toEqual(['ORCA-900 checkout', null])
+      expect(rows[0]?.next).not.toMatch(/orca game stop/)
+    })
+
+    it.each([
+      ['the waiting one is newer', NOW - 1000, NOW - 120_000],
+      ['the working one is newer', NOW - 120_000, NOW - 1000]
+    ])(
+      'keeps a working member and a waiting one, %s, on their own next',
+      (_, waitingAt, workingAt) => {
+        const rows = pair({ state: 'waiting', hookAt: waitingAt }, { hookAt: workingAt })
+
+        expect(rows.every((row) => row.sameTicketAs !== undefined)).toBe(true)
+        expect(rows.filter((row) => row.sameTicketAs !== null)).toHaveLength(1)
+        expect(rows.some((row) => /orca game stop/.test(row.next))).toBe(false)
+      }
+    )
+  })
 })

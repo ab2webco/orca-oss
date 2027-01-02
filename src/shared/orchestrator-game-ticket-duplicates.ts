@@ -29,37 +29,79 @@ const whereOf = (row: DuplicateRow): string => (row.host ? `${row.name} on ${row
 const hasOwnWayOut = (agent: GameAgent): boolean =>
   agent.found === true || agent.remote?.startFailed === true || agent.remote?.gone === true
 
-/**
- * A ticket two members hold, as when it moved to another machine and left its first member asleep
- * (ORCA-1839): each other member names the live one and the stop that frees only itself.
- */
-export function withDuplicateTickets<Row extends DuplicateRow>(built: Built<Row>[]): Row[] {
-  const byTicket = new Map<string, Built<Row>[]>()
-  for (const one of built) {
-    if (one.row.ticket) {
-      byTicket.set(one.row.ticket, [...(byTicket.get(one.row.ticket) ?? []), one])
+export type TicketHolder = {
+  key: string
+  ticket: string | null
+  phase: GameMemberPhase
+  hookAt: number
+  where: string
+  ownWayOut: boolean
+}
+
+export type DuplicateTicket = {
+  /** The member that keeps the ticket, as "name[ on host]". */
+  liveWhere: string
+  holders: number
+  /** Only a holder strictly less live than the kept one is offered a stop; a working, needs-you or limited one never is. */
+  freeable: boolean
+}
+
+/** The holders that share a ticket with a more live one, by holder key: one rule for the fleet and the Team card (ORCA-1839). */
+export function duplicateTicketsOf(holders: TicketHolder[]): Map<string, DuplicateTicket> {
+  const byTicket = new Map<string, TicketHolder[]>()
+  for (const one of holders) {
+    if (one.ticket) {
+      byTicket.set(one.ticket, [...(byTicket.get(one.ticket) ?? []), one])
     }
   }
-  const freed = new Map<Built<Row>, Row>()
-  for (const [ticket, holders] of byTicket) {
-    if (holders.length < 2) {
+  const found = new Map<string, DuplicateTicket>()
+  for (const group of byTicket.values()) {
+    if (group.length < 2) {
       continue
     }
-    const [live, ...others] = [...holders].sort(
-      (a, b) =>
-        LIVENESS[a.row.phase] - LIVENESS[b.row.phase] ||
-        (b.agent.hookAt ?? 0) - (a.agent.hookAt ?? 0)
+    const [live, ...others] = [...group].sort(
+      (a, b) => LIVENESS[a.phase] - LIVENESS[b.phase] || b.hookAt - a.hookAt
     )
-    const liveWhere = whereOf(live.row)
     for (const other of others) {
-      freed.set(other, {
-        ...other.row,
-        sameTicketAs: liveWhere,
-        next: hasOwnWayOut(other.agent)
-          ? other.row.next
-          : `${ticket} has ${holders.length} members; ${liveWhere} is the live one: free this one with orca game stop ${gameRemoveKeyOf(other.agent.paneKey)}`
+      found.set(other.key, {
+        liveWhere: live.where,
+        holders: group.length,
+        freeable:
+          !other.ownWayOut &&
+          LIVENESS[other.phase] > LIVENESS[live.phase] &&
+          LIVENESS[other.phase] > 0
       })
     }
   }
-  return built.map((one) => freed.get(one) ?? one.row)
+  return found
+}
+
+/**
+ * A ticket two members hold, as when it moved to another machine and left its first member asleep
+ * (ORCA-1839): each other member names the live one, and a less live one gets the stop that frees only itself.
+ */
+export function withDuplicateTickets<Row extends DuplicateRow>(built: Built<Row>[]): Row[] {
+  const found = duplicateTicketsOf(
+    built.map((one) => ({
+      key: one.agent.paneKey,
+      ticket: one.row.ticket,
+      phase: one.row.phase,
+      hookAt: one.agent.hookAt ?? 0,
+      where: whereOf(one.row),
+      ownWayOut: hasOwnWayOut(one.agent)
+    }))
+  )
+  return built.map((one) => {
+    const dup = found.get(one.agent.paneKey)
+    if (!dup) {
+      return one.row
+    }
+    return {
+      ...one.row,
+      sameTicketAs: dup.liveWhere,
+      next: dup.freeable
+        ? `${one.row.ticket} has ${dup.holders} members; ${dup.liveWhere} is the live one: free this one with orca game stop ${gameRemoveKeyOf(one.agent.paneKey)}`
+        : one.row.next
+    }
+  })
 }
