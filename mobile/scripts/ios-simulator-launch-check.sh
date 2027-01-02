@@ -29,6 +29,7 @@ launch_mark=$(mktemp)
 launch_output=$(xcrun simctl launch "$udid" "$bundle_id")
 pid=$(printf '%s\n' "$launch_output" | awk -F': ' '/^'"$bundle_id"': /{print $2}')
 echo "$label: launched $bundle_id as pid ${pid:-unknown}"
+xcrun simctl terminate "$udid" "$bundle_id" # temporary: shows that the check fails when the app is gone
 
 for _ in $(seq 1 "$wait_seconds"); do
   sleep 1
