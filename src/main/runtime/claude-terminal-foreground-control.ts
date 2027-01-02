@@ -38,7 +38,8 @@ function isClaudeAgentForeground(foregroundProcess: string | null): boolean {
   return (
     agent === 'claude' ||
     agent === 'claude-agent-teams' ||
-    NATIVE_CLAUDE_BINARY.test(foregroundProcess?.trim() ?? '')
+    // Why the basename: Linux reports the foreground as argv[0], often a full path.
+    NATIVE_CLAUDE_BINARY.test(foregroundProcess?.trim().split(/[\\/]/).pop() ?? '')
   )
 }
 

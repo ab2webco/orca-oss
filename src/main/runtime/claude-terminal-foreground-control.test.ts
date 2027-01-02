@@ -58,6 +58,18 @@ describe('awaitClaudeTerminalSourceForeground', () => {
     ).resolves.toBe(true)
   })
 
+  // Linux reads the foreground from /proc/<pgrp>/cmdline, so it arrives as argv[0].
+  it.each([
+    '/Applications/Orca.app/Contents/MacOS/Orca',
+    '/opt/orca/orca',
+    '/home/dev/.local/share/claude/versions/2.1.220',
+    '/home/dev/.local/bin/claude'
+  ])('sees a lead pane whose foreground is reported as the full path %s', async (path) => {
+    await expect(
+      settle(awaitClaudeTerminalSourceForeground(runtimeShowing(path), capture))
+    ).resolves.toBe(true)
+  })
+
   it('gives up when the pane only ever shows its shell', async () => {
     await expect(
       settle(awaitClaudeTerminalSourceForeground(runtimeShowing('zsh'), capture))

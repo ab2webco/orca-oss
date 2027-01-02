@@ -249,7 +249,9 @@ describePosix('a self-switch on a lead pane against a live PTY', () => {
     'sees the Agent Teams wrapper as the agent, then quits it back to the shell',
     async () => {
       const pane = await startPaneRunningFakeClaude({ behindAgentTeamsWrapper: true })
-      expect(pane.foreground()).toBe('orca')
+      // Why the basename: Linux names the foreground by argv[0], here the wrapper's full path.
+      const foreground = pane.foreground()
+      expect(foreground.split('/').pop(), `pane foreground was ${foreground}`).toBe('orca')
 
       const reclaimed = await awaitClaudeTerminalSourceForeground(
         pane.runtime,
