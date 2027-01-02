@@ -58,15 +58,15 @@ describe('GameHostCapacityReader', () => {
 
   it('carries a paired host whose memory figure is only free pages as unknown (ORCA-1836)', async () => {
     const reader = new GameHostCapacityReader({
-      list: () => [{ id: 'env_imac', name: 'imac' }],
+      list: () => [{ id: 'env_paired', name: 'paired' }],
       readLocal: async () => machine(10),
       readRemote: async () => ({
         host: { ...machine(4), availableMemorySource: 'free-memory' },
         processMemoryMetric: 'rss'
       })
     })
-    const [, imac] = await reader.read()
-    expect(imac.reading).toMatchObject({ kind: 'ok', machine: { availableMemoryUnknown: true } })
+    const [, paired] = await reader.read()
+    expect(paired.reading).toMatchObject({ kind: 'ok', machine: { availableMemoryUnknown: true } })
   })
 
   it('serves a fresh reading without dialing again, and a stale one while it rereads', async () => {

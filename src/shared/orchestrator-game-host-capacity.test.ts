@@ -129,14 +129,14 @@ describe('a free-pages memory figure', () => {
 
   it('is said as memory unknown in `game fleet`, and never refuses a launch', () => {
     const machine = gameHostMachineOfSnapshot({ host: pages, processMemoryMetric: 'rss' })!
-    const row = { host: 'imac', running: 0, cap: 2, status: 'ok' as const, ...machine }
+    const row = { host: 'paired', running: 0, cap: 2, status: 'ok' as const, ...machine }
 
     const [, line] = formatGameHostCapacity([row])
     expect(line).toContain('memory unknown')
     expect(line).not.toContain('low memory')
     expect(line).not.toContain('GB free')
-    expect(gameHostBusyRefusalOf([row], 'imac', 'ORCA-1')).toBeNull()
-    expect(gameHostBusyRefusalOf([{ ...row, cpuUsagePercent: 99 }], 'imac', 'ORCA-1')).toContain(
+    expect(gameHostBusyRefusalOf([row], 'paired', 'ORCA-1')).toBeNull()
+    expect(gameHostBusyRefusalOf([{ ...row, cpuUsagePercent: 99 }], 'paired', 'ORCA-1')).toContain(
       'memory unknown'
     )
   })
