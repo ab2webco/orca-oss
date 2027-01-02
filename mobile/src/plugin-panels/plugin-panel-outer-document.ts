@@ -1,7 +1,4 @@
 import {
-  PANEL_CONTENT_HEIGHT_INITIAL_PX,
-  PANEL_CONTENT_HEIGHT_MAX_PX,
-  PANEL_CONTENT_HEIGHT_MIN_PX,
   PANEL_CONTENT_HEIGHT_TYPE,
   PANEL_MESSAGE_MAX_BYTES
 } from '../../../src/shared/plugins/plugin-panel-bridge'
@@ -48,8 +45,6 @@ export function buildPluginPanelOuterRelayScript(nonce: string): string {
   const config = JSON.stringify({
     nonce,
     heightType: PANEL_CONTENT_HEIGHT_TYPE,
-    minHeight: PANEL_CONTENT_HEIGHT_MIN_PX,
-    maxHeight: PANEL_CONTENT_HEIGHT_MAX_PX,
     maxChars: PANEL_OUTER_FORWARD_MAX_CHARS
   }).replaceAll('<', '\\u003c')
   return `'use strict'
@@ -69,13 +64,8 @@ window.addEventListener('message', function (event) {
   // The frame's origin is opaque; its window identity is the only check worth making.
   if (!frame || event.source !== frame.contentWindow) return
   var data = event.data
-  if (data && typeof data === 'object' && data.type === cfg.heightType) {
-    var height = data.height
-    if (typeof height === 'number' && isFinite(height) && height > 0) {
-      frame.style.height = Math.min(Math.max(Math.ceil(height), cfg.minHeight), cfg.maxHeight) + 'px'
-    }
-    return
-  }
+  // The frame fills the screen and scrolls itself, so a content height resizes nothing here.
+  if (data && typeof data === 'object' && data.type === cfg.heightType) return
   var text
   try { text = JSON.stringify(data) } catch (_) { text = undefined }
   if (typeof text !== 'string' || text.length > cfg.maxChars) {
@@ -110,8 +100,9 @@ export function buildPluginPanelOuterDocument(input: PluginPanelOuterDocumentInp
     // Why: a srcdoc frame inherits this page's policy, so it must be exactly the panel's.
     `<meta http-equiv="Content-Security-Policy" content="${PLUGIN_PANEL_CSP}">\n` +
     '<style>\n' +
-    `html,body{margin:0;padding:0;background:${input.background};color-scheme:${input.colorScheme}}\n` +
-    `iframe{display:block;width:100%;border:0;height:${PANEL_CONTENT_HEIGHT_INITIAL_PX}px;min-height:100vh}\n` +
+    `html,body{margin:0;padding:0;height:100%;overflow:hidden;background:${input.background};color-scheme:${input.colorScheme}}\n` +
+    // Why the screen's height, as the desktop sidebar: grown to its content, a panel's own full-screen sheet ended below the screen.
+    'iframe{position:fixed;top:0;left:0;display:block;width:100%;height:100%;border:0}\n' +
     '</style>\n' +
     '</head>\n' +
     '<body>\n' +
