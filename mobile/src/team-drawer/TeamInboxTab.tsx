@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import type { MemberTerminalAction } from '../host-team/member-terminal-action'
 import { Pressable, StyleSheet, View } from 'react-native'
 import type {
   GameAnsweredItem,
@@ -21,20 +22,20 @@ type Props = {
   now: number
   words: TeamInboxWords
   onOpenLink: (url: string) => void
-  onOpenTerminal: (terminal: NonNullable<TeamMemberRow['terminal']>) => void
+  /** The host screen's rule: this computer's pane, a paired computer's, or Pair. */
+  terminalActionOf: (member: TeamMemberRow) => MemberTerminalAction | null
 }
 
 /** A member waiting on you in its terminal: there is nothing to answer here, so it opens the terminal. */
 function WaitingMemberCard({
   member,
   words,
-  onOpenTerminal
+  action
 }: {
   member: TeamMemberRow
   words: TeamInboxWords
-  onOpenTerminal: Props['onOpenTerminal']
+  action: MemberTerminalAction | null
 }) {
-  const terminal = member.terminal
   return (
     <View style={styles.card}>
       {member.ticket ? (
@@ -43,17 +44,29 @@ function WaitingMemberCard({
         </View>
       ) : null}
       <Text style={styles.title}>{words.memberWaits(member.name)}</Text>
-      {terminal ? (
+      {action?.kind === 'open' ? (
         <Pressable
           style={({ pressed }) => [styles.open, pressed && styles.openPressed]}
-          onPress={() => onOpenTerminal(terminal)}
+          onPress={action.run}
           accessibilityRole="button"
           accessibilityLabel={`${words.openTerminal}, ${member.name}`}
         >
           <Text style={styles.openLabel}>{words.openTerminal}</Text>
         </Pressable>
       ) : member.host ? (
-        <Text style={metaStyles.age}>{words.terminalOn(member.host)}</Text>
+        <>
+          <Text style={metaStyles.age}>{words.terminalOn(member.host)}</Text>
+          {action?.kind === 'pair' ? (
+            <Pressable
+              style={({ pressed }) => [styles.open, pressed && styles.openPressed]}
+              onPress={action.run}
+              accessibilityRole="button"
+              accessibilityLabel={`${words.pair}, ${member.host}`}
+            >
+              <Text style={styles.openLabel}>{words.pair}</Text>
+            </Pressable>
+          ) : null}
+        </>
       ) : null}
     </View>
   )
@@ -148,7 +161,7 @@ export function TeamInboxTab({ team, waiting, now, words, ...props }: Props) {
             key={member.key}
             member={member}
             words={words}
-            onOpenTerminal={props.onOpenTerminal}
+            action={props.terminalActionOf(member)}
           />
         ))}
         {forYou > 0 ? (

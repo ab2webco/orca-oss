@@ -50,16 +50,18 @@ export function hostTerminalOpenRoute(
 /** By handle first; the host's tab id covers a handle reminted since the request was sent. */
 export function sessionTabForHostOpen(
   tabs: readonly MobileSessionTab[],
-  request: { terminal: string | undefined; tabId: string }
+  request: { terminal: string | undefined; tabId: string | undefined }
 ): MobileSessionTab | null {
+  const { terminal, tabId } = request
   return (
-    (request.terminal
-      ? tabs.find((tab) => tab.type === 'terminal' && tab.terminal === request.terminal)
+    (terminal
+      ? tabs.find((tab) => tab.type === 'terminal' && tab.terminal === terminal)
       : undefined) ??
-    tabs.find(
-      (tab) =>
-        tab.type === 'terminal' && (tab.id === request.tabId || tab.parentTabId === request.tabId)
-    ) ??
+    (tabId
+      ? tabs.find(
+          (tab) => tab.type === 'terminal' && (tab.id === tabId || tab.parentTabId === tabId)
+        )
+      : undefined) ??
     null
   )
 }

@@ -1,5 +1,6 @@
 // The WhatsApp panel's case view in its phone layout, with made-up cases: a long board,
 // and a tap opens the case as a fixed full-screen sheet that scrolls itself (ORCA-1840).
+// Why the script runs in a function: top-level names such as `open` clash with the sandboxed frame's globals.
 const CASES = [
   'Shipping date for order 18',
   'Invoice with the wrong name',
@@ -108,4 +109,4 @@ export const MOCK_PLUGIN_PANEL_HTML = `<style>${STYLE}</style>
   </div>
   <p id="done"></p>
 </section>
-<script>${SCRIPT}</script>`
+<script>;(function () {${SCRIPT}})()</script>`

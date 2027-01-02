@@ -53,6 +53,15 @@ describe('memberTerminalActionOf', () => {
     expect(open.onPair).toHaveBeenCalledWith('koombea')
   })
 
+  // Why: pairing again would not help; the host's pane is unknown until it names the workspace.
+  it('offers no Pair for a paired host whose member names no workspace', () => {
+    const action = memberTerminalActionOf(
+      member({ host: 'iMac', remoteTerminal: remote('fp-imac', null) }),
+      openers()
+    )
+    expect(action).toBeNull()
+  })
+
   it('offers nothing for an older desktop that names no host key', () => {
     expect(memberTerminalActionOf(member({ host: 'veteran' }), openers())).toBeNull()
   })

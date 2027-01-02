@@ -13,7 +13,7 @@ type FollowHostTerminalOpenArgs = {
   client: RpcClient | null
   hostId: string
   worktreeId: string
-  /** The `tab` (and `terminal`, when known) route params a followed request or member pushed. */
+  /** The `tab` and `terminal` route params a followed request or member pushed; a paired host's member sends only `terminal`. */
   routeTerminal: string | undefined
   routeTab: string | undefined
   sessionTabs: readonly MobileSessionTab[]
@@ -80,7 +80,7 @@ export function useFollowHostTerminalOpen({
 
   const appliedRouteTerminalRef = useRef(false)
   useEffect(() => {
-    if (appliedRouteTerminalRef.current || !routeTab) {
+    if (appliedRouteTerminalRef.current || (!routeTab && !routeTerminal)) {
       return
     }
     // Why: the member's tabs arrive after mount; select once they include the requested one.

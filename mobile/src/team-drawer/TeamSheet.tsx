@@ -250,7 +250,7 @@ export function TeamSheet({
                     <TeamInboxTab
                       team={team}
                       waiting={waiting}
-                      onOpenTerminal={openers.onOpenTerminal}
+                      terminalActionOf={(member) => memberTerminalActionOf(member, openers)}
                       now={now}
                       words={teamInboxWordsOf(view.locale)}
                       onOpenLink={onOpenLink}
