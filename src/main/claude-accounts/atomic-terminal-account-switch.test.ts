@@ -579,14 +579,41 @@ describe('runAtomicClaudeTerminalAccountSwitch agent self-switch', () => {
     expect(reports[0]).not.toContain('stays on its current account')
   })
 
-  it('types nothing after a failed rollback that left the pane on its shell', async () => {
-    const { ports, calls } = buildPorts({
-      awaitExactSession: async () => ({ ok: false, reason: 'session-mismatch' }),
-      abort: async () => ({ ok: false })
+  it.each([
+    [
+      'begin failed and the restore did not verify',
+      {
+        begin: async () => ({ ok: false, reason: 'prepare-failed' }) as const,
+        awaitExactSession: async () => ({ ok: false, reason: 'session-mismatch' }) as const
+      }
+    ],
+    [
+      'abort succeeded and the restore did not verify',
+      { awaitExactSession: async () => ({ ok: false, reason: 'session-mismatch' }) as const }
+    ]
+  ])('reports a rollback-failed where %s, without naming an account', async (_label, overrides) => {
+    const { ports, reports } = buildPorts(overrides)
+    const result = await runAtomicClaudeTerminalAccountSwitch(SELF_REQUEST, ports)
+    expect(result.state).toBe('rollback-failed')
+    expect(reports).toHaveLength(1)
+    expect(reports[0]).toContain('did not complete')
+    expect(reports[0]).toContain('could not confirm which session or account this pane resumed')
+    expect(reports[0]).toContain(`resume session ${SESSION_ID}`)
+    expect(reports[0]).not.toContain('now runs on')
+  })
+
+  it('does not call a verified destination resume unconfirmed when only its commit failed', async () => {
+    const { ports, reports } = buildPorts({
+      commit: async () => false,
+      stopDestination: async () => false
     })
     const result = await runAtomicClaudeTerminalAccountSwitch(SELF_REQUEST, ports)
     expect(result.state).toBe('rollback-failed')
-    expect(calls).not.toContain('reportOutcome')
+    expect(result.failure?.reason).toBe('commit-failed')
+    expect(reports).toHaveLength(1)
+    expect(reports[0]).toContain('now runs on target@example.com (account-target)')
+    expect(reports[0]).toContain('resumed this conversation there')
+    expect(reports[0]).not.toContain('did not confirm')
   })
 
   it.each([

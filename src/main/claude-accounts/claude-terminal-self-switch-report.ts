@@ -46,17 +46,29 @@ export function buildFailedSelfSwitchReport(args: {
       `This session stays on its current account (operation ${result.operationId}, state ${result.state}).`
     )
   }
-  if (result.state === 'rollback-failed' && args.destinationLive) {
-    const recovery = result.recovery
-      ? ` ${describeClaudeTerminalAccountSwitchRecovery(result.recovery)}.`
-      : ''
+  if (result.state !== 'rollback-failed') {
+    return null
+  }
+  const recovery = result.recovery
+    ? ` ${describeClaudeTerminalAccountSwitchRecovery(result.recovery)}.`
+    : ''
+  const tail = `(operation ${result.operationId}, state rollback-failed).${recovery}`
+  if (!args.destinationLive) {
+    // A restore line may have been written, so whatever holds the pane is unverified.
     return (
-      `Account switch to ${target} failed and could not be rolled back: ${reason} ` +
-      `This pane now runs on ${target}, not on ${result.sourceAccountId ?? 'its previous account'}, ` +
-      `and Orca did not confirm it resumed this conversation (operation ${result.operationId}, state rollback-failed).${recovery}`
+      `Account switch to ${target} did not complete and could not be rolled back: ${reason} ` +
+      `Orca could not confirm which session or account this pane resumed ${tail}`
     )
   }
-  return null
+  // commit-failed comes after the destination resume was verified.
+  const resume =
+    result.failure.reason === 'commit-failed'
+      ? 'it resumed this conversation there, but Orca could not bind the pane to that account'
+      : 'Orca did not confirm it resumed this conversation'
+  return (
+    `Account switch to ${target} failed and could not be rolled back: ${reason} ` +
+    `This pane now runs on ${target}, not on ${result.sourceAccountId ?? 'its previous account'}, and ${resume} ${tail}`
+  )
 }
 
 /** The line for a switch whose transaction threw, so it has no result to describe. */
