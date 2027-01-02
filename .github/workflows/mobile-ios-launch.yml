@@ -1,0 +1,136 @@
+name: Mobile iOS Launch
+
+# Why: no other PR job compiles iOS, and the release builds with Xcode 26.5, so a native config
+# change could ship a build that closes at launch (ORCA-1841). Paths are what can break that build.
+on:
+  pull_request:
+    paths:
+      - 'mobile/plugins/**'
+      - 'mobile/patches/**'
+      - 'mobile/packages/*/ios/**'
+      - 'mobile/app.json'
+      - 'mobile/package.json'
+      - 'mobile/pnpm-lock.yaml'
+      - 'mobile/scripts/ios-simulator-launch-check.sh'
+      - '.github/workflows/mobile-ios-launch.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: mobile-ios-launch-${{ github.event_name == 'pull_request' && github.event.pull_request.number || github.sha }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  launch:
+    name: mobile iOS launch (Xcode 26.5)
+    runs-on: macos-26
+    timeout-minutes: 120
+
+    defaults:
+      run:
+        working-directory: mobile
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Select Xcode
+        uses: maxim-lobanov/setup-xcode@v1
+        with:
+          # Same pin as mobile-ios-release.yml.
+          xcode-version: '26.5'
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: 24
+
+      - name: Setup pnpm
+        uses: ./.github/actions/setup-pnpm
+
+      - name: Install dependencies
+        uses: ./.github/actions/pnpm-install
+        with:
+          working-directory: mobile
+
+      - name: Expo prebuild (clean)
+        run: npx expo prebuild --clean --platform ios --no-install
+
+      - name: Install CocoaPods (timeout and retry)
+        uses: nick-fields/retry@v4
+        with:
+          timeout_minutes: 8
+          max_attempts: 2
+          retry_wait_seconds: 10
+          shell: bash
+          command: cd mobile && npx pod-install ios
+
+      - name: Build unsigned Release for the simulator
+        run: |
+          set -euo pipefail
+          xcodebuild -workspace ios/OrcaLab.xcworkspace -scheme OrcaLab \
+            -configuration Release -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath "$RUNNER_TEMP/dd" \
+            CODE_SIGNING_ALLOWED=NO build > "$RUNNER_TEMP/xcodebuild.log" 2>&1 ||
+            { tail -80 "$RUNNER_TEMP/xcodebuild.log"; exit 1; }
+          grep -E 'BUILD SUCCEEDED' "$RUNNER_TEMP/xcodebuild.log"
+
+      # The app's minimum is iOS 15.1; the oldest runtime the runner can add is the closest to it.
+      - name: Add an iOS 16 simulator runtime
+        continue-on-error: true
+        timeout-minutes: 30
+        run: |
+          xcrun simctl list runtimes
+          if xcrun simctl list runtimes | grep -q '^iOS 16\.'; then exit 0; fi
+          xcodebuild -downloadPlatform iOS -buildVersion 16.4
+
+      - name: Pick the oldest and newest iOS runtimes
+        id: runtimes
+        run: |
+          set -euo pipefail
+          xcrun simctl list runtimes -j |
+            jq -c '[.runtimes[] | select(.platform == "iOS" and .isAvailable)
+              | {id: .identifier, version,
+                 device: ([(.supportedDeviceTypes // [])[] | select(.productFamily == "iPhone") | .identifier]
+                   | (map(select(test("iPhone-[0-9]+$"))) | last) // last)}]
+              | sort_by(.version | split(".") | map(tonumber))' > "$RUNNER_TEMP/runtimes.json"
+          cat "$RUNNER_TEMP/runtimes.json"
+          {
+            echo "### iOS simulator runtimes on this runner"
+            jq -r '.[] | "- iOS \(.version) (\(.id))"' "$RUNNER_TEMP/runtimes.json"
+          } >> "$GITHUB_STEP_SUMMARY"
+          if [ "$(jq length "$RUNNER_TEMP/runtimes.json")" -eq 0 ]; then
+            echo "::error::No iOS simulator runtime is available."; exit 1
+          fi
+
+      - name: Launch on the oldest and newest runtimes
+        run: |
+          set -euo pipefail
+          app=$(ls -d "$RUNNER_TEMP"/dd/Build/Products/Release-iphonesimulator/OrcaLab.app)
+          status=0
+          for pick in first last; do
+            entry=$(jq -c ".$pick" "$RUNNER_TEMP/runtimes.json")
+            version=$(jq -r .version <<<"$entry")
+            if bash scripts/ios-simulator-launch-check.sh "$app" "$(jq -r .id <<<"$entry")" \
+              "$(jq -r .device <<<"$entry")" "ios-$version" "$RUNNER_TEMP/launch"; then
+              echo "- iOS $version: launched and still running" >> "$GITHUB_STEP_SUMMARY"
+            else
+              echo "- iOS $version: **closed at launch**" >> "$GITHUB_STEP_SUMMARY"
+              status=1
+            fi
+            [ "$(jq 'length' "$RUNNER_TEMP/runtimes.json")" -gt 1 ] || break
+          done
+          exit $status
+
+      - name: Upload screenshots and crash logs
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: mobile-ios-launch
+          path: |
+            ${{ runner.temp }}/launch
+            ${{ runner.temp }}/xcodebuild.log
+          if-no-files-found: ignore
