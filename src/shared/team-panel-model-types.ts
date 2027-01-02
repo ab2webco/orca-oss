@@ -160,6 +160,8 @@ export type TeamMemberCard = TeamAgentFacts & {
   inFolder?: true
   /** A queued launch's place in its host's setup queue and what holds it there (ORCA-1480). */
   queue?: { position: number; waitingOn: string }
+  /** Another member holds its ticket and is the one to keep; `free` when this one is less live and may be stopped (ORCA-1839). */
+  sameTicketAs?: { name: string; free: boolean }
   /** A prompt restored from disk that only its host can confirm, whose count stands for it (ORCA-1783). */
   restoredPrompt?: true
 }

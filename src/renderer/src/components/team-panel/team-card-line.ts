@@ -1,4 +1,5 @@
 import type { TeamLeadCard, TeamMemberCard } from '../../../../shared/team-panel-model-types'
+import { translate } from '@/i18n/i18n'
 import { teamLeadStatusOf, teamMemberStatusOf } from './team-agent-status'
 
 /** A Team card's status line and whether it reads in the attention tone. */
@@ -17,9 +18,23 @@ export function teamLeadCardLine(
 export function teamMemberCardLine(
   card: Pick<
     TeamMemberCard,
-    'status' | 'needsYou' | 'ask' | 'condition' | 'liveAction' | 'pr' | 'queue'
+    'status' | 'needsYou' | 'ask' | 'condition' | 'liveAction' | 'pr' | 'queue' | 'sameTicketAs'
   >
 ): TeamCardLine {
   const view = teamMemberStatusOf(card)
+  const twin = card.sameTicketAs
+  // Why not over a question: what the person must answer comes first; the second holder is only noise beside it.
+  if (twin && !view.asks) {
+    const held = twin.free
+      ? translate(
+          'teamPanel.status.sameTicketFree',
+          'Ticket also held by {{name}}, the live one: Stop and remove frees this one',
+          { name: twin.name }
+        )
+      : translate('teamPanel.status.sameTicket', 'Ticket also held by {{name}}', {
+          name: twin.name
+        })
+    return { text: `${view.line ?? view.label} · ${held}`, attention: false }
+  }
   return { text: view.line ?? view.label, attention: view.asks }
 }
