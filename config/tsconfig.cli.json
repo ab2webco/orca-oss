@@ -132,6 +132,7 @@
     "../src/main/hang-watchdog/main-thread-hang-report.ts",
     "../src/main/hang-watchdog/main-hang-capture-lock.ts",
     "../src/main/hang-watchdog/main-process-progress.ts",
+    "../src/main/hang-watchdog/macos-low-swap-pause.ts",
     "../src/main/observability/redactor.ts",
     "../src/main/openclaude/hook-service.ts",
     "../src/main/rolling-file-backup.ts",

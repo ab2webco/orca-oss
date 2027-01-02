@@ -6,6 +6,7 @@ import {
   readdirSync,
   rmSync,
   statSync,
+  statfsSync,
   writeFileSync
 } from 'node:fs'
 import { availableParallelism, loadavg } from 'node:os'
@@ -22,6 +23,7 @@ import {
   pruneLeftOverMainHangCaptureLocks,
   releaseMainHangCapture
 } from './main-hang-capture-lock'
+import { macosLowSwapPauseSection } from './macos-low-swap-pause'
 import { mainProcessProgressSection, type MainProcessProgressDeps } from './main-process-progress'
 
 const MAX_RECORDS = 5
@@ -29,7 +31,7 @@ const MAX_PROCESS_ROWS = 200
 const MAX_COMMAND_CHARS = 500
 const SAMPLE_SECONDS = '3'
 const CAPTURE_TIMEOUT_MS = 30_000
-// Why: ps -A takes well under 1 s; with top's 10 s and 5 s each for sysctl and ps -o stat=, sample keeps its full 30 s of the budget.
+// Why: ps -A takes well under 1 s; with top's 10 s and 5 s each for sysctl and ps -o stat=, sample keeps its full 30 s of the budget and log its 5 s after it.
 const PROCESS_LIST_TIMEOUT_MS = 5_000
 // Why: every command of one record shares it, so the record ends before its lock reads as left over.
 export const MAIN_HANG_RECORD_BUDGET_MS = 60_000
@@ -63,6 +65,10 @@ const defaultDeps: HangReportDeps = {
   now: () => Date.now(),
   loadAverage: () => loadavg()[0],
   cpuCount: () => availableParallelism(),
+  freeDiskBytes: (path) => {
+    const { bavail, bsize } = statfsSync(path)
+    return bavail * bsize
+  },
   selfPid: process.pid,
   isAlive: isPidAlive
 }
@@ -259,6 +265,13 @@ export function writeMainThreadHangReport(
       reportPath,
       `${linuxThreads ?? nativeStackSection(parentPid, reportPath, budgeted)}\n`
     )
+    // Why last: a log read that is slow, denied or killed costs the record nothing written above it.
+    if (deps.platform === 'darwin') {
+      appendFileSync(
+        reportPath,
+        `\n== macOS pause for low swap ==\n${macosLowSwapPauseSection(parentPid, budgeted)}\n`
+      )
+    }
     try {
       pruneOldRecords(reportPath, Date.now(), deps)
     } catch {

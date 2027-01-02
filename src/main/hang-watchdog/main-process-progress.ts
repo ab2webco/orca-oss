@@ -7,6 +7,8 @@ const TOP_TIMEOUT_MS = 10_000
 const QUICK_COMMAND_TIMEOUT_MS = 5_000
 // Why: USER_HZ is 100 on every Linux Orca supports; reading it would mean spawning getconf.
 const LINUX_TICKS_PER_SECOND = 100
+// Why: macOS keeps its swap files here, so this volume's free space is what swap can still grow into.
+const MACOS_SWAP_VOLUME = '/System/Volumes/VM'
 
 export type ProcessCounters = { cpuMs: number; contextSwitches: number }
 
@@ -39,6 +41,7 @@ export type MainProcessProgressDeps = {
   now: () => number
   loadAverage: () => number
   cpuCount: () => number
+  freeDiskBytes: (path: string) => number
   /** The pid this code runs in; a process cannot judge its own progress. */
   selfPid: number
 }
@@ -228,7 +231,11 @@ export function readProcessState(pid: number, deps: MainProcessProgressDeps): st
   return null
 }
 
-export function describeProcessState(state: string | null, platform: NodeJS.Platform): string {
+export function describeProcessState(
+  state: string | null,
+  platform: NodeJS.Platform,
+  noProgress = false
+): string {
   if (state === null) {
     return 'not read'
   }
@@ -258,13 +265,24 @@ export function describeProcessState(state: string | null, platform: NodeJS.Plat
     if (first === 'U') {
       return `${state}: in an uninterruptible wait, usually on disk or network I/O; kill -CONT does not help`
     }
-    // Measured 2026-12-24 on macOS 27.2: processes blocked in sleep, a fifo read and Atomics.wait all show S.
+    // Measured on macOS 27.2: blocked processes and one held by task_suspend all show S, and SIGCONT lifts that hold.
     if (first === 'S' || first === 'I') {
-      return `${state}: sleeping, which blocked threads show; whether a Mach task suspension shows the same is not measured`
+      const sleeping = `${state}: sleeping, which blocked threads show`
+      return noProgress
+        ? `${sleeping}; with no progress it can also be a pause, such as the one macOS puts on an app when swap runs out, and kill -CONT lifts that`
+        : sleeping
     }
     return `${state}: not described here; see man ps`
   }
   return `${state}: not described here`
+}
+
+function macosFreeDiskText(deps: MainProcessProgressDeps): string {
+  try {
+    return `, ${Math.round(deps.freeDiskBytes(MACOS_SWAP_VOLUME) / 1024 / 1024)} MB of disk free for swap`
+  } catch {
+    return ', free disk space not read'
+  }
 }
 
 /** The record's progress section: what was read, then one verdict that never goes past it. */
@@ -277,7 +295,7 @@ export function mainProcessProgressSection(pid: number, deps: MainProcessProgres
   const lines = [`Verdict: ${verdict}: ${reason}.`]
   const state = self ? 'not read: it measures its own process' : null
   lines.push(
-    `Process state: ${state ?? describeProcessState(readProcessState(pid, deps), deps.platform)}`
+    `Process state: ${state ?? describeProcessState(readProcessState(pid, deps), deps.platform, verdict === 'no-progress')}`
   )
   if (typeof readings !== 'string') {
     const describe = (counters: ProcessCounters): string =>
@@ -298,6 +316,7 @@ export function mainProcessProgressSection(pid: number, deps: MainProcessProgres
     deps.platform === 'win32'
       ? `load average not read on win32`
       : `load average ${load.loadAverage.toFixed(2)} over 1 minute`
-  lines.push(`Machine: ${loadText} on ${load.cpuCount} CPUs, ${swap}`)
+  const disk = deps.platform === 'darwin' ? macosFreeDiskText(deps) : ''
+  lines.push(`Machine: ${loadText} on ${load.cpuCount} CPUs, ${swap}${disk}`)
   return lines.join('\n')
 }
