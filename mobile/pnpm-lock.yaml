@@ -27,6 +27,9 @@ overrides:
   tinypool@^2: 2.1.2
 
 patchedDependencies:
+  expo-router@55.0.14:
+    hash: a3b7b0f61682c73b2043ecad5702a3c158de55d31ac55ec03226ef2c0c25472d
+    path: patches/expo-router@55.0.14.patch
   query-string@7.1.3:
     hash: b1c16762f3a3d613450ef8d3e31fdfbe8cd6d161375a126d787e71615a2460a8
     path: patches/query-string@7.1.3.patch
@@ -115,7 +118,7 @@ importers:
         version: 55.0.22(expo@55.0.27)(react-native@0.83.9(@babel/core@7.29.7)(@react-native/metro-config@0.85.2(@babel/core@7.29.7))(@types/react@19.2.14)(react@19.2.6))(react@19.2.6)(typescript@6.0.3)
       expo-router:
         specifier: ^55.0.14
-        version: 55.0.14(3355b6a7b9c2ff615e41e1ce30af44be)
+        version: 55.0.14(patch_hash=a3b7b0f61682c73b2043ecad5702a3c158de55d31ac55ec03226ef2c0c25472d)(3355b6a7b9c2ff615e41e1ce30af44be)
       expo-secure-store:
         specifier: ^55.0.13
         version: 55.0.13(expo@55.0.27)
@@ -9061,7 +9064,7 @@ snapshots:
       ws: 8.23.1
       zod: 3.25.76
     optionalDependencies:
-      expo-router: 55.0.14(3355b6a7b9c2ff615e41e1ce30af44be)
+      expo-router: 55.0.14(patch_hash=a3b7b0f61682c73b2043ecad5702a3c158de55d31ac55ec03226ef2c0c25472d)(3355b6a7b9c2ff615e41e1ce30af44be)
       react-native: 0.83.9(@babel/core@7.29.7)(@react-native/metro-config@0.85.2(@babel/core@7.29.7))(@types/react@19.2.14)(react@19.2.6)
     transitivePeerDependencies:
       - '@expo/dom-webview'
@@ -9427,7 +9430,7 @@ snapshots:
       react: 19.2.6
     optionalDependencies:
       '@expo/metro-runtime': 55.0.10(@expo/dom-webview@55.0.5)(expo@55.0.27)(react-dom@19.2.6(react@19.2.6))(react-native@0.83.9(@babel/core@7.29.7)(@react-native/metro-config@0.85.2(@babel/core@7.29.7))(@types/react@19.2.14)(react@19.2.6))(react@19.2.6)
-      expo-router: 55.0.14(3355b6a7b9c2ff615e41e1ce30af44be)
+      expo-router: 55.0.14(patch_hash=a3b7b0f61682c73b2043ecad5702a3c158de55d31ac55ec03226ef2c0c25472d)(3355b6a7b9c2ff615e41e1ce30af44be)
       react-dom: 19.2.6(react@19.2.6)
     transitivePeerDependencies:
       - supports-color
@@ -12522,7 +12525,7 @@ snapshots:
       - supports-color
       - typescript
 
-  expo-router@55.0.14(3355b6a7b9c2ff615e41e1ce30af44be):
+  expo-router@55.0.14(patch_hash=a3b7b0f61682c73b2043ecad5702a3c158de55d31ac55ec03226ef2c0c25472d)(3355b6a7b9c2ff615e41e1ce30af44be):
     dependencies:
       '@expo/log-box': 55.0.12(@expo/dom-webview@55.0.5)(expo@55.0.27)(react-native@0.83.9(@babel/core@7.29.7)(@react-native/metro-config@0.85.2(@babel/core@7.29.7))(@types/react@19.2.14)(react@19.2.6))(react@19.2.6)
       '@expo/metro-runtime': 55.0.10(@expo/dom-webview@55.0.5)(expo@55.0.27)(react-dom@19.2.6(react@19.2.6))(react-native@0.83.9(@babel/core@7.29.7)(@react-native/metro-config@0.85.2(@babel/core@7.29.7))(@types/react@19.2.14)(react@19.2.6))(react@19.2.6)

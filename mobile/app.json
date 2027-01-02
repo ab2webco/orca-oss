@@ -81,6 +81,8 @@
       "expo-router",
       "./plugins/android-respect-rotation-lock.js",
       "./plugins/android-upload-signing.js",
+      "./plugins/ios-scene-lifecycle.js",
+      "./plugins/ios-pod-deployment-floor.js",
       [
         "expo-splash-screen",
         {
